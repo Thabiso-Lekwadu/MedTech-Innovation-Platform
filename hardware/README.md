@@ -1,0 +1,239 @@
+# Hardware — probe node and telematics
+
+Two data streams reach this system from the field, and they are different kinds
+of observation that must not be merged into one:
+
+| Stream | What it says | How it arrives |
+|---|---|---|
+| **Cargo temperature / humidity** | How cold the vaccine actually is | ESP32 → MQTT → `app/mqtt_bridge.py` → `POST /v1/telemetry/incoming` |
+| **Vehicle position** | Where the van is, against the plan | Traccar Client (phone) → `GET/POST /v1/telematics/incoming`, or a Traccar server → `app/traccar_client.py` |
+
+A GPS timestamp must never end up vouching for a temperature, so each is stored
+with its own provenance even when one ping carries both.
+
+---
+
+## 1. The probe node
+
+`esp32_coldproof/esp32_coldproof.ino` — ESP32 + digital temperature sensor,
+publishing one JSON message per reading to `coldproof/<asset_id>/telemetry`.
+
+```json
+{"asset_id":"JOZ-FRIDGE-03","temperature":4.82,"humidity":51.3,
+ "timestamp":1773657600,"sensor":"tmp117","probe_origin":"hardware","seq":4711}
+```
+
+### What changed from the EcoTransit sketch, and why each change is a bug fix
+
+**It sends a timestamp, and the timestamp is real.** The original published a
+bare number and let the server stamp arrival time. That is fine until the link
+drops: the node buffers, reconnects, flushes 200 readings in two seconds, and
+the server records an appliance that warmed 23 °C in two seconds. The digital
+twin fits that curve at R² = 0.999 and concludes k = 82/h — a fridge that loses
+its cold in a minute. The twin now **refuses** such an episode, so an
+untimestamped node teaches it nothing at all. NTP sync, a real epoch on every
+reading, and a replayed buffer keeps the times the readings were actually taken.
+
+**One JSON message, not two bare numbers on two topics.** `/temp` and `/hum`
+were two messages that could arrive out of order or one without the other, and
+the bridge had to hold state to pair them. One message carries one observation.
+(The single-field topics still work — the bridge kept that path.)
+
+**It declares what it is.** `sensor` and `probe_origin` travel with every
+reading, because the server enforces what each can support (below).
+
+**It buffers.** A clinic with intermittent connectivity is the normal case, and
+the readings taken during an outage are exactly the ones worth having — an
+outage is when the fridge is warming.
+
+**It has a last will.** If the node drops off the broker, the system is told,
+rather than a silent sensor looking like a healthy one.
+
+### The sensor — the decisive point
+
+**A DHT22 operates from 0 to +50 °C. It cannot report a negative temperature —
+not inaccurately, at all.**
+
+Freezing destroys aluminium-adjuvanted vaccines (hexavalent, HepB, PCV, HPV)
+irreversibly, and a vaccine vial monitor shows nothing when it happens. That
+failure is this system's central differentiator, and a DHT22 is blind to it. A
+batch frozen at −3 °C for four hours produces a DHT22 log that looks like a
+clean run.
+
+So the system does not pretend otherwise. `lib/sensors.py` holds a capability
+registry, the reading carries its sensor model, and a probe that cannot read
+below zero is **not permitted to support a "no freeze excursion" claim**: a
+clean run on a freeze-sensitive product comes back as `review` with the reason
+`freeze_detection_unavailable`, not `usable`. The dashboard says so on the
+asset card, and `/v1/sensors/assess?sensor=dht22` says so before you deploy.
+
+| Part | Range | Accuracy | Verdict |
+|---|---|---|---|
+| DHT11 | 0…50 °C | ±2 °C | Unusable — blind to freezing *and* cannot police 8 °C |
+| **DHT22** | 0…50 °C | ±0.5 °C | **Blind to freezing.** Heat-side demonstration only |
+| **TMP117** | −55…150 °C | **±0.1 °C** | **The right part.** I²C, NIST-traceable, a few hundred rand |
+| SHT4x | −40…125 °C | ±0.2 °C | Good second choice, keeps humidity |
+| DS18B20 | −55…125 °C | ±0.5 °C | Covers freezing, just meets PQS, no humidity |
+
+WHO PQS E006 asks for ±0.5 °C across 2–8 °C. The 2–8 °C window is only 6 °C
+wide, so ±2 °C cannot tell 7 °C from 9 °C either.
+
+> **Wokwi trap.** Wokwi's DHT22 part will happily simulate −10 °C. A real DHT22
+> cannot. The simulation is *more capable than the hardware*, which is exactly
+> the kind of gap that turns into a false claim — which is why a Wokwi build
+> sets `SIMULATED_NODE 1`, tags every reading `wokwi`, and can never become
+> field evidence no matter what temperature it reports.
+
+### The broker
+
+`test.mosquitto.org` is a public test broker: no authentication, no transport
+security, every topic world-readable and world-writable. Anyone can read a
+clinic's telemetry and anyone can publish fake readings into it. For a classroom
+demo that is a shortcut; for health-facility data it fails POPIA and it fails
+the Challenge's security criterion.
+
+The bridge **refuses** public test brokers unless you pass `--insecure-demo`,
+and the refusal is the point: the insecure path should take a deliberate act.
+
+The bridge needs `paho-mqtt`, which is in the **`app` extra**, not the core
+dependencies — the pipeline and the domain library never speak to a broker, and
+keeping them broker-free is what lets `kedro run` work offline. Install it once:
+
+```
+uv sync --extra app          # add --extra geo too if you build the road graph
+```
+
+Naming one extra prunes the other, so pass both in a single command if you want
+both. `pip install paho-mqtt` appears to work and then vanishes at the next
+`uv sync`.
+
+```bash
+# local test broker
+python -m app.mqtt_bridge --host localhost --no-tls --insecure-demo --origin wokwi
+
+# real deployment — bash / zsh (Linux, macOS)
+export COLDPROOF_MQTT_HOST=broker.example.org
+export COLDPROOF_MQTT_USER=probe-clinic-01
+export COLDPROOF_MQTT_PASSWORD=...
+python -m app.mqtt_bridge --origin hardware
+```
+
+```powershell
+# real deployment — PowerShell (Windows)
+$env:COLDPROOF_MQTT_HOST = "broker.example.org"
+$env:COLDPROOF_MQTT_USER = "probe-clinic-01"
+$env:COLDPROOF_MQTT_PASSWORD = "<password>"
+python -m app.mqtt_bridge --origin hardware
+```
+
+`export` is not a PowerShell command. It fails with
+`CommandNotFoundException`, sets nothing, and the bridge then stops for a
+missing `--host` — two unrelated-looking errors from one cause.
+
+Either way the variables last only for that shell session. The supported
+alternative is a `.env` in the project root (git-ignored; `.env.example` lists
+every key), which the bridge and the Traccar client now load at startup. Do not
+`setx` a broker password: that writes it into the user environment of every
+process you launch afterwards.
+
+Wokwi's network gateway does not proxy TLS, so a Wokwi build stays on 1883 —
+another reason a Wokwi node declares itself simulated.
+
+### Build it
+
+Wokwi: create a project, paste `esp32_coldproof.ino`, `diagram.json` and
+`libraries.txt`. Arduino IDE: ESP32 Dev Module; install **PubSubClient**,
+**DHT sensor library for ESPx**, **ArduinoJson**.
+
+Set `ASSET_ID` to an appliance in `conf/base/parameters.yml: assets.register`,
+set `SENSOR_MODEL` to what is physically wired, and set `SIMULATED_NODE 0` only
+on a board with a real probe attached. The server believes these fields.
+
+---
+
+## 2. Telematics — Traccar
+
+Two ways in. They are alternatives, not a primary and a fallback.
+
+### A. A phone, nothing else to host
+
+Install **Traccar Client** (Android/iOS) and set:
+
+```
+Server URL:  http://<backend-host>:8000/v1/telematics/incoming
+Identifier:  the asset id, or a device id mapped in
+             conf/base/parameters.yml: telematics.devices
+Frequency:   30–60 s is plenty for a 6-hour leg
+```
+
+That is the whole setup. The endpoint speaks the OsmAnd protocol on both GET
+and POST, so the phone needs no reconfiguration.
+
+Two details this gets right that are easy to get wrong:
+
+- **Speed arrives in knots.** Treating them as km/h overstates every speed by
+  85%, and every ETA built on it then makes a late consignment look on time.
+- **An unmapped device is not attached to a vehicle.** It is tracked under its
+  own id and reported as unmapped. A position on the wrong consignment is worse
+  than no position, because it looks like an answer.
+
+### B. An existing Traccar server
+
+A province already running Traccar for its whole fleet is not going to re-point
+its drivers' phones at a prototype. Poll it instead, leaving Traccar as the
+system of record:
+
+```bash
+# bash / zsh
+export TRACCAR_URL=https://traccar.example.org
+export TRACCAR_USER=dispatch@example.org
+export TRACCAR_PASSWORD=...
+python -m app.traccar_client --interval 20
+```
+
+```powershell
+# PowerShell (Windows) — `export` is not a PowerShell command
+$env:TRACCAR_URL = "https://traccar.example.org"
+$env:TRACCAR_USER = "dispatch@example.org"
+$env:TRACCAR_PASSWORD = "<password>"
+python -m app.traccar_client --interval 20
+```
+
+Or put all four in `.env` (see `.env.example`), which this client loads at
+startup.
+
+### What the positions are for
+
+Not a dot on a map. `POST /v1/fleet/progress` projects the fix onto the planned
+polyline and returns:
+
+- **progress** — 214 km into a 380 km leg, so arrival at 14:40
+- **deviation** — 400 m off route is a filling station; 40 km off route means
+  the leg's distance, drive time and temperature projection no longer describe
+  this trip, and it says so rather than snapping the marker onto the plan
+- **cargo against plan** — the leg predicted 6.1 °C at this point, the probe
+  reports 9.4 °C. That gap is available hours before arrival, which is the whole
+  reason to watch a trip rather than audit it afterwards
+
+The dashboard's Dispatch tab draws it: the road coloured by predicted cargo
+temperature, the vehicle **where it actually is**, and a dashed tether to the
+route when it has diverged.
+
+---
+
+## 3. Checking your keys
+
+```bash
+uv run coldproof-build --check-keys
+```
+
+It makes one real call per provider rather than reporting that a string is
+present — a key that is present and *rejected* is the failure worth catching.
+No secret is printed; a key is shown as `…6789 (32 chars)`.
+
+`GET /v1/system/credentials?probe=true` is the same check over HTTP.
+
+**Rotate the OpenWeatherMap key in
+`MICTSETA-Hackathon/files/.env.example`.** It is a live key committed to a
+repository, which means disclosed. Nothing in this project ships a key, and
+`.env.example` here is empty by design.

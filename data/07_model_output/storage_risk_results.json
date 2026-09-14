@@ -1,0 +1,472 @@
+{
+  "generated_at": "2026-09-14T21:23:45.822324+00:00",
+  "trials": 1500,
+  "seed": 42,
+  "ambient_source": "configured",
+  "field_calibrated_results": 0,
+  "total_results": 12,
+  "by_window": {
+    "evening_load_reduction": [
+      {
+        "asset_id": "JOZ-ILR-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 0.0027,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 2099.6,
+        "p05_minutes_to_breach": 35.7,
+        "median_minutes_to_breach": 66.0,
+        "mean_peak_temp_c": 5.36,
+        "p95_peak_temp_c": 6.57,
+        "mean_vvm_budget_consumed": 0.0,
+        "k_per_hour": 0.3272,
+        "k_fit_r_squared": 0.98474,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.3,
+            0.3568
+          ],
+          "k_uncertainty_pct": 4.5,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-02",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 0.0027,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 173.7,
+        "p05_minutes_to_breach": 35.7,
+        "median_minutes_to_breach": 66.0,
+        "mean_peak_temp_c": 5.36,
+        "p95_peak_temp_c": 6.57,
+        "mean_vvm_budget_consumed": 0.0,
+        "k_per_hour": 0.4827,
+        "k_fit_r_squared": 0.99634,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.4385,
+            0.5315
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-03",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 6.7,
+        "p05_minutes_to_breach": 6.0,
+        "median_minutes_to_breach": 9.0,
+        "mean_peak_temp_c": 23.98,
+        "p95_peak_temp_c": 27.95,
+        "mean_vvm_budget_consumed": 0.00124,
+        "k_per_hour": 1.3182,
+        "k_fit_r_squared": 0.99755,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 250,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.2025,
+            1.445
+          ],
+          "k_uncertainty_pct": 4.8,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "measles_rubella",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 0.9627,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 64.4,
+        "p05_minutes_to_breach": 45.0,
+        "median_minutes_to_breach": 63.0,
+        "mean_peak_temp_c": 13.17,
+        "p95_peak_temp_c": 17.72,
+        "mean_vvm_budget_consumed": 8e-05,
+        "k_per_hour": 0.7014,
+        "k_fit_r_squared": 0.97006,
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.6377,
+            0.7715
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      }
+    ],
+    "municipal_maintenance": [
+      {
+        "asset_id": "JOZ-ILR-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 0.0027,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 2099.6,
+        "p05_minutes_to_breach": 88.7,
+        "median_minutes_to_breach": 168.0,
+        "mean_peak_temp_c": 5.37,
+        "p95_peak_temp_c": 6.57,
+        "mean_vvm_budget_consumed": 0.0,
+        "k_per_hour": 0.3272,
+        "k_fit_r_squared": 0.98474,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.3,
+            0.3568
+          ],
+          "k_uncertainty_pct": 4.5,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-02",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 0.9627,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 173.7,
+        "p05_minutes_to_breach": 138.0,
+        "median_minutes_to_breach": 171.0,
+        "mean_peak_temp_c": 15.95,
+        "p95_peak_temp_c": 21.81,
+        "mean_vvm_budget_consumed": 0.00055,
+        "k_per_hour": 0.4827,
+        "k_fit_r_squared": 0.99634,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.4385,
+            0.5315
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-03",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 6.7,
+        "p05_minutes_to_breach": 6.0,
+        "median_minutes_to_breach": 9.0,
+        "mean_peak_temp_c": 27.02,
+        "p95_peak_temp_c": 31.34,
+        "mean_vvm_budget_consumed": 0.00609,
+        "k_per_hour": 1.3182,
+        "k_fit_r_squared": 0.99755,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 250,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.2025,
+            1.445
+          ],
+          "k_uncertainty_pct": 4.8,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "measles_rubella",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 64.4,
+        "p05_minutes_to_breach": 51.0,
+        "median_minutes_to_breach": 66.0,
+        "mean_peak_temp_c": 24.56,
+        "p95_peak_temp_c": 28.98,
+        "mean_vvm_budget_consumed": 0.00143,
+        "k_per_hour": 0.7014,
+        "k_fit_r_squared": 0.97006,
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.6377,
+            0.7715
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      }
+    ],
+    "distribution_fault": [
+      {
+        "asset_id": "JOZ-ILR-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false
+        },
+        "trials": 1500,
+        "prob_breach": 0.0027,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 2099.6,
+        "p05_minutes_to_breach": 43.3,
+        "median_minutes_to_breach": 177.0,
+        "mean_peak_temp_c": 5.37,
+        "p95_peak_temp_c": 6.57,
+        "mean_vvm_budget_consumed": 0.0,
+        "k_per_hour": 0.3272,
+        "k_fit_r_squared": 0.98474,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.3,
+            0.3568
+          ],
+          "k_uncertainty_pct": 4.5,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-02",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false
+        },
+        "trials": 1500,
+        "prob_breach": 0.8313,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 173.7,
+        "p05_minutes_to_breach": 135.0,
+        "median_minutes_to_breach": 168.0,
+        "mean_peak_temp_c": 15.49,
+        "p95_peak_temp_c": 24.12,
+        "mean_vvm_budget_consumed": 0.00076,
+        "k_per_hour": 0.4827,
+        "k_fit_r_squared": 0.99634,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.4385,
+            0.5315
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-03",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 6.7,
+        "p05_minutes_to_breach": 6.0,
+        "median_minutes_to_breach": 9.0,
+        "mean_peak_temp_c": 26.8,
+        "p95_peak_temp_c": 31.25,
+        "mean_vvm_budget_consumed": 0.00618,
+        "k_per_hour": 1.3182,
+        "k_fit_r_squared": 0.99755,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 250,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.2025,
+            1.445
+          ],
+          "k_uncertainty_pct": 4.8,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "measles_rubella",
+        "window": {
+          "start": "2026-09-14T21:23:45.822324+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false
+        },
+        "trials": 1500,
+        "prob_breach": 0.994,
+        "prob_freeze": 0.0,
+        "safe_margin_minutes": 64.4,
+        "p05_minutes_to_breach": 51.0,
+        "median_minutes_to_breach": 66.0,
+        "mean_peak_temp_c": 23.83,
+        "p95_peak_temp_c": 29.18,
+        "mean_vvm_budget_consumed": 0.00154,
+        "k_per_hour": 0.7014,
+        "k_fit_r_squared": 0.97006,
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.6377,
+            0.7715
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      }
+    ]
+  }
+}

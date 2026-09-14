@@ -1,0 +1,202 @@
+"""Offline probe simulator — vaccine-domain replacement for the fish demo feed.
+
+EcoTransit's `local_probe_feed.py` drove a frozen-cargo story: -18 degC, a door
+opening up to +10 degC, then recovery. This drives the two stories that matter for
+a 2-8 degC biological, and it is honest about what it is: every reading is tagged
+`probe_origin="local_sim"`, which the backend surfaces as "SIMULATED FALLBACK
+FEED" and never as hardware.
+
+Scenarios:
+
+  hold        Steady 5 degC with compressor duty-cycle ripple. The boring baseline.
+  outage      Power lost: the fridge warms on its own decay constant through the
+              2-8 degC ceiling. This is what the storage risk engine predicts.
+  freeze      An ice pack placed against the stock drives it below 0 degC. The
+              failure a vaccine vial monitor cannot see, and the one that
+              destroys adjuvanted product irreversibly.
+  transport   A depot-to-clinic run: cool at load, warming through the day, a
+              stop in the sun, then recovery on arrival.
+
+A note on time, which is not a detail here. Each scenario compresses hours of
+thermal physics into a couple of minutes of wall clock, so the reading it sends
+is stamped with the **simulated measurement time**, not `now()`. Stamping wall
+time would tell the backend that a fridge warmed 23 degC in two minutes: the
+curve would fit beautifully and imply a decay constant around 80/h, which is not
+a refrigerator. The digital twin refuses such an episode outright — so a feed
+that lied about its clock would teach nothing and look broken while doing it.
+`--speed` controls the compression and the timestamps follow it.
+
+Run (backend already up):
+    python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage
+    python -m app.local_probe_feed --asset JOZ-ILR-01 --scenario freeze --interval 1
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+import time
+from datetime import datetime, timezone
+
+import requests
+
+DEFAULT_BACKEND = "http://127.0.0.1:8000"
+# Wall-clock seconds for one full scenario cycle.
+CYCLE_SECONDS = 240.0
+
+# How many SIMULATED hours each scenario's cycle represents. This is what makes
+# the emitted timestamps physically consistent with the curve being emitted, and
+# the phase fractions below are proportioned to it.
+CYCLE_SIM_HOURS = {"hold": 4.0, "outage": 6.0, "freeze": 8.0, "transport": 6.0}
+
+
+def hold(elapsed: float) -> tuple[float, float]:
+    """Steady in-spec storage, with the ripple a real duty cycle produces."""
+    temp = 5.0 + 0.9 * math.sin(elapsed / 25.0)
+    return temp, 48.0 + 4.0 * math.sin(elapsed / 37.0)
+
+
+def outage(elapsed: float, k_per_hour: float = 1.2, ambient: float = 28.0) -> tuple[float, float]:
+    """Power lost, Newton warming, then recovery when it comes back.
+
+    The phase boundaries are proportioned to a 6-hour simulated cycle — 0.5 h
+    powered, 3 h unpowered, 2 h recovering, 0.5 h settled — so the shape of the
+    curve and the timestamps carrying it describe the same event. Get that wrong
+    and the warming episode this scenario exists to demonstrate is the one the
+    twin throws away.
+    """
+    phase = (elapsed % CYCLE_SECONDS) / CYCLE_SECONDS
+    if phase < 1 / 12:                                # 0.5 h, still powered
+        temp = 5.0 + 0.6 * math.sin(elapsed / 20.0)
+    elif phase < 7 / 12:                              # 3 h unpowered, warming
+        hours = (phase - 1 / 12) * 6.0            # 0.5 of the cycle -> 3 hours
+        temp = ambient + (5.0 - ambient) * math.exp(-k_per_hour * hours)
+    elif phase < 11 / 12:                             # 2 h, power back
+        hours = (phase - 7 / 12) * 6.0
+        peak = ambient + (5.0 - ambient) * math.exp(-k_per_hour * 3.0)
+        temp = 5.0 + (peak - 5.0) * math.exp(-1.6 * hours)
+    else:                                             # 0.5 h settled
+        temp = 5.0 + 0.4 * math.sin(elapsed / 20.0)
+    return temp, 55.0 + 6.0 * math.sin(elapsed / 29.0)
+
+
+def freeze(elapsed: float) -> tuple[float, float]:
+    """A conditioned ice pack placed against the stock. Slow, quiet, fatal."""
+    phase = (elapsed % CYCLE_SECONDS) / CYCLE_SECONDS
+    if phase < 0.20:
+        temp = 4.6 + 0.5 * math.sin(elapsed / 18.0)
+    elif phase < 0.55:                                # drifting below zero
+        f = (phase - 0.20) / 0.35
+        temp = 4.6 + (-3.2 - 4.6) * (f ** 0.8)
+    elif phase < 0.80:                                # sitting frozen
+        temp = -3.2 + 0.4 * math.sin(elapsed / 15.0)
+    else:                                             # pack removed, recovering
+        f = (phase - 0.80) / 0.20
+        temp = -3.2 + (5.0 + 3.2) * f
+    return temp, 62.0 + 5.0 * math.sin(elapsed / 31.0)
+
+
+def transport(elapsed: float) -> tuple[float, float]:
+    """A depot-to-clinic run through a hot afternoon, with a stop."""
+    phase = (elapsed % CYCLE_SECONDS) / CYCLE_SECONDS
+    if phase < 0.10:                                  # loading, cold
+        temp = 4.2
+    elif phase < 0.45:                                # driving, slow drift
+        temp = 4.2 + 2.1 * ((phase - 0.10) / 0.35)
+    elif phase < 0.62:                                # stopped in the sun
+        f = (phase - 0.45) / 0.17
+        temp = 6.3 + 4.4 * (f ** 0.9)
+    elif phase < 0.85:                                # moving again, recovering
+        f = (phase - 0.62) / 0.23
+        temp = 10.7 + (5.4 - 10.7) * f
+    else:                                             # into the clinic fridge
+        temp = 5.4 + (4.6 - 5.4) * ((phase - 0.85) / 0.15)
+    return temp, 50.0 + 7.0 * math.sin(elapsed / 23.0)
+
+
+SCENARIOS = {"hold": hold, "outage": outage, "freeze": freeze, "transport": transport}
+
+DESCRIPTIONS = {
+    "hold": "steady 5 degC storage with duty-cycle ripple",
+    "outage": "power loss, Newton warming past 8 degC, then recovery",
+    "freeze": "sub-zero excursion — the failure a VVM cannot detect",
+    "transport": "depot-to-clinic run with a stop in the sun",
+}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="ColdProof SA simulated probe feed.")
+    ap.add_argument("--asset", default="JOZ-FRIDGE-03", help="Target asset_id.")
+    ap.add_argument("--scenario", choices=sorted(SCENARIOS), default="outage")
+    ap.add_argument("--backend", default=DEFAULT_BACKEND)
+    ap.add_argument("--interval", type=float, default=2.0, help="Seconds between readings.")
+    ap.add_argument("--cycles", type=float, default=0.0,
+                    help="Stop after this many cycles (0 = run until interrupted).")
+    ap.add_argument("--speed", type=float, default=None,
+                    help="Simulated seconds per real second. Default: whatever "
+                         "makes one scenario cycle take CYCLE_SECONDS of wall "
+                         "clock. Timestamps follow this, so the physics and the "
+                         "clock always agree.")
+    ap.add_argument("--realtime", action="store_true",
+                    help="Stamp readings with wall-clock time instead of the "
+                         "simulated clock. Only honest at --speed 1; at any "
+                         "compression it produces a curve no thermal model "
+                         "should believe, and the twin will reject it.")
+    args = ap.parse_args(argv)
+
+    url = f"{args.backend.rstrip('/')}/v1/telemetry/incoming"
+    fn = SCENARIOS[args.scenario]
+
+    speed = args.speed if args.speed else (
+        CYCLE_SIM_HOURS[args.scenario] * 3600.0 / CYCLE_SECONDS)
+    sim_interval_s = args.interval * speed
+    sim_start = datetime.now(timezone.utc).timestamp()
+
+    print(f"[FEED] Scenario '{args.scenario}' — {DESCRIPTIONS[args.scenario]}")
+    print(f"[FEED] Asset {args.asset} -> {url} every {args.interval}s")
+    if args.realtime:
+        print("[FEED] --realtime: stamping WALL-CLOCK time onto a "
+              f"{speed:.0f}x-compressed curve. The twin will refuse these "
+              "episodes, and it is right to.")
+    else:
+        print(f"[FEED] Time compression {speed:.0f}x — each reading is stamped "
+              f"with its SIMULATED measurement time, "
+              f"{sim_interval_s / 60:.1f} min apart, so the curve and the clock "
+              "describe the same event.")
+    print("[FEED] Every reading is tagged probe_origin='local_sim'. The dashboard "
+          "will show it as a SIMULATED FALLBACK FEED, never as hardware.")
+    print("[FEED] Ctrl+C to stop.\n")
+
+    session = requests.Session()
+    start = time.monotonic()
+    while True:
+        elapsed = time.monotonic() - start
+        if args.cycles and elapsed > args.cycles * CYCLE_SECONDS:
+            print("\n[FEED] Requested cycles complete.")
+            return 0
+
+        temp, humidity = fn(elapsed)
+        body = {
+            "asset_id": args.asset,
+            "temperature": round(temp, 2),
+            "humidity": round(humidity, 1),
+            "timestamp": (datetime.now(timezone.utc).timestamp() if args.realtime
+                          else sim_start + elapsed * speed),
+            "probe_origin": "local_sim",
+        }
+        try:
+            resp = session.post(url, json=body, timeout=5)
+            if resp.ok:
+                d = resp.json()
+                flag = "" if d.get("in_spec") else "  <-- OUT OF SPEC"
+                print(f"[FEED] {temp:7.2f} C / {humidity:4.1f}%  "
+                      f"-> {d.get('disposition','?'):8s}{flag}")
+            else:
+                print(f"[FEED] backend {resp.status_code}: {resp.text[:100]}")
+        except requests.RequestException as exc:
+            print(f"[FEED] backend unreachable: {exc} — is app/backend.py running?")
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,324 @@
+# =============================================================================
+# ColdProof SA :: central parameters.
+#
+# Nothing operational is hard-coded in a node. Every threshold, seed, path,
+# count and product constant lives here, carried over from the predecessor
+# project's best habit.
+#
+# A note on defaults: this file is tuned so `kedro run` completes END TO END
+# WITH NO NETWORK and no heavy geospatial stack. Every stage that needs the
+# internet is gated off by default and degrades to a clearly-labelled state
+# rather than a crash or, worse, a silent substitution.
+# =============================================================================
+
+reproducibility:
+  random_seed: 42
+  deterministic: true          # byte-identical runs; set false for stochastic prod
+
+runtime:
+  # Fail the run instead of degrading. Off by default so a first `kedro run`
+  # succeeds offline; turn ON in any environment whose output someone will act on.
+  strict: false
+
+# --- Products -----------------------------------------------------------------
+# Programme-level defaults. VERIFY each against the specific SKU's package insert
+# before operational use: VVM category and freeze sensitivity are product facts,
+# not system settings.
+products:
+  default: hexavalent_dtp_hepb_hib_ipv
+  # Products the pipeline evaluates. Must exist in lib.potency.EPI_PRODUCTS.
+  evaluated:
+    - hexavalent_dtp_hepb_hib_ipv
+    - measles_rubella
+    - pcv13
+    - opv
+
+# --- Facility registry --------------------------------------------------------
+facilities:
+  # HDX 'hotosm_zaf_health_facilities' — every clinic, hospital and pharmacy
+  # tagged in OSM nationally. Public, free, no API key.
+  hdx_dataset: hotosm_zaf_health_facilities
+  # false -> use whatever export is already on disk, else the bundled seed set.
+  # The export changes on a scale of weeks; monthly refresh is right, per-run is not.
+  download: false
+  export_path: data/01_raw/facilities/hotosm_zaf_health_facilities.geojson
+  include_seed: true           # keep the 35 verifiable depots/hospitals/clinics
+  # Exact province assignment needs a spatial join against admin polygons.
+  # Without it, provinces for HDX rows are nearest-centroid approximations and
+  # are reported as such (province_is_exact=false).
+  province_boundaries_path: data/01_raw/map/south_africa_provinces.geojson
+
+# --- National boundary --------------------------------------------------------
+boundary:
+  # OPTIONAL. The package already SHIPS the real OSM national boundary
+  # (coldproof_sa/lib/data/sa_boundary.json): the OpenStreetMap relation for
+  # South Africa, simplified to ~111 m, validated against the full 63,021-vertex
+  # polygon with zero disagreements in 20,000 probes. Lesotho is excluded as an
+  # interior ring, Eswatini falls outside the outer ring naturally, and the
+  # Prince Edward Islands are included because they are South Africa.
+  #
+  # Set this path only to override with the full-resolution download.
+  path: data/01_raw/map/south_africa_boundary.geojson
+  download: false
+  nominatim_url: "https://nominatim.openstreetmap.org/search?q=South+Africa&format=json&polygon_geojson=1&limit=1&countrycodes=za"
+
+# --- Road network -------------------------------------------------------------
+roads:
+  source: osm
+  extract_path: data/01_raw/map/south_africa_roads.gpkg
+  download: false              # ~300 MB from Geofabrik; opt in deliberately
+  download_url: "https://download.geofabrik.de/africa/south-africa-latest-free.shp.zip"
+  # ROUTING bbox [min_lon, min_lat, max_lon, max_lat]. This is the line that
+  # used to read [16.45, -31.85, 25.30, -24.60] and clip everything to one
+  # province.
+  #
+  # Mainland only, and deliberately so: the Prince Edward Islands ARE South
+  # African territory and the boundary includes them, but stretching the road
+  # download 1,800 km across the Southern Ocean for two uninhabited islands with
+  # no roads and no health facilities would be absurd. A point there is
+  # correctly "in South Africa" and correctly "not routable", and
+  # sa_boundary.classify_point says exactly that rather than conflating them.
+  bbox: [16.0, -35.1, 33.2, -22.0]
+  # Freight-relevant classes only. The province extract was 59.8% `track`
+  # (ungraded farm tracks); keeping those nationally produces a graph in the
+  # millions of edges that is both unroutable in time and wrong, because a
+  # refrigerated van does not use a farm track.
+  road_classes:
+    - motorway
+    - motorway_link
+    - trunk
+    - trunk_link
+    - primary
+    - primary_link
+    - secondary
+    - secondary_link
+    - tertiary
+    - tertiary_link
+    - unclassified
+  snap_tolerance_m: 150.0
+  # A facility further than this from any mapped road is almost certainly an OSM
+  # coverage gap rather than a real location. Flagged, not silently dropped.
+  facility_snap_max_km: 25.0
+  # true -> a missing or unbuildable graph FAILS the run. false -> the pipeline
+  # continues and every route is returned as a clearly flagged straight-line
+  # estimate. Never a silent substitution either way.
+  require_graph: false
+
+graph:
+  thermal_weight: 0.5
+  mech_weight: 0.5
+  roughness_exponent: 1.0
+  # MUST match catalog.yml: road_graph_bundle.filepath. Duplicated because a
+  # Kedro node cannot read the catalog, and the graph node needs to know whether
+  # it is about to replace a real graph with an empty one. Asserted equal by
+  # tests/test_pipeline_contract.py so the two cannot drift — a second, stale
+  # copy of a path was the shape of bug 5.
+  bundle_path: data/08_graph/road_graph_bundle.pkl
+  # false -> a run with no usable road extract FAILS rather than replacing an
+  # already-built graph with an empty bundle. It still degrades quietly (empty
+  # bundle, available=false) when no graph exists yet, which is the honest
+  # behaviour on a fresh checkout. Set true only to deliberately discard a
+  # built graph.
+  overwrite_existing_graph: false
+
+# --- Data audit ---------------------------------------------------------------
+audit:
+  facilities:
+    min_count: 20              # below this the registry is the seed set alone
+    min_provinces: 9           # all nine must be represented
+    max_unnamed_fraction: 0.60 # OSM rural tagging is sparse; flag, do not fail
+  graph:
+    min_edges_national: 200000
+    max_stranded_fraction: 0.05
+    max_unreachable_facility_fraction: 0.10
+
+# --- Monitored appliances -----------------------------------------------------
+# The asset register the storage-risk pipeline evaluates. In production this is
+# read from the provincial cold-chain equipment inventory; here it is declared
+# so a run is reproducible.
+#
+# k_per_hour and latent_reserve_hours are INDICATIVE. Fit them per appliance
+# from a real holdover test (lib.storage_risk.FridgeThermalProfile.fit_decay_constant).
+#
+# `sensor` is the probe MEANT to be fitted. A reading that declares a different
+# model wins and is logged as a mismatch — the node knows what is wired to it
+# and configuration only thinks it does. Known keys: dht11, dht22, tmp117,
+# sht4x, ds18b20, pt100 (see lib/sensors.py). A probe that cannot read below
+# 0 degC cannot support a "no freeze excursion" claim, whatever is written here.
+assets:
+  register:
+    - asset_id: JOZ-ILR-01
+      facility_id: CLIN-KZN-01
+      kind: ice_lined_refrigerator
+      product: hexavalent_dtp_hepb_hib_ipv
+      k_per_hour: 0.35
+      latent_reserve_hours: 20.0
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 5.0
+      doses: 600
+      sensor: dht22
+    - asset_id: JOZ-FRIDGE-02
+      facility_id: CLIN-KZN-01
+      kind: domestic_refrigerator
+      product: hexavalent_dtp_hepb_hib_ipv
+      k_per_hour: 0.55
+      latent_reserve_hours: 1.5
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 5.0
+      doses: 400
+      sensor: dht22
+    - asset_id: JOZ-FRIDGE-03
+      facility_id: CLIN-KZN-01
+      kind: domestic_refrigerator
+      product: hexavalent_dtp_hepb_hib_ipv
+      k_per_hour: 1.35
+      latent_reserve_hours: 0.0
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 5.0
+      doses: 250
+      sensor: dht22
+    - asset_id: GIY-FRIDGE-01
+      facility_id: CLIN-LP-01
+      kind: domestic_refrigerator
+      product: measles_rubella
+      k_per_hour: 0.80
+      latent_reserve_hours: 0.5
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 5.0
+      doses: 320
+      sensor: dht22
+
+# --- Digital twin -------------------------------------------------------------
+# Each appliance has a persistent twin that recalibrates itself from ordinary
+# operation. The twin registry (data/06_models/asset_twins.json) is READ AND
+# WRITTEN by every run: learned parameters accumulate, they are never reset from
+# this file. The k_per_hour values under `assets.register` are PRIORS only.
+digital_twin:
+  # Random-walk process noise on log(k), per day. "How fast can a fridge's
+  # thermal behaviour plausibly change on its own?" A door seal perishes over
+  # months, so this is small. Too large and noise reads as drift; too small and
+  # a genuinely failing appliance is dismissed as noise.
+  process_noise_per_day: 0.0008
+
+  # The persisted twin registry. Read at the start of every run and written at
+  # the end, so calibration accumulates. Must match the `asset_twins` catalog
+  # entry's filepath.
+  registry_path: data/06_models/asset_twins.json
+
+  # Telemetry to calibrate from. The API writes its recorded history here.
+  telemetry_path: data/02_intermediate/telemetry_readings.json
+
+  # Ambient during the calibration episodes. Needed to fit a warming curve;
+  # defaults to the storage_risk ambient when unset.
+  calibration_ambient_c: 28.0
+
+  # Generate demonstration telemetry when no real file exists.
+  #
+  # ON by default so a first `kedro run` actually demonstrates the calibration
+  # loop instead of reporting "nothing to learn". That is only safe because
+  # provenance is ENFORCED, not promised: every synthesised reading is tagged
+  # `local_sim`, and a twin fed nothing but simulated data reports
+  # `calibration_status: synthetic_only` forever and `is_field_calibrated:
+  # false`. Simulated data can never quietly become evidence about a physical
+  # appliance.
+  #
+  # Set false in any deployment where real telemetry exists.
+  synthesise_telemetry: true
+  synthetic_seed: 42
+  synthetic_episodes: 6
+  synthetic_interval_hours: 0.0833333    # 5-minute logger
+  synthetic_ambient_c: 28.0
+  synthetic_noise_c: 0.15
+
+  # Keep twins for appliances no longer in the register, so their calibration
+  # history survives a temporary configuration change. Set true only to retire an asset.
+  drop_retired_assets: false
+
+# --- Telematics ---------------------------------------------------------------
+# Live vehicle positions, from Traccar. Two routes in, and they are alternatives
+# rather than a primary and a fallback:
+#   1. Traccar Client on a phone posting straight to the backend's OsmAnd
+#      endpoint (/v1/telematics/incoming). Nothing else to host.
+#   2. `python -m app.traccar_client` polling an existing Traccar server, which
+#      is the right shape wherever a fleet is already tracked there.
+telematics:
+  # Traccar device identifier -> asset id in this system. A device that is not
+  # listed here is tracked under its own name and reported as UNMAPPED; it is
+  # never attached to whichever vehicle looks likely. A position on the wrong
+  # consignment is worse than no position, because it looks like an answer.
+  devices: {}
+    # "862531041234567": VAN-KZN-01
+    # traccar-demo-phone: VAN-KZN-01
+
+  # A vehicle further than this from the planned polyline is on a different
+  # road, not merely off the line, and the leg's distance, drive time and
+  # temperature projection stop describing the trip. 2 km clears filling
+  # stations, service roads and town-centre GPS error without clearing a
+  # genuine diversion.
+  off_route_tolerance_km: 2.0
+
+  # A fix older than this is history, not a live position.
+  position_stale_seconds: 300
+
+# --- Storage interruption risk ------------------------------------------------
+storage_risk:
+  trials: 1500
+  # Interruption windows to evaluate. `source` is provenance, not physics: the
+  # engine takes a window and is indifferent to the cause, which is what keeps
+  # it useful now that national load shedding has been suspended for over a year.
+  # Scheduled sources have tight duration variance; faults are heavy-tailed.
+  windows:
+    - name: evening_load_reduction
+      expected_hours: 1.5
+      source: load_reduction
+      scheduled: true
+      duration_std_hours: 0.2
+    - name: municipal_maintenance
+      expected_hours: 4.0
+      source: municipal_planned
+      scheduled: true
+      duration_std_hours: 0.5
+    - name: distribution_fault
+      expected_hours: 4.0
+      source: distribution_fault
+      scheduled: false
+      duration_std_hours: 1.2
+  # null -> look the ambient up live per facility. A number here forces it, which
+  # is what makes a run reproducible offline.
+  ambient_c: 27.0
+  ambient_std_c: 2.5
+  door_openings_lambda: 0.5
+  # P(breach) at or above this puts an asset into the triage action list.
+  breach_threshold: 0.15
+
+# --- Routing ------------------------------------------------------------------
+routing:
+  # Depot -> drop point pairs to evaluate. Facility ids resolve against the
+  # registry; an unknown id is reported, not guessed at.
+  od_pairs:
+    - {origin: DEP-KZN-01, destination: CLIN-KZN-01}
+    - {origin: DEP-KZN-01, destination: CLIN-KZN-02}
+    - {origin: DEP-LP-01, destination: CLIN-LP-01}
+    - {origin: DEP-EC-01, destination: CLIN-EC-01}
+    - {origin: DEP-NC-01, destination: CLIN-NC-01}
+    - {origin: DEP-WC-01, destination: CLIN-WC-01}
+  weighting: spoilage          # 'spoilage' | 'time'
+  idle_hours: 0.5              # expected stop time en route
+  active_cooling: true         # false models a passive cooler box
+  ambient_c: 27.0              # null -> live lookup per leg
+  # Departure-window ranking. This is the transport decision that pays: our own
+  # validation shows route choice gains 0.4% over time-optimal, while departure
+  # timing moves peak cargo temperature by degrees.
+  departure_windows:
+    count: 8
+    window_hours: 3.0
+    # Synthetic diurnal ambient, so a run is reproducible without a forecast
+    # feed. Replace with a real forecast lookup in production.
+    diurnal_mean_c: 22.0
+    diurnal_amplitude_c: 11.0
+    diurnal_peak_hour: 15.0
+
+# --- Reporting ----------------------------------------------------------------
+reporting:
+  currency: ZAR
+  timezone: Africa/Johannesburg

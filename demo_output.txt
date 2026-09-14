@@ -1,0 +1,76 @@
+
+========================================================================
+1. MKT vs arithmetic mean -- why the average temperature lies
+========================================================================
+  steady trace: mean 5.00 degC   MKT 5.00 degC
+  spiky  trace: mean 4.67 degC   MKT 7.89 degC
+  -> identical means, MKT separates them. This is the number that goes on the record.
+
+========================================================================
+2. Two-sided failure -- the asymmetry the fish model could not express
+========================================================================
+  hexavalent, 6h at 15 degC (heat)       -> usable   (within_specification)
+                                              budget used 0.30%
+  hexavalent, 1h at -2 degC (freeze)     -> discard  (freeze_excursion)
+                                              budget used 0.00%
+  measles,    1h at -2 degC (freeze)     -> usable   (within_specification)
+                                              budget used 0.00%
+  -> one hour below zero destroys the hexavalent and leaves the measles untouched.
+     A VVM on either vial would show nothing. That is the gap.
+
+========================================================================
+3. Learning each appliance's own decay constant from its own data
+========================================================================
+  true k = 1.350 /h
+  fitted k = 1.322 /h   (R^2 = 0.9924, n=36)
+  -> the parameter is measured, not assumed. Rising k over months = failing door seal.
+
+========================================================================
+4. Same clinic, same outage, opposite advice
+========================================================================
+
+  --- 1.5 h evening load-reduction block, ambient 27 degC ---
+    JOZ-ILR-01      k=0.35/h  P(breach)=  0.2%  margin=2098 min  peak(p95)=6.5 degC
+    JOZ-FRIDGE-02   k=0.55/h  P(breach)=  0.5%  margin=171 min  peak(p95)=6.5 degC
+    JOZ-FRIDGE-03   k=1.35/h  P(breach)=100.0%  margin=6 min  peak(p95)=27.9 degC
+    Triage -> 03: evacuate_stock_now | 02: monitor | 01: monitor
+
+  --- 4 h distribution fault, ambient 27 degC ---
+    JOZ-ILR-01      k=0.35/h  P(breach)=  0.2%  margin=2098 min  peak(p95)=6.5 degC
+    JOZ-FRIDGE-02   k=0.55/h  P(breach)= 84.1%  margin=171 min  peak(p95)=25.3 degC
+    JOZ-FRIDGE-03   k=1.35/h  P(breach)= 99.9%  margin=6 min  peak(p95)=31.0 degC
+    Triage -> 03: evacuate_stock_now | 02: prepare_contingency | 01: monitor
+
+  -> Three appliances in one room, one interruption, three different answers.
+     The ILR rides it out on latent heat; the packed domestic fridge needs
+     watching; the one with the perished seal has six minutes. No threshold
+     alarm can say that, because it is a property of the asset, not the reading.
+
+========================================================================
+5. Tamper-evident custody record + EPI stock handoff
+========================================================================
+  chain verify (untampered): {'valid': True, 'entries': 4, 'head_hash': '8ade5b10b1619e794430b0e60a2685e5703e28875e9d8992374a7228df4c622b'}
+  certificate head : 8ade5b10b1619e794430b0e60a2685e5...
+  signature valid  : True
+  chain verify (after edit) : {'valid': False, 'broken_at_seq': 1, 'reason': 'entry_hash_mismatch'}
+
+  EPI stock-system message:
+{
+    "event_type": "cold_chain_disposition",
+    "consignment_id": "CON-2026-0914-0031",
+    "product": "hexavalent_dtp_hepb_hib_ipv",
+    "facility_id": "JOZ-CLINIC",
+    "disposition": "usable",
+    "reason_code": "within_specification",
+    "reason_detail": "MKT 5.39 degC over 84.0 h",
+    "mkt_c": 5.3926,
+    "vvm_budget_used_fraction": 0.00122,
+    "freeze_event": false,
+    "evidence_head_hash": "8ade5b10b1619e794430b0e60a2685e5703e28875e9d8992374a7228df4c622b",
+    "evidence_signature": "164c7bc7393e31f85d1bf2a1bf3a6ef9f5df2cfdbe12946a00bb4fba53f0c277",
+    "sealed_at": "2026-09-14T16:14:59.053516+00:00"
+}
+
+========================================================================
+Done.
+========================================================================

@@ -1,0 +1,29 @@
+# --- Core (the domain model runs on these alone) ---
+numpy>=1.24
+pandas>=2.0
+networkx>=3.0
+
+# --- Service layer ---
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.0
+requests>=2.31
+streamlit>=1.32
+
+# --- Telemetry ---
+paho-mqtt>=2.0
+
+# --- National data build (scripts/build_national_data.py) ---
+geopandas>=0.14
+pyogrio>=0.7
+shapely>=2.0
+pyproj>=3.6
+hdx-python-api>=6.1      # HDX health-facility export
+
+# --- Optional: local AI advisory. Without these the deterministic
+# --- briefing is used and the system is fully functional.
+# transformers>=4.40
+# torch>=2.2
+
+# --- Tests ---
+pytest>=7.0

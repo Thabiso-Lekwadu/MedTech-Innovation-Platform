@@ -1,0 +1,40 @@
+{
+  "generated_at": "2026-09-14T21:23:47.767168+00:00",
+  "strict_mode": false,
+  "facilities": {
+    "total": 1831,
+    "provinces_represented": 9,
+    "by_source": {
+      "hdx": 1796,
+      "seed": 35
+    }
+  },
+  "road_graph": {
+    "available": false,
+    "nodes": 0,
+    "edges": 0,
+    "stranded_fraction": null
+  },
+  "data_audit": "3 OK | 2 WARN | 0 FAIL",
+  "validation": "15 PASS | 0 WARN | 0 FAIL | 1 SKIP of 16",
+  "routing": {
+    "legs_evaluated": 6,
+    "estimated_legs": 6,
+    "max_peak_temp_spread_c": 2.11
+  },
+  "storage_risk": {
+    "windows_evaluated": 3,
+    "assets_needing_evacuation": [
+      "JOZ-FRIDGE-03 (evening_load_reduction)",
+      "JOZ-FRIDGE-03 (municipal_maintenance)",
+      "JOZ-FRIDGE-03 (distribution_fault)"
+    ]
+  },
+  "degraded": [
+    "No national road graph: every route is a flagged straight-line estimate. Build it with `uv run coldproof-build --roads --graph`.",
+    "1796 facilities have an approximate (nearest-centroid) province, not a spatial join.",
+    "6 of 6 routed legs are straight-line estimates.",
+    "Validation SKIPPED 1 check(s): Road graph scale. A SKIP is not a PASS."
+  ],
+  "fully_national": false
+}

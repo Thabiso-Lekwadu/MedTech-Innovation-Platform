@@ -1,0 +1,38 @@
+[
+  {
+    "origin_id": "DEP-KZN-01",
+    "destination_id": "CLIN-KZN-01",
+    "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
+    "destination_name": "Jozini Clinic (uMkhanyakude)"
+  },
+  {
+    "origin_id": "DEP-KZN-01",
+    "destination_id": "CLIN-KZN-02",
+    "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
+    "destination_name": "Manguzi Hospital Clinic (uMhlabuyalingana)"
+  },
+  {
+    "origin_id": "DEP-LP-01",
+    "destination_id": "CLIN-LP-01",
+    "origin_name": "Limpopo Provincial Depot (Polokwane)",
+    "destination_name": "Giyani Health Centre"
+  },
+  {
+    "origin_id": "DEP-EC-01",
+    "destination_id": "CLIN-EC-01",
+    "origin_name": "Eastern Cape Provincial Depot (Mthatha)",
+    "destination_name": "Lusikisiki Village Clinic"
+  },
+  {
+    "origin_id": "DEP-NC-01",
+    "destination_id": "CLIN-NC-01",
+    "origin_name": "Northern Cape Provincial Depot (Kimberley)",
+    "destination_name": "Springbok Clinic (Namakwa)"
+  },
+  {
+    "origin_id": "DEP-WC-01",
+    "destination_id": "CLIN-WC-01",
+    "origin_name": "Western Cape Medical Depot (Cape Medical Depot, Milnerton)",
+    "destination_name": "Beaufort West Clinic (Central Karoo)"
+  }
+]

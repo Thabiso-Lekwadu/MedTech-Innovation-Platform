@@ -1,0 +1,39 @@
+{
+  "subject": "facilities",
+  "checks": [
+    {
+      "check": "facility_count",
+      "value": 1831,
+      "threshold": ">= 20",
+      "status": "OK",
+      "detail": "At or below the seed-set size, the national export did not load. Routing still works but covers only the bundled facilities."
+    },
+    {
+      "check": "provinces_represented",
+      "value": 9,
+      "threshold": ">= 9",
+      "status": "OK",
+      "detail": "Missing: none. A province with no facilities cannot be served."
+    },
+    {
+      "check": "unnamed_fraction",
+      "value": 0.1092,
+      "threshold": "<= 0.6",
+      "status": "OK",
+      "detail": "OSM health tagging is sparsest in rural districts \u2014 exactly where the target clinics are. Unnamed nodes are kept with a generated label, not dropped, so the gap is visible."
+    },
+    {
+      "check": "province_approximate_fraction",
+      "value": 0.9809,
+      "threshold": "informational",
+      "status": "WARN",
+      "detail": "Provinces assigned by nearest centroid rather than a spatial join. Demonstrably wrong near borders (Kimberley reads as Free State)."
+    }
+  ],
+  "tally": {
+    "OK": 3,
+    "WARN": 1,
+    "FAIL": 0
+  },
+  "passed": true
+}

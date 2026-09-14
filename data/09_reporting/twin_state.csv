@@ -1,0 +1,5 @@
+asset_id,facility_id,k_per_hour,k_ci95_low,k_ci95_high,k_uncertainty_pct,observations,calibration_status,field_calibrated,drift,drift_change_pct,residual_bias_c,updated_at
+GIY-FRIDGE-01,CLIN-LP-01,0.70141,0.63767,0.77152,5.0,6,synthetic_only,False,stable,6.0,0.0,2026-01-05T16:06:27.842209+00:00
+JOZ-FRIDGE-02,CLIN-KZN-01,0.48273,0.43846,0.53148,5.0,6,synthetic_only,False,stable,4.9,0.0,2026-01-06T10:11:08.586652+00:00
+JOZ-FRIDGE-03,CLIN-KZN-01,1.31818,1.20247,1.44503,4.8,6,synthetic_only,False,stable,16.9,0.0,2026-01-06T08:14:04.140915+00:00
+JOZ-ILR-01,CLIN-KZN-01,0.3272,0.30002,0.35683,4.5,6,synthetic_only,False,stable,4.9,0.0,2026-01-05T11:24:33.094964+00:00

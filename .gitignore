@@ -1,0 +1,29 @@
+# Secrets — never commit
+.env
+conf/local/credentials.yml
+
+# uv / Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Kedro run artefacts. Data is BUILT, not committed: the road extract alone is
+# ~300 MB and the graph tens of MB. `uv run coldproof-build --all` regenerates
+# everything from public sources.
+logs/
+data/01_raw/map/_osm_download/
+data/01_raw/map/*.gpkg
+data/01_raw/map/*.pbf
+data/01_raw/map/*.zip
+data/01_raw/facilities/*
+!data/01_raw/facilities/.gitkeep
+data/08_graph/*.pkl
+data/0*/**/*.parquet
+!data/**/.gitkeep
+
+.DS_Store

@@ -1,0 +1,311 @@
+{
+  "breach_threshold": 0.15,
+  "by_window": {
+    "evening_load_reduction": [
+      {
+        "rank": 1,
+        "asset_id": "JOZ-FRIDGE-03",
+        "prob_breach": 1.0,
+        "minutes_available": 6.7,
+        "window_minutes": 90,
+        "recommended_action": "evacuate_stock_now",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 250,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.2025,
+            1.445
+          ],
+          "k_uncertainty_pct": 4.8,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 2,
+        "asset_id": "GIY-FRIDGE-01",
+        "prob_breach": 0.9627,
+        "minutes_available": 64.4,
+        "window_minutes": 90,
+        "recommended_action": "stage_backup_cooling",
+        "product": "measles_rubella",
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.6377,
+            0.7715
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 3,
+        "asset_id": "JOZ-FRIDGE-02",
+        "prob_breach": 0.0027,
+        "minutes_available": 173.7,
+        "window_minutes": 90,
+        "recommended_action": "monitor",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.4385,
+            0.5315
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 4,
+        "asset_id": "JOZ-ILR-01",
+        "prob_breach": 0.0027,
+        "minutes_available": 2099.6,
+        "window_minutes": 90,
+        "recommended_action": "monitor",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.3,
+            0.3568
+          ],
+          "k_uncertainty_pct": 4.5,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      }
+    ],
+    "municipal_maintenance": [
+      {
+        "rank": 1,
+        "asset_id": "JOZ-FRIDGE-03",
+        "prob_breach": 1.0,
+        "minutes_available": 6.7,
+        "window_minutes": 240,
+        "recommended_action": "evacuate_stock_now",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 250,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.2025,
+            1.445
+          ],
+          "k_uncertainty_pct": 4.8,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 2,
+        "asset_id": "GIY-FRIDGE-01",
+        "prob_breach": 1.0,
+        "minutes_available": 64.4,
+        "window_minutes": 240,
+        "recommended_action": "stage_backup_cooling",
+        "product": "measles_rubella",
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.6377,
+            0.7715
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 3,
+        "asset_id": "JOZ-FRIDGE-02",
+        "prob_breach": 0.9627,
+        "minutes_available": 173.7,
+        "window_minutes": 240,
+        "recommended_action": "prepare_contingency",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.4385,
+            0.5315
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 4,
+        "asset_id": "JOZ-ILR-01",
+        "prob_breach": 0.0027,
+        "minutes_available": 2099.6,
+        "window_minutes": 240,
+        "recommended_action": "monitor",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.3,
+            0.3568
+          ],
+          "k_uncertainty_pct": 4.5,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      }
+    ],
+    "distribution_fault": [
+      {
+        "rank": 1,
+        "asset_id": "JOZ-FRIDGE-03",
+        "prob_breach": 1.0,
+        "minutes_available": 6.7,
+        "window_minutes": 240,
+        "recommended_action": "evacuate_stock_now",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 250,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.2025,
+            1.445
+          ],
+          "k_uncertainty_pct": 4.8,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 2,
+        "asset_id": "GIY-FRIDGE-01",
+        "prob_breach": 0.994,
+        "minutes_available": 64.4,
+        "window_minutes": 240,
+        "recommended_action": "stage_backup_cooling",
+        "product": "measles_rubella",
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.6377,
+            0.7715
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 3,
+        "asset_id": "JOZ-FRIDGE-02",
+        "prob_breach": 0.8313,
+        "minutes_available": 173.7,
+        "window_minutes": 240,
+        "recommended_action": "prepare_contingency",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.4385,
+            0.5315
+          ],
+          "k_uncertainty_pct": 5.0,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      },
+      {
+        "rank": 4,
+        "asset_id": "JOZ-ILR-01",
+        "prob_breach": 0.0027,
+        "minutes_available": 2099.6,
+        "window_minutes": 240,
+        "recommended_action": "monitor",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.3,
+            0.3568
+          ],
+          "k_uncertainty_pct": 4.5,
+          "calibrations": 6,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+        }
+      }
+    ]
+  }
+}

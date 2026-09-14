@@ -1,0 +1,39 @@
+{
+  "subject": "road_graph",
+  "checks": [
+    {
+      "check": "graph_available",
+      "value": true,
+      "threshold": "true",
+      "status": "OK",
+      "detail": "Without a graph every route is a flagged straight-line estimate. That is a declared degraded mode, not a silent substitution."
+    },
+    {
+      "check": "edges_main",
+      "value": 1656058,
+      "threshold": ">= 200000",
+      "status": "OK",
+      "detail": "Fewer edges than a national freight network should have. Check the bbox, and that a stale province-scoped extract was not reused."
+    },
+    {
+      "check": "stranded_fraction",
+      "value": 0.00863,
+      "threshold": "<= 0.05",
+      "status": "OK",
+      "detail": "Nodes on disconnected components. Expected at national scale because rural OSM road tagging is sparse; routing to them falls back to a flagged estimate."
+    },
+    {
+      "check": "unreachable_facility_fraction",
+      "value": 0.0,
+      "threshold": "<= 0.1",
+      "status": "OK",
+      "detail": "0 facilities sit further than 25.0 km from any mapped road \u2014 almost certainly an OSM coverage gap rather than a real location."
+    }
+  ],
+  "tally": {
+    "OK": 4,
+    "WARN": 0,
+    "FAIL": 0
+  },
+  "passed": true
+}

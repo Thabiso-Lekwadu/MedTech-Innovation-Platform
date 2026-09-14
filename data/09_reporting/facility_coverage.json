@@ -1,0 +1,32 @@
+{
+  "total": 1831,
+  "by_province": {
+    "Eastern Cape": 109,
+    "Free State": 76,
+    "Gauteng": 883,
+    "KwaZulu-Natal": 175,
+    "Limpopo": 83,
+    "Mpumalanga": 66,
+    "North West": 68,
+    "Northern Cape": 12,
+    "Western Cape": 359
+  },
+  "by_kind": {
+    "clinic": 631,
+    "depot": 9,
+    "hospital": 122,
+    "pharmacy": 787,
+    "unknown": 282
+  },
+  "by_source": {
+    "hdx": 1796,
+    "seed": 35
+  },
+  "provinces_represented": 9,
+  "provinces_missing": [],
+  "unnamed_count": 200,
+  "unnamed_fraction": 0.1092,
+  "province_approximate_count": 1796,
+  "province_approximate_fraction": 0.9809,
+  "note": "Provinces marked approximate were assigned by nearest centroid, which is demonstrably wrong near borders \u2014 Kimberley is in the Northern Cape but sits closer to the Free State centroid. Supply facilities.province_boundaries_path for an exact spatial join."
+}

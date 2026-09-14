@@ -1,0 +1,137 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coldproof-sa"
+version = "0.1.0"
+description = "Predictive cold-chain integrity for vaccines and perishable medicines, nationally."
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+license = { text = "Proprietary" }
+authors = [{ name = "ColdProof SA" }]
+keywords = ["cold-chain", "vaccines", "kedro", "south-africa", "medtech"]
+
+# Core runtime. Deliberately small: the domain library (potency, storage risk,
+# custody record, boundary, routing) runs on numpy/pandas/networkx alone, so it
+# is testable and deployable without the geospatial or serving stacks.
+dependencies = [
+    "kedro>=0.19.5",
+    "kedro-datasets[pandas,json,pickle,text]>=3.0.0",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "networkx>=3.0",
+    "requests>=2.31",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# Geospatial: only needed to BUILD the national road graph and to do exact
+# province assignment. Heavy (GDAL); not required to run the pipeline, the API
+# or the dashboard against an already-built graph.
+geo = [
+    "geopandas>=0.14",
+    "pyogrio>=0.7",
+    "shapely>=2.0",
+    "pyproj>=3.5",
+    "scipy>=1.11",
+    "hdx-python-api>=6.1",
+]
+
+# The FastAPI service and the Streamlit dashboard.
+app = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.0",
+    "streamlit>=1.32",
+    "paho-mqtt>=2.1",
+]
+
+# Local offline LLM for the advisory layer. Genuinely optional: without it the
+# deterministic briefing is used and the system is fully functional. Large
+# download, so it is never pulled in by default.
+ai = [
+    "transformers>=4.40",
+    "torch>=2.2",
+]
+
+# Everything except the AI weights. Dev tooling is a dependency-group
+# (`[dependency-groups].dev`), not an extra, so it is NOT listed here — uv
+# installs it by default and it must never be a runtime dependency.
+all = [
+    "coldproof-sa[geo,app]",
+]
+
+[project.scripts]
+# `uv run coldproof-build --all` builds the national data layer.
+coldproof-build = "coldproof_sa.cli:main"
+
+[tool.kedro]
+package_name = "coldproof_sa"
+project_name = "ColdProof SA"
+kedro_init_version = "0.19.5"
+source_dir = "src"
+tools = "['Logging', 'Testing', 'Data Structure']"
+example_pipeline = "False"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["coldproof_sa*"]
+
+[tool.setuptools.package-data]
+coldproof_sa = ["py.typed"]
+
+# --------------------------------------------------------------------------
+# uv
+# --------------------------------------------------------------------------
+[tool.uv]
+# Install the project itself into the environment so `coldproof_sa` imports
+# without a PYTHONPATH dance and the kedro CLI can find the package.
+package = true
+default-groups = ["dev"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+]
+
+# --------------------------------------------------------------------------
+# Tooling
+# --------------------------------------------------------------------------
+[tool.pytest.ini_options]
+addopts = "-ra -q --strict-markers"
+testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "network: test needs the internet (deselect with '-m \"not network\"')",
+    "geo: test needs geopandas (deselect with '-m \"not geo\"')",
+]
+
+[tool.ruff]
+line-length = 95
+target-version = "py310"
+src = ["src", "app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4"]
+ignore = [
+    "E501",   # line length is handled by the formatter
+    "B008",   # FastAPI's Depends/Query defaults are calls by design
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]          # sys.path setup before imports
+"app/*" = ["E402"]
+
+[tool.coverage.run]
+source = ["src/coldproof_sa"]
+omit = ["*/__main__.py", "*/cli.py"]
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:", "raise NotImplementedError"]
+
+[tool.kedro_telemetry]
+project_id = "877ec4c11ad04d238670d649676e75ab"

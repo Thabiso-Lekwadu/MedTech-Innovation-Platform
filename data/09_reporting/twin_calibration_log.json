@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-09-14T21:23:45.716572+00:00",
+  "telemetry_available": true,
+  "telemetry_source": "local_sim",
+  "ambient_c": 28.0,
+  "episodes_detected": 24,
+  "calibrations_accepted": 24,
+  "calibrations_rejected": 0,
+  "by_asset": {
+    "JOZ-ILR-01": {
+      "readings": 342,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 0.3272,
+      "k_relative_sd": 0.0452,
+      "calibration_status": "synthetic_only"
+    },
+    "JOZ-FRIDGE-02": {
+      "readings": 310,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 0.48273,
+      "k_relative_sd": 0.0503,
+      "calibration_status": "synthetic_only"
+    },
+    "JOZ-FRIDGE-03": {
+      "readings": 310,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 1.31818,
+      "k_relative_sd": 0.048,
+      "calibration_status": "synthetic_only"
+    },
+    "GIY-FRIDGE-01": {
+      "readings": 306,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 6,
+      "accepted": 6,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 0.70141,
+      "k_relative_sd": 0.0498,
+      "calibration_status": "synthetic_only"
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "generated_at": "2026-09-14T22:56:31.555704+00:00",
+  "checks": [
+    {
+      "suite": "Potency model",
+      "metric": "MKT identity on an isothermal trace",
+      "value": "0.00e+00 degC error",
+      "tolerance": "< 1e-9 degC",
+      "status": "PASS",
+      "notes": "Confirms the Arrhenius integration reduces correctly; it does not validate the activation energy against any real product."
+    },
+    {
+      "suite": "Potency model",
+      "metric": "MKT vs arithmetic mean under excursion",
+      "value": "MKT 7.89 degC vs mean 4.67 degC",
+      "tolerance": "MKT > mean",
+      "status": "PASS",
+      "notes": "This is the property that makes MKT worth computing: two fridges with the same average temperature are not equally damaged."
+    },
+    {
+      "suite": "Potency model",
+      "metric": "VVM budget calibration at the 37 degC endpoint",
+      "value": "max error 0.00e+00",
+      "tolerance": "< 1e-6",
+      "status": "PASS",
+      "notes": "Anchors the heat-dose index to the published WHO VVM categories. It is a normalisation check, NOT a substitute for manufacturer stability data."
+    },
+    {
+      "suite": "Potency model",
+      "metric": "Two-sided failure: freeze-sensitive vs freeze-tolerant",
+      "value": "hexavalent=discard, measles=usable",
+      "tolerance": "hexavalent discard, measles usable",
+      "status": "PASS",
+      "notes": "The differentiating behaviour: a WHO vaccine vial monitor detects heat only and would show nothing on either vial after this excursion."
+    },
+    {
+      "suite": "Potency model",
+      "metric": "Freeze damage is irreversible after recovery to range",
+      "value": "after 72 h back in spec: discard",
+      "tolerance": "remains discard",
+      "status": "PASS",
+      "notes": "Guards against a record that can un-fail itself, which is the failure mode that would make the audit trail worthless."
+    },
+    {
+      "suite": "Storage risk",
+      "metric": "Thermal decay constant recovered from a noisy trace",
+      "value": "2.1% error (fitted 1.322 vs true 1.350 /h, R^2=0.9924)",
+      "tolerance": "<= 10% error",
+      "status": "PASS",
+      "notes": "Synthetic trace with 0.15 degC RMS sensor noise. Demonstrates the estimator, NOT agreement with any real appliance \u2014 that requires the field holdover test (see Open items)."
+    },
+    {
+      "suite": "Storage risk",
+      "metric": "Latent-heat reserve extends holdover",
+      "value": "plain 18 min vs ice-lined 2090 min",
+      "tolerance": "ice-lined > plain",
+      "status": "PASS",
+      "notes": "A single exponential underestimates WHO PQS ice-lined holdover by an order of magnitude. The reserve term is first-order and itself needs field calibration."
+    },
+    {
+      "suite": "Storage risk",
+      "metric": "Closed-form time-to-breach vs forward model",
+      "value": "0.00e+00 degC error at the predicted crossing",
+      "tolerance": "< 1e-6 degC",
+      "status": "PASS",
+      "notes": "The closed form is what makes per-asset recomputation cheap enough to run for every fridge in a province on every telemetry tick."
+    },
+    {
+      "suite": "Storage risk",
+      "metric": "Triage ranks by remaining margin",
+      "value": "order: tired > domestic > ilr",
+      "tolerance": "tired first, ilr last",
+      "status": "PASS",
+      "notes": "The Track 2 output proper: a district pharmacist with one cooler box needs an order, not forty readings."
+    },
+    {
+      "suite": "Reproducibility",
+      "metric": "Seeded Monte-Carlo determinism",
+      "value": "identical",
+      "tolerance": "identical across runs",
+      "status": "PASS",
+      "notes": "Required for any result quoted in a submission to be re-derivable by a reviewer."
+    },
+    {
+      "suite": "Custody record",
+      "metric": "Tamper detection on a silently edited entry",
+      "value": "clean=True, detected_at_seq=1",
+      "tolerance": "clean valid, tamper detected at seq 1",
+      "status": "PASS",
+      "notes": "Detects alteration. It does not prevent it, and HMAC is symmetric \u2014 an inter-organisation deployment should move to Ed25519."
+    },
+    {
+      "suite": "Custody record",
+      "metric": "Seal verifies under the correct key only",
+      "value": "correct=True, wrong_key=False, altered_head=False",
+      "tolerance": "True / False / False",
+      "status": "PASS",
+      "notes": "Signing keys sit with the provincial depot, not the reporting facility \u2014 that is what makes the record attributable rather than merely hashed."
+    },
+    {
+      "suite": "National coverage",
+      "metric": "Boundary containment incl. enclaves",
+      "value": "10/10 correct",
+      "tolerance": "all correct",
+      "status": "PASS",
+      "notes": "Lesotho and Eswatini are separate countries with their own EPI programmes; a naive outer-ring polygon includes both and would route consignments across an international border."
+    },
+    {
+      "suite": "Routing",
+      "metric": "Departure-window sensitivity of peak cargo temperature",
+      "value": "2.02 degC spread across 8 windows (best 00:00)",
+      "tolerance": ">= 1.0 degC spread",
+      "status": "PASS",
+      "notes": "Uses a synthetic diurnal ambient curve, not a forecast. Establishes that dispatch timing carries a real decision \u2014 which is the transport contribution this system claims, rather than road choice."
+    },
+    {
+      "suite": "Routing",
+      "metric": "Graceful degradation when the graph is absent",
+      "value": "method=estimated, estimated=True, note present=True",
+      "tolerance": "flagged estimate with a reason",
+      "status": "PASS",
+      "notes": "Rural OSM coverage is sparsest exactly where the target clinics are, so an unroutable pair must degrade visibly rather than fail silently."
+    },
+    {
+      "suite": "National coverage",
+      "metric": "Road graph scale and connectivity",
+      "value": "1,656,058 edges, 0.86% stranded",
+      "tolerance": "> 200,000 edges, < 5% stranded",
+      "status": "PASS",
+      "notes": "National scale with acceptable connectivity."
+    }
+  ],
+  "tally": {
+    "PASS": 16,
+    "WARN": 0,
+    "FAIL": 0,
+    "SKIP": 0
+  },
+  "total": 16,
+  "headline": "16 PASS | 0 WARN | 0 FAIL | 0 SKIP of 16"
+}

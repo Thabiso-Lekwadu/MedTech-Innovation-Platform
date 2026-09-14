@@ -1,0 +1,1832 @@
+facility_id,name,lon,lat,kind,province,source,osm_id,province_is_exact
+HDX-6154809789,Brian,27.9061909,-32.9726121,clinic,Eastern Cape,hdx,6154809789,False
+HDX-6400159400,Doctor's Surgery @Waterfront,25.6323342,-33.9713025,clinic,Eastern Cape,hdx,6400159400,False
+HDX-11395910457,Dr Taryn Gaunt,26.8833735,-33.5912153,clinic,Eastern Cape,hdx,11395910457,False
+HDX-2306374071,Duncan Village Community Health Clinic,27.8860945,-33.0077351,clinic,Eastern Cape,hdx,2306374071,False
+HDX-10699349492,Elliotdale Community Health Centre,28.6911692,-31.9734307,clinic,Eastern Cape,hdx,10699349492,False
+HDX-6771876394,Family Medical Practice,25.5316594,-33.9754956,clinic,Eastern Cape,hdx,6771876394,False
+HDX-704336998,Hamburg Clinic,27.4732997,-33.2906344,clinic,Eastern Cape,hdx,704336998,False
+HDX-2311895380,Hemingways Physiotherapist,27.9010077,-32.9711311,clinic,Eastern Cape,hdx,2311895380,False
+HDX-6200727160,Intercare,25.6675613,-33.9865972,clinic,Eastern Cape,hdx,6200727160,False
+HDX-9687582617,Kareedouw Surgery,24.293166,-33.9520135,clinic,Eastern Cape,hdx,9687582617,False
+HDX-6064986318,King's PC Clinic,24.9231827,-34.049986,clinic,Eastern Cape,hdx,6064986318,False
+HDX-8424499017,Life Hunterscraig,25.6097561,-33.9687577,clinic,Eastern Cape,hdx,8424499017,False
+CLIN-EC-01,Lusikisiki Village Clinic,29.572,-31.369,clinic,Eastern Cape,seed,,True
+CLIN-EC-02,Mount Frere Clinic,28.987,-30.904,clinic,Eastern Cape,seed,,True
+HDX-12692883801,Oosthuizen JA,25.971128,-30.4960902,clinic,Eastern Cape,hdx,12692883801,False
+HDX-6064986317,PathCare,24.9230942,-34.0509816,clinic,Eastern Cape,hdx,6064986317,False
+HDX-2306374066,Pefferville Clinic,27.8806727,-33.0123519,clinic,Eastern Cape,hdx,2306374066,False
+HDX-10622765558,Philani Clinic,25.6409727,-32.1817659,clinic,Eastern Cape,hdx,10622765558,False
+HDX-6930126785,Pietertjie de Beer Clinic,24.8291016,-32.5468132,clinic,Eastern Cape,hdx,6930126785,False
+HDX-6372105074,Prime Cure Clinic,25.618159,-33.9575329,clinic,Eastern Cape,hdx,6372105074,False
+HDX-10201022736,Rocklands Clinic Ntabethemba,26.4788675,-32.0167972,clinic,Eastern Cape,hdx,10201022736,False
+HDX-6154150363,Tarkastad Town Clinic,26.2592902,-32.0099415,clinic,Eastern Cape,hdx,6154150363,False
+HDX-12772816576,"Unnamed clinic (-30.4324, 24.4673)",24.4672824,-30.432365,clinic,Eastern Cape,hdx,12772816576,False
+HDX-8719481648,"Unnamed clinic (-30.5942, 27.1025)",27.1025331,-30.5942216,clinic,Eastern Cape,hdx,8719481648,False
+HDX-12557959187,"Unnamed clinic (-31.2601, 28.8062)",28.806206,-31.2601001,clinic,Eastern Cape,hdx,12557959187,False
+HDX-13373425849,"Unnamed clinic (-31.6806, 28.0110)",28.0109645,-31.680616,clinic,Eastern Cape,hdx,13373425849,False
+HDX-10221159692,"Unnamed clinic (-31.9182, 29.0316)",29.0316322,-31.9181869,clinic,Eastern Cape,hdx,10221159692,False
+HDX-12405138640,"Unnamed clinic (-33.7428, 24.7972)",24.7972161,-33.7427884,clinic,Eastern Cape,hdx,12405138640,False
+HDX-2366077397,"Unnamed doctors (-32.3333, 28.1454)",28.1453891,-32.3333016,clinic,Eastern Cape,hdx,2366077397,False
+HDX-4982491408,V Shumane Clinic,26.5464206,-33.2961952,clinic,Eastern Cape,hdx,4982491408,False
+HDX-12705587594,Venterstad Medical Clinic,25.7961163,-30.7781282,clinic,Eastern Cape,hdx,12705587594,False
+HDX-6485249886,Women4Life,25.562309,-33.9414878,clinic,Eastern Cape,hdx,6485249886,False
+HDX-9651370669,nqabara health care centre,28.7208325,-32.2467093,clinic,Eastern Cape,hdx,9651370669,False
+DEP-EC-01,Eastern Cape Provincial Depot (Mthatha),28.7894,-31.5889,depot,Eastern Cape,seed,,True
+HDX-10232837517,Aurora,25.5604539,-33.9698616,hospital,Eastern Cape,hdx,10232837517,False
+HDX-1904552955,Dr Malizo Mpehle Memorial,28.7773096,-31.317419,hospital,Eastern Cape,hdx,1904552955,False
+HDX-1076946040,Hobeni Clinic,28.8757777,-32.174861,hospital,Eastern Cape,hdx,1076946040,False
+HOSP-EC-01,Livingstone Tertiary Hospital (Gqeberha),25.596,-33.926,hospital,Eastern Cape,seed,,True
+HDX-1076940681,Madwaleni Hospital,28.8799336,-32.0968936,hospital,Eastern Cape,hdx,1076940681,False
+HOSP-EC-02,Nelson Mandela Academic Hospital (Mthatha),28.777,-31.582,hospital,Eastern Cape,seed,,True
+HDX-7341728796,Steynsburg Hospital,25.8120438,-31.2930077,hospital,Eastern Cape,hdx,7341728796,False
+HDX-2917999017,Alexandria Pharmacy,26.410946,-33.6532288,pharmacy,Eastern Cape,hdx,2917999017,False
+HDX-10227689217,Aloe Pharmacy,25.596557,-33.9795839,pharmacy,Eastern Cape,hdx,10227689217,False
+HDX-2305252692,Alphapharm Cambridge Pharmacy,27.8936591,-32.9803406,pharmacy,Eastern Cape,hdx,2305252692,False
+HDX-713239644,Bolze's Family Pharmacy,26.8735075,-31.8964424,pharmacy,Eastern Cape,hdx,713239644,False
+HDX-2614486171,Butler's Pharmacy,26.5243698,-33.3117226,pharmacy,Eastern Cape,hdx,2614486171,False
+HDX-11331644186,Clicks,24.8959195,-34.0318859,pharmacy,Eastern Cape,hdx,11331644186,False
+HDX-12495306995,Clicks,25.6324684,-33.8499822,pharmacy,Eastern Cape,hdx,12495306995,False
+HDX-13252542874,Clicks,25.0995399,-30.7175757,pharmacy,Eastern Cape,hdx,13252542874,False
+HDX-4455193615,Clicks,25.5590397,-33.9809151,pharmacy,Eastern Cape,hdx,4455193615,False
+HDX-1729529752,Clicks,27.9044402,-32.9832249,pharmacy,Eastern Cape,hdx,1729529752,False
+HDX-1730250053,Clicks,27.3854443,-32.8741564,pharmacy,Eastern Cape,hdx,1730250053,False
+HDX-1751144103,Clicks,25.4076741,-33.7594247,pharmacy,Eastern Cape,hdx,1751144103,False
+HDX-6061825638,Clicks,24.930231,-34.0343717,pharmacy,Eastern Cape,hdx,6061825638,False
+HDX-1751018420,Clicks,25.6319298,-33.9711615,pharmacy,Eastern Cape,hdx,1751018420,False
+HDX-1751078164,Clicks,25.3986005,-33.7669689,pharmacy,Eastern Cape,hdx,1751078164,False
+HDX-2184504750,Clicks,25.5536295,-33.9560043,pharmacy,Eastern Cape,hdx,2184504750,False
+HDX-2311754133,Clicks,27.8975905,-32.970528,pharmacy,Eastern Cape,hdx,2311754133,False
+HDX-2614473458,Clicks,26.527788,-33.3099063,pharmacy,Eastern Cape,hdx,2614473458,False
+HDX-2904718624,Clicks,24.536345,-32.2488668,pharmacy,Eastern Cape,hdx,2904718624,False
+HDX-4210528389,Clicks,27.9048095,-33.0170229,pharmacy,Eastern Cape,hdx,4210528389,False
+HDX-3320620506,Clicks Pharmacy,25.5025785,-33.9585082,pharmacy,Eastern Cape,hdx,3320620506,False
+HDX-7433818786,Clicks Pharmacy - Kamma Crossing Centre,25.4933667,-33.9700351,pharmacy,Eastern Cape,hdx,7433818786,False
+HDX-1729620333,Dis-Chem,25.5597221,-33.9798008,pharmacy,Eastern Cape,hdx,1729620333,False
+HDX-9658483317,Dis-Chem,24.8988177,-34.0307595,pharmacy,Eastern Cape,hdx,9658483317,False
+HDX-2305604143,Dis-Chem,27.912441,-32.9936216,pharmacy,Eastern Cape,hdx,2305604143,False
+HDX-11612706603,Dis-Chem Pharmacy,25.6583038,-33.984575,pharmacy,Eastern Cape,hdx,11612706603,False
+HDX-1508385847,Dischem Hemingways,27.8998329,-32.9711085,pharmacy,Eastern Cape,hdx,1508385847,False
+HDX-2611884034,Frontier Pharmacy,26.521219,-33.3108131,pharmacy,Eastern Cape,hdx,2611884034,False
+HDX-9413235725,Gamble Pharmacy,25.3742041,-33.7452264,pharmacy,Eastern Cape,hdx,9413235725,False
+HDX-11832680069,Good Health Pharmacy,24.9296192,-34.0377116,pharmacy,Eastern Cape,hdx,11832680069,False
+HDX-5513534491,Ian Robertson Pharmacy,25.5795262,-33.9808909,pharmacy,Eastern Cape,hdx,5513534491,False
+HDX-9687582518,Kareedouw Pharmacy,24.293081,-33.952001,pharmacy,Eastern Cape,hdx,9687582518,False
+HDX-11332541611,Kenton Pharmacy,26.6747489,-33.6817789,pharmacy,Eastern Cape,hdx,11332541611,False
+HDX-9695148567,Kirkwood,25.4443523,-33.4006746,pharmacy,Eastern Cape,hdx,9695148567,False
+HDX-833256354,Klinicare - Belmore,25.5434498,-33.9456171,pharmacy,Eastern Cape,hdx,833256354,False
+HDX-13584362735,Klinicare Eye Care,25.5844692,-33.9541754,pharmacy,Eastern Cape,hdx,13584362735,False
+HDX-13584292473,Klinicare MillPark,25.5979403,-33.9591674,pharmacy,Eastern Cape,hdx,13584292473,False
+HDX-6192357525,Klinicare Summerstrand,25.6556262,-33.9977478,pharmacy,Eastern Cape,hdx,6192357525,False
+HDX-10227701717,Leach Pharmacy,26.8845544,-33.593834,pharmacy,Eastern Cape,hdx,10227701717,False
+HDX-1700227257,Link,25.6680984,-33.9868952,pharmacy,Eastern Cape,hdx,1700227257,False
+HDX-9742001470,Linton Grange,25.513655,-33.9435588,pharmacy,Eastern Cape,hdx,9742001470,False
+HDX-2567036610,Provincial Westbourne Pharmacy,25.6018841,-33.9600419,pharmacy,Eastern Cape,hdx,2567036610,False
+HDX-6067508907,Rink Street Pharmacy,25.6106611,-33.9638343,pharmacy,Eastern Cape,hdx,6067508907,False
+HDX-11425143670,Sandton Square Pharmacy,25.4876592,-33.9596721,pharmacy,Eastern Cape,hdx,11425143670,False
+HDX-10237921209,Seaview Pharmacy,25.353265,-34.0114327,pharmacy,Eastern Cape,hdx,10237921209,False
+HDX-1700227312,Summerstrand Pharmacy,25.6677229,-33.9876158,pharmacy,Eastern Cape,hdx,1700227312,False
+HDX-2904718637,The Midland Good Health Pharmacy,24.5338166,-32.2491868,pharmacy,Eastern Cape,hdx,2904718637,False
+HDX-2347136917,"Unnamed pharmacy (-31.1616, 28.8681)",28.8680946,-31.1616017,pharmacy,Eastern Cape,hdx,2347136917,False
+HDX-6394755698,"Unnamed pharmacy (-31.1793, 24.9521)",24.9520674,-31.1792785,pharmacy,Eastern Cape,hdx,6394755698,False
+HDX-2396505484,"Unnamed pharmacy (-31.5893, 28.7898)",28.7898257,-31.5892831,pharmacy,Eastern Cape,hdx,2396505484,False
+HDX-1206200312,"Unnamed pharmacy (-31.6213, 29.5449)",29.5449049,-31.6212876,pharmacy,Eastern Cape,hdx,1206200312,False
+HDX-3320642350,"Unnamed pharmacy (-33.9716, 25.5116)",25.5115936,-33.9716012,pharmacy,Eastern Cape,hdx,3320642350,False
+HDX-2574772024,"Unnamed pharmacy (-34.0286, 24.7705)",24.7705177,-34.0286039,pharmacy,Eastern Cape,hdx,2574772024,False
+HDX-2574772025,"Unnamed pharmacy (-34.0295, 24.7703)",24.7702651,-34.029513,pharmacy,Eastern Cape,hdx,2574772025,False
+HDX-2443501453,Delia Rayner Physiotherapist,25.6006254,-33.9772959,unknown,Eastern Cape,hdx,2443501453,False
+HDX-6200727161,Dentists@Health,25.6675839,-33.9867707,unknown,Eastern Cape,hdx,6200727161,False
+HDX-2914698963,Dr Jack Laubscher,24.5345881,-32.2500699,unknown,Eastern Cape,hdx,2914698963,False
+HDX-833378660,Dr Kolnick,25.5683511,-33.9475552,unknown,Eastern Cape,hdx,833378660,False
+HDX-4977689162,Dr. Du Toit,26.5208702,-33.3038257,unknown,Eastern Cape,hdx,4977689162,False
+HDX-12400192219,DvS Physiotherapists Polyclinic,24.9068101,-34.0414009,unknown,Eastern Cape,hdx,12400192219,False
+HDX-11331644193,Ferreira Aesthetic and Dental,24.8958531,-34.0316625,unknown,Eastern Cape,hdx,11331644193,False
+HDX-8000665085,Fleminggebou Surgery,25.6244123,-33.9624352,unknown,Eastern Cape,hdx,8000665085,False
+HDX-6198466932,Karen De Vos,25.6574913,-33.9991982,unknown,Eastern Cape,hdx,6198466932,False
+HDX-6198466933,Lelané Oosthuysen,25.6574437,-33.9992046,unknown,Eastern Cape,hdx,6198466933,False
+HDX-11360769722,Mérieux NutriSciences,24.9103495,-34.0236259,unknown,Eastern Cape,hdx,11360769722,False
+HDX-6200690626,Summerstrand Optometrists,25.6683412,-33.987119,unknown,Eastern Cape,hdx,6200690626,False
+HDX-6064986327,Tandarts Dentist,24.9231666,-34.0495104,unknown,Eastern Cape,hdx,6064986327,False
+HDX-6200727162,Velocity Health & Fitness,25.6675402,-33.9868192,unknown,Eastern Cape,hdx,6200727162,False
+HDX-4508111828,Beaconsfield Clinic,24.7840425,-28.7580236,clinic,Free State,hdx,4508111828,False
+HDX-4508122582,Betty Gaetsewe Clinic,24.7159152,-28.7118469,clinic,Free State,hdx,4508122582,False
+HDX-4815448467,DA Maleho Clinic,26.1411501,-28.3063631,clinic,Free State,hdx,4815448467,False
+HDX-4932427708,Daniel Ngatane Clinic,26.6705272,-29.2207299,clinic,Free State,hdx,4932427708,False
+HDX-4526215329,De Beershoogte Clinic,24.5142069,-28.5326519,clinic,Free State,hdx,4526215329,False
+HDX-4526223063,Delportshoop Clinic,24.3125372,-28.4198315,clinic,Free State,hdx,4526223063,False
+HDX-7248420577,Dr Pieters & Partners,25.1707389,-27.9120735,clinic,Free State,hdx,7248420577,False
+HDX-4526237317,Dr Winston Torres Clinic,24.7156493,-28.6627644,clinic,Free State,hdx,4526237317,False
+HDX-6426720963,Fauna Clinic,26.1900483,-29.1654244,clinic,Free State,hdx,6426720963,False
+HDX-4526252142,Florianville (Floors) Clinic,24.7585338,-28.7227292,clinic,Free State,hdx,4526252142,False
+HDX-4533949614,Greenpoint Clinic,24.7712142,-28.7778996,clinic,Free State,hdx,4533949614,False
+HDX-11767522434,Hobhouse Clinic,27.1472758,-29.5215557,clinic,Free State,hdx,11767522434,False
+HDX-4791315428,Itumeleng Clinic,26.7193233,-29.285352,clinic,Free State,hdx,4791315428,False
+HDX-4963687818,Jazzman Mokhothu Clinic,26.7142141,-29.2573907,clinic,Free State,hdx,4963687818,False
+HDX-4667356689,Kgotsong Clinic,26.6442201,-27.3902466,clinic,Free State,hdx,4667356689,False
+HDX-13240506502,KimMed Private Hospital,24.7707308,-28.7441186,clinic,Free State,hdx,13240506502,False
+HDX-13240506506,Kimberley Eye Care Centre,24.7713931,-28.7446203,clinic,Free State,hdx,13240506506,False
+HDX-4678474993,Kmaile Clinic,26.6579544,-27.3836892,clinic,Free State,hdx,4678474993,False
+HDX-3442580228,Kopanong Clinic,28.6980257,-28.3313475,clinic,Free State,hdx,3442580228,False
+HDX-8879846084,Lancet Laboratories Codiv-19 Testing Site,24.7367876,-28.765073,clinic,Free State,hdx,8879846084,False
+HDX-4637074481,Langenhoven Park Clinic,26.1559558,-29.0977812,clinic,Free State,hdx,4637074481,False
+HDX-4813355199,Maletsatsi Mabaso Clinic,26.7320029,-29.2548006,clinic,Free State,hdx,4813355199,False
+HDX-4803384806,Molefi Tau Clinic,26.7191545,-29.2112124,clinic,Free State,hdx,4803384806,False
+HDX-9097768160,Naledi Health Centre,27.1743953,-27.6359114,clinic,Free State,hdx,9097768160,False
+HDX-4533980461,Pholong Clinic,24.8524533,-28.1280817,clinic,Free State,hdx,4533980461,False
+HDX-4963708148,Pule Sefatsa Clinic,26.691059,-29.2612261,clinic,Free State,hdx,4963708148,False
+CLIN-FS-01,Qwaqwa Clinic (Phuthaditjhaba),28.815,-28.524,clinic,Free State,seed,,True
+DEP-FS-01,Free State Provincial Depot (Bloemfontein),26.1596,-29.0852,depot,Free State,seed,,True
+HDX-8727952083,Chief Albert Luthuli Memorial Clinic,26.3666323,-27.8359767,hospital,Free State,hdx,8727952083,False
+HDX-13033491794,First National Hospital,26.2066442,-29.1267632,hospital,Free State,hdx,13033491794,False
+HDX-9740726759,Jagersfontein Provincial Hospital,25.4226721,-29.7600872,hospital,Free State,hdx,9740726759,False
+HDX-12598297001,Mantsopa Hospital,27.447976,-29.2029525,hospital,Free State,hdx,12598297001,False
+HDX-1818857246,Medicare Healthcare Group,26.1875506,-29.1039564,hospital,Free State,hdx,1818857246,False
+HOSP-FS-01,Universitas Academic Hospital (Bloemfontein),26.187,-29.112,hospital,Free State,seed,,True
+HDX-2288061249,Virginia Provincial,26.8571812,-28.1112111,hospital,Free State,hdx,2288061249,False
+HDX-846996217,Westdene Medical Centre,26.2103751,-29.1062574,hospital,Free State,hdx,846996217,False
+HDX-11330803369,Arrarat Pharmacy,26.7356744,-27.9512459,pharmacy,Free State,hdx,11330803369,False
+HDX-10185605217,Checmed Pharmacy,26.1992933,-29.1104099,pharmacy,Free State,hdx,10185605217,False
+HDX-9385449317,Clarens Family Pharmacy,28.4225271,-28.5134794,pharmacy,Free State,hdx,9385449317,False
+HDX-1812579600,Clicks,26.7366398,-27.9827864,pharmacy,Free State,hdx,1812579600,False
+HDX-1815507556,Clicks,26.7415077,-27.9811352,pharmacy,Free State,hdx,1815507556,False
+HDX-1812296482,Clicks,26.2211623,-29.1161126,pharmacy,Free State,hdx,1812296482,False
+HDX-1814527575,Clicks,28.3165573,-28.2309348,pharmacy,Free State,hdx,1814527575,False
+HDX-7434134685,Clicks,26.734398,-27.977343,pharmacy,Free State,hdx,7434134685,False
+HDX-12551273514,Clicks,26.1658368,-29.0938616,pharmacy,Free State,hdx,12551273514,False
+HDX-7434099285,Dis-Chem,26.7357767,-27.9778499,pharmacy,Free State,hdx,7434099285,False
+HDX-5917455322,Dis-Chem,26.1590485,-29.1006325,pharmacy,Free State,hdx,5917455322,False
+HDX-12553445358,Dis-Chem,26.212336,-29.0876356,pharmacy,Free State,hdx,12553445358,False
+HDX-10182982617,Dis-Chem Loch Logan,26.2105732,-29.1155779,pharmacy,Free State,hdx,10182982617,False
+HDX-1817454402,Dischem,26.2340537,-29.0716096,pharmacy,Free State,hdx,1817454402,False
+HDX-1812856658,Discom,26.2236307,-29.1199137,pharmacy,Free State,hdx,1812856658,False
+HDX-1812296514,Discom,26.2213393,-29.1160517,pharmacy,Free State,hdx,1812296514,False
+HDX-7434127785,Elizabeth Street Pharmacy,26.7421496,-27.9793565,pharmacy,Free State,hdx,7434127785,False
+HDX-3851416443,Frank Korb Pharmacy,26.8051639,-27.9360129,pharmacy,Free State,hdx,3851416443,False
+HDX-7366973393,Generaal De Wet Pharmacy,26.1943567,-29.1533027,pharmacy,Free State,hdx,7366973393,False
+HDX-10688040205,Jan Cilliers Park Pharmacy,26.7472511,-27.9933525,pharmacy,Free State,hdx,10688040205,False
+HDX-9383865917,Kgubetswana Khemisi,28.4243354,-28.5278061,pharmacy,Free State,hdx,9383865917,False
+HDX-5967753035,Kimberley Pharmacy,24.7640486,-28.7386558,pharmacy,Free State,hdx,5967753035,False
+HDX-10589932999,Oraniamed24 Apteek,24.4144066,-29.8186084,pharmacy,Free State,hdx,10589932999,False
+HDX-10185992917,Pellissier Wellness Centre,26.1657725,-29.1476233,pharmacy,Free State,hdx,10185992917,False
+HDX-5970981956,Pharmacy Richmond,24.7635148,-28.7425074,pharmacy,Free State,hdx,5970981956,False
+HDX-7366836364,Rosepark Pharmacy,26.1786175,-29.1480635,pharmacy,Free State,hdx,7366836364,False
+HDX-7434138185,Sentrum,26.7415434,-27.980645,pharmacy,Free State,hdx,7434138185,False
+HDX-10186003218,TLC - Gardenia,26.1779418,-29.1311448,pharmacy,Free State,hdx,10186003218,False
+HDX-10185465517,TLC - Meditas,26.1903419,-29.1208676,pharmacy,Free State,hdx,10185465517,False
+HDX-10185484917,TLC - Universitas,26.175205,-29.1203946,pharmacy,Free State,hdx,10185484917,False
+HDX-12545625205,The Local Choice Pharmacy,26.1441152,-29.0972272,pharmacy,Free State,hdx,12545625205,False
+HDX-1680666669,"Unnamed pharmacy (-27.8349, 25.9033)",25.9032825,-27.8348843,pharmacy,Free State,hdx,1680666669,False
+HDX-1571363921,"Unnamed pharmacy (-28.7439, 24.7498)",24.7497669,-28.7438861,pharmacy,Free State,hdx,1571363921,False
+HDX-1174939939,"Unnamed pharmacy (-28.7481, 24.7408)",24.7408347,-28.748072,pharmacy,Free State,hdx,1174939939,False
+HDX-1575308435,"Unnamed pharmacy (-28.7644, 24.7569)",24.7569333,-28.764428,pharmacy,Free State,hdx,1575308435,False
+HDX-13069730685,"Unnamed pharmacy (-29.8209, 24.4148)",24.4148234,-29.820892,pharmacy,Free State,hdx,13069730685,False
+HDX-10684926405,Willows Pharmacy,26.2076896,-29.122697,pharmacy,Free State,hdx,10684926405,False
+HDX-13064379914,Betesda Gesondheidhuis,24.4093618,-29.8134776,unknown,Free State,hdx,13064379914,False
+HDX-5019862721,De Witts Dentist,26.6186279,-27.3925114,unknown,Free State,hdx,5019862721,False
+HDX-12551333164,Optique Optometrists,26.1442055,-29.0972567,unknown,Free State,hdx,12551333164,False
+HDX-10121106418,4th Avenue Community Health Clinic,28.0903605,-26.1058555,clinic,Gauteng,hdx,10121106418,False
+HDX-8733666517,8th Avenue Clinic,28.0962312,-26.110422,clinic,Gauteng,hdx,8733666517,False
+HDX-9048230317,AVIA Occupational Health Care Services,28.2354373,-25.7512655,clinic,Gauteng,hdx,9048230317,False
+HDX-11878821000,Advanced Skin Technology,28.3126493,-25.8229826,clinic,Gauteng,hdx,11878821000,False
+HDX-10211539923,Aesthetica SKin Centre,28.3258913,-26.1655586,clinic,Gauteng,hdx,10211539923,False
+HDX-9054685717,Allemansdrift CHC,28.9080194,-25.1157589,clinic,Gauteng,hdx,9054685717,False
+HDX-9054637522,Amorie Burns Psychologist,28.2828914,-25.7659579,clinic,Gauteng,hdx,9054637522,False
+HDX-9041298617,Ampath - Krugersdorp Bell street,27.8056095,-26.0973005,clinic,Gauteng,hdx,9041298617,False
+HDX-2609126199,Andoret van Wyk,28.2030308,-25.8279725,clinic,Gauteng,hdx,2609126199,False
+HDX-6518165098,Arrie Nel Docville Pharmacy Clinic,27.7028898,-26.1682681,clinic,Gauteng,hdx,6518165098,False
+HDX-9048297618,Atteridgeville women clinic,28.0882808,-25.7702568,clinic,Gauteng,hdx,9048297618,False
+HDX-9048305019,Attmed health centre,28.0712485,-25.7725157,clinic,Gauteng,hdx,9048305019,False
+HDX-9054014917,BMR Family Health Clinic,28.107394,-25.4876871,clinic,Gauteng,hdx,9054014917,False
+HDX-2964700686,Barney Molokoane Clinic,27.8791276,-26.4925212,clinic,Gauteng,hdx,2964700686,False
+HDX-5914460253,Bellair Medical And Dental Center,28.0570868,-26.286674,clinic,Gauteng,hdx,5914460253,False
+HDX-3071892811,Berario Clinic,27.9521119,-26.1361033,clinic,Gauteng,hdx,3071892811,False
+HDX-5475051622,Bio-Art Saxonworld,28.0453966,-26.1599046,clinic,Gauteng,hdx,5475051622,False
+HDX-9054721217,Boekenhouthoek Clinic,29.008261,-25.2997222,clinic,Gauteng,hdx,9054721217,False
+HDX-9051208117,Bophelong Clinic,28.0534166,-25.7717308,clinic,Gauteng,hdx,9051208117,False
+HDX-9060709918,Bophelong Clinic,28.1904926,-26.0046636,clinic,Gauteng,hdx,9060709918,False
+HDX-9041469417,Botha & Jurgens Inc,27.8040469,-26.0967078,clinic,Gauteng,hdx,9041469417,False
+HDX-9054687217,Botshilu Private Hospital,28.0949432,-25.4807333,clinic,Gauteng,hdx,9054687217,False
+HDX-1713441718,Bromhof Medical Centre,27.9474563,-26.0856983,clinic,Gauteng,hdx,1713441718,False
+HDX-9048307518,Burelli K Physiotherapist,28.2044576,-25.7607208,clinic,Gauteng,hdx,9048307518,False
+HDX-9048293717,Burnetta Medical Centre,28.2374221,-25.7508065,clinic,Gauteng,hdx,9048293717,False
+HDX-9056873917,Burnetta Medical Centre,28.2355175,-25.7495696,clinic,Gauteng,hdx,9056873917,False
+HDX-9046334617,Burnetta Medical Centre,28.2358664,-25.7497532,clinic,Gauteng,hdx,9046334617,False
+HDX-9054708517,Buyisigugu Health Services,28.9469193,-25.3075184,clinic,Gauteng,hdx,9054708517,False
+HDX-8599879441,COVID Testing - Drive Through,28.1240455,-26.1502741,clinic,Gauteng,hdx,8599879441,False
+HDX-8599822996,COVID Testing - Drive Through,28.1356683,-26.1151347,clinic,Gauteng,hdx,8599822996,False
+HDX-8599351361,COVID Testing - Drive-Through,28.0317676,-26.0974496,clinic,Gauteng,hdx,8599351361,False
+HDX-9038438317,Carolyn Fenwick Phsiotherapists,28.2955188,-26.162593,clinic,Gauteng,hdx,9038438317,False
+HDX-7356630585,Changes Addiction Rehab,27.9636449,-26.136703,clinic,Gauteng,hdx,7356630585,False
+HDX-5952482922,Chiropractic Clinic,28.0544473,-26.2851421,clinic,Gauteng,hdx,5952482922,False
+HDX-6213738948,City View Birthing Retreat,28.2170778,-25.7386342,clinic,Gauteng,hdx,6213738948,False
+HDX-9048207717,Clementina Medical practice,28.2400855,-25.7528141,clinic,Gauteng,hdx,9048207717,False
+HDX-4138421429,Cosmo City Medical Center,27.9338879,-26.0203327,clinic,Gauteng,hdx,4138421429,False
+HDX-9049662617,Cure Day Hospitals Medkin,28.196277,-25.748526,clinic,Gauteng,hdx,9049662617,False
+HDX-7660111428,D. J. Prinsloo,28.136566,-25.7102968,clinic,Gauteng,hdx,7660111428,False
+HDX-9061061626,DR T.J Women's Clinic Tembisa,28.2128906,-26.0016386,clinic,Gauteng,hdx,9061061626,False
+HDX-9048079417,Daveyton East Clinic,28.4385502,-26.1312925,clinic,Gauteng,hdx,9048079417,False
+HDX-9049378617,De Graaf J Physiotherapy,28.2421374,-25.7471779,clinic,Gauteng,hdx,9049378617,False
+HDX-7434240286,De La Harpe Antoinette L,28.2934225,-25.7890508,clinic,Gauteng,hdx,7434240286,False
+HDX-1041270766,Deneysville Clinic,28.0975202,-26.8909305,clinic,Gauteng,hdx,1041270766,False
+HDX-9053443417,Dental care,28.1752217,-25.6655402,clinic,Gauteng,hdx,9053443417,False
+HDX-9046212717,Doctor,28.2230294,-25.7519178,clinic,Gauteng,hdx,9046212717,False
+HDX-964721236,Doctor J. Meyer,28.3636156,-26.4991344,clinic,Gauteng,hdx,964721236,False
+HDX-9049272017,Doctor Kabeya Nsenda,28.1916475,-25.7466561,clinic,Gauteng,hdx,9049272017,False
+HDX-5820654863,Doctor Ngaka Family Practitioner,27.0965123,-26.711001,clinic,Gauteng,hdx,5820654863,False
+HDX-2609126162,Doctors rooms,28.1997341,-25.8201536,clinic,Gauteng,hdx,2609126162,False
+HDX-9049280817,Dr A Motsamai,28.1912452,-25.7487241,clinic,Gauteng,hdx,9049280817,False
+HDX-9039150217,Dr Ah Coetzee,28.2425183,-25.7612715,clinic,Gauteng,hdx,9039150217,False
+HDX-9038455317,Dr BJ Jacobs,28.3071102,-26.193537,clinic,Gauteng,hdx,9038455317,False
+HDX-664608362,Dr CM Henning,28.239015,-25.8390141,clinic,Gauteng,hdx,664608362,False
+HDX-9053283017,Dr CS Meyer,28.1695676,-25.6755968,clinic,Gauteng,hdx,9053283017,False
+HDX-9315238625,Dr Dennis KwaMhlanga Whitehouse,28.7132679,-25.4315305,clinic,Gauteng,hdx,9315238625,False
+HDX-7436431714,Dr Fred Musoke,28.1069573,-25.6707341,clinic,Gauteng,hdx,7436431714,False
+HDX-9046344417,Dr GA Bezuidenhout,28.2360166,-25.7498983,clinic,Gauteng,hdx,9046344417,False
+HDX-11422481548,Dr Hoosen C. Peer,27.8602384,-26.3215507,clinic,Gauteng,hdx,11422481548,False
+HDX-664608446,Dr J Cronjé,28.2390789,-25.8392261,clinic,Gauteng,hdx,664608446,False
+HDX-5100669423,Dr Jacques Malan Inc.,27.9941908,-26.0624558,clinic,Gauteng,hdx,5100669423,False
+HDX-11659185846,Dr KPK Jogi,27.2337757,-25.6673267,clinic,Gauteng,hdx,11659185846,False
+HDX-9046349117,Dr Luis Maracha,28.2355499,-25.7500335,clinic,Gauteng,hdx,9046349117,False
+HDX-9054512417,Dr Mashamba,28.0999911,-25.5229584,clinic,Gauteng,hdx,9054512417,False
+HDX-9048309317,Dr Mashuda Ally,28.2364082,-25.7496324,clinic,Gauteng,hdx,9048309317,False
+HDX-9046353217,Dr Mashuda Ally,28.2360971,-25.7503235,clinic,Gauteng,hdx,9046353217,False
+HDX-9056862017,Dr Mashuda Ally,28.236419,-25.7496711,clinic,Gauteng,hdx,9056862017,False
+HDX-9048102617,Dr Og Oyeyemi,28.2057935,-25.7535509,clinic,Gauteng,hdx,9048102617,False
+HDX-9051297018,Dr P Meyer,28.2067269,-25.7485308,clinic,Gauteng,hdx,9051297018,False
+HDX-9038425817,Dr PDC Erasmus & Associates,28.328762,-26.1713364,clinic,Gauteng,hdx,9038425817,False
+HDX-9048077419,Dr Pierre & Dr Anne Marais,28.1520367,-26.1607345,clinic,Gauteng,hdx,9048077419,False
+HDX-9046373617,Dr R Abouchabki,28.2361507,-25.7505939,clinic,Gauteng,hdx,9046373617,False
+HDX-9048131918,Dr R Erasmus,28.2856482,-26.1788034,clinic,Gauteng,hdx,9048131918,False
+HDX-8440133619,Dr R. Madi,28.1070063,-25.6711714,clinic,Gauteng,hdx,8440133619,False
+HDX-10002143434,Dr Riana Malan,28.3068772,-25.7559183,clinic,Gauteng,hdx,10002143434,False
+HDX-9051296517,Dr Siakam L Inc,28.2058578,-25.7521258,clinic,Gauteng,hdx,9051296517,False
+HDX-7434236886,Dr TJ Schimdt,28.3323079,-26.156921,clinic,Gauteng,hdx,7434236886,False
+HDX-10121086219,Dr Tleane Surgery,28.183495,-26.325018,clinic,Gauteng,hdx,10121086219,False
+HDX-1589309684,Dr Z Botes,28.3124534,-26.1643034,clinic,Gauteng,hdx,1589309684,False
+HDX-9034239217,Dr van Wyk and Luyt,28.1954811,-25.7452727,clinic,Gauteng,hdx,9034239217,False
+HDX-9054775117,Dr's R. Marivate & Partner Family Physicians,28.1058329,-25.5115647,clinic,Gauteng,hdx,9054775117,False
+HDX-11660859629,Dr. F. Saloojee,27.2388464,-25.6636617,clinic,Gauteng,hdx,11660859629,False
+HDX-9052331117,Dr. H Jocum,28.2217633,-25.7796532,clinic,Gauteng,hdx,9052331117,False
+HDX-9054721817,Dr. K.R. Ntoane & Partners,28.0953884,-25.4908055,clinic,Gauteng,hdx,9054721817,False
+HDX-11659607781,Dr. Kenny Legotlho,27.2352549,-25.6661107,clinic,Gauteng,hdx,11659607781,False
+HDX-11659533962,Dr. Ngaka,27.2354387,-25.6660188,clinic,Gauteng,hdx,11659533962,False
+HDX-11659607787,Dr. O.D Mothoagae,27.2330421,-25.6662001,clinic,Gauteng,hdx,11659607787,False
+HDX-9054736817,Dr. R.M Maboa,28.1067717,-25.4882778,clinic,Gauteng,hdx,9054736817,False
+HDX-9054790817,Dr. Sfiso Mthimunye,28.095324,-25.5574837,clinic,Gauteng,hdx,9054790817,False
+HDX-11026090905,Dr. Theo Louridas,27.9846658,-26.1459418,clinic,Gauteng,hdx,11026090905,False
+HDX-6673241757,Drs Leonie Scholtz and Partners,28.235599,-25.7512736,clinic,Gauteng,hdx,6673241757,False
+HDX-6673241755,Drs du Buisson and Partners,28.2354719,-25.75146,clinic,Gauteng,hdx,6673241755,False
+HDX-9048077418,Dunvegan Medical Centre,28.150253,-26.1575446,clinic,Gauteng,hdx,9048077418,False
+HDX-9054627817,Ear Institute Lynnwood,28.2791441,-25.7669935,clinic,Gauteng,hdx,9054627817,False
+HDX-6271252312,Eastbank Clinic,28.1109946,-26.106646,clinic,Gauteng,hdx,6271252312,False
+HDX-5869548215,Edmed Medical Practice,28.03486,-26.1931984,clinic,Gauteng,hdx,5869548215,False
+HDX-4226538948,Elsabe,28.3205256,-25.7321373,clinic,Gauteng,hdx,4226538948,False
+HDX-9060765517,Emfihlweni Pharmancy,28.224754,-26.02066,clinic,Gauteng,hdx,9060765517,False
+HDX-9061054217,Endayeni Primary Health Care Clinic,28.191543,-26.0196828,clinic,Gauteng,hdx,9061054217,False
+HDX-9060750118,Esangweni Community Health Centre,28.2004096,-26.0219561,clinic,Gauteng,hdx,9060750118,False
+HDX-782327276,Esselen Street Clinic,28.0449549,-26.190766,clinic,Gauteng,hdx,782327276,False
+HDX-9060738917,Ethafeni Clinic,28.2141995,-26.0230631,clinic,Gauteng,hdx,9060738917,False
+HDX-9034214219,FF Ribeiro Clinic,28.1957889,-25.7447281,clinic,Gauteng,hdx,9034214219,False
+HDX-8327702230,FIRSTCARE MEDICAL CLINIC,28.284541,-24.8849348,clinic,Gauteng,hdx,8327702230,False
+HDX-3071850290,Fairland's Scout Hall,27.9523833,-26.1365689,clinic,Gauteng,hdx,3071850290,False
+HDX-5835787667,Family Practice,28.1829742,-25.7469607,clinic,Gauteng,hdx,5835787667,False
+HDX-9039670917,Farra Care Pharmacy,28.2974553,-26.1617505,clinic,Gauteng,hdx,9039670917,False
+HDX-9051467417,Fishawellness Hospital,28.1553787,-25.7593488,clinic,Gauteng,hdx,9051467417,False
+HDX-9034476717,Folang Clinic,28.1737718,-25.7498955,clinic,Gauteng,hdx,9034476717,False
+HDX-9049650817,Frail Care Pretoria-Brooklyn Care,28.2240758,-25.7671381,clinic,Gauteng,hdx,9049650817,False
+HDX-11687363964,Freeway Surgery,27.8635557,-26.3226945,clinic,Gauteng,hdx,11687363964,False
+HDX-9041673717,G4 Medical Services - NiteDoc,27.8472894,-26.1265437,clinic,Gauteng,hdx,9041673717,False
+HDX-6683027985,GK Family Health Care Clinics,28.1016925,-25.6432794,clinic,Gauteng,hdx,6683027985,False
+HDX-396010055,GSMOP - Gerhard Swart Medical Orthotist and Prosthetist,28.23042,-25.77459,clinic,Gauteng,hdx,396010055,False
+HDX-9049106417,Gazankulu Clinic,28.0548763,-25.7807834,clinic,Gauteng,hdx,9049106417,False
+HDX-5291611778,Gold Reef City Theme Park - Clinic,28.0146106,-26.2355282,clinic,Gauteng,hdx,5291611778,False
+HDX-9048099917,Green Cross Clinic,28.2070166,-25.7525653,clinic,Gauteng,hdx,9048099917,False
+HDX-13450642301,Greenvillage Clinic,27.8044847,-26.2368783,clinic,Gauteng,hdx,13450642301,False
+HDX-9034281920,Groenkloof Healthcare Sub-Acute (Stepdown),28.2108761,-25.7717188,clinic,Gauteng,hdx,9034281920,False
+HDX-3221766067,Gustaf Pretorius Clinical Psychologist / Kliniese Sielkundige,28.3376259,-25.7777715,clinic,Gauteng,hdx,3221766067,False
+HDX-9041551817,HEALth-WorX Medical & Dental Centre - Valley View,27.8043044,-26.0817098,clinic,Gauteng,hdx,9041551817,False
+HDX-9048779718,Hatfield clinic,28.2077193,-25.7532803,clinic,Gauteng,hdx,9048779718,False
+HDX-9046321818,Hatmed Medical Centre,28.2355874,-25.7514443,clinic,Gauteng,hdx,9046321818,False
+HDX-9060920418,Health WorkX Medical & Dental Centre,28.1365871,-25.8701713,clinic,Gauteng,hdx,9060920418,False
+HDX-2381649790,Health Worx Cresta,27.9761431,-26.1313433,clinic,Gauteng,hdx,2381649790,False
+HDX-6718703838,Health Zone Pharmacy & Clinic,28.1953199,-25.7431399,clinic,Gauteng,hdx,6718703838,False
+HDX-9036501517,Health and Wellness Clinic for Women,28.2231584,-25.7507195,clinic,Gauteng,hdx,9036501517,False
+HDX-9061005117,Highveld Medical Center,28.1961644,-25.8755772,clinic,Gauteng,hdx,9061005117,False
+HDX-10002143430,Hillcare Womans Clinic,28.2030216,-25.7445175,clinic,Gauteng,hdx,10002143430,False
+HDX-11805594953,Ikageng Medi Suits,27.0561464,-26.716738,clinic,Gauteng,hdx,11805594953,False
+HDX-9057464817,Ikhutseng (Klipgat) Clinic,27.9981953,-25.4791194,clinic,Gauteng,hdx,9057464817,False
+HDX-2634944163,Intercare,28.240692,-26.0834276,clinic,Gauteng,hdx,2634944163,False
+HDX-1001182047,Intercare,28.188437,-25.6856958,clinic,Gauteng,hdx,1001182047,False
+HDX-7434213986,Intercare Glenfair,28.2814318,-25.7654215,clinic,Gauteng,hdx,7434213986,False
+HDX-9057865118,Intercare Mall@55,28.105052,-25.885923,clinic,Gauteng,hdx,9057865118,False
+HDX-9049616217,Intermed Medical Practice,28.2039481,-25.7520966,clinic,Gauteng,hdx,9049616217,False
+HDX-10316951014,Jabulani Dumani Health,28.2182819,-26.3664588,clinic,Gauteng,hdx,10316951014,False
+HDX-897362050,Joel Dorfan Optometrist,28.0854166,-26.0832138,clinic,Gauteng,hdx,897362050,False
+HDX-9048287717,Joynt Jeannette F,28.2193654,-25.7737404,clinic,Gauteng,hdx,9048287717,False
+HDX-1664041159,"Judah Africa, Clinic",27.9644955,-26.0228777,clinic,Gauteng,hdx,1664041159,False
+HDX-420888006,Kaka,27.9202499,-26.0730149,clinic,Gauteng,hdx,420888006,False
+HDX-9050948418,Kalafong hospital-Dept of medical Oncology,28.0893562,-25.7618802,clinic,Gauteng,hdx,9050948418,False
+HDX-9050941617,Kalafong hospital-OPD General,28.0891871,-25.7619817,clinic,Gauteng,hdx,9050941617,False
+HDX-8586832982,Kalapeng Mamelodi Crossing Pharmacy,28.3344023,-25.7140923,clinic,Gauteng,hdx,8586832982,False
+HDX-10112774831,Karen Park Clinic,28.1071858,-25.6655855,clinic,Gauteng,hdx,10112774831,False
+HDX-9034268117,Kealeboga Pharmacy,28.217941,-25.7446726,clinic,Gauteng,hdx,9034268117,False
+HDX-6008238673,Khensani Medical Centre,28.3213337,-24.8793838,clinic,Gauteng,hdx,6008238673,False
+HDX-9944638415,Kromdraai Clinic,27.8785488,-24.9598636,clinic,Gauteng,hdx,9944638415,False
+HDX-9315238633,KwaMhlanga Local Clinic,28.7157569,-25.434476,clinic,Gauteng,hdx,9315238633,False
+HDX-9054693217,Kwaggafontein Community Health Centre,28.9435348,-25.3106212,clinic,Gauteng,hdx,9054693217,False
+HDX-9038391421,Lakefield Medical Center,28.2986784,-26.1866501,clinic,Gauteng,hdx,9038391421,False
+HDX-8879826867,Lancet Labarotories Covid-19 Testing Site,27.9272541,-26.6669141,clinic,Gauteng,hdx,8879826867,False
+HDX-9041618817,Lancet Laboratories - Bell street Clinic,27.8040015,-26.0965667,clinic,Gauteng,hdx,9041618817,False
+HDX-9048295218,Lancet Laboratories - Mediclinic Muelmed,28.2119356,-25.7603971,clinic,Gauteng,hdx,9048295218,False
+HDX-8879111583,Lancet Labratories Covid 19 Testing Site,27.7755039,-26.1058106,clinic,Gauteng,hdx,8879111583,False
+HDX-8879151012,Lancet Labratories Covid-19 Testing Site,28.055403,-26.095609,clinic,Gauteng,hdx,8879151012,False
+HDX-8879134786,Lancet Labratories Covid-19 Testing Stie,28.1366491,-26.1779419,clinic,Gauteng,hdx,8879134786,False
+HDX-8879841173,Lancet Labratories Covid-19 Testing site,28.1218217,-26.2705419,clinic,Gauteng,hdx,8879841173,False
+HDX-9048108717,Laosebikan O A,28.2038194,-25.7518115,clinic,Gauteng,hdx,9048108717,False
+HDX-9054688717,Leeufontein Clinic,28.8996036,-25.1787759,clinic,Gauteng,hdx,9054688717,False
+HDX-7623818650,Legae Private Clinic,28.0378121,-25.5258535,clinic,Gauteng,hdx,7623818650,False
+HDX-11045788799,Lenasia Renal Centre,27.8637958,-26.3267177,clinic,Gauteng,hdx,11045788799,False
+HDX-10002143113,Life Occupational Health,28.2943546,-25.7169835,clinic,Gauteng,hdx,10002143113,False
+HDX-10286331605,Life St Mary's Women's Clinic,28.4348086,-26.2590924,clinic,Gauteng,hdx,10286331605,False
+HDX-9046229517,Loftus Medical,28.2229543,-25.7518647,clinic,Gauteng,hdx,9046229517,False
+HDX-5869548208,Lotus Optometrists,28.040351,-26.2053118,clinic,Gauteng,hdx,5869548208,False
+HDX-9054764417,Maboa Medicare,28.1008065,-25.4961948,clinic,Gauteng,hdx,9054764417,False
+HDX-9054501417,Macheni Medical Centre,28.1053609,-25.5148641,clinic,Gauteng,hdx,9054501417,False
+HDX-11665115781,Maikane Medical Suites,27.2416064,-25.6620975,clinic,Gauteng,hdx,11665115781,False
+HDX-9034309317,Mamelodi West Primary Health Care Clinic,28.3487881,-25.7143256,clinic,Gauteng,hdx,9034309317,False
+HDX-6271251914,Mandela Sisulu Hospital,27.9062464,-26.235325,clinic,Gauteng,hdx,6271251914,False
+HDX-9054706417,Marapyane Community Health Centre,28.806324,-25.0167066,clinic,Gauteng,hdx,9054706417,False
+HDX-9054793317,Maria Rantho Clinic,28.1033637,-25.5401858,clinic,Gauteng,hdx,9054793317,False
+HDX-307692664,Marie Stopes Pretoria,28.1961334,-25.743104,clinic,Gauteng,hdx,307692664,False
+HDX-6271251891,Masakhane Clinic,28.0905629,-26.1159181,clinic,Gauteng,hdx,6271251891,False
+HDX-8793356379,Med Step Clinic,28.1951323,-25.7111408,clinic,Gauteng,hdx,8793356379,False
+HDX-8743388577,Medi Centre,28.1533288,-25.7176288,clinic,Gauteng,hdx,8743388577,False
+HDX-6003547631,Medical Centre,28.2937404,-24.887473,clinic,Gauteng,hdx,6003547631,False
+HDX-9038800017,Medicare24,28.2457262,-26.1783893,clinic,Gauteng,hdx,9038800017,False
+HDX-9041579017,Medicross - Rangeview,27.8268725,-26.0931138,clinic,Gauteng,hdx,9041579017,False
+HDX-2873542292,Medicross Carlswald Medical Centre,28.1189816,-25.9819765,clinic,Gauteng,hdx,2873542292,False
+HDX-9042596920,Medicross Medical Centre Krugersdorp,27.7775913,-26.1066099,clinic,Gauteng,hdx,9042596920,False
+HDX-2631039977,Medicross Monument,28.2379262,-26.0902698,clinic,Gauteng,hdx,2631039977,False
+HDX-999649656,Medicross Roodepoort - Princess Crossing,27.8519689,-26.1305974,clinic,Gauteng,hdx,999649656,False
+HDX-8654207179,Medicross the Berg,27.9526219,-26.1629174,clinic,Gauteng,hdx,8654207179,False
+HDX-9315238676,Men's Clinic International,28.7217651,-25.4027695,clinic,Gauteng,hdx,9315238676,False
+HDX-7098962129,Men's Health Clinics,28.0451687,-26.2059923,clinic,Gauteng,hdx,7098962129,False
+HDX-7729951651,"Menlyn Retail Park, Clicks Pharmacy",28.2766306,-25.7876763,clinic,Gauteng,hdx,7729951651,False
+HDX-9816296018,Midstream Hill Medical Park,28.1808414,-25.9261118,clinic,Gauteng,hdx,9816296018,False
+HDX-9048086818,Motsaneng Medical Centre,28.2025158,-25.7528697,clinic,Gauteng,hdx,9048086818,False
+HDX-5882508466,Myclinic,28.034461,-26.1923883,clinic,Gauteng,hdx,5882508466,False
+HDX-9054693218,Nelimahle Phamarcy,28.0954367,-25.4853046,clinic,Gauteng,hdx,9054693218,False
+HDX-7678923893,Ngaka,28.3008362,-24.8841566,clinic,Gauteng,hdx,7678923893,False
+HDX-6552199473,No 10 Surgery,28.1730446,-25.7404053,clinic,Gauteng,hdx,6552199473,False
+HDX-9048060018,Nongogo V N Physiotherapy,28.4240073,-26.1403464,clinic,Gauteng,hdx,9048060018,False
+HDX-9061032217,Ntlharhimed Clinic,28.2187057,-25.9981285,clinic,Gauteng,hdx,9061032217,False
+HDX-10116723818,Oakdene Optometrists,28.0592881,-26.2667056,clinic,Gauteng,hdx,10116723818,False
+HDX-3496962556,Olympus Medical Centre,28.3311067,-25.7915326,clinic,Gauteng,hdx,3496962556,False
+HDX-7434214985,Opticross Optometrists,27.9769206,-26.1052104,clinic,Gauteng,hdx,7434214985,False
+HDX-5833888230,PEERMED HEALTH CENTRE,28.1913062,-25.7450047,clinic,Gauteng,hdx,5833888230,False
+HDX-9053407627,PTA North clinic,28.1689352,-25.66701,clinic,Gauteng,hdx,9053407627,False
+HDX-9048245617,Parkdene Medical Centre,28.2545292,-26.2279406,clinic,Gauteng,hdx,9048245617,False
+HDX-9060970417,Phedisomg Medical Centre,28.2408875,-25.9988597,clinic,Gauteng,hdx,9060970417,False
+HDX-9057509017,Phomolong Clinic,28.418769,-25.7274309,clinic,Gauteng,hdx,9057509017,False
+HDX-7762379262,Phomolong Medical Centre,27.212369,-25.6378992,clinic,Gauteng,hdx,7762379262,False
+HDX-9051099417,Phomolong clinic,28.0433965,-25.7801458,clinic,Gauteng,hdx,9051099417,False
+HDX-9257672825,Pienaar J P M Paul,28.2360246,-25.7698312,clinic,Gauteng,hdx,9257672825,False
+HDX-9054690317,Pieterskraal Clinic,28.9276242,-25.2048053,clinic,Gauteng,hdx,9054690317,False
+HDX-11878821046,Placecol,28.3149598,-25.8241974,clinic,Gauteng,hdx,11878821046,False
+HDX-6548826560,Placecol,28.1902377,-25.6844179,clinic,Gauteng,hdx,6548826560,False
+HDX-9053265017,Pretoria North Eye Institute,28.1695247,-25.6754421,clinic,Gauteng,hdx,9053265017,False
+HDX-9053234418,Pretoria north medical centre,28.1710739,-25.6756391,clinic,Gauteng,hdx,9053234418,False
+HDX-12620602473,Puremed Medical Centre,27.6558194,-25.7214513,clinic,Gauteng,hdx,12620602473,False
+HDX-9060874917,Quality Care Private Clininc,28.2316366,-26.0014602,clinic,Gauteng,hdx,9060874917,False
+HDX-12281849222,Ramokokastad Clinic,27.4461317,-25.1485657,clinic,Gauteng,hdx,12281849222,False
+HDX-12298970901,Ratanda Clinic,28.3258824,-26.5540923,clinic,Gauteng,hdx,12298970901,False
+HDX-9049667717,Rati Physiotherapy,28.1960973,-25.748613,clinic,Gauteng,hdx,9049667717,False
+HDX-287319174,Rayton Public Clinic,28.53191,-25.73899,clinic,Gauteng,hdx,287319174,False
+HDX-9048060019,Rider Medical And Women Clinic,28.2024193,-25.7507679,clinic,Gauteng,hdx,9048060019,False
+HDX-11229685430,Rivonia Medical Suites,28.0601064,-26.057982,clinic,Gauteng,hdx,11229685430,False
+HDX-9060709917,Rooihuiskraal Clinic,28.1546679,-25.8933257,clinic,Gauteng,hdx,9060709917,False
+HDX-5828859585,Royal Bafokeng Platinum Clinic,27.1005415,-25.4649903,clinic,Gauteng,hdx,5828859585,False
+HDX-9054784517,Ruth First Medical Centre,28.082546,-25.5516543,clinic,Gauteng,hdx,9054784517,False
+HDX-9038418318,Rynpark 1 Frailcare,28.3492595,-26.1416804,clinic,Gauteng,hdx,9038418318,False
+HDX-9048383918,SCHARBORT M S C Physiotherapy,28.2045221,-25.760943,clinic,Gauteng,hdx,9048383918,False
+HDX-12045526262,SILHOUETTE AESTHETIC CLINIC,28.0678973,-26.0351352,clinic,Gauteng,hdx,12045526262,False
+HDX-9113904085,Sablemed Medical Practice,28.3940446,-25.6335805,clinic,Gauteng,hdx,9113904085,False
+HDX-8914255563,San Ridge Medical Centre,28.1174227,-25.9760291,clinic,Gauteng,hdx,8914255563,False
+HDX-9049047417,Saulsville clinic,28.0673218,-25.7788029,clinic,Gauteng,hdx,9049047417,False
+HDX-9038693621,Serfontein and Associates,28.3222657,-25.7589815,clinic,Gauteng,hdx,9038693621,False
+HDX-6271251913,Shanty Clinic,27.9170347,-26.2289595,clinic,Gauteng,hdx,6271251913,False
+HDX-9038432417,Sheila Thomas Optometrists,28.3286278,-26.1708502,clinic,Gauteng,hdx,9038432417,False
+HDX-9048057024,Sithole H.L,28.2031274,-25.7506906,clinic,Gauteng,hdx,9048057024,False
+HDX-9057493917,Skhonde clinic,28.3474517,-25.7104406,clinic,Gauteng,hdx,9057493917,False
+HDX-9054649817,SkinTruth SA | Skincare & Medical Aesthetics Clinic,28.2843259,-25.7679554,clinic,Gauteng,hdx,9054649817,False
+HDX-5882157222,Skinner Street Clinic,28.1994824,-25.73308,clinic,Gauteng,hdx,5882157222,False
+HDX-9256582448,Somalogic Laser Clinic,28.236063,-25.7696395,clinic,Gauteng,hdx,9256582448,False
+HDX-9054730117,Soshanguve Community Health Center,28.0945489,-25.4911638,clinic,Gauteng,hdx,9054730117,False
+HDX-9056778620,South African National Blood Service,28.2371324,-25.7646244,clinic,Gauteng,hdx,9056778620,False
+HDX-9048062618,South African National Blood Services,28.2361132,-25.7497242,clinic,Gauteng,hdx,9048062618,False
+HDX-9038379117,Spec-Savers,28.3425057,-26.1478202,clinic,Gauteng,hdx,9038379117,False
+HDX-9047515817,Spec-Savers Groenkloof,28.2166618,-25.772436,clinic,Gauteng,hdx,9047515817,False
+HDX-6673495377,Spec-Savers Hatfield,28.2370175,-25.7499947,clinic,Gauteng,hdx,6673495377,False
+HDX-9049693717,Spec-Savers Sunny Park,28.2034922,-25.7506761,clinic,Gauteng,hdx,9049693717,False
+HDX-8772757036,Spreekkamers Surgery,27.254303,-25.6571331,clinic,Gauteng,hdx,8772757036,False
+HDX-1333940600,Stake,28.20853,-25.7018107,clinic,Gauteng,hdx,1333940600,False
+HDX-9057422021,Stanza Bopape Community Healthy Center,28.3942401,-25.7058585,clinic,Gauteng,hdx,9057422021,False
+HDX-9049627217,Sunnyside Arbotion clinic,28.206405,-25.7535847,clinic,Gauteng,hdx,9049627217,False
+HDX-7158614803,Surgery,28.0213623,-26.2022682,clinic,Gauteng,hdx,7158614803,False
+HDX-5888504556,Surgery,28.0352749,-26.2063688,clinic,Gauteng,hdx,5888504556,False
+HDX-5864470512,Surgery,28.0456083,-26.1897355,clinic,Gauteng,hdx,5864470512,False
+HDX-5866565757,Surgery Doctor Ngaka,28.0447885,-26.194926,clinic,Gauteng,hdx,5866565757,False
+HDX-5866364039,Surgery and Pharmacy,28.0447,-26.1894715,clinic,Gauteng,hdx,5866364039,False
+HDX-10175216565,Tania Stoltz,28.2936604,-25.7431972,clinic,Gauteng,hdx,10175216565,False
+HDX-9061061922,Tembisa AQT Station Erin Clinic,28.2234317,-25.9943291,clinic,Gauteng,hdx,9061061922,False
+HDX-5852242561,The Birthing Team,28.0502211,-26.1856303,clinic,Gauteng,hdx,5852242561,False
+HDX-9061067417,The Local choice Pharmacy Bronberrik,28.1517946,-25.8691664,clinic,Gauteng,hdx,9061067417,False
+HDX-5852242578,The Sentinel Clinic,28.0467377,-26.1878064,clinic,Gauteng,hdx,5852242578,False
+HDX-9054647518,Thubakgale Paulinah,28.8549337,-25.1535032,clinic,Gauteng,hdx,9054647518,False
+HDX-9054628618,Top Health,28.2830279,-25.7659729,clinic,Gauteng,hdx,9054628618,False
+HDX-6673241756,Travel Clinic,28.2354945,-25.751225,clinic,Gauteng,hdx,6673241756,False
+HDX-9057478517,Tshepong medical centre,28.3765617,-25.7136088,clinic,Gauteng,hdx,9057478517,False
+HDX-9057417417,Tswane ward 100,28.5319126,-25.7389925,clinic,Gauteng,hdx,9057417417,False
+HDX-9057511617,Tswane ward 40,28.3946103,-25.7236977,clinic,Gauteng,hdx,9057511617,False
+HDX-9048214017,Tswelopelo Primary Health Care Clinic,28.1874202,-26.3263804,clinic,Gauteng,hdx,9048214017,False
+HDX-9054704017,Tweefontein A Clinic,28.8229446,-25.3575458,clinic,Gauteng,hdx,9054704017,False
+HDX-9048172817,Unimed-Medical Doctor and Dentist,28.2358181,-25.7509177,clinic,Gauteng,hdx,9048172817,False
+HDX-9060939518,Unjani Clinic Tembisa,28.1815195,-26.0140194,clinic,Gauteng,hdx,9060939518,False
+HDX-9050990917,Unjani clinic atteridgeville,28.0752896,-25.7671127,clinic,Gauteng,hdx,9050990917,False
+HDX-9041058217,"Unnamed clinic (-25.4952, 28.0847)",28.0847239,-25.4951726,clinic,Gauteng,hdx,9041058217,False
+HDX-13377191324,"Unnamed clinic (-25.8004, 28.4943)",28.4943137,-25.8004485,clinic,Gauteng,hdx,13377191324,False
+HDX-3808214398,"Unnamed clinic (-26.5172, 27.8850)",27.884994,-26.5172207,clinic,Gauteng,hdx,3808214398,False
+HDX-8584448829,"Unnamed clinic (-26.6605, 28.5848)",28.5848314,-26.6604563,clinic,Gauteng,hdx,8584448829,False
+HDX-8007661905,"Unnamed clinic (-26.7449, 28.7446)",28.7446253,-26.7449097,clinic,Gauteng,hdx,8007661905,False
+HDX-8007661914,"Unnamed clinic (-26.7626, 28.7762)",28.7761705,-26.7626338,clinic,Gauteng,hdx,8007661914,False
+HDX-9054723053,"Unnamed clinic (-27.0289, 28.5980)",28.5979624,-27.0288973,clinic,Gauteng,hdx,9054723053,False
+HDX-8336772629,"Unnamed doctors (-25.7405, 28.1729)",28.1729304,-25.7404641,clinic,Gauteng,hdx,8336772629,False
+HDX-9963593265,"Unnamed doctors (-25.7414, 28.1951)",28.1951477,-25.7414174,clinic,Gauteng,hdx,9963593265,False
+HDX-11707795396,"Unnamed doctors (-25.7659, 28.2828)",28.2827737,-25.7658946,clinic,Gauteng,hdx,11707795396,False
+HDX-365316009,"Unnamed doctors (-25.8371, 28.2524)",28.2523703,-25.8370718,clinic,Gauteng,hdx,365316009,False
+HDX-5854174186,"Unnamed doctors (-26.0485, 28.1598)",28.1597661,-26.048534,clinic,Gauteng,hdx,5854174186,False
+HDX-1589309681,"Unnamed doctors (-26.1641, 28.3121)",28.3121182,-26.1641204,clinic,Gauteng,hdx,1589309681,False
+HDX-6518165099,"Unnamed doctors (-26.1684, 27.7028)",27.7028066,-26.168362,clinic,Gauteng,hdx,6518165099,False
+HDX-5888496981,"Unnamed doctors (-26.2008, 28.0438)",28.0437505,-26.2007502,clinic,Gauteng,hdx,5888496981,False
+HDX-757436919,"Unnamed doctors (-26.2233, 27.9176)",27.9175993,-26.2233464,clinic,Gauteng,hdx,757436919,False
+HDX-7794669395,"Unnamed doctors (-26.2370, 27.9290)",27.9289809,-26.236993,clinic,Gauteng,hdx,7794669395,False
+HDX-5976105245,"Unnamed doctors (-26.2527, 28.1877)",28.187694,-26.2526506,clinic,Gauteng,hdx,5976105245,False
+HDX-11395421324,"Unnamed doctors (-26.3204, 27.8293)",27.8292816,-26.3204259,clinic,Gauteng,hdx,11395421324,False
+HDX-8116691719,"Unnamed doctors (-26.3672, 28.1264)",28.126377,-26.3671851,clinic,Gauteng,hdx,8116691719,False
+HDX-8011169825,"Unnamed doctors (-26.6595, 28.5867)",28.586726,-26.6595018,clinic,Gauteng,hdx,8011169825,False
+HDX-9054676017,Vaal Bank Medical Centre,28.8553519,-25.1569155,clinic,Gauteng,hdx,9054676017,False
+HDX-7905889347,Vision on site Optometrists,28.0356449,-26.1929404,clinic,Gauteng,hdx,7905889347,False
+HDX-9038421218,Visual Eyes,28.2958192,-26.1626363,clinic,Gauteng,hdx,9038421218,False
+HDX-9054708518,Vlaklaagte 1 Clinic,28.8810703,-25.3342603,clinic,Gauteng,hdx,9054708518,False
+HDX-9048264917,Wellness at Hatfield,28.2356626,-25.7512752,clinic,Gauteng,hdx,9048264917,False
+HDX-897362061,Wendywood Clinic,28.0848671,-26.0824096,clinic,Gauteng,hdx,897362061,False
+HDX-9053460217,West street medical centre,28.1663489,-25.6766315,clinic,Gauteng,hdx,9053460217,False
+HDX-7537076320,Windsor East Clinic,27.9758128,-26.1225035,clinic,Gauteng,hdx,7537076320,False
+HDX-3536001907,Witkoppen Health and Welfare Centre,28.0107565,-26.0108836,clinic,Gauteng,hdx,3536001907,False
+HDX-6528386500,Women's Choice Clinic,28.1948926,-25.7491675,clinic,Gauteng,hdx,6528386500,False
+HDX-9060660517,Zamokuhle Hospital,28.2392836,-25.9839329,clinic,Gauteng,hdx,9060660517,False
+HDX-9055334317,health caew,28.2774246,-25.7880385,clinic,Gauteng,hdx,9055334317,False
+HDX-9055342717,health care,28.2751071,-25.7823291,clinic,Gauteng,hdx,9055342717,False
+HDX-9055384617,health care,29.2097068,-25.8749787,clinic,Gauteng,hdx,9055384617,False
+HDX-1545121529,health worx,28.2488146,-26.1798161,clinic,Gauteng,hdx,1545121529,False
+HDX-9655735638,medicross,28.1489512,-25.7489232,clinic,Gauteng,hdx,9655735638,False
+DEP-GP-01,Gauteng Provincial Medical Supply Depot (Auckland Park),27.9985,-26.1836,depot,Gauteng,seed,,True
+HDX-9052341617,Advanced Groenkloof Day Hospital,28.2215488,-25.7657162,hospital,Gauteng,hdx,9052341617,False
+HDX-9034407220,Akeso Arcadia,28.2238005,-25.7472086,hospital,Gauteng,hdx,9034407220,False
+HDX-9055922717,Akeso Behavioral Healthcare group,28.223924,-25.7472845,hospital,Gauteng,hdx,9055922717,False
+HDX-10121086022,Alberton Netcare Hospital,28.1277579,-26.2741169,hospital,Gauteng,hdx,10121086022,False
+HDX-9048417017,Ampath Zuid Afrikaans Lab,28.2066526,-25.7617092,hospital,Gauteng,hdx,9048417017,False
+HDX-9047984318,Bertha Gxowa Hospital,28.1635916,-26.220087,hospital,Gauteng,hdx,9047984318,False
+HDX-29096036,Bougainville Hospital,28.1537079,-25.7175315,hospital,Gauteng,hdx,29096036,False
+HDX-9057436617,Bronkhorstspruit Hospital,28.7163842,-25.8035713,hospital,Gauteng,hdx,9057436617,False
+HDX-8599837193,COVID Testing - Drive Trough,28.0419793,-26.1344659,hospital,Gauteng,hdx,8599837193,False
+HDX-9039147117,Carecross Health,28.2416062,-25.7601265,hospital,Gauteng,hdx,9039147117,False
+HDX-366197021,Carstenhof Clinic,28.1393846,-26.0294073,hospital,Gauteng,hdx,366197021,False
+HOSP-GP-02,Charlotte Maxeke Johannesburg Academic Hospital,28.045,-26.178,hospital,Gauteng,seed,,True
+HOSP-GP-01,Chris Hani Baragwanath Academic Hospital,27.9386,-26.261,hospital,Gauteng,seed,,True
+HDX-9059466218,Cintocare,28.280713,-25.7846912,hospital,Gauteng,hdx,9059466218,False
+HDX-8586832981,Clicks Pharmacy Mamelodi Crossing;Cicks pharmacy,28.3337678,-25.7150599,hospital,Gauteng,hdx,8586832981,False
+HDX-10280199009,Clinic Botshelong Empilweni Private Hospital,28.2180244,-26.3445329,hospital,Gauteng,hdx,10280199009,False
+HDX-9048185217,Clinix Botshelong - Empilweni Private Hospital,28.218338,-26.3444942,hospital,Gauteng,hdx,9048185217,False
+HDX-10280199209,Clinix Botshelong Empilweni Private Hospital,28.2180159,-26.3444657,hospital,Gauteng,hdx,10280199209,False
+HDX-9057438117,Cullinan hospital,28.5156571,-25.6653359,hospital,Gauteng,hdx,9057438117,False
+HDX-9311089379,Cure Day Clinics Erasmuskloof,28.2638816,-25.8101398,hospital,Gauteng,hdx,9311089379,False
+HDX-11913562555,Cure Day Hospitals,28.0142489,-26.0189807,hospital,Gauteng,hdx,11913562555,False
+HDX-13352672404,Discovery Community Health Centre,27.8946515,-26.1659728,hospital,Gauteng,hdx,13352672404,False
+HDX-2479617397,Doctor's Surgery,28.1135768,-25.8764758,hospital,Gauteng,hdx,2479617397,False
+HOSP-GP-03,Dr George Mukhari Academic Hospital (Ga-Rankuwa),28.001,-25.615,hospital,Gauteng,seed,,True
+HDX-10002052538,Dr Minette,28.2596061,-25.8264007,hospital,Gauteng,hdx,10002052538,False
+HDX-9057772417,Eugene Marais Oncology,28.1932032,-25.7105276,hospital,Gauteng,hdx,9057772417,False
+HDX-9060935417,Health Worx Medical Centre Centurion Mall,28.1880641,-25.8573119,hospital,Gauteng,hdx,9060935417,False
+HDX-9060650217,Lenmed Zamokuhle Private Hospital,28.2399702,-25.98374,hospital,Gauteng,hdx,9060650217,False
+HDX-1606184181,Leslie Williams Memorial Hospital,27.3867528,-26.3374305,hospital,Gauteng,hdx,1606184181,False
+HDX-9052324617,Life Brooklyn Day Hospital,28.235633,-25.7696752,hospital,Gauteng,hdx,9052324617,False
+HDX-8591738562,Life Flora Clinic,27.919683,-26.1517688,hospital,Gauteng,hdx,8591738562,False
+HDX-9047520617,Life Groenkloof Hospital,28.2157445,-25.7710834,hospital,Gauteng,hdx,9047520617,False
+HDX-9042596431,Life Groenkloof Hospital,28.2163667,-25.7707937,hospital,Gauteng,hdx,9042596431,False
+HDX-9256582505,Life Health Care Group,28.2362625,-25.7696917,hospital,Gauteng,hdx,9256582505,False
+HDX-9219445328,Life Peglerae Hospital,27.2423836,-25.6746625,hospital,Gauteng,hdx,9219445328,False
+HDX-1553799893,Lilian Ngoyi Community Clinic,27.9325868,-26.2601186,hospital,Gauteng,hdx,1553799893,False
+HDX-9057473117,Mamelodi Hospital,28.3690059,-25.7197396,hospital,Gauteng,hdx,9057473117,False
+HDX-8586941239,Mamelodi Pharmacy,28.3469792,-25.7123167,hospital,Gauteng,hdx,8586941239,False
+HDX-13159481275,MedCentre Waterkloof,28.2363948,-25.7761323,hospital,Gauteng,hdx,13159481275,False
+HDX-12084690757,Medicross Springs,28.4397324,-26.2629825,hospital,Gauteng,hdx,12084690757,False
+HDX-9061021017,N.H.C Health Centre,28.1627531,-25.9100576,hospital,Gauteng,hdx,9061021017,False
+HDX-9048148017,Netcare Optiklin Eye Hospital,28.2884324,-26.1786926,hospital,Gauteng,hdx,9048148017,False
+HDX-9060966117,Netcare Unitas Hospital,28.1949949,-25.8320912,hospital,Gauteng,hdx,9060966117,False
+HDX-2906420753,Orlando Clinic,27.9191842,-26.2370442,hospital,Gauteng,hdx,2906420753,False
+HDX-10121086223,Pholosong Hospital,28.3759026,-26.3398005,hospital,Gauteng,hdx,10121086223,False
+HDX-9041270317,RH Bell Hospital,27.8045297,-26.0972425,hospital,Gauteng,hdx,9041270317,False
+HDX-2918332514,Randfontein Hospital,27.7119095,-26.1805436,hospital,Gauteng,hdx,2918332514,False
+HDX-9049598217,Sediba Hope Medical Centre,28.211689,-25.7523527,hospital,Gauteng,hdx,9049598217,False
+HDX-9938274450,Siyathemba Clinic,28.6064847,-26.6549117,hospital,Gauteng,hdx,9938274450,False
+HDX-9060956217,Southlake Medical Centre,28.1950378,-25.8526583,hospital,Gauteng,hdx,9060956217,False
+HDX-9045412317,Sunward Park Hospital Netcare,28.2568145,-26.2599367,hospital,Gauteng,hdx,9045412317,False
+HDX-9312485123,Tambo Memorial Hospital,28.2447723,-26.2183481,hospital,Gauteng,hdx,9312485123,False
+HDX-5367966485,Thabazimbi Public Hospital,27.3925016,-24.5898447,hospital,Gauteng,hdx,5367966485,False
+HDX-9048175917,Thelle Mogoerane Regional Hospital,28.2243598,-26.357122,hospital,Gauteng,hdx,9048175917,False
+HDX-296498986,Tshwane District Hospital,28.200657,-25.7327472,hospital,Gauteng,hdx,296498986,False
+HDX-5907689692,"Unnamed hospital (-25.7042, 28.4144)",28.4143567,-25.7042272,hospital,Gauteng,hdx,5907689692,False
+HDX-11869205357,"Unnamed hospital (-25.7882, 28.2339)",28.2339311,-25.7882336,hospital,Gauteng,hdx,11869205357,False
+HDX-10277625159,"Unnamed hospital (-26.6464, 28.6042)",28.6041883,-26.64639,hospital,Gauteng,hdx,10277625159,False
+HDX-9051357218,Weskoppies Hospital-Dietetics department,28.1646107,-25.7462308,hospital,Gauteng,hdx,9051357218,False
+HDX-302092693,Alpha Pharm,28.21809,-25.6792,pharmacy,Gauteng,hdx,302092693,False
+HDX-294780285,Alpha Pharm,28.02226,-26.11498,pharmacy,Gauteng,hdx,294780285,False
+HDX-9048164017,Alpha Pharm,28.2314595,-26.1255372,pharmacy,Gauteng,hdx,9048164017,False
+HDX-909272666,"Alpha Pharm, The Reeds Spar Centre",28.1373658,-25.8937994,pharmacy,Gauteng,hdx,909272666,False
+HDX-8252442416,Antulay’s Pharmacy,27.8582942,-26.3243757,pharmacy,Gauteng,hdx,8252442416,False
+HDX-5819257036,Apteek Ansfrere Pharmacy,27.8943273,-26.1560469,pharmacy,Gauteng,hdx,5819257036,False
+HDX-9256582449,Arrie Nel,28.2360308,-25.7697632,pharmacy,Gauteng,hdx,9256582449,False
+HDX-496067614,Arrie Nel,28.2799903,-25.8413875,pharmacy,Gauteng,hdx,496067614,False
+HDX-1588809992,Arrie Nel Mimosa Pharmacy,28.1850886,-25.7099842,pharmacy,Gauteng,hdx,1588809992,False
+HDX-496067580,Arrie Nel Olivewood Pharmacy,28.2958724,-25.829309,pharmacy,Gauteng,hdx,496067580,False
+HDX-8505954878,Arrie Nel Pharmacy,28.2896049,-25.7897834,pharmacy,Gauteng,hdx,8505954878,False
+HDX-309434606,Arrie Nel Pharmacy,28.2890552,-25.8192514,pharmacy,Gauteng,hdx,309434606,False
+HDX-7434172286,Arrie Nel Wilgers Pharmacy,28.3220563,-25.75798,pharmacy,Gauteng,hdx,7434172286,False
+HDX-9054754517,Batho Plaza Pharmacy,28.1165269,-25.4811134,pharmacy,Gauteng,hdx,9054754517,False
+HDX-6008238674,Bokamoso Health Pharmacy,28.3213954,-24.8794422,pharmacy,Gauteng,hdx,6008238674,False
+HDX-7245357846,Booysens Pharmacy,28.1365496,-25.710404,pharmacy,Gauteng,hdx,7245357846,False
+HDX-479778802,Brentwood Pharmacy,28.2978715,-26.1460843,pharmacy,Gauteng,hdx,479778802,False
+HDX-2752542319,Brug RingPharm Pharmacy,28.2147064,-25.7227883,pharmacy,Gauteng,hdx,2752542319,False
+HDX-482830071,Cambridge Crossing Pharmacy,28.0508796,-26.0352387,pharmacy,Gauteng,hdx,482830071,False
+HDX-300388908,Castle Ridge,28.2420941,-25.8142756,pharmacy,Gauteng,hdx,300388908,False
+HDX-9054649818,Chauke Pharmacy,28.1068093,-25.4879582,pharmacy,Gauteng,hdx,9054649818,False
+HDX-7434138186,Checkers Dispensary,28.1706566,-26.1620874,pharmacy,Gauteng,hdx,7434138186,False
+HDX-8061837569,Cherokee,28.1920304,-25.7495445,pharmacy,Gauteng,hdx,8061837569,False
+HDX-6359378052,Clicks,28.1908035,-25.684972,pharmacy,Gauteng,hdx,6359378052,False
+HDX-9038384917,Clicks,28.3053141,-26.1622292,pharmacy,Gauteng,hdx,9038384917,False
+HDX-1598939336,Clicks,28.2351865,-25.749261,pharmacy,Gauteng,hdx,1598939336,False
+HDX-1224040417,Clicks,28.2426552,-25.7583,pharmacy,Gauteng,hdx,1224040417,False
+HDX-12647485883,Clicks,28.1265893,-25.9804732,pharmacy,Gauteng,hdx,12647485883,False
+HDX-12566086306,Clicks,28.1241188,-26.1885614,pharmacy,Gauteng,hdx,12566086306,False
+HDX-5833570988,Clicks,28.193358,-25.7478848,pharmacy,Gauteng,hdx,5833570988,False
+HDX-5833888258,Clicks,28.1923556,-25.7419546,pharmacy,Gauteng,hdx,5833888258,False
+HDX-4980501239,Clicks,28.0434135,-26.1447122,pharmacy,Gauteng,hdx,4980501239,False
+HDX-5833570995,Clicks,28.1908066,-25.7480881,pharmacy,Gauteng,hdx,5833570995,False
+HDX-4306300191,Clicks,28.22505,-26.2683753,pharmacy,Gauteng,hdx,4306300191,False
+HDX-4873768524,Clicks,28.2437201,-25.6595658,pharmacy,Gauteng,hdx,4873768524,False
+HDX-5289668004,Clicks,28.0886138,-26.0223648,pharmacy,Gauteng,hdx,5289668004,False
+HDX-5380015800,Clicks,27.9407882,-26.0938487,pharmacy,Gauteng,hdx,5380015800,False
+HDX-5820572454,Clicks,28.1893213,-25.7451264,pharmacy,Gauteng,hdx,5820572454,False
+HDX-6271255292,Clicks,28.1816932,-26.3432714,pharmacy,Gauteng,hdx,6271255292,False
+HDX-286987408,Clicks,28.2337821,-25.7728992,pharmacy,Gauteng,hdx,286987408,False
+HDX-288565838,Clicks,28.27663,-25.78765,pharmacy,Gauteng,hdx,288565838,False
+HDX-289690615,Clicks,28.30795,-25.78873,pharmacy,Gauteng,hdx,289690615,False
+HDX-290403138,Clicks,28.2939476,-25.7443118,pharmacy,Gauteng,hdx,290403138,False
+HDX-292280938,Clicks,28.35963,-25.76592,pharmacy,Gauteng,hdx,292280938,False
+HDX-302077613,Clicks,28.31181,-25.7357401,pharmacy,Gauteng,hdx,302077613,False
+HDX-303800657,Clicks,28.1748425,-25.8766287,pharmacy,Gauteng,hdx,303800657,False
+HDX-307693548,Clicks,28.1483589,-25.7478185,pharmacy,Gauteng,hdx,307693548,False
+HDX-309659961,Clicks,28.1803072,-26.1363903,pharmacy,Gauteng,hdx,309659961,False
+HDX-318401892,Clicks,28.20457,-25.88474,pharmacy,Gauteng,hdx,318401892,False
+HDX-365316029,Clicks,28.252388,-25.8369603,pharmacy,Gauteng,hdx,365316029,False
+HDX-373468444,Clicks,27.9576316,-26.0604461,pharmacy,Gauteng,hdx,373468444,False
+HDX-385281218,Clicks,28.0600494,-26.0291384,pharmacy,Gauteng,hdx,385281218,False
+HDX-690824316,Clicks,27.9470118,-26.0601565,pharmacy,Gauteng,hdx,690824316,False
+HDX-775241493,Clicks,28.034519,-26.1932293,pharmacy,Gauteng,hdx,775241493,False
+HDX-859398151,Clicks,27.9046008,-26.1262408,pharmacy,Gauteng,hdx,859398151,False
+HDX-859398858,Clicks,27.9189839,-26.136823,pharmacy,Gauteng,hdx,859398858,False
+HDX-1046184830,Clicks,28.1381539,-26.1215444,pharmacy,Gauteng,hdx,1046184830,False
+HDX-1434317784,Clicks,28.1173227,-26.1797559,pharmacy,Gauteng,hdx,1434317784,False
+HDX-1437482901,Clicks,28.007389,-26.0191432,pharmacy,Gauteng,hdx,1437482901,False
+HDX-1441047915,Clicks,28.0423316,-26.1469516,pharmacy,Gauteng,hdx,1441047915,False
+HDX-1545035122,Clicks,28.1714968,-25.6754603,pharmacy,Gauteng,hdx,1545035122,False
+HDX-1613056281,Clicks,27.9842468,-26.1443385,pharmacy,Gauteng,hdx,1613056281,False
+HDX-1620286399,Clicks,28.1908536,-25.7485186,pharmacy,Gauteng,hdx,1620286399,False
+HDX-1630954427,Clicks,28.4529215,-26.2933275,pharmacy,Gauteng,hdx,1630954427,False
+HDX-1690221181,Clicks,28.2404254,-26.1812632,pharmacy,Gauteng,hdx,1690221181,False
+HDX-1711239302,Clicks,27.9849625,-26.0940823,pharmacy,Gauteng,hdx,1711239302,False
+HDX-305745970,Clicks,28.00635,-26.01641,pharmacy,Gauteng,hdx,305745970,False
+HDX-305771010,Clicks,27.99371,-26.04074,pharmacy,Gauteng,hdx,305771010,False
+HDX-410236507,Clicks,28.0610619,-26.0589459,pharmacy,Gauteng,hdx,410236507,False
+HDX-522194405,Clicks,28.3242074,-25.7660799,pharmacy,Gauteng,hdx,522194405,False
+HDX-529395219,Clicks,28.3112414,-25.8232884,pharmacy,Gauteng,hdx,529395219,False
+HDX-534579980,Clicks,28.0402708,-26.2026065,pharmacy,Gauteng,hdx,534579980,False
+HDX-614836975,Clicks,27.9747771,-26.1306869,pharmacy,Gauteng,hdx,614836975,False
+HDX-656667355,Clicks,28.1266973,-25.9962906,pharmacy,Gauteng,hdx,656667355,False
+HDX-665139933,Clicks,28.0331897,-26.1251626,pharmacy,Gauteng,hdx,665139933,False
+HDX-676282254,Clicks,28.0642479,-26.074665,pharmacy,Gauteng,hdx,676282254,False
+HDX-687898202,Clicks,28.0048035,-26.1819568,pharmacy,Gauteng,hdx,687898202,False
+HDX-690745733,Clicks,27.8712933,-26.0916677,pharmacy,Gauteng,hdx,690745733,False
+HDX-859398944,Clicks,27.9526535,-26.1446308,pharmacy,Gauteng,hdx,859398944,False
+HDX-1594324803,Clicks,27.967155,-26.1279111,pharmacy,Gauteng,hdx,1594324803,False
+HDX-1612795782,Clicks,28.3280149,-25.790522,pharmacy,Gauteng,hdx,1612795782,False
+HDX-1625112137,Clicks,28.2045265,-25.7448586,pharmacy,Gauteng,hdx,1625112137,False
+HDX-1634265418,Clicks,27.9595791,-26.0873779,pharmacy,Gauteng,hdx,1634265418,False
+HDX-1640248367,Clicks,28.0287839,-26.2722397,pharmacy,Gauteng,hdx,1640248367,False
+HDX-1644311061,Clicks,27.9714901,-26.0538113,pharmacy,Gauteng,hdx,1644311061,False
+HDX-1976676025,Clicks,27.2501631,-25.7077299,pharmacy,Gauteng,hdx,1976676025,False
+HDX-1976723850,Clicks,28.2935333,-24.8887669,pharmacy,Gauteng,hdx,1976723850,False
+HDX-1978361013,Clicks,28.0846564,-25.4962029,pharmacy,Gauteng,hdx,1978361013,False
+HDX-1983979680,Clicks,29.2344751,-25.9007368,pharmacy,Gauteng,hdx,1983979680,False
+HDX-3058011432,Clicks,28.0802833,-25.9738657,pharmacy,Gauteng,hdx,3058011432,False
+HDX-6787269219,Clicks,28.1111934,-25.673097,pharmacy,Gauteng,hdx,6787269219,False
+HDX-6964582082,Clicks,28.1829291,-25.6998596,pharmacy,Gauteng,hdx,6964582082,False
+HDX-1966254610,Clicks,27.0971871,-26.7082994,pharmacy,Gauteng,hdx,1966254610,False
+HDX-2463701616,Clicks,28.0678421,-26.1332531,pharmacy,Gauteng,hdx,2463701616,False
+HDX-2634944156,Clicks,28.2402146,-26.0834903,pharmacy,Gauteng,hdx,2634944156,False
+HDX-2634944166,Clicks,28.2467538,-26.0798959,pharmacy,Gauteng,hdx,2634944166,False
+HDX-6433507927,Clicks,28.1075888,-25.6733581,pharmacy,Gauteng,hdx,6433507927,False
+HDX-6555061511,Clicks,28.1527807,-25.7173981,pharmacy,Gauteng,hdx,6555061511,False
+HDX-7309419178,Clicks,28.2000949,-25.740223,pharmacy,Gauteng,hdx,7309419178,False
+HDX-7434127485,Clicks,28.298201,-25.765721,pharmacy,Gauteng,hdx,7434127485,False
+HDX-8359998669,Clicks,28.0494518,-26.0993925,pharmacy,Gauteng,hdx,8359998669,False
+HDX-8728543750,Clicks,28.1401956,-25.8363775,pharmacy,Gauteng,hdx,8728543750,False
+HDX-9038379118,Clicks,28.2963395,-26.16189,pharmacy,Gauteng,hdx,9038379118,False
+HDX-9054758517,Clicks,28.092953,-25.4982623,pharmacy,Gauteng,hdx,9054758517,False
+HDX-9054782117,Clicks,28.0899167,-25.5503209,pharmacy,Gauteng,hdx,9054782117,False
+HDX-9057733118,Clicks,28.2479451,-25.7320884,pharmacy,Gauteng,hdx,9057733118,False
+HDX-11049131895,Clicks,27.8288497,-26.3169735,pharmacy,Gauteng,hdx,11049131895,False
+HDX-11310679327,Clicks,27.9994091,-26.0168307,pharmacy,Gauteng,hdx,11310679327,False
+HDX-7434200585,Clicks,28.2813299,-25.7854833,pharmacy,Gauteng,hdx,7434200585,False
+HDX-7622195202,Clicks,28.4550599,-26.2748996,pharmacy,Gauteng,hdx,7622195202,False
+HDX-9031830617,Clicks,28.3417869,-26.1477528,pharmacy,Gauteng,hdx,9031830617,False
+HDX-9038695017,Clicks,28.2425505,-25.7582954,pharmacy,Gauteng,hdx,9038695017,False
+HDX-9047532217,Clicks,28.2344985,-25.7719723,pharmacy,Gauteng,hdx,9047532217,False
+HDX-9057799717,Clicks,28.2521276,-25.6816438,pharmacy,Gauteng,hdx,9057799717,False
+HDX-9971735373,Clicks,28.1921348,-25.7478056,pharmacy,Gauteng,hdx,9971735373,False
+HDX-10121086221,Clicks,28.0863528,-26.1066371,pharmacy,Gauteng,hdx,10121086221,False
+HDX-11127595982,Clicks,28.0602292,-26.0821093,pharmacy,Gauteng,hdx,11127595982,False
+HDX-12084716888,Clicks,28.4399161,-26.2628971,pharmacy,Gauteng,hdx,12084716888,False
+HDX-12408842611,Clicks,28.0514568,-26.1142015,pharmacy,Gauteng,hdx,12408842611,False
+HDX-12559490990,Clicks,27.9017946,-26.2573166,pharmacy,Gauteng,hdx,12559490990,False
+HDX-3058000130,Clicks Pharmacy,28.1129151,-25.9876841,pharmacy,Gauteng,hdx,3058000130,False
+HDX-2368630290,Clicks Pharmacy,28.0611505,-26.0588953,pharmacy,Gauteng,hdx,2368630290,False
+HDX-10044205288,Clicks Pharmacy,28.2399397,-25.7034353,pharmacy,Gauteng,hdx,10044205288,False
+HDX-9042656017,Clicks Pharmacy - Key West,27.7832329,-26.087795,pharmacy,Gauteng,hdx,9042656017,False
+HDX-9048228917,"Clicks Pharmacy Kingfisher Shopping Centre, Elspark",28.2250464,-26.2683746,pharmacy,Gauteng,hdx,9048228917,False
+HDX-292560342,Crest,28.2406649,-25.7527707,pharmacy,Gauteng,hdx,292560342,False
+HDX-298122726,Cross Roads,28.0056251,-26.0933111,pharmacy,Gauteng,hdx,298122726,False
+HDX-1041270759,Deneysville Pharmacy,28.0973053,-26.8897601,pharmacy,Gauteng,hdx,1041270759,False
+HDX-9048842617,Dis-Chem,28.2378834,-26.1807434,pharmacy,Gauteng,hdx,9048842617,False
+HDX-1592597909,Dis-Chem,28.0496841,-26.1002093,pharmacy,Gauteng,hdx,1592597909,False
+HDX-6271255286,Dis-Chem,28.0420047,-26.1970237,pharmacy,Gauteng,hdx,6271255286,False
+HDX-1001182002,Dis-Chem,28.188535,-25.6856081,pharmacy,Gauteng,hdx,1001182002,False
+HDX-9047525517,Dis-Chem,28.2341337,-25.7719916,pharmacy,Gauteng,hdx,9047525517,False
+HDX-5001917831,Dis-Chem,28.2322037,-26.1333898,pharmacy,Gauteng,hdx,5001917831,False
+HDX-9054783117,Dis-Chem,28.0897236,-25.5500596,pharmacy,Gauteng,hdx,9054783117,False
+HDX-8075155331,Dis-Chem,28.2228563,-25.7511445,pharmacy,Gauteng,hdx,8075155331,False
+HDX-1046184306,Dis-Chem,28.0364388,-26.0928203,pharmacy,Gauteng,hdx,1046184306,False
+HDX-290406178,Dis-Chem,28.2814792,-25.7657197,pharmacy,Gauteng,hdx,290406178,False
+HDX-11417611523,Dis-Chem,28.2325271,-26.1327083,pharmacy,Gauteng,hdx,11417611523,False
+HDX-7434304385,Dis-Chem,28.2571523,-25.7778513,pharmacy,Gauteng,hdx,7434304385,False
+HDX-9031834019,Dis-Chem,28.3493398,-26.1359167,pharmacy,Gauteng,hdx,9031834019,False
+HDX-9048264319,Dis-Chem,28.2481134,-26.1803872,pharmacy,Gauteng,hdx,9048264319,False
+HDX-7434135385,Dis-Chem,28.1710911,-26.1610474,pharmacy,Gauteng,hdx,7434135385,False
+HDX-1616607824,Dis-Chem,28.0987845,-26.3278655,pharmacy,Gauteng,hdx,1616607824,False
+HDX-1368845835,Dis-Chem,27.822385,-26.7102786,pharmacy,Gauteng,hdx,1368845835,False
+HDX-292559257,Dis-Chem,28.243256,-25.7591795,pharmacy,Gauteng,hdx,292559257,False
+HDX-9039638932,Dis-Chem,28.3157158,-26.1847679,pharmacy,Gauteng,hdx,9039638932,False
+HDX-302089375,Dis-Chem,28.24877,-25.68124,pharmacy,Gauteng,hdx,302089375,False
+HDX-11531765905,Dis-Chem,28.2721267,-25.6798472,pharmacy,Gauteng,hdx,11531765905,False
+HDX-1616618472,Dis-Chem,28.1168246,-25.9793758,pharmacy,Gauteng,hdx,1616618472,False
+HDX-1437483172,Dis-Chem,28.0055115,-26.0201652,pharmacy,Gauteng,hdx,1437483172,False
+HDX-9059516317,Dis-Chem,28.2750696,-25.7825513,pharmacy,Gauteng,hdx,9059516317,False
+HDX-7434126985,Dis-Chem,28.0746228,-25.984473,pharmacy,Gauteng,hdx,7434126985,False
+HDX-12707380948,Dis-Chem,28.2107302,-26.0809402,pharmacy,Gauteng,hdx,12707380948,False
+HDX-12566086707,Dis-Chem,28.1249671,-26.1888092,pharmacy,Gauteng,hdx,12566086707,False
+HDX-941959481,Dis-Chem,28.3148122,-25.8241845,pharmacy,Gauteng,hdx,941959481,False
+HDX-5526801964,Dis-Chem,28.1055164,-26.0149936,pharmacy,Gauteng,hdx,5526801964,False
+HDX-305770918,Dis-Chem,27.99357,-26.03874,pharmacy,Gauteng,hdx,305770918,False
+HDX-6787269220,Dis-Chem,28.110923,-25.6699983,pharmacy,Gauteng,hdx,6787269220,False
+HDX-2634960911,Dis-Chem,28.2227054,-26.1025506,pharmacy,Gauteng,hdx,2634960911,False
+HDX-1966542217,Dis-Chem,27.2512789,-25.7046673,pharmacy,Gauteng,hdx,1966542217,False
+HDX-2010546830,Dis-Chem Mooiriver Mall,27.1043102,-26.7133227,pharmacy,Gauteng,hdx,2010546830,False
+HDX-245937659,Dis-Chem Olympus,28.3226275,-25.7960781,pharmacy,Gauteng,hdx,245937659,False
+HDX-12806075102,Dis-Chem Pharmacy,28.0118786,-26.161854,pharmacy,Gauteng,hdx,12806075102,False
+HDX-6030386343,Dis-Chem Pharmacy,28.0619117,-26.0299321,pharmacy,Gauteng,hdx,6030386343,False
+HDX-9041693917,Dis-Chem Pharmacy - Princess Crossing,27.8496283,-26.1302378,pharmacy,Gauteng,hdx,9041693917,False
+HDX-9041558917,Dis-Chem Pharmacy - Valley View,27.8041059,-26.0816424,pharmacy,Gauteng,hdx,9041558917,False
+HDX-13121554531,Dis-Chem Pharmacy Bredell Square,28.2932077,-26.0856775,pharmacy,Gauteng,hdx,13121554531,False
+HDX-9042672117,Dis-Chem Pharmacy Krugersdorp - President Square,27.777493,-26.0984999,pharmacy,Gauteng,hdx,9042672117,False
+HDX-7434236787,Dis-Chem Pharmacy Lynnwood Lane,28.3286977,-25.7684216,pharmacy,Gauteng,hdx,7434236787,False
+HDX-1684526397,Dis-chem Verdi Centre,27.9789475,-26.1396035,pharmacy,Gauteng,hdx,1684526397,False
+HDX-551685373,Disa Apteek,28.3167058,-25.8069443,pharmacy,Gauteng,hdx,551685373,False
+HDX-285957636,Dischem,28.0928879,-26.0514836,pharmacy,Gauteng,hdx,285957636,False
+HDX-7622195203,Dischem,28.4535724,-26.2753422,pharmacy,Gauteng,hdx,7622195203,False
+HDX-479747639,Dischem,28.3046864,-26.1621554,pharmacy,Gauteng,hdx,479747639,False
+HDX-296435033,Dischem,28.2413129,-25.7036493,pharmacy,Gauteng,hdx,296435033,False
+HDX-614775482,Dischem,27.97637,-26.13136,pharmacy,Gauteng,hdx,614775482,False
+HDX-292281180,Dischem,28.35424,-25.78477,pharmacy,Gauteng,hdx,292281180,False
+HDX-1056217363,Dischem,28.0805005,-26.1486064,pharmacy,Gauteng,hdx,1056217363,False
+HDX-833482211,Dischem,28.1408523,-26.1193576,pharmacy,Gauteng,hdx,833482211,False
+HDX-1654625201,Dischem,28.065299,-26.1297709,pharmacy,Gauteng,hdx,1654625201,False
+HDX-690824395,Dischem,27.9467935,-26.0583314,pharmacy,Gauteng,hdx,690824395,False
+HDX-1831406639,Dischem,28.0084531,-26.1382019,pharmacy,Gauteng,hdx,1831406639,False
+HDX-373387370,Dischem,27.9409545,-26.1016172,pharmacy,Gauteng,hdx,373387370,False
+HDX-5770357749,Dischem,28.103442,-25.8842297,pharmacy,Gauteng,hdx,5770357749,False
+HDX-7434177686,Dischem Pharmacy,28.1523263,-26.1006195,pharmacy,Gauteng,hdx,7434177686,False
+HDX-6518165097,Docvill Pharmacy,27.702989,-26.1682465,pharmacy,Gauteng,hdx,6518165097,False
+HDX-10591613680,Dorite,28.1965646,-25.8498444,pharmacy,Gauteng,hdx,10591613680,False
+HDX-7434177285,Dowerglen Pharmacy,28.1381482,-26.14391,pharmacy,Gauteng,hdx,7434177285,False
+HDX-5836894761,Fez Health Farmacy,27.8843502,-26.2373419,pharmacy,Gauteng,hdx,5836894761,False
+HDX-296945308,Forum,28.19872,-25.74847,pharmacy,Gauteng,hdx,296945308,False
+HDX-11687363965,Freeway Pharmacy,27.8636026,-26.322709,pharmacy,Gauteng,hdx,11687363965,False
+HDX-676282189,Galleon,28.0337705,-26.1251165,pharmacy,Gauteng,hdx,676282189,False
+HDX-8733403854,Gezina Pharmacy,28.2035356,-25.7265862,pharmacy,Gauteng,hdx,8733403854,False
+HDX-9048118917,Glendower Pharnacy (Pty),28.1521869,-26.1608042,pharmacy,Gauteng,hdx,9048118917,False
+HDX-296434700,Glyn,28.24208,-25.7416801,pharmacy,Gauteng,hdx,296434700,False
+HDX-969090310,Good Health,28.0130749,-26.0733697,pharmacy,Gauteng,hdx,969090310,False
+HDX-5833888259,Green Health Pharmacy,28.1911921,-25.7431113,pharmacy,Gauteng,hdx,5833888259,False
+HDX-9054796517,Halala Pharmacy,28.108542,-25.5199134,pharmacy,Gauteng,hdx,9054796517,False
+HDX-7434108485,Harmelia Pharmacy,28.1882036,-26.1401201,pharmacy,Gauteng,hdx,7434108485,False
+HDX-318402043,HealthChem,28.1941,-25.91617,pharmacy,Gauteng,hdx,318402043,False
+HDX-307692810,Heathmode,28.19301,-25.73988,pharmacy,Gauteng,hdx,307692810,False
+HDX-5970470549,Hillcrest Pharmacy,28.4470166,-26.3037103,pharmacy,Gauteng,hdx,5970470549,False
+HDX-292558884,Hope,28.2580899,-25.77021,pharmacy,Gauteng,hdx,292558884,False
+HDX-13471175142,Hyde Park Square Pharmacy,28.0334933,-26.1294524,pharmacy,Gauteng,hdx,13471175142,False
+HDX-9054649819,IBHODO SEDIBENG HEALTH CHEMIST,28.859818,-25.1520052,pharmacy,Gauteng,hdx,9054649819,False
+HDX-1612774834,Intercare,28.3536906,-25.7847628,pharmacy,Gauteng,hdx,1612774834,False
+HDX-1546964400,Intercare,27.8935966,-26.1136358,pharmacy,Gauteng,hdx,1546964400,False
+HDX-320685234,Irene Pharmacy,28.2236724,-25.876688,pharmacy,Gauteng,hdx,320685234,False
+HDX-6290892064,JMK Pharmacy,28.29301,-24.884919,pharmacy,Gauteng,hdx,6290892064,False
+HDX-5866565756,Joburg City Pharmacy,28.0447027,-26.194938,pharmacy,Gauteng,hdx,5866565756,False
+HDX-5888920332,Jozi Pharmacy,28.0351819,-26.2019267,pharmacy,Gauteng,hdx,5888920332,False
+HDX-656667411,Kalapeng,28.1261192,-25.9976632,pharmacy,Gauteng,hdx,656667411,False
+HDX-12620602471,Kalapeng Pharmacies,27.6557141,-25.7213856,pharmacy,Gauteng,hdx,12620602471,False
+HDX-9054787017,Kalapeng Pharmacy at Spar,28.0915421,-25.5497644,pharmacy,Gauteng,hdx,9054787017,False
+HDX-7436431715,Karenpark Apotheek,28.1069949,-25.6711056,pharmacy,Gauteng,hdx,7436431715,False
+HDX-5830820026,Keen Care Pharmacy,28.0728411,-26.2019974,pharmacy,Gauteng,hdx,5830820026,False
+HDX-6985623351,Kemoribo Pharmacy,28.2035029,-25.744225,pharmacy,Gauteng,hdx,6985623351,False
+HDX-5854174201,Khomanani Pharmacy,28.1596287,-26.0478243,pharmacy,Gauteng,hdx,5854174201,False
+HDX-9057425517,Khutsong pharmacy,28.3746707,-25.7144812,pharmacy,Gauteng,hdx,9057425517,False
+HDX-5885293614,Khuya Health Shop,28.2047997,-25.99672,pharmacy,Gauteng,hdx,5885293614,False
+HDX-664608444,Kirkness,28.238855,-25.8389851,pharmacy,Gauteng,hdx,664608444,False
+HDX-2013663059,Kosmos Pharmacy,29.1853898,-26.5070857,pharmacy,Gauteng,hdx,2013663059,False
+HDX-5864470511,Kotze Street Pharmacy,28.0456561,-26.1899639,pharmacy,Gauteng,hdx,5864470511,False
+HDX-6582453452,Kramer's Pharmacy,28.1517882,-25.7194064,pharmacy,Gauteng,hdx,6582453452,False
+HDX-859397990,L'Corro Pharmacy,27.9544748,-26.1445323,pharmacy,Gauteng,hdx,859397990,False
+HDX-479754584,Lakefield Pharmacy,28.2867308,-26.1784786,pharmacy,Gauteng,hdx,479754584,False
+HDX-9060828517,Leralla Pharmancy,28.1969047,-26.0258783,pharmacy,Gauteng,hdx,9060828517,False
+HDX-296944855,Libertas,28.1930559,-25.7452149,pharmacy,Gauteng,hdx,296944855,False
+HDX-550179550,Link,28.2980385,-25.8078358,pharmacy,Gauteng,hdx,550179550,False
+HDX-624638227,Link,28.07535,-25.9904,pharmacy,Gauteng,hdx,624638227,False
+HDX-265368652,Link,27.9443413,-26.1506444,pharmacy,Gauteng,hdx,265368652,False
+HDX-290719407,Link,28.2694731,-25.8174497,pharmacy,Gauteng,hdx,290719407,False
+HDX-290718989,Link,28.29119,-25.78424,pharmacy,Gauteng,hdx,290718989,False
+HDX-290719301,Link,28.2702995,-25.7944945,pharmacy,Gauteng,hdx,290719301,False
+HDX-373386337,Link,27.92697,-26.10441,pharmacy,Gauteng,hdx,373386337,False
+HDX-303800710,Link,28.21624,-25.85592,pharmacy,Gauteng,hdx,303800710,False
+HDX-9054753517,Link Good Health Pharmacy,28.1165028,-25.481019,pharmacy,Gauteng,hdx,9054753517,False
+HDX-318657659,Link Pharmacy,28.1378269,-25.8726683,pharmacy,Gauteng,hdx,318657659,False
+HDX-1638846257,Link Pharmacy,28.0936562,-26.1257269,pharmacy,Gauteng,hdx,1638846257,False
+HDX-2609126158,Lyttelton pharmacy,28.2052132,-25.8292902,pharmacy,Gauteng,hdx,2609126158,False
+HDX-9054769317,Mabopane Pharmacy,28.0858076,-25.4955847,pharmacy,Gauteng,hdx,9054769317,False
+HDX-4782410921,Madibeng Pharmacy,27.7851908,-25.6396098,pharmacy,Gauteng,hdx,4782410921,False
+HDX-296498114,Maymed,28.2068134,-25.7186367,pharmacy,Gauteng,hdx,296498114,False
+HDX-242958852,Mays Chemist,28.0008288,-26.1767172,pharmacy,Gauteng,hdx,242958852,False
+HDX-292558591,Medi-Send,28.2836141,-25.7780093,pharmacy,Gauteng,hdx,292558591,False
+HDX-6669821116,MediRite,28.1840605,-25.6996092,pharmacy,Gauteng,hdx,6669821116,False
+HDX-9028652217,MediRite,28.2520723,-25.6816401,pharmacy,Gauteng,hdx,9028652217,False
+HDX-12051578969,MediRite Plus,27.9700958,-26.1296804,pharmacy,Gauteng,hdx,12051578969,False
+HDX-7321556427,Medicare,28.0175791,-26.1385952,pharmacy,Gauteng,hdx,7321556427,False
+HDX-298125275,Medicare,27.9772037,-26.1041145,pharmacy,Gauteng,hdx,298125275,False
+HDX-539651422,Medicare,27.98588,-25.98657,pharmacy,Gauteng,hdx,539651422,False
+HDX-909272753,Medicare,28.009817,-25.9914441,pharmacy,Gauteng,hdx,909272753,False
+HDX-859397961,Medicare 14th Ave Pharmacy,27.944242,-26.1506614,pharmacy,Gauteng,hdx,859397961,False
+HDX-5846860959,Medicare Pharmacy,28.0957666,-26.1487761,pharmacy,Gauteng,hdx,5846860959,False
+HDX-373467120,Medicare Pharmacy,27.94741,-26.08555,pharmacy,Gauteng,hdx,373467120,False
+HDX-5900196597,Medicare Pharmacy,28.1218703,-26.2704919,pharmacy,Gauteng,hdx,5900196597,False
+HDX-2325405934,Medicine Planet Pharmacy,28.0462614,-26.0402348,pharmacy,Gauteng,hdx,2325405934,False
+HDX-5575540623,Medico Pharmacy,29.2173546,-26.5106906,pharmacy,Gauteng,hdx,5575540623,False
+HDX-4980050597,Medifam Family Medical Centre,28.0664266,-26.1001573,pharmacy,Gauteng,hdx,4980050597,False
+HDX-9038311517,Mediklin Pharmacy & Medicine,28.3297062,-26.1735317,pharmacy,Gauteng,hdx,9038311517,False
+HDX-10058372207,Medipost pharmacy,28.2088137,-25.7205254,pharmacy,Gauteng,hdx,10058372207,False
+HDX-5830089432,Melville Pharmacy,28.008552,-26.1776207,pharmacy,Gauteng,hdx,5830089432,False
+HDX-1333940825,Meyers Street Ringpharm,28.2097458,-25.7016614,pharmacy,Gauteng,hdx,1333940825,False
+HDX-11050657706,Millenium Pharmacy,28.1411032,-25.9486157,pharmacy,Gauteng,hdx,11050657706,False
+HDX-9042652817,Mitha's Pharmacy,27.7972341,-26.1011061,pharmacy,Gauteng,hdx,9042652817,False
+HDX-318658877,Mnandi,28.112662,-25.8761462,pharmacy,Gauteng,hdx,318658877,False
+HDX-9046093644,Mshongo Pharmacy,28.110004,-25.7717404,pharmacy,Gauteng,hdx,9046093644,False
+HDX-7434171485,Murrayfield Pharmacy,28.3068637,-25.7560854,pharmacy,Gauteng,hdx,7434171485,False
+HDX-9054779217,NAFCOC Pharmacy,28.0919927,-25.5187418,pharmacy,Gauteng,hdx,9054779217,False
+HDX-9041593117,Noordheuwel Pharmacy,27.8026253,-26.0964429,pharmacy,Gauteng,hdx,9041593117,False
+HDX-624638217,Noordwyk,28.1239404,-25.951227,pharmacy,Gauteng,hdx,624638217,False
+HDX-9635199743,Northam Pharmacy,27.2629832,-24.9582826,pharmacy,Gauteng,hdx,9635199743,False
+HDX-298123405,Oakmed,28.00348,-26.09264,pharmacy,Gauteng,hdx,298123405,False
+HDX-9060958017,Oakmoor Pharmancy,28.2450557,-26.0021207,pharmacy,Gauteng,hdx,9060958017,False
+HDX-8262384547,Olen Apteek,27.1122126,-26.6954367,pharmacy,Gauteng,hdx,8262384547,False
+HDX-5836997879,Olympia Pharmacy,28.0618159,-26.2561602,pharmacy,Gauteng,hdx,5836997879,False
+HDX-6683027987,Orchards Apteek,28.1018706,-25.6432895,pharmacy,Gauteng,hdx,6683027987,False
+HDX-690745648,Ouklip Pharmacy,27.8550039,-26.108731,pharmacy,Gauteng,hdx,690745648,False
+HDX-294145073,Paragon,28.2135699,-25.75751,pharmacy,Gauteng,hdx,294145073,False
+HDX-1527151668,Park Pharmacy,27.90463,-26.1595002,pharmacy,Gauteng,hdx,1527151668,False
+HDX-7434108486,Park Pharmacy,28.1554216,-26.146,pharmacy,Gauteng,hdx,7434108486,False
+HDX-296434809,Pharma Value,28.2439999,-25.73238,pharmacy,Gauteng,hdx,296434809,False
+HDX-294145225,Pharma Value,28.2072818,-25.7530867,pharmacy,Gauteng,hdx,294145225,False
+HDX-300376491,Pharma Value,28.2594646,-25.8264878,pharmacy,Gauteng,hdx,300376491,False
+HDX-296232026,Pharmacross,28.2871614,-25.8031564,pharmacy,Gauteng,hdx,296232026,False
+HDX-2382676887,Pharmacy @ Spar,28.2038485,-25.6283279,pharmacy,Gauteng,hdx,2382676887,False
+HDX-13354144622,Pharmacy at SPAR,27.9015299,-26.1480399,pharmacy,Gauteng,hdx,13354144622,False
+HDX-5346616130,Pharmacy at Spar,27.9462008,-26.0778423,pharmacy,Gauteng,hdx,5346616130,False
+HDX-303787263,Pharmarama,28.1412969,-25.9072187,pharmacy,Gauteng,hdx,303787263,False
+HDX-300376715,Pharmavalue,28.2506999,-25.86189,pharmacy,Gauteng,hdx,300376715,False
+HDX-5833335018,Phologo Pharmacy,28.1973163,-25.7485961,pharmacy,Gauteng,hdx,5833335018,False
+HDX-7434199285,Pick n Pay Pharmacy,28.2805735,-26.118033,pharmacy,Gauteng,hdx,7434199285,False
+HDX-7434214988,Pick n Pay Pharmacy,28.2524264,-26.0857522,pharmacy,Gauteng,hdx,7434214988,False
+HDX-1624849170,Rain Natural Skincare,28.0602488,-26.0823678,pharmacy,Gauteng,hdx,1624849170,False
+HDX-8772757043,Ridder Pharmarcy/Apteek,27.2541721,-25.6569827,pharmacy,Gauteng,hdx,8772757043,False
+HDX-1333940504,Rietfontein Apteek,28.2094331,-25.7021042,pharmacy,Gauteng,hdx,1333940504,False
+HDX-307693151,Ringpharm,28.1527904,-25.7490686,pharmacy,Gauteng,hdx,307693151,False
+HDX-292558722,Ringpharm,28.267,-25.76763,pharmacy,Gauteng,hdx,292558722,False
+HDX-386173070,Ringpharm,28.31806,-25.74694,pharmacy,Gauteng,hdx,386173070,False
+HDX-12898682361,Ringpharm Noordwyk Pharmacy,28.1238354,-25.9516569,pharmacy,Gauteng,hdx,12898682361,False
+HDX-7098929873,Rissik,28.0424738,-26.2061445,pharmacy,Gauteng,hdx,7098929873,False
+HDX-9038327417,Rynfield Heath and Home Pharmacy,28.3324903,-26.1566706,pharmacy,Gauteng,hdx,9038327417,False
+HDX-9060811717,Sangweni Pharmacy,28.1986749,-26.0225328,pharmacy,Gauteng,hdx,9060811717,False
+HDX-1625148110,Silvermall Pharmacy,28.30176,-25.7342401,pharmacy,Gauteng,hdx,1625148110,False
+HDX-10024269795,Spar Lister Pharmacy,28.0457275,-26.2008882,pharmacy,Gauteng,hdx,10024269795,False
+HDX-1613185654,Springbok Pharmacy,28.121365,-26.269069,pharmacy,Gauteng,hdx,1613185654,False
+HDX-833482135,Stoneridge,28.1439844,-26.1153257,pharmacy,Gauteng,hdx,833482135,False
+HDX-1748830697,Strubenvale Pharmacy,28.4694656,-26.2577568,pharmacy,Gauteng,hdx,1748830697,False
+HDX-373467623,The Corner,27.9701,-26.06262,pharmacy,Gauteng,hdx,373467623,False
+HDX-2136993708,The Link,28.039193,-26.2034038,pharmacy,Gauteng,hdx,2136993708,False
+HDX-9038435617,The Local Choice Pharmacy Falls,28.3105658,-26.1668685,pharmacy,Gauteng,hdx,9038435617,False
+HDX-9048269320,The Medicine Shop Pharmacy,28.2150525,-25.7724022,pharmacy,Gauteng,hdx,9048269320,False
+HDX-7444059366,Tileba Apteek,28.1481457,-25.6783343,pharmacy,Gauteng,hdx,7444059366,False
+HDX-9061011617,Tlou wellness Chemist,28.1996942,-25.994059,pharmacy,Gauteng,hdx,9061011617,False
+HDX-296434942,Totiusdal Pharmacy,28.2426045,-25.7029796,pharmacy,Gauteng,hdx,296434942,False
+HDX-345367367,Townships,28.24627,-25.7772,pharmacy,Gauteng,hdx,345367367,False
+HDX-5852381371,Twisthill Pharmacy,28.0471968,-26.1901179,pharmacy,Gauteng,hdx,5852381371,False
+HDX-11659607791,Umwuzo,27.2332594,-25.6660478,pharmacy,Gauteng,hdx,11659607791,False
+HDX-1640712352,"Unnamed pharmacy (-24.5907, 27.3983)",27.3983151,-24.590687,pharmacy,Gauteng,hdx,1640712352,False
+HDX-6003547630,"Unnamed pharmacy (-24.8875, 28.2938)",28.2937726,-24.8875119,pharmacy,Gauteng,hdx,6003547630,False
+HDX-8349308176,"Unnamed pharmacy (-25.6698, 28.1128)",28.1127997,-25.6697757,pharmacy,Gauteng,hdx,8349308176,False
+HDX-5846502017,"Unnamed pharmacy (-25.6707, 27.2410)",27.2410499,-25.6707439,pharmacy,Gauteng,hdx,5846502017,False
+HDX-302089066,"Unnamed pharmacy (-25.7084, 28.2881)",28.288068,-25.7084384,pharmacy,Gauteng,hdx,302089066,False
+HDX-7216624977,"Unnamed pharmacy (-25.7156, 28.1041)",28.1040959,-25.7155788,pharmacy,Gauteng,hdx,7216624977,False
+HDX-7397515195,"Unnamed pharmacy (-25.7174, 28.1536)",28.1535867,-25.7174433,pharmacy,Gauteng,hdx,7397515195,False
+HDX-294145120,"Unnamed pharmacy (-25.7522, 28.2036)",28.20363,-25.75218,pharmacy,Gauteng,hdx,294145120,False
+HDX-292559048,"Unnamed pharmacy (-25.7705, 28.2576)",28.257619,-25.77054,pharmacy,Gauteng,hdx,292559048,False
+HDX-286987191,"Unnamed pharmacy (-25.7724, 28.2153)",28.21527,-25.77242,pharmacy,Gauteng,hdx,286987191,False
+HDX-1978993731,"Unnamed pharmacy (-25.7767, 27.8582)",27.8582438,-25.7767025,pharmacy,Gauteng,hdx,1978993731,False
+HDX-462189440,"Unnamed pharmacy (-25.8012, 28.2334)",28.2333684,-25.8012386,pharmacy,Gauteng,hdx,462189440,False
+HDX-2609355988,"Unnamed pharmacy (-25.8148, 28.2036)",28.2036386,-25.814825,pharmacy,Gauteng,hdx,2609355988,False
+HDX-6283376530,"Unnamed pharmacy (-25.8411, 28.1854)",28.1853886,-25.8410971,pharmacy,Gauteng,hdx,6283376530,False
+HDX-5912536653,"Unnamed pharmacy (-25.8621, 28.2162)",28.2162394,-25.862068,pharmacy,Gauteng,hdx,5912536653,False
+HDX-1103398156,"Unnamed pharmacy (-25.8747, 29.2171)",29.2171337,-25.8747059,pharmacy,Gauteng,hdx,1103398156,False
+HDX-5889122308,"Unnamed pharmacy (-26.0162, 28.1974)",28.1973506,-26.0161936,pharmacy,Gauteng,hdx,5889122308,False
+HDX-373385714,"Unnamed pharmacy (-26.0894, 27.9284)",27.92841,-26.08942,pharmacy,Gauteng,hdx,373385714,False
+HDX-384064703,"Unnamed pharmacy (-26.1354, 28.3713)",28.3712652,-26.135382,pharmacy,Gauteng,hdx,384064703,False
+HDX-1056217794,"Unnamed pharmacy (-26.1372, 28.0580)",28.058033,-26.1371738,pharmacy,Gauteng,hdx,1056217794,False
+HDX-252955487,"Unnamed pharmacy (-26.1470, 28.0121)",28.0121093,-26.1469631,pharmacy,Gauteng,hdx,252955487,False
+HDX-5657134130,"Unnamed pharmacy (-26.1574, 28.1503)",28.1502912,-26.1574253,pharmacy,Gauteng,hdx,5657134130,False
+HDX-479797234,"Unnamed pharmacy (-26.1604, 28.2800)",28.2799501,-26.160422,pharmacy,Gauteng,hdx,479797234,False
+HDX-5657134129,"Unnamed pharmacy (-26.1609, 28.1522)",28.1522139,-26.1608697,pharmacy,Gauteng,hdx,5657134129,False
+HDX-5833530727,"Unnamed pharmacy (-26.1892, 28.1082)",28.1081906,-26.1892309,pharmacy,Gauteng,hdx,5833530727,False
+HDX-1167073326,"Unnamed pharmacy (-26.2038, 28.4149)",28.4148518,-26.2038273,pharmacy,Gauteng,hdx,1167073326,False
+HDX-5824482321,"Unnamed pharmacy (-26.2225, 27.8994)",27.8994061,-26.2224655,pharmacy,Gauteng,hdx,5824482321,False
+HDX-5976105243,"Unnamed pharmacy (-26.2527, 28.1877)",28.1877087,-26.2527492,pharmacy,Gauteng,hdx,5976105243,False
+HDX-597105520,"Unnamed pharmacy (-26.2643, 28.1540)",28.1539618,-26.2643483,pharmacy,Gauteng,hdx,597105520,False
+HDX-5453661039,"Unnamed pharmacy (-26.3168, 27.8293)",27.8293221,-26.3168233,pharmacy,Gauteng,hdx,5453661039,False
+HDX-2349508991,"Unnamed pharmacy (-26.4986, 28.3553)",28.3553009,-26.4986252,pharmacy,Gauteng,hdx,2349508991,False
+HDX-9061057817,Valhalla Pharmacy,28.1530266,-25.8123044,pharmacy,Gauteng,hdx,9061057817,False
+HDX-6004082830,Van Heerden,28.2961075,-24.8846846,pharmacy,Gauteng,hdx,6004082830,False
+HDX-28234904,Van Heerden,28.2981973,-25.7659723,pharmacy,Gauteng,hdx,28234904,False
+HDX-2609212687,Van Heerden Pharmacy,28.1916607,-25.8382871,pharmacy,Gauteng,hdx,2609212687,False
+HDX-307692604,Van Heerdens,28.2053888,-25.7449881,pharmacy,Gauteng,hdx,307692604,False
+HDX-7117503712,Victory Pharmacy,28.0407578,-26.206091,pharmacy,Gauteng,hdx,7117503712,False
+HDX-305745812,Vitahealth,28.0107729,-26.017731,pharmacy,Gauteng,hdx,305745812,False
+HDX-396010082,Waterkloof Corner Pharmacy,28.2409022,-25.7747852,pharmacy,Gauteng,hdx,396010082,False
+HDX-305745742,Weleda,28.01483,-26.02183,pharmacy,Gauteng,hdx,305745742,False
+HDX-9061062917,Wierda Park Pharmacy,28.1429815,-25.8583933,pharmacy,Gauteng,hdx,9061062917,False
+HDX-1043748285,Wilgeheuwel,27.9055514,-26.1007775,pharmacy,Gauteng,hdx,1043748285,False
+HDX-9041639217,Wilropark Pharmacy,27.8480673,-26.1250121,pharmacy,Gauteng,hdx,9041639217,False
+HDX-873888256,Woodmead Pharmacy,28.089897,-26.0575232,pharmacy,Gauteng,hdx,873888256,False
+HDX-538480071,Woolfson's,28.2344,-25.75032,pharmacy,Gauteng,hdx,538480071,False
+HDX-1001182073,Zambesi,28.2314783,-25.6864504,pharmacy,Gauteng,hdx,1001182073,False
+HDX-1434394492,clicks,28.1236688,-26.1883825,pharmacy,Gauteng,hdx,1434394492,False
+HDX-1433615056,dis-chem,28.0511206,-26.2677585,pharmacy,Gauteng,hdx,1433615056,False
+HDX-9028654331,pnp,28.2520729,-25.6816459,pharmacy,Gauteng,hdx,9028654331,False
+HDX-1612795796,van Heerden Pharmacy,28.3291976,-25.7891935,pharmacy,Gauteng,hdx,1612795796,False
+HDX-10175316010,Ampath Pathologists,28.2940268,-25.7441817,unknown,Gauteng,hdx,10175316010,False
+HDX-8996712824,Bafokeng Health Centre,27.1560487,-25.5603027,unknown,Gauteng,hdx,8996712824,False
+HDX-10058000249,Basil Faktor,28.3030856,-25.7336374,unknown,Gauteng,hdx,10058000249,False
+HDX-5346985750,Becker & Bekker Optometrist,27.9461134,-26.0774579,unknown,Gauteng,hdx,5346985750,False
+HDX-11111727606,Bev Milun The Optometrist,28.0642261,-26.0748981,unknown,Gauteng,hdx,11111727606,False
+HDX-9256582447,Brooklyn Dens Dental Studio,28.2355952,-25.7696395,unknown,Gauteng,hdx,9256582447,False
+HDX-9034076350,COVID-19 Vaccination Site,28.019015,-26.18,unknown,Gauteng,hdx,9034076350,False
+HDX-12566086310,Classique optimal,28.1247192,-26.1886524,unknown,Gauteng,hdx,12566086310,False
+HDX-8620705674,ConfiDent,27.8291996,-26.1434902,unknown,Gauteng,hdx,8620705674,False
+HDX-6447321314,DNA Health Centre,28.1828448,-25.6990282,unknown,Gauteng,hdx,6447321314,False
+HDX-9048914017,DNI Smileway,28.3117729,-26.1447239,unknown,Gauteng,hdx,9048914017,False
+HDX-290719357,De Kock,28.2716,-25.8053,unknown,Gauteng,hdx,290719357,False
+HDX-10058016800,De Smedt Optometrist,28.2395261,-25.7034391,unknown,Gauteng,hdx,10058016800,False
+HDX-5952482923,Dental Practice,28.0544087,-26.2850583,unknown,Gauteng,hdx,5952482923,False
+HDX-670231129,Dental Surgery,28.0058141,-26.2409447,unknown,Gauteng,hdx,670231129,False
+HDX-5888497389,Dentist,28.039294,-26.2012712,unknown,Gauteng,hdx,5888497389,False
+HDX-9057809517,Dentist Montana,28.2465684,-25.6832162,unknown,Gauteng,hdx,9057809517,False
+HDX-6004082841,Doctor S.V. Naidoo,28.2972569,-24.884566,unknown,Gauteng,hdx,6004082841,False
+HDX-12176130609,Doggy Paddle,27.9665276,-25.9924937,unknown,Gauteng,hdx,12176130609,False
+HDX-11289237068,Dominique Pretorius Speech Therapist,27.8359864,-26.7264259,unknown,Gauteng,hdx,11289237068,False
+HDX-292559517,Dr Annette Preis,28.2356279,-25.751229,unknown,Gauteng,hdx,292559517,False
+HDX-9056778418,Dr B Foul,28.2405764,-25.7611024,unknown,Gauteng,hdx,9056778418,False
+HDX-9039141818,Dr B Foul,28.2405764,-25.7610493,unknown,Gauteng,hdx,9039141818,False
+HDX-8620764270,Dr Choonara,27.9118365,-26.1543633,unknown,Gauteng,hdx,8620764270,False
+HDX-2609126197,Dr Daan Zeeman & Ass,28.2026472,-25.82586,unknown,Gauteng,hdx,2609126197,False
+HDX-9038387818,Dr Darryl Margetts Dental Rooms,28.293169,-26.1678267,unknown,Gauteng,hdx,9038387818,False
+HDX-4210830492,Dr Dean Sirrals,28.2483643,-25.7322608,unknown,Gauteng,hdx,4210830492,False
+HDX-3496962555,Dr Hanneske Cornelissen,28.3310898,-25.7914931,unknown,Gauteng,hdx,3496962555,False
+HDX-6989079261,Dr Hefer,28.256612,-25.7715874,unknown,Gauteng,hdx,6989079261,False
+HDX-9057824117,Dr JA Muire,28.2321972,-25.6868854,unknown,Gauteng,hdx,9057824117,False
+HDX-9057818917,Dr Jacques Kriek,28.249315,-25.6832258,unknown,Gauteng,hdx,9057818917,False
+HDX-9039135319,Dr MC Minnie,28.2389187,-25.7587979,unknown,Gauteng,hdx,9039135319,False
+HDX-687081379,Dr Mabusela,27.2135755,-25.6408187,unknown,Gauteng,hdx,687081379,False
+HDX-9057815717,Dr Minnaar en Van Der Westhuizen Dentist,28.2483923,-25.6830808,unknown,Gauteng,hdx,9057815717,False
+HDX-8662661342,Dr Richard Wayman,27.9673728,-26.1281342,unknown,Gauteng,hdx,8662661342,False
+HDX-2322195133,Dr Wayne Horne,28.1570358,-25.8605363,unknown,Gauteng,hdx,2322195133,False
+HDX-8440133620,Dr van der Valt en Vennote;Dr van Rensburg & Partners,28.1070166,-25.6712248,unknown,Gauteng,hdx,8440133620,False
+HDX-6032720672,Dr. Filipovski Dental Surgeon,28.0241875,-26.1447823,unknown,Gauteng,hdx,6032720672,False
+HDX-10175557258,Dr. Ghabrial,28.2483636,-25.7323746,unknown,Gauteng,hdx,10175557258,False
+HDX-1001181736,Dr. J Smith,28.2142773,-25.6848793,unknown,Gauteng,hdx,1001181736,False
+HDX-873890354,Dr. Lino Cericola,28.0897552,-26.0578613,unknown,Gauteng,hdx,873890354,False
+HDX-9318845815,Dr. Pieter van wyk,27.7911231,-25.6251578,unknown,Gauteng,hdx,9318845815,False
+HDX-9057818918,Du Plessis P,28.2246923,-25.6862086,unknown,Gauteng,hdx,9057818918,False
+HDX-6929358323,Emmerich,28.1528671,-25.71713,unknown,Gauteng,hdx,6929358323,False
+HDX-12560867614,Execuspecs,28.1222249,-26.1883924,unknown,Gauteng,hdx,12560867614,False
+HDX-5833568351,Florida Medical Centre,27.9098634,-26.1715297,unknown,Gauteng,hdx,5833568351,False
+HDX-13058949227,Grant Allen,27.9991568,-26.050171,unknown,Gauteng,hdx,13058949227,False
+HDX-286987178,Groenkloof Dentist,28.2149499,-25.77228,unknown,Gauteng,hdx,286987178,False
+HDX-5827146118,HazelMed,28.2570597,-25.7791657,unknown,Gauteng,hdx,5827146118,False
+HDX-387709745,Health Emporium,28.1299232,-25.9961215,unknown,Gauteng,hdx,387709745,False
+HDX-5861927689,High Point Dental Clinic,28.0488709,-26.1892628,unknown,Gauteng,hdx,5861927689,False
+HDX-9256582445,Immelman J L,28.2355823,-25.7695815,unknown,Gauteng,hdx,9256582445,False
+HDX-466057617,Intercare,28.3029196,-25.8171784,unknown,Gauteng,hdx,466057617,False
+HDX-294145154,Intermed,28.20409,-25.75209,unknown,Gauteng,hdx,294145154,False
+HDX-9250080752,JVV Physiotherapists Lynnwood,28.2628346,-25.7614946,unknown,Gauteng,hdx,9250080752,False
+HDX-10058061997,Jaco Wessels Optometrist,28.1733118,-25.6738588,unknown,Gauteng,hdx,10058061997,False
+HDX-302092518,Jan Van Rensburg,28.2196748,-25.6806115,unknown,Gauteng,hdx,302092518,False
+HDX-4646674893,Jean Hamilton Office,28.2349501,-26.1115141,unknown,Gauteng,hdx,4646674893,False
+HDX-373386305,Jordaan,27.9243062,-26.1040207,unknown,Gauteng,hdx,373386305,False
+HDX-9049290317,Joubert F J,28.1965935,-25.7486854,unknown,Gauteng,hdx,9049290317,False
+HDX-8231797040,Just Physio,28.2940292,-25.779321,unknown,Gauteng,hdx,8231797040,False
+HDX-337747119,Konrad Le Roux,28.289095,-25.7543202,unknown,Gauteng,hdx,337747119,False
+HDX-11422481547,LS Audiology Hearing and Balance,27.8600899,-26.3215874,unknown,Gauteng,hdx,11422481547,False
+HDX-10024273797,Lancet Laboratories,28.0458116,-26.2009594,unknown,Gauteng,hdx,10024273797,False
+HDX-9256582450,Lancet Laborities,28.2360995,-25.7696704,unknown,Gauteng,hdx,9256582450,False
+HDX-345367393,Lara Van Der Merwe,28.2389498,-25.7781,unknown,Gauteng,hdx,345367393,False
+HDX-11662282831,Laurel Doman Physiotherapy,28.0469822,-26.0590287,unknown,Gauteng,hdx,11662282831,False
+HDX-6683020084,Lawrence Optometrist,28.1016283,-25.6432758,unknown,Gauteng,hdx,6683020084,False
+HDX-292280750,Life,28.35832,-25.76639,unknown,Gauteng,hdx,292280750,False
+HDX-10129060120,Lymphatica,28.2100528,-25.8620016,unknown,Gauteng,hdx,10129060120,False
+HDX-8228864969,M Klopper,28.3356797,-25.7744203,unknown,Gauteng,hdx,8228864969,False
+HDX-9038367517,MOD Care,28.3112258,-26.1509069,unknown,Gauteng,hdx,9038367517,False
+HDX-9057832117,Magalieskruin dentist,28.2310599,-25.6873834,unknown,Gauteng,hdx,9057832117,False
+HDX-9256582446,Martelle Bornman Audiologists,28.2356703,-25.7696666,unknown,Gauteng,hdx,9256582446,False
+HDX-1001181747,Mattress Medi Centre,28.1893791,-25.6850734,unknown,Gauteng,hdx,1001181747,False
+HDX-7610065453,Medicross Family Medical Centre,27.0937833,-26.7109965,unknown,Gauteng,hdx,7610065453,False
+HDX-12084690756,Medicross Springs Dental Centre,28.439719,-26.2630745,unknown,Gauteng,hdx,12084690756,False
+HDX-293714877,Minné,28.32207,-25.7964,unknown,Gauteng,hdx,293714877,False
+HDX-7254633476,Montana Dental,28.2468604,-25.6801275,unknown,Gauteng,hdx,7254633476,False
+HDX-11692516665,Mumtaz Khan Optometrist,27.8318986,-26.3215042,unknown,Gauteng,hdx,11692516665,False
+HDX-290719097,Nagel,28.2812976,-25.795001,unknown,Gauteng,hdx,290719097,False
+HDX-300385930,"Nova Dental Care Southlake Centre, First Floor",28.1873494,-25.8601977,unknown,Gauteng,hdx,300385930,False
+HDX-11737425261,Optique,28.0462217,-26.0990492,unknown,Gauteng,hdx,11737425261,False
+HDX-296498408,Oral and Dental Hospital.,28.2010501,-25.7107632,unknown,Gauteng,hdx,296498408,False
+HDX-8742862143,Pathcare Vermaak COVID-19 Testing Centre,28.1925649,-25.7102791,unknown,Gauteng,hdx,8742862143,False
+HDX-2609126163,Physiotherapist,28.1996861,-25.8201065,unknown,Gauteng,hdx,2609126163,False
+HDX-301910228,Pierre Ferreira,28.28727,-25.77774,unknown,Gauteng,hdx,301910228,False
+HDX-6673228563,Pretoria West Optometrist,28.1482515,-25.7476941,unknown,Gauteng,hdx,6673228563,False
+HDX-11443454769,Prof. H B Dullabh,28.0230527,-26.2024551,unknown,Gauteng,hdx,11443454769,False
+HDX-10058001565,Revive Integrative Health Care,28.3030803,-25.7337437,unknown,Gauteng,hdx,10058001565,False
+HDX-11403566662,Rivonia Optometrists,28.0608195,-26.0581886,unknown,Gauteng,hdx,11403566662,False
+HDX-7621891342,SANBS,28.4550695,-26.2753592,unknown,Gauteng,hdx,7621891342,False
+HDX-12551058101,SANBS,28.1155089,-26.1836909,unknown,Gauteng,hdx,12551058101,False
+HDX-6528386499,Smile Dentist,28.1945087,-25.7492866,unknown,Gauteng,hdx,6528386499,False
+HDX-2833199744,Smilelab Dental Centre,28.1607929,-25.7476699,unknown,Gauteng,hdx,2833199744,False
+HDX-11224714989,Smiles,27.8285267,-26.3182942,unknown,Gauteng,hdx,11224714989,False
+HDX-9971625479,Specsavers,28.1895355,-25.7451704,unknown,Gauteng,hdx,9971625479,False
+HDX-12039609669,Specticare Optometrist,27.9662476,-26.1355122,unknown,Gauteng,hdx,12039609669,False
+HDX-293714908,Suter,28.3359987,-25.7747307,unknown,Gauteng,hdx,293714908,False
+HDX-296435401,Tandarts,28.2309099,-25.71835,unknown,Gauteng,hdx,296435401,False
+HDX-9056144319,Tandarts,28.2309204,-25.7183428,unknown,Gauteng,hdx,9056144319,False
+HDX-11711159932,The Cosmetic and Dental Emporium,28.0470704,-26.0589326,unknown,Gauteng,hdx,11711159932,False
+HDX-11027905005,The Dental and Aesthetic Studio,28.1132959,-25.9866271,unknown,Gauteng,hdx,11027905005,False
+HDX-4942117881,The Eye Gallery Optometrist,28.0284936,-26.1454344,unknown,Gauteng,hdx,4942117881,False
+HDX-5852242560,The Rand Dental Suites,28.0503155,-26.1855376,unknown,Gauteng,hdx,5852242560,False
+HDX-10189562037,"Unnamed audiologist (-25.7277, 28.2518)",28.2517711,-25.7276917,unknown,Gauteng,hdx,10189562037,False
+HDX-6003547629,"Unnamed dentist (-24.8875, 28.2937)",28.2937217,-24.8875217,unknown,Gauteng,hdx,6003547629,False
+HDX-7424910569,"Unnamed dentist (-25.6727, 28.1100)",28.1099694,-25.6726957,unknown,Gauteng,hdx,7424910569,False
+HDX-296435300,"Unnamed dentist (-25.7049, 28.2403)",28.24027,-25.70491,unknown,Gauteng,hdx,296435300,False
+HDX-307692913,"Unnamed dentist (-25.7401, 28.1923)",28.19227,-25.74006,unknown,Gauteng,hdx,307692913,False
+HDX-290403144,"Unnamed dentist (-25.7411, 28.2977)",28.29774,-25.74109,unknown,Gauteng,hdx,290403144,False
+HDX-296944667,"Unnamed dentist (-25.7457, 28.1947)",28.19468,-25.74574,unknown,Gauteng,hdx,296944667,False
+HDX-307693385,"Unnamed dentist (-25.7468, 28.1494)",28.1494322,-25.7468365,unknown,Gauteng,hdx,307693385,False
+HDX-600332644,"Unnamed dentist (-25.7523, 28.3095)",28.3095,-25.75233,unknown,Gauteng,hdx,600332644,False
+HDX-292278082,"Unnamed dentist (-25.7549, 28.3254)",28.32541,-25.75487,unknown,Gauteng,hdx,292278082,False
+HDX-286987360,"Unnamed dentist (-25.7724, 28.2167)",28.21666,-25.77239,unknown,Gauteng,hdx,286987360,False
+HDX-309437181,"Unnamed dentist (-25.7752, 28.3064)",28.30638,-25.77522,unknown,Gauteng,hdx,309437181,False
+HDX-293714994,"Unnamed dentist (-25.7845, 28.3173)",28.31731,-25.78452,unknown,Gauteng,hdx,293714994,False
+HDX-411910790,"Unnamed dentist (-25.7901, 28.2645)",28.26453,-25.79012,unknown,Gauteng,hdx,411910790,False
+HDX-600328717,"Unnamed dentist (-25.8069, 28.3159)",28.31587,-25.80691,unknown,Gauteng,hdx,600328717,False
+HDX-309434589,"Unnamed dentist (-25.8101, 28.2965)",28.29647,-25.81013,unknown,Gauteng,hdx,309434589,False
+HDX-290719350,"Unnamed dentist (-25.8127, 28.2691)",28.26909,-25.81271,unknown,Gauteng,hdx,290719350,False
+HDX-290719466,"Unnamed dentist (-25.8176, 28.2677)",28.26774,-25.8176,unknown,Gauteng,hdx,290719466,False
+HDX-9048558317,"Unnamed dentist (-25.8595, 28.1706)",28.1706281,-25.8595064,unknown,Gauteng,hdx,9048558317,False
+HDX-303800661,"Unnamed dentist (-25.8763, 28.1753)",28.175332,-25.876327,unknown,Gauteng,hdx,303800661,False
+HDX-957984198,"Unnamed dentist (-25.8888, 28.1509)",28.1509367,-25.8888485,unknown,Gauteng,hdx,957984198,False
+HDX-624638222,"Unnamed dentist (-25.9530, 28.1233)",28.12333,-25.95297,unknown,Gauteng,hdx,624638222,False
+HDX-624638248,"Unnamed dentist (-25.9910, 28.0758)",28.07579,-25.99102,unknown,Gauteng,hdx,624638248,False
+HDX-305771195,"Unnamed dentist (-26.0240, 27.9774)",27.9773865,-26.0240193,unknown,Gauteng,hdx,305771195,False
+HDX-676282373,"Unnamed dentist (-26.0258, 28.0660)",28.0660316,-26.0257591,unknown,Gauteng,hdx,676282373,False
+HDX-305771182,"Unnamed dentist (-26.0340, 27.9828)",27.982757,-26.0339604,unknown,Gauteng,hdx,305771182,False
+HDX-373468917,"Unnamed dentist (-26.0622, 27.9536)",27.95365,-26.06224,unknown,Gauteng,hdx,373468917,False
+HDX-291445920,"Unnamed dentist (-26.0626, 27.9026)",27.90258,-26.06255,unknown,Gauteng,hdx,291445920,False
+HDX-373467489,"Unnamed dentist (-26.0631, 27.9702)",27.9701668,-26.0631078,unknown,Gauteng,hdx,373467489,False
+HDX-690745780,"Unnamed dentist (-26.0889, 27.8705)",27.870531,-26.0889225,unknown,Gauteng,hdx,690745780,False
+HDX-298125308,"Unnamed dentist (-26.1051, 27.9773)",27.9773256,-26.1051165,unknown,Gauteng,hdx,298125308,False
+HDX-859398509,"Unnamed dentist (-26.1415, 27.9567)",27.9567235,-26.141518,unknown,Gauteng,hdx,859398509,False
+HDX-2407414706,"Unnamed dentist (-26.1500, 28.0412)",28.0411808,-26.1499974,unknown,Gauteng,hdx,2407414706,False
+HDX-5888496983,"Unnamed dentist (-26.2007, 28.0438)",28.0437894,-26.2007454,unknown,Gauteng,hdx,5888496983,False
+HDX-5837198522,"Unnamed dentist (-26.2473, 28.0081)",28.0080718,-26.2472765,unknown,Gauteng,hdx,5837198522,False
+HDX-5976105244,"Unnamed dentist (-26.2527, 28.1877)",28.187702,-26.2526939,unknown,Gauteng,hdx,5976105244,False
+HDX-11395421322,"Unnamed dentist (-26.3204, 27.8292)",27.8292346,-26.3204186,unknown,Gauteng,hdx,11395421322,False
+HDX-13353434271,"Unnamed optometrist (-26.1486, 27.9024)",27.9023944,-26.1486206,unknown,Gauteng,hdx,13353434271,False
+HDX-10175338482,"Unnamed physiotherapist (-25.7664, 28.3018)",28.3018216,-25.7664051,unknown,Gauteng,hdx,10175338482,False
+HDX-8349308177,"Unnamed psychotherapist (-25.6697, 28.1131)",28.1131025,-25.6697089,unknown,Gauteng,hdx,8349308177,False
+HDX-5576334421,"Unnamed yes (-26.5495, 27.8700)",27.8699523,-26.5494575,unknown,Gauteng,hdx,5576334421,False
+HDX-550179508,Walter Reynecke,28.2843,-25.81853,unknown,Gauteng,hdx,550179508,False
+HDX-7773200333,dental surgery,28.0503213,-26.1888591,unknown,Gauteng,hdx,7773200333,False
+HDX-815841571,Bhekumthetu Clinic,30.7379331,-27.9732598,clinic,KwaZulu-Natal,hdx,815841571,False
+HDX-3156192632,"Dr Ajesh (Shaun) Janki, Psychiatrist",31.069075,-29.726989,clinic,KwaZulu-Natal,hdx,3156192632,False
+HDX-10593742224,Dr Irene Coutsoudis Family Practitioner,32.4115964,-28.3765823,clinic,KwaZulu-Natal,hdx,10593742224,False
+HDX-13514436186,Dr Mahds Pillay,32.1870517,-28.4159485,clinic,KwaZulu-Natal,hdx,13514436186,False
+HDX-2363956028,Dr Ngcobo,31.418741,-29.1054614,clinic,KwaZulu-Natal,hdx,2363956028,False
+HDX-10712469041,Dr R. Naicker,32.1894678,-28.4153677,clinic,KwaZulu-Natal,hdx,10712469041,False
+HDX-2819969534,Dr S. Ngcobo,31.4105783,-29.1552197,clinic,KwaZulu-Natal,hdx,2819969534,False
+HDX-13442219754,Dr U. M Naidoo Practice,31.2888593,-29.3366438,clinic,KwaZulu-Natal,hdx,13442219754,False
+HDX-2349614903,Dr. Bux,28.842067,-28.553004,clinic,KwaZulu-Natal,hdx,2349614903,False
+HDX-10937074045,Durban Eye & Laser Clinic,30.9979912,-29.8358917,clinic,KwaZulu-Natal,hdx,10937074045,False
+HDX-3492995214,Esiyembeni Clinic B,32.0049519,-28.3292655,clinic,KwaZulu-Natal,hdx,3492995214,False
+HDX-12987366752,Fountain Medical Centre,30.8577412,-30.096538,clinic,KwaZulu-Natal,hdx,12987366752,False
+HDX-3656907265,Gedleza Clinic,32.2129119,-27.4828688,clinic,KwaZulu-Natal,hdx,3656907265,False
+HDX-3493303223,Gunjaneni Clinic,32.0881064,-28.2448274,clinic,KwaZulu-Natal,hdx,3493303223,False
+HDX-4551888991,Harmony Retreat (Addiction Rehabilitation),30.704597,-29.0624427,clinic,KwaZulu-Natal,hdx,4551888991,False
+HDX-3493303224,Hlabisa Gateway Clinic,31.8788562,-28.1434825,clinic,KwaZulu-Natal,hdx,3493303224,False
+HDX-596585997,Howick West Clinic,30.2297458,-29.5061626,clinic,KwaZulu-Natal,hdx,596585997,False
+HDX-8488732070,Indawo Ka Dokotela Surgery,31.7344615,-28.9478809,clinic,KwaZulu-Natal,hdx,8488732070,False
+HDX-3493303225,Inhlwathi Clinic,31.9745565,-28.0171097,clinic,KwaZulu-Natal,hdx,3493303225,False
+HDX-9028717317,Intercare Medical Centre Wonderboom,30.9139547,-30.018703,clinic,KwaZulu-Natal,hdx,9028717317,False
+CLIN-KZN-01,Jozini Clinic (uMkhanyakude),32.056,-27.43,clinic,KwaZulu-Natal,seed,,True
+HDX-2349535904,Kemp,29.1216271,-28.2671273,clinic,KwaZulu-Natal,hdx,2349535904,False
+HDX-13242492721,KwaMsane Clinic,32.1482188,-28.4276626,clinic,KwaZulu-Natal,hdx,13242492721,False
+HDX-3493304513,KwaMsane Clinic,31.8648351,-28.1462585,clinic,KwaZulu-Natal,hdx,3493304513,False
+HDX-3493309412,Macabuzela Clinic,32.1599284,-28.0279337,clinic,KwaZulu-Natal,hdx,3493309412,False
+HDX-3493294498,Machibini Clinic,32.0451677,-28.2812478,clinic,KwaZulu-Natal,hdx,3493294498,False
+HDX-2379865239,Madiba Provincial Clinic,29.69255,-28.9794272,clinic,KwaZulu-Natal,hdx,2379865239,False
+HDX-3493316327,Madwaleni Clinic,32.2219231,-28.2637932,clinic,KwaZulu-Natal,hdx,3493316327,False
+HDX-2349596410,Makeneng Clinic,28.8216398,-28.6144346,clinic,KwaZulu-Natal,hdx,2349596410,False
+HDX-3493322459,Makhowe Clinic,32.1403557,-27.9608499,clinic,KwaZulu-Natal,hdx,3493322459,False
+CLIN-KZN-02,Manguzi Hospital Clinic (uMhlabuyalingana),32.747,-26.988,clinic,KwaZulu-Natal,seed,,True
+HDX-11210566801,Maphumolo Clinic,31.0663076,-29.1567563,clinic,KwaZulu-Natal,hdx,11210566801,False
+HDX-369820013,Medical Centre,31.0199385,-29.9089126,clinic,KwaZulu-Natal,hdx,369820013,False
+HDX-5547625229,Molweni,30.7849627,-29.7763531,clinic,KwaZulu-Natal,hdx,5547625229,False
+HDX-3493329020,Mpembeni Clinic,31.9411798,-28.1326542,clinic,KwaZulu-Natal,hdx,3493329020,False
+HDX-3493335184,Mtubatuba Clinic,32.1854169,-28.4111887,clinic,KwaZulu-Natal,hdx,3493335184,False
+HDX-2375950210,Ncibidwane Provincial Clinic,29.6367223,-29.1873226,clinic,KwaZulu-Natal,hdx,2375950210,False
+HDX-3493337403,Nkundusi Clinic,32.3196893,-28.1459033,clinic,KwaZulu-Natal,hdx,3493337403,False
+HDX-8265887694,Nkwalini Clinic,31.5250155,-28.7260292,clinic,KwaZulu-Natal,hdx,8265887694,False
+HDX-13514458911,Nseleni Community Health Centre,32.0257752,-28.6665453,clinic,KwaZulu-Natal,hdx,13514458911,False
+HDX-2379283728,Ntabamhlope Provicial CHC,29.6883366,-29.1037687,clinic,KwaZulu-Natal,hdx,2379283728,False
+HDX-3493341980,Ntondweni Clinic,32.1683031,-28.1997575,clinic,KwaZulu-Natal,hdx,3493341980,False
+HDX-5265654403,Red Hill Clinic,31.0201113,-29.7780055,clinic,KwaZulu-Natal,hdx,5265654403,False
+HDX-2600233431,Shelly Health Centre,30.4084493,-30.8091242,clinic,KwaZulu-Natal,hdx,2600233431,False
+HDX-3493345762,Sipho Zungu Clinic,32.3624038,-28.3784294,clinic,KwaZulu-Natal,hdx,3493345762,False
+HDX-13442219759,Stanger X ray,31.2886983,-29.3368655,clinic,KwaZulu-Natal,hdx,13442219759,False
+HDX-5043189525,Sundumbili Community Health Centre,31.4006882,-29.1362363,clinic,KwaZulu-Natal,hdx,5043189525,False
+HDX-6763941997,"Unnamed clinic (-28.7897, 31.2907)",31.2906953,-28.7897369,clinic,KwaZulu-Natal,hdx,6763941997,False
+HDX-12072534336,"Unnamed clinic (-30.3337, 28.8095)",28.8095051,-30.3336876,clinic,KwaZulu-Natal,hdx,12072534336,False
+HDX-12709658595,"Unnamed doctors (-28.4267, 32.1545)",32.1544824,-28.4266785,clinic,KwaZulu-Natal,hdx,12709658595,False
+HDX-10676140053,"Unnamed doctors (-28.7546, 32.0519)",32.0519127,-28.7545564,clinic,KwaZulu-Natal,hdx,10676140053,False
+HDX-13137568138,"Unnamed doctors (-29.1442, 31.4040)",31.4039977,-29.1441691,clinic,KwaZulu-Natal,hdx,13137568138,False
+HDX-9228534233,"Unnamed doctors (-29.3544, 29.9979)",29.997935,-29.3544061,clinic,KwaZulu-Natal,hdx,9228534233,False
+HDX-7457350819,"Unnamed doctors (-29.4844, 30.2317)",30.2317196,-29.4843928,clinic,KwaZulu-Natal,hdx,7457350819,False
+HDX-323137825,"Unnamed doctors (-29.7962, 30.8395)",30.8394615,-29.7962133,clinic,KwaZulu-Natal,hdx,323137825,False
+HDX-842084525,"Unnamed doctors (-29.8444, 31.0341)",31.0341342,-29.8444119,clinic,KwaZulu-Natal,hdx,842084525,False
+HDX-10278713286,"Unnamed doctors (-29.9105, 30.8700)",30.8699881,-29.910471,clinic,KwaZulu-Natal,hdx,10278713286,False
+HDX-10278577931,"Unnamed doctors (-29.9126, 30.8686)",30.8686195,-29.9125821,clinic,KwaZulu-Natal,hdx,10278577931,False
+HDX-2369015154,"Unnamed doctors (-30.7424, 30.4410)",30.4410091,-30.7423912,clinic,KwaZulu-Natal,hdx,2369015154,False
+HDX-12120535501,Usizo Lwethu Afrisun Clinic,31.0160535,-29.8572213,clinic,KwaZulu-Natal,hdx,12120535501,False
+HDX-2384341712,Village Medical Centre,30.3941565,-30.8316855,clinic,KwaZulu-Natal,hdx,2384341712,False
+HDX-13004633902,Vis-age's EMS,32.6590217,-27.5160292,clinic,KwaZulu-Natal,hdx,13004633902,False
+HDX-3981211157,Wellvale Recovery Centre.,31.1773781,-29.3318477,clinic,KwaZulu-Natal,hdx,3981211157,False
+HDX-2379283729,Wembezi Provincial Clinic,29.7852233,-29.0522436,clinic,KwaZulu-Natal,hdx,2379283729,False
+HDX-2379283730,Zwelisha Provincial Clinic,29.7366627,-29.0594541,clinic,KwaZulu-Natal,hdx,2379283730,False
+HDX-3493290218,eZwenelisha Clinic B,32.312761,-28.4122858,clinic,KwaZulu-Natal,hdx,3493290218,False
+DEP-KZN-01,KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni),30.413,-29.658,depot,KwaZulu-Natal,seed,,True
+HDX-9609279403,Busamed Hillcrest Private Hospital,30.7425152,-29.7895769,hospital,KwaZulu-Natal,hdx,9609279403,False
+HDX-9048293718,General Justice Gizenga Mpanza Regional Hospital (formerly Stanger Hospital),31.2844813,-29.3355422,hospital,KwaZulu-Natal,hdx,9048293718,False
+HDX-7417427675,Glen Earle Clinic,30.9791672,-29.7802313,hospital,KwaZulu-Natal,hdx,7417427675,False
+HOSP-KZN-02,Greys Hospital (Pietermaritzburg),30.37,-29.598,hospital,KwaZulu-Natal,seed,,True
+HOSP-KZN-01,Inkosi Albert Luthuli Central Hospital,30.955,-29.836,hospital,KwaZulu-Natal,seed,,True
+HDX-13527378287,KwaDukuza Private Hospital,31.2755292,-29.3472419,hospital,KwaZulu-Natal,hdx,13527378287,False
+HDX-1095986424,Lenmed La Verna Hospital,29.7797911,-28.5557088,hospital,KwaZulu-Natal,hdx,1095986424,False
+HDX-2123577985,Madadeni Provincial Hospital,30.0507578,-27.7644896,hospital,KwaZulu-Natal,hdx,2123577985,False
+HDX-6657000202,McCord Hospital,30.9971535,-29.838194,hospital,KwaZulu-Natal,hdx,6657000202,False
+HDX-9048285817,Netcare Alberlito Hospital,31.2021697,-29.5306275,hospital,KwaZulu-Natal,hdx,9048285817,False
+HDX-2208086093,Ngwelezana Hospital,31.8648934,-28.7792407,hospital,KwaZulu-Natal,hdx,2208086093,False
+HDX-9758783923,R. K. Khan Hospital,30.8868691,-29.9140742,hospital,KwaZulu-Natal,hdx,9758783923,False
+HDX-4943290795,THINK SITE CLINIC- Adherence Module,30.8691749,-30.071656,hospital,KwaZulu-Natal,hdx,4943290795,False
+HDX-9448444562,Thebe District Hospital,29.1380831,-28.2717415,hospital,KwaZulu-Natal,hdx,9448444562,False
+HDX-3656905715,"Unnamed hospital (-27.4849, 32.5838)",32.5837576,-27.4849034,hospital,KwaZulu-Natal,hdx,3656905715,False
+HDX-1163149991,Alpha Pharm,29.9290752,-27.7587894,pharmacy,KwaZulu-Natal,hdx,1163149991,False
+HDX-10691455671,Alpha Pharm,32.0499398,-28.7519922,pharmacy,KwaZulu-Natal,hdx,10691455671,False
+HDX-841771112,Alpha Pharm,31.038287,-29.8585985,pharmacy,KwaZulu-Natal,hdx,841771112,False
+HDX-843735574,Alpha Pharm,31.0451133,-29.869078,pharmacy,KwaZulu-Natal,hdx,843735574,False
+HDX-851160783,Alpha Pharm,31.0671831,-29.7277868,pharmacy,KwaZulu-Natal,hdx,851160783,False
+HDX-2579537633,Alpha Pharm Scottsville Pharmacy,30.3955974,-29.6162268,pharmacy,KwaZulu-Natal,hdx,2579537633,False
+HDX-5792043089,Alphapharm Winterton,29.5376617,-28.8135527,pharmacy,KwaZulu-Natal,hdx,5792043089,False
+HDX-1424958471,Ambler McDonald Pharmacy,30.9690541,-29.9238647,pharmacy,KwaZulu-Natal,hdx,1424958471,False
+HDX-10873503866,Atlas Finance,32.1872914,-28.412032,pharmacy,KwaZulu-Natal,hdx,10873503866,False
+HDX-1941080830,Atlas Pharmacy,30.3806613,-29.6025147,pharmacy,KwaZulu-Natal,hdx,1941080830,False
+HDX-2579511230,Broadway Pharmacy,31.0389767,-29.7845825,pharmacy,KwaZulu-Natal,hdx,2579511230,False
+HDX-10572340754,Clicks,32.1805392,-28.4144618,pharmacy,KwaZulu-Natal,hdx,10572340754,False
+HDX-5451542673,Clicks,31.0209995,-29.8586825,pharmacy,KwaZulu-Natal,hdx,5451542673,False
+HDX-703198187,Clicks,30.4549447,-30.7433566,pharmacy,KwaZulu-Natal,hdx,703198187,False
+HDX-851161076,Clicks,31.0669564,-29.7276259,pharmacy,KwaZulu-Natal,hdx,851161076,False
+HDX-1372859985,Clicks,30.3561304,-29.5716207,pharmacy,KwaZulu-Natal,hdx,1372859985,False
+HDX-1627253976,Clicks,30.4058999,-30.7966749,pharmacy,KwaZulu-Natal,hdx,1627253976,False
+HDX-588549147,Clicks,30.233617,-29.4968681,pharmacy,KwaZulu-Natal,hdx,588549147,False
+HDX-1112584391,Clicks,30.3007367,-29.5627238,pharmacy,KwaZulu-Natal,hdx,1112584391,False
+HDX-1163124236,Clicks,29.9342956,-27.7420319,pharmacy,KwaZulu-Natal,hdx,1163124236,False
+HDX-1163149883,Clicks,29.9284161,-27.7580373,pharmacy,KwaZulu-Natal,hdx,1163149883,False
+HDX-1909586249,Clicks,31.0229852,-29.8589477,pharmacy,KwaZulu-Natal,hdx,1909586249,False
+HDX-1862787223,Clicks,31.0645063,-29.7540393,pharmacy,KwaZulu-Natal,hdx,1862787223,False
+HDX-1869002881,Clicks,30.3937981,-29.6156532,pharmacy,KwaZulu-Natal,hdx,1869002881,False
+HDX-1869036651,Clicks,31.0014974,-29.9297689,pharmacy,KwaZulu-Natal,hdx,1869036651,False
+HDX-1870451551,Clicks,29.7800176,-28.5580107,pharmacy,KwaZulu-Natal,hdx,1870451551,False
+HDX-1871785198,Clicks,30.9183693,-29.8359617,pharmacy,KwaZulu-Natal,hdx,1871785198,False
+HDX-1872510726,Clicks,30.9186256,-29.8805562,pharmacy,KwaZulu-Natal,hdx,1872510726,False
+HDX-1873955241,Clicks,30.4092103,-29.6240426,pharmacy,KwaZulu-Natal,hdx,1873955241,False
+HDX-1873961074,Clicks,31.4718247,-28.8892497,pharmacy,KwaZulu-Natal,hdx,1873961074,False
+HDX-1873966443,Clicks,30.9686573,-29.9237438,pharmacy,KwaZulu-Natal,hdx,1873966443,False
+HDX-1881012751,Clicks,30.8555873,-30.0987203,pharmacy,KwaZulu-Natal,hdx,1881012751,False
+HDX-12416541485,Clicks,31.2027748,-29.5232361,pharmacy,KwaZulu-Natal,hdx,12416541485,False
+HDX-13442075003,Clicks,31.2880483,-29.346213,pharmacy,KwaZulu-Natal,hdx,13442075003,False
+HDX-1862787429,Dis-Chem,31.0648335,-29.754023,pharmacy,KwaZulu-Natal,hdx,1862787429,False
+HDX-1861258180,Dis-Chem,32.0511578,-28.7532434,pharmacy,KwaZulu-Natal,hdx,1861258180,False
+HDX-1863000951,Dis-Chem,30.961164,-29.828735,pharmacy,KwaZulu-Natal,hdx,1863000951,False
+HDX-1880934456,Dis-Chem,31.203673,-29.5261095,pharmacy,KwaZulu-Natal,hdx,1880934456,False
+HDX-13514458910,Dispensary,32.0258938,-28.6663213,pharmacy,KwaZulu-Natal,hdx,13514458910,False
+HDX-2657809738,Eshowe Mall Pharmacy,31.4721868,-28.8893554,pharmacy,KwaZulu-Natal,hdx,2657809738,False
+HDX-12527821559,Fountain Pharmacy,32.0026952,-27.1340261,pharmacy,KwaZulu-Natal,hdx,12527821559,False
+HDX-7526769343,Glen Family Pharmacy,30.2228483,-31.0528798,pharmacy,KwaZulu-Natal,hdx,7526769343,False
+HDX-2598853399,Grosvenor,30.4510204,-30.737556,pharmacy,KwaZulu-Natal,hdx,2598853399,False
+HDX-4638827987,Hillary Pharmacy,30.9333151,-29.8891683,pharmacy,KwaZulu-Natal,hdx,4638827987,False
+HDX-1112584397,Hilton Pharmacy,30.3008225,-29.5621592,pharmacy,KwaZulu-Natal,hdx,1112584397,False
+HDX-2600249281,Info-Med,31.0198112,-29.8588395,pharmacy,KwaZulu-Natal,hdx,2600249281,False
+HDX-5451603112,Kensington Pharmacy,31.0388678,-29.7849677,pharmacy,KwaZulu-Natal,hdx,5451603112,False
+HDX-210124444,Kloof Pharmacy,30.8328981,-29.7923434,pharmacy,KwaZulu-Natal,hdx,210124444,False
+HDX-1869020591,Link Pharmacy,30.8146606,-29.7509889,pharmacy,KwaZulu-Natal,hdx,1869020591,False
+HDX-2830643010,Mandini Pharmacy,31.4107164,-29.1551093,pharmacy,KwaZulu-Natal,hdx,2830643010,False
+HDX-323137823,McPharmacy,30.8400288,-29.7956362,pharmacy,KwaZulu-Natal,hdx,323137823,False
+HDX-10691464859,Mtuba Pharmacy,32.1883948,-28.4141159,pharmacy,KwaZulu-Natal,hdx,10691464859,False
+HDX-2567112844,Myeza Traditional Chemist,31.0183807,-29.8633496,pharmacy,KwaZulu-Natal,hdx,2567112844,False
+HDX-2195352754,Pillbox Pharmacy,31.8949767,-28.7405378,pharmacy,KwaZulu-Natal,hdx,2195352754,False
+HDX-846363677,Rafia Pharmacy,31.7563619,-28.956331,pharmacy,KwaZulu-Natal,hdx,846363677,False
+HDX-4577335002,Southbroom Pharmacy,30.3237858,-30.914311,pharmacy,KwaZulu-Natal,hdx,4577335002,False
+HDX-5662974513,Spar Pharmacy,30.8569345,-30.094908,pharmacy,KwaZulu-Natal,hdx,5662974513,False
+HDX-3738841028,Sparksport Pharmacy,30.8647134,-30.0865876,pharmacy,KwaZulu-Natal,hdx,3738841028,False
+HDX-7952877947,Sparksport Pharmacy,30.9995658,-29.8505594,pharmacy,KwaZulu-Natal,hdx,7952877947,False
+HDX-1932254352,Sparspot Pharmacy,31.0222202,-29.8584174,pharmacy,KwaZulu-Natal,hdx,1932254352,False
+HDX-10593758285,St. Lucia Clinic & Pharmacy,32.4112346,-28.3775097,pharmacy,KwaZulu-Natal,hdx,10593758285,False
+HDX-9315956420,The Dundee Trading Pharmacy,30.2370843,-28.1629852,pharmacy,KwaZulu-Natal,hdx,9315956420,False
+HDX-9050206017,Umhlathuze Pharmacy,32.0520136,-28.7547313,pharmacy,KwaZulu-Natal,hdx,9050206017,False
+HDX-1890656553,"Unnamed pharmacy (-27.7430, 29.9345)",29.9345416,-27.7430272,pharmacy,KwaZulu-Natal,hdx,1890656553,False
+HDX-615063751,"Unnamed pharmacy (-28.0210, 32.2729)",32.2728581,-28.0209508,pharmacy,KwaZulu-Natal,hdx,615063751,False
+HDX-2332216756,"Unnamed pharmacy (-28.2711, 29.1265)",29.1265432,-28.2711182,pharmacy,KwaZulu-Natal,hdx,2332216756,False
+HDX-2387605742,"Unnamed pharmacy (-28.2730, 29.1260)",29.1260318,-28.2730324,pharmacy,KwaZulu-Natal,hdx,2387605742,False
+HDX-11554045252,"Unnamed pharmacy (-28.4146, 32.1868)",32.186774,-28.4145558,pharmacy,KwaZulu-Natal,hdx,11554045252,False
+HDX-846363880,"Unnamed pharmacy (-28.9487, 31.7582)",31.7582337,-28.9486719,pharmacy,KwaZulu-Natal,hdx,846363880,False
+HDX-2285536220,"Unnamed pharmacy (-29.0087, 29.8755)",29.8755238,-29.0087166,pharmacy,KwaZulu-Natal,hdx,2285536220,False
+HDX-9228534232,"Unnamed pharmacy (-29.3544, 29.9980)",29.9979749,-29.3544291,pharmacy,KwaZulu-Natal,hdx,9228534232,False
+HDX-369820015,"Unnamed pharmacy (-29.9090, 31.0199)",31.0198648,-29.9089587,pharmacy,KwaZulu-Natal,hdx,369820015,False
+HDX-10019433681,"Unnamed pharmacy (-29.9244, 30.9634)",30.963419,-29.9243664,pharmacy,KwaZulu-Natal,hdx,10019433681,False
+HDX-1670000314,"Unnamed pharmacy (-30.3857, 30.6956)",30.6955792,-30.385716,pharmacy,KwaZulu-Natal,hdx,1670000314,False
+HDX-12416541482,Wellness Warehouse,31.2023517,-29.5231356,pharmacy,KwaZulu-Natal,hdx,12416541482,False
+HDX-471112995,Wilmar Pharmacy,30.7927374,-27.7679125,pharmacy,KwaZulu-Natal,hdx,471112995,False
+HDX-1411955680,YWP Pharmacy,30.941182,-29.9191503,pharmacy,KwaZulu-Natal,hdx,1411955680,False
+HDX-2598830311,Young's,30.3775592,-30.8535871,pharmacy,KwaZulu-Natal,hdx,2598830311,False
+HDX-12314227946,Amy Burger Physiotherapy,31.7546564,-28.9558548,unknown,KwaZulu-Natal,hdx,12314227946,False
+HDX-6657000216,Bloodline Laboratories,30.9992834,-29.8377935,unknown,KwaZulu-Natal,hdx,6657000216,False
+HDX-7526049755,Dr Alankar Ranjith,30.2236073,-31.0526347,unknown,KwaZulu-Natal,hdx,7526049755,False
+HDX-11967156946,Gerhard Prinsloo,32.0512209,-28.7465085,unknown,KwaZulu-Natal,hdx,11967156946,False
+HDX-7363337812,Hayfields Dental,30.4087738,-29.6253918,unknown,KwaZulu-Natal,hdx,7363337812,False
+HDX-12611484788,Kings Park Sports Medicine Centre,31.0272515,-29.823281,unknown,KwaZulu-Natal,hdx,12611484788,False
+HDX-10923304886,Link Hills Medical Centre,30.8168451,-29.7480179,unknown,KwaZulu-Natal,hdx,10923304886,False
+HDX-6595091253,Southbroom Dental,30.3245991,-30.9145448,unknown,KwaZulu-Natal,hdx,6595091253,False
+HDX-5901403020,Ultralife Healthcare,30.842161,-29.7948195,unknown,KwaZulu-Natal,hdx,5901403020,False
+HDX-12574997204,"Unnamed alternative (-28.4141, 32.1882)",32.1881702,-28.4141301,unknown,KwaZulu-Natal,hdx,12574997204,False
+HDX-7457350818,"Unnamed dentist (-29.4844, 30.2318)",30.2317966,-29.4844376,unknown,KwaZulu-Natal,hdx,7457350818,False
+HDX-5901403006,"Unnamed dentist (-29.7946, 30.8428)",30.8427582,-29.7946097,unknown,KwaZulu-Natal,hdx,5901403006,False
+HDX-5023419103,"Unnamed dentist (-30.8626, 30.3619)",30.3618707,-30.8625649,unknown,KwaZulu-Natal,hdx,5023419103,False
+HDX-12894351101,"Unnamed optometrist (-28.4140, 32.1885)",32.1885057,-28.4139723,unknown,KwaZulu-Natal,hdx,12894351101,False
+HDX-12416541468,Vision Works,31.2038603,-29.5261628,unknown,KwaZulu-Natal,hdx,12416541468,False
+HDX-9051037117,Basani clinic,30.51929,-23.3698744,clinic,Limpopo,hdx,9051037117,False
+HDX-9051044417,Bellevue clinic,30.4208877,-23.4118895,clinic,Limpopo,hdx,9051044417,False
+HDX-9050869817,Blinkwater Clinic,30.3358754,-23.4126037,clinic,Limpopo,hdx,9050869817,False
+HDX-7150785386,Blouberg Medical Centre,29.1376339,-23.282284,clinic,Limpopo,hdx,7150785386,False
+HDX-9051098417,Bungeni Health Centre,30.1978788,-23.2022652,clinic,Limpopo,hdx,9051098417,False
+HDX-9049234217,DNI Smileway,29.4608313,-23.9077464,clinic,Limpopo,hdx,9049234217,False
+HDX-1318717547,DR Hugo,29.4703004,-23.8969494,clinic,Limpopo,hdx,1318717547,False
+HDX-9051011317,Davhana clinic,30.4563551,-23.2096746,clinic,Limpopo,hdx,9051011317,False
+HDX-7153127615,Dr C. T. S. Semenaya,29.323805,-23.3667862,clinic,Limpopo,hdx,7153127615,False
+HDX-9049105318,Dr CM Kruger,29.4542921,-23.9062212,clinic,Limpopo,hdx,9049105318,False
+HDX-9049258517,Dr JSK Van Heerden,29.4651281,-23.9160145,clinic,Limpopo,hdx,9049258517,False
+HDX-9049148617,Dr Molapo Incorporated,29.4535142,-23.9060839,clinic,Limpopo,hdx,9049148617,False
+HDX-5979370245,Excel Medical Travel Clinic,29.4461113,-23.9010741,clinic,Limpopo,hdx,5979370245,False
+HDX-9061190218,FloraMed,29.490652,-23.9085262,clinic,Limpopo,hdx,9061190218,False
+CLIN-LP-01,Giyani Health Centre,30.719,-23.303,clinic,Limpopo,seed,,True
+HDX-9051009020,Hlaneki clinic,30.5098701,-23.2817192,clinic,Limpopo,hdx,9051009020,False
+HDX-6372621130,J. R. Venter,29.1373729,-23.2844338,clinic,Limpopo,hdx,6372621130,False
+HDX-7682081552,Ladanna Med,29.4422102,-23.879154,clinic,Limpopo,hdx,7682081552,False
+HDX-9051055317,Lebaka clinic,30.3674373,-23.4634347,clinic,Limpopo,hdx,9051055317,False
+HDX-9050925717,Mamaila Clinic,30.2428293,-23.351003,clinic,Limpopo,hdx,9050925717,False
+HDX-9050948217,Maphalle clinic,30.3117192,-23.4682655,clinic,Limpopo,hdx,9050948217,False
+HDX-9051033921,Masakona clinic,30.2443421,-23.2738348,clinic,Limpopo,hdx,9051033921,False
+HDX-9051104017,Mashau clinic,30.2173785,-23.1687937,clinic,Limpopo,hdx,9051104017,False
+HDX-9049182017,Medical Chambers,29.461043,-23.9077219,clinic,Limpopo,hdx,9049182017,False
+HDX-9049040518,Medpark,29.4546373,-23.9062827,clinic,Limpopo,hdx,9049040518,False
+HDX-9050939117,Middlewater clinic,30.2060187,-23.4156727,clinic,Limpopo,hdx,9050939117,False
+HDX-9050975217,Msengi clinic,30.3700154,-23.3455569,clinic,Limpopo,hdx,9050975217,False
+HDX-9050993218,Ndengeza clinic,30.4060804,-23.315909,clinic,Limpopo,hdx,9050993218,False
+HDX-9051031217,Nkurhi clinic,30.5544246,-23.2132971,clinic,Limpopo,hdx,9051031217,False
+HDX-7479117750,Palm Health Medi Centre,29.4560789,-23.9087661,clinic,Limpopo,hdx,7479117750,False
+HDX-9050852717,Rotterdam Clinic,30.2745759,-23.4015144,clinic,Limpopo,hdx,9050852717,False
+HDX-9051082417,Sereni clinic,30.1753235,-23.2726225,clinic,Limpopo,hdx,9051082417,False
+HDX-9049134118,Setlatjile M J,29.4529617,-23.9070083,clinic,Limpopo,hdx,9049134118,False
+HDX-6355979853,Surgery Ngakeng,29.1387172,-23.2868275,clinic,Limpopo,hdx,6355979853,False
+HDX-7155781348,Takgiso Health Centre,29.4046217,-23.715251,clinic,Limpopo,hdx,7155781348,False
+CLIN-LP-02,Thohoyandou Health Centre,30.485,-22.949,clinic,Limpopo,seed,,True
+HDX-2668265841,"Unnamed doctors (-23.6672, 27.7420)",27.7420106,-23.6672279,clinic,Limpopo,hdx,2668265841,False
+HDX-9051093717,Wayeni Clinic,30.2186653,-23.2413929,clinic,Limpopo,hdx,9051093717,False
+HDX-9060578118,Wound Clinic Polokwane,29.46237,-23.905337,clinic,Limpopo,hdx,9060578118,False
+DEP-LP-01,Limpopo Provincial Depot (Polokwane),29.4689,-23.9045,depot,Limpopo,seed,,True
+HDX-2667033175,Ellisras State Hospital,27.7025022,-23.6783701,hospital,Limpopo,hdx,2667033175,False
+HDX-11208448672,Mecklenburg Hospital,30.0754496,-24.387606,hospital,Limpopo,hdx,11208448672,False
+HDX-3623389782,Mediclinic Tzaneen,30.1527727,-23.8228437,hospital,Limpopo,hdx,3623389782,False
+HDX-9060501518,Netcare Pholosho Hospital,29.4931519,-23.9022096,hospital,Limpopo,hdx,9060501518,False
+HOSP-LP-01,Pietersburg Provincial Hospital (Polokwane),29.453,-23.899,hospital,Limpopo,seed,,True
+HDX-5395657267,City-Med Pharmacy,29.4518803,-23.9069291,pharmacy,Limpopo,hdx,5395657267,False
+HDX-1942400355,Clicks,29.4876458,-23.9042916,pharmacy,Limpopo,hdx,1942400355,False
+HDX-1942406841,Clicks,29.4499278,-23.9041713,pharmacy,Limpopo,hdx,1942406841,False
+HDX-6361926879,Clicks,29.4481954,-23.8967328,pharmacy,Limpopo,hdx,6361926879,False
+HDX-1948072998,Clicks,29.0125697,-24.1875424,pharmacy,Limpopo,hdx,1948072998,False
+HDX-6373678164,Clicks,29.5018662,-23.8828409,pharmacy,Limpopo,hdx,6373678164,False
+HDX-7162007637,Clicks,29.5099325,-23.8731782,pharmacy,Limpopo,hdx,7162007637,False
+HDX-1948870857,Discom,30.4591168,-22.9736949,pharmacy,Limpopo,hdx,1948870857,False
+HDX-9060573517,Flora park Centre Pharmacy,29.485961,-23.910658,pharmacy,Limpopo,hdx,9060573517,False
+HDX-2667058309,Kudu Apteek,27.739551,-23.6774913,pharmacy,Limpopo,hdx,2667058309,False
+HDX-7149269887,Lethabo Med,29.1381672,-23.2865795,pharmacy,Limpopo,hdx,7149269887,False
+HDX-1947379817,Link Pharmacy,30.6929512,-23.3099953,pharmacy,Limpopo,hdx,1947379817,False
+HDX-1945802813,Link Pharmacy,29.918651,-23.0456816,pharmacy,Limpopo,hdx,1945802813,False
+HDX-9316283663,MSH pharmacy,30.4560245,-22.9710827,pharmacy,Limpopo,hdx,9316283663,False
+HDX-2668247096,Matimba Apteek,27.7002951,-23.6895069,pharmacy,Limpopo,hdx,2668247096,False
+HDX-6372621135,Medi-Med,29.1370531,-23.2841861,pharmacy,Limpopo,hdx,6372621135,False
+HDX-4412167061,Modjadji Pharmacy,30.1392314,-23.6967285,pharmacy,Limpopo,hdx,4412167061,False
+HDX-6183844075,Mopani Pharmacy,29.4497401,-23.9006374,pharmacy,Limpopo,hdx,6183844075,False
+HDX-5995764394,Nkateko Pharmacy,29.3777056,-23.8529188,pharmacy,Limpopo,hdx,5995764394,False
+HDX-2668237943,Onverwacht Apteek,27.7002593,-23.6866699,pharmacy,Limpopo,hdx,2668237943,False
+HDX-5985851020,Pharmacy Cure-O-Pharm,29.4631929,-23.9092208,pharmacy,Limpopo,hdx,5985851020,False
+HDX-2666782696,Pharmamed,27.7421483,-23.6671343,pharmacy,Limpopo,hdx,2666782696,False
+HDX-8263339015,Potgietersrus Pharmacy,29.0123189,-24.1844963,pharmacy,Limpopo,hdx,8263339015,False
+HDX-9049040517,The Local Choice Pharmacy & Clinic,29.4516607,-23.9086757,pharmacy,Limpopo,hdx,9049040517,False
+HDX-5146833453,"Unnamed pharmacy (-23.6870, 27.7021)",27.7020733,-23.6870421,pharmacy,Limpopo,hdx,5146833453,False
+HDX-3623351943,Van Heerden Pharmacy,30.1573217,-23.8220413,pharmacy,Limpopo,hdx,3623351943,False
+HDX-2701053563,ga-Hlahla,28.9796021,-24.1479968,pharmacy,Limpopo,hdx,2701053563,False
+HDX-2668247099,Green Apple,27.7041465,-23.6894006,unknown,Limpopo,hdx,2668247099,False
+HDX-6525394033,Mogwadi Medical & Occupational Health Centre,29.3237527,-23.3667404,unknown,Limpopo,hdx,6525394033,False
+HDX-9049228517,Polokwane Dentist - SmileHub Dental Clinic Polokwane,29.460327,-23.9081436,unknown,Limpopo,hdx,9049228517,False
+HDX-9049148618,Polokwane Dentist -Seko Ramahlodi,29.453128,-23.9074178,unknown,Limpopo,hdx,9049148618,False
+HDX-7745921860,Somnium,27.700762,-23.6909274,unknown,Limpopo,hdx,7745921860,False
+HDX-7745921859,Somnium,27.7006574,-23.6909083,unknown,Limpopo,hdx,7745921859,False
+HDX-9929687157,Traditional healer,29.7407739,-23.9094073,unknown,Limpopo,hdx,9929687157,False
+HDX-9933486961,"Unnamed alternative (-23.8805, 29.7622)",29.7621841,-23.8804879,unknown,Limpopo,hdx,9933486961,False
+HDX-7479117747,"Unnamed dentist (-23.9088, 29.4560)",29.4560051,-23.9087741,unknown,Limpopo,hdx,7479117747,False
+HDX-5901707115,"Unnamed yes (-24.3212, 29.3416)",29.3415691,-24.3212378,unknown,Limpopo,hdx,5901707115,False
+HDX-8869714938,Vutlhari,30.179785,-23.3819073,unknown,Limpopo,hdx,8869714938,False
+HDX-5353883022,?,31.9532123,-24.4036554,clinic,Mpumalanga,hdx,5353883022,False
+HDX-2726786838,Acts Clinic HIV/ AIDS specialist,31.0755924,-25.2266133,clinic,Mpumalanga,hdx,2726786838,False
+CLIN-MP-01,Bushbuckridge Clinic (Ehlanzeni),31.051,-24.834,clinic,Mpumalanga,seed,,True
+HDX-4416471791,Clínica Body & Face,31.012645,-25.328861,clinic,Mpumalanga,hdx,4416471791,False
+HDX-5594697222,Dr Machiri,30.97427,-25.473327,clinic,Mpumalanga,hdx,5594697222,False
+HDX-5310623122,Dwarsloop Community Clinic,31.0891034,-24.7916764,clinic,Mpumalanga,hdx,5310623122,False
+HDX-12000422343,HP Medical,30.9765261,-25.4767017,clinic,Mpumalanga,hdx,12000422343,False
+HDX-11704143952,Kamaqhekeza (Naas) clinic,31.8609834,-25.6715045,clinic,Mpumalanga,hdx,11704143952,False
+HDX-7434192485,Mopani Pharmacy,30.9560877,-25.4688731,clinic,Mpumalanga,hdx,7434192485,False
+HDX-7434188185,Mopani pharmacy,30.9676909,-25.4718419,clinic,Mpumalanga,hdx,7434188185,False
+HDX-442119786,Nelmed Medicross Medical Centre,30.9781895,-25.4762578,clinic,Mpumalanga,hdx,442119786,False
+HDX-5590769926,Salter Chiropractic & Pilates,30.991017,-25.484083,clinic,Mpumalanga,hdx,5590769926,False
+HDX-9054695317,Siyabuswa Community Health Centre,29.0615512,-25.1176953,clinic,Mpumalanga,hdx,9054695317,False
+HDX-7434137585,Sonmed,30.9692869,-25.4793943,clinic,Mpumalanga,hdx,7434137585,False
+HDX-7434172285,Sonmed,30.9694984,-25.4791958,clinic,Mpumalanga,hdx,7434172285,False
+HDX-506947537,"Unnamed doctors (-25.3439, 31.1295)",31.1294968,-25.3438768,clinic,Mpumalanga,hdx,506947537,False
+HDX-9057243518,health care,31.2945557,-24.794215,clinic,Mpumalanga,hdx,9057243518,False
+HDX-9057243517,health care,31.0858154,-24.8465653,clinic,Mpumalanga,hdx,9057243517,False
+HDX-9057234818,health care,31.1077881,-24.8191465,clinic,Mpumalanga,hdx,9057234818,False
+HDX-9058015217,health care,31.121521,-25.202456,clinic,Mpumalanga,hdx,9058015217,False
+HDX-9057223118,health care,31.2478638,-24.9857468,clinic,Mpumalanga,hdx,9057223118,False
+HDX-9057234817,health care,31.2286377,-25.0930612,clinic,Mpumalanga,hdx,9057234817,False
+HDX-9057239217,health care,30.8001709,-25.1054974,clinic,Mpumalanga,hdx,9057239217,False
+HDX-9057262717,health care,31.2643433,-24.8789616,clinic,Mpumalanga,hdx,9057262717,False
+HDX-9057208517,health care,31.0035038,-25.3372773,clinic,Mpumalanga,hdx,9057208517,False
+HDX-9057234819,health care,31.2670898,-25.0109508,clinic,Mpumalanga,hdx,9057234819,False
+HDX-9057251917,health care,31.0720825,-24.5970801,clinic,Mpumalanga,hdx,9057251917,False
+HDX-9057208518,health care,31.0665894,-24.6095663,clinic,Mpumalanga,hdx,9057208518,False
+HDX-9057241717,health care,30.8331299,-24.9636502,clinic,Mpumalanga,hdx,9057241717,False
+HDX-9057234820,health care,31.1709595,-25.0656972,clinic,Mpumalanga,hdx,9057234820,False
+HDX-9057246117,health care,31.2561035,-25.0009943,clinic,Mpumalanga,hdx,9057246117,False
+HDX-9057223117,healthcare,31.2478638,-24.9838797,clinic,Mpumalanga,hdx,9057223117,False
+DEP-MP-01,Mpumalanga Provincial Depot (Mbombela),30.9694,-25.4753,depot,Mpumalanga,seed,,True
+HDX-7711787738,Dr. Moremi Surgery,29.0897736,-25.0330539,hospital,Mpumalanga,hdx,7711787738,False
+HDX-1460687699,Ha Grove Hospital,30.0390233,-25.6852902,hospital,Mpumalanga,hdx,1460687699,False
+HDX-1460730197,Kharrya Frail Care Centre,29.9940587,-25.6777777,hospital,Mpumalanga,hdx,1460730197,False
+HDX-7328937288,Mapulaneng hospital,31.0551374,-24.8442996,hospital,Mpumalanga,hdx,7328937288,False
+HDX-9213371219,Piet Retief Hospital,30.8079728,-27.0179353,hospital,Mpumalanga,hdx,9213371219,False
+HOSP-MP-01,Rob Ferreira Hospital (Mbombela),30.956,-25.464,hospital,Mpumalanga,seed,,True
+HDX-4181180093,Shongwe Hospital,31.491584,-25.6858119,hospital,Mpumalanga,hdx,4181180093,False
+HDX-13011430901,Alpha pharm,30.8022663,-27.0015898,pharmacy,Mpumalanga,hdx,13011430901,False
+HDX-908368408,Clicks,29.4615353,-25.7679894,pharmacy,Mpumalanga,hdx,908368408,False
+HDX-1986366832,Clicks,31.1311428,-25.04361,pharmacy,Mpumalanga,hdx,1986366832,False
+HDX-2027955180,Clicks,29.4522076,-25.7887288,pharmacy,Mpumalanga,hdx,2027955180,False
+HDX-2001370380,Clicks,30.9757906,-25.4713283,pharmacy,Mpumalanga,hdx,2001370380,False
+HDX-2006642597,Clicks,31.016077,-25.3306309,pharmacy,Mpumalanga,hdx,2006642597,False
+HDX-2539240367,Clicks,31.8541115,-25.6704655,pharmacy,Mpumalanga,hdx,2539240367,False
+HDX-7434199286,Clicks,30.9560877,-25.469711,pharmacy,Mpumalanga,hdx,7434199286,False
+HDX-6388400685,Clicks Pharmacy,29.9832382,-26.5174065,pharmacy,Mpumalanga,hdx,6388400685,False
+HDX-1995043431,Dis-Chem,29.2640613,-25.8872764,pharmacy,Mpumalanga,hdx,1995043431,False
+HDX-10674138051,Dis-chem,29.9946043,-26.5361309,pharmacy,Mpumalanga,hdx,10674138051,False
+HDX-1089039953,DisChem,30.9622621,-25.4422088,pharmacy,Mpumalanga,hdx,1089039953,False
+HDX-6400589455,Fouries Apteek,29.9857776,-26.5231802,pharmacy,Mpumalanga,hdx,6400589455,False
+HDX-2084649511,Graskop Pharmacy,30.8399551,-24.9335676,pharmacy,Mpumalanga,hdx,2084649511,False
+HDX-11257737493,Hoedspruit Pharmacy,30.949769,-24.3530691,pharmacy,Mpumalanga,hdx,11257737493,False
+HDX-6388390276,Melrow Pharmacy,29.9881821,-26.5225601,pharmacy,Mpumalanga,hdx,6388390276,False
+HDX-910547213,Olifants Apteek,29.4556145,-25.7615844,pharmacy,Mpumalanga,hdx,910547213,False
+HDX-6209754586,Pharmacy by Spar,31.5061438,-25.4968382,pharmacy,Mpumalanga,hdx,6209754586,False
+HDX-2628675261,"Unnamed pharmacy (-25.0981, 30.7794)",30.7794003,-25.0981052,pharmacy,Mpumalanga,hdx,2628675261,False
+HDX-9273674372,"Unnamed pharmacy (-26.1590, 29.7163)",29.7163162,-26.1589804,pharmacy,Mpumalanga,hdx,9273674372,False
+HDX-7366013202,Van Heerden's Apteek,30.9694226,-25.4793078,pharmacy,Mpumalanga,hdx,7366013202,False
+HDX-659302666,De Beers Assc,30.9779616,-25.4763837,unknown,Mpumalanga,hdx,659302666,False
+HDX-6864935087,Dottor Ferri,30.9851502,-25.478856,unknown,Mpumalanga,hdx,6864935087,False
+HDX-471799749,Hubert Kraftt Dentist,30.9702873,-25.4793767,unknown,Mpumalanga,hdx,471799749,False
+HDX-7366013203,Lancet,30.9693698,-25.4793225,unknown,Mpumalanga,hdx,7366013203,False
+HDX-4931273871,Stapelberg Orthodontics,30.9902109,-25.4959738,unknown,Mpumalanga,hdx,4931273871,False
+HDX-7482044168,Anette van Tonder,26.6793963,-26.8311189,clinic,North West,hdx,7482044168,False
+HDX-7482044166,De JPL Nel,26.6793748,-26.8312673,clinic,North West,hdx,7482044166,False
+HDX-5019831922,Dental Laboratory,26.6681803,-26.8566256,clinic,North West,hdx,5019831922,False
+HDX-11907640462,Deorham Clinic,23.5122791,-26.8961082,clinic,North West,hdx,11907640462,False
+HDX-9107560060,Disobotla,26.1562508,-26.1515022,clinic,North West,hdx,9107560060,False
+HDX-5412895212,Dr GF Blaauw,25.9802195,-27.2111573,clinic,North West,hdx,5412895212,False
+HDX-7482044165,Dr Hennie Scholtze,26.6794758,-26.8317131,clinic,North West,hdx,7482044165,False
+HDX-5412911062,Dr IJ van Zyl,25.9840525,-27.2016395,clinic,North West,hdx,5412911062,False
+HDX-10825235618,Dr J C Karstens,25.9667119,-27.1926398,clinic,North West,hdx,10825235618,False
+HDX-9107412839,Dr Kleynhans,26.161285,-26.1567947,clinic,North West,hdx,9107412839,False
+HDX-9107412849,Dr Strydom,26.1578262,-26.1457334,clinic,North West,hdx,9107412849,False
+HDX-5399537539,Dr. C.M. Alberts,25.9767734,-27.1957999,clinic,North West,hdx,5399537539,False
+HDX-12750129612,Dr. V. L. Kraai,25.8838909,-26.0848311,clinic,North West,hdx,12750129612,False
+HDX-4533348620,Ganspan Clinic,24.7674176,-27.973883,clinic,North West,hdx,4533348620,False
+HDX-7021685724,Health Centre,25.6073898,-25.8263114,clinic,North West,hdx,7021685724,False
+HDX-8672055658,Lolo Women Clinic,25.6439352,-25.8580212,clinic,North West,hdx,8672055658,False
+HDX-7882627289,Mokgola clinic,26.1231481,-25.3288536,clinic,North West,hdx,7882627289,False
+HDX-13415957541,Serake Clinic,25.9738166,-25.143067,clinic,North West,hdx,13415957541,False
+HDX-6423620022,Stilfontein Clinic,26.7749094,-26.8449407,clinic,North West,hdx,6423620022,False
+HDX-10825204205,"Unnamed clinic (-25.3295, 26.1231)",26.1231361,-25.3295225,clinic,North West,hdx,10825204205,False
+HDX-6423738751,"Unnamed doctors (-26.8459, 26.7771)",26.7771394,-26.845856,clinic,North West,hdx,6423738751,False
+CLIN-NW-01,Vryburg Clinic (Naledi),24.728,-26.956,clinic,North West,seed,,True
+DEP-NW-01,North West Provincial Depot (Mahikeng),25.6403,-25.856,depot,North West,seed,,True
+HDX-7458039086,Duff Scott Hospital,26.8026293,-26.8630855,hospital,North West,hdx,7458039086,False
+HOSP-NW-01,Job Shimankana Tabane Hospital (Rustenburg),27.241,-25.67,hospital,North West,seed,,True
+HDX-7616409703,Klerksdorp-Tshepong Hospital,26.6626098,-26.8777683,hospital,North West,hdx,7616409703,False
+HDX-7459014797,Life Anncron Hospital,26.6681219,-26.8409416,hospital,North West,hdx,7459014797,False
+HDX-7459150094,Marmed Klerksdorp,26.6685213,-26.8394524,hospital,North West,hdx,7459150094,False
+HDX-10827324700,Pathcare,25.9844241,-27.1976664,hospital,North West,hdx,10827324700,False
+HDX-11578439462,Swartruggens Health Centre,26.6887924,-25.6536753,hospital,North West,hdx,11578439462,False
+HDX-9107404305,Clicks,26.1647285,-26.1675823,pharmacy,North West,hdx,9107404305,False
+HDX-5393409565,Clicks,25.9845545,-27.1994066,pharmacy,North West,hdx,5393409565,False
+HDX-1969572334,Clicks,26.6700282,-26.979712,pharmacy,North West,hdx,1969572334,False
+HDX-9107412823,Clicks,26.1614388,-26.1504784,pharmacy,North West,hdx,9107412823,False
+HDX-7467780954,Clicks,26.6781404,-26.8356172,pharmacy,North West,hdx,7467780954,False
+HDX-9107560046,Clicks,26.1604572,-26.1500353,pharmacy,North West,hdx,9107560046,False
+HDX-7616204636,Lautz laan pharmacy,26.655696,-26.8366207,pharmacy,North West,hdx,7616204636,False
+HDX-2064639228,Lichtenburg Pharmacy,26.1578656,-26.1499971,pharmacy,North West,hdx,2064639228,False
+HDX-7482654510,Mintys Chemist,26.6675206,-26.8414271,pharmacy,North West,hdx,7482654510,False
+HDX-7617639184,Moosas Pharmacy,26.6620236,-26.8638853,pharmacy,North West,hdx,7617639184,False
+HDX-7464108215,Nandaline Apteek,26.7737631,-26.8433524,pharmacy,North West,hdx,7464108215,False
+HDX-8625187116,North Pharmacy,23.4345029,-27.4597515,pharmacy,North West,hdx,8625187116,False
+HDX-7617668014,Oudorp Pharmacy,26.6502747,-26.8650198,pharmacy,North West,hdx,7617668014,False
+HDX-7481690253,Samual Walker,26.6770085,-26.8397559,pharmacy,North West,hdx,7481690253,False
+HDX-8736104337,Sannieshof Pharmacy,25.8106633,-26.5309315,pharmacy,North West,hdx,8736104337,False
+HDX-8911228034,The Local Choice Pharmacy,24.7272015,-26.9592073,pharmacy,North West,hdx,8911228034,False
+HDX-905028987,"Unnamed pharmacy (-25.5450, 26.0828)",26.0828081,-25.5450193,pharmacy,North West,hdx,905028987,False
+HDX-4193256189,"Unnamed pharmacy (-25.8374, 25.6352)",25.6351525,-25.8373767,pharmacy,North West,hdx,4193256189,False
+HDX-4277205575,"Unnamed pharmacy (-26.6881, 25.4574)",25.4573767,-26.6880801,pharmacy,North West,hdx,4277205575,False
+HDX-4277205581,"Unnamed pharmacy (-26.6904, 25.4570)",25.4569631,-26.6903921,pharmacy,North West,hdx,4277205581,False
+HDX-7464108214,"Unnamed pharmacy (-26.8434, 26.7738)",26.7737614,-26.8433524,pharmacy,North West,hdx,7464108214,False
+HDX-4278281518,"Unnamed pharmacy (-27.4632, 23.4376)",23.4376031,-27.4631769,pharmacy,North West,hdx,4278281518,False
+HDX-7467814840,Wilkoppies Pharmacy,26.6771398,-26.8378093,pharmacy,North West,hdx,7467814840,False
+HDX-5394258870,Wollies Pharmacy,25.9842549,-27.2015863,pharmacy,North West,hdx,5394258870,False
+HDX-7482055090,Ampath wilmed park,26.6782278,-26.8328433,unknown,North West,hdx,7482055090,False
+HDX-10827319015,Bertus Winter,25.9839351,-27.1974388,unknown,North West,hdx,10827319015,False
+HDX-7481922494,Dermaplastic,26.6787836,-26.8351965,unknown,North West,hdx,7481922494,False
+HDX-7482044167,Dr Frans Venter,26.6793775,-26.8312099,unknown,North West,hdx,7482044167,False
+HDX-9107412861,Dr Louw,26.1621345,-26.1551748,unknown,North West,hdx,9107412861,False
+HDX-7617668015,Dr M P loubser,26.6505046,-26.8651052,unknown,North West,hdx,7617668015,False
+HDX-9107412862,Dr Swart,26.1618273,-26.1477335,unknown,North West,hdx,9107412862,False
+HDX-7481922492,Eunice Bierman audiologist,26.6783825,-26.8352802,unknown,North West,hdx,7481922492,False
+HDX-7459172732,Faber & Du Plessis Orthopaedic Centre,26.6680189,-26.8361566,unknown,North West,hdx,7459172732,False
+HDX-7471640843,Henie Joubert optometrist,26.6728314,-26.8463939,unknown,North West,hdx,7471640843,False
+HDX-7481829242,Nu Breath Building,26.6785322,-26.8364219,unknown,North West,hdx,7481829242,False
+HDX-6423740679,"Unnamed dentist (-26.8459, 26.7771)",26.7771434,-26.8459194,unknown,North West,hdx,6423740679,False
+HDX-9107449157,"Unnamed optometrist (-26.1467, 26.1596)",26.1595505,-26.146653,unknown,North West,hdx,9107449157,False
+HDX-7482740109,huis servaas,26.6672918,-26.8434245,unknown,North West,hdx,7482740109,False
+HDX-5317947643,Breipaal Cinic,23.7656637,-29.0457187,clinic,Northern Cape,hdx,5317947643,False
+CLIN-NC-01,Springbok Clinic (Namakwa),17.8853,-29.6643,clinic,Northern Cape,seed,,True
+CLIN-NC-02,Upington Clinic (ZF Mgcawu),21.2561,-28.4478,clinic,Northern Cape,seed,,True
+DEP-NC-01,Northern Cape Provincial Depot (Kimberley),24.7623,-28.742,depot,Northern Cape,seed,,True
+HOSP-NC-01,Robert Mangaliso Sobukwe Hospital (Kimberley),24.744,-28.748,hospital,Northern Cape,seed,,True
+HDX-12827580262,Clicks,24.0113451,-30.6494017,pharmacy,Northern Cape,hdx,12827580262,False
+HDX-3368061476,De Duine Apteek/Pharmacy,21.2466355,-28.4532797,pharmacy,Northern Cape,hdx,3368061476,False
+HDX-1384870120,Kathu Apteek,23.0467407,-27.69727,pharmacy,Northern Cape,hdx,1384870120,False
+HDX-4280742174,"Unnamed pharmacy (-28.7118, 20.9807)",20.9806713,-28.7118427,pharmacy,Northern Cape,hdx,4280742174,False
+HDX-1319226049,"Unnamed pharmacy (-28.7734, 20.6219)",20.6218527,-28.7733838,pharmacy,Northern Cape,hdx,1319226049,False
+HDX-8638017967,"Unnamed pharmacy (-29.3515, 21.1499)",21.1499249,-29.3515359,pharmacy,Northern Cape,hdx,8638017967,False
+HDX-12971304345,"Unnamed pharmacy (-29.6654, 17.8857)",17.8857182,-29.6654332,pharmacy,Northern Cape,hdx,12971304345,False
+HDX-2696432312,144 Main Road Health Centre,18.3907189,-33.914212,clinic,Western Cape,hdx,2696432312,False
+HDX-4258276568,ANOVA Health Institute Male Clinic,18.649412,-34.0151185,clinic,Western Cape,hdx,4258276568,False
+HDX-6643224879,Adringa Medical Centre,18.8604895,-33.932909,clinic,Western Cape,hdx,6643224879,False
+HDX-13371778943,Arniston / Waenhuiskrans clinic,20.2285851,-34.6621262,clinic,Western Cape,hdx,13371778943,False
+HDX-12048008852,BUISMed Family Doctors,18.8579884,-33.902458,clinic,Western Cape,hdx,12048008852,False
+CLIN-WC-01,Beaufort West Clinic (Central Karoo),22.583,-32.357,clinic,Western Cape,seed,,True
+HDX-6643224883,"Bosman, Brink, Groeneveld, Van Zyl",18.861417,-33.9388591,clinic,Western Cape,hdx,6643224883,False
+HDX-5559448568,Butterfly Centre,19.0044999,-33.7012783,clinic,Western Cape,hdx,5559448568,False
+HDX-11231076237,Cape Health Collective,18.4780324,-33.9840104,clinic,Western Cape,hdx,11231076237,False
+HDX-13495027801,Cape Town Med: Dr Laylah Fayker CT,18.419075,-33.9212753,clinic,Western Cape,hdx,13495027801,False
+HDX-7405266379,Carewell Medical Centre,21.4040967,-34.3757748,clinic,Western Cape,hdx,7405266379,False
+HDX-2416665482,Church Square Medical Practice,18.4215168,-33.9254069,clinic,Western Cape,hdx,2416665482,False
+HDX-4630670268,Cloetesville Community Health Clinic,18.8548978,-33.9115114,clinic,Western Cape,hdx,4630670268,False
+HDX-4471891756,Doctor,18.6739732,-33.8147006,clinic,Western Cape,hdx,4471891756,False
+HDX-4470664994,Doctors Surgery,18.6789922,-33.8783761,clinic,Western Cape,hdx,4470664994,False
+HDX-7098332814,Doctors on Kloof,18.4088398,-33.9302239,clinic,Western Cape,hdx,7098332814,False
+HDX-9666167684,Doctor’s Surgery,18.546481,-33.8713799,clinic,Western Cape,hdx,9666167684,False
+HDX-12164058302,Dr Barry Richard Paulse,18.4465871,-33.9286998,clinic,Western Cape,hdx,12164058302,False
+HDX-4468809323,Dr Chris Steytler,18.6254257,-33.9017036,clinic,Western Cape,hdx,4468809323,False
+HDX-4468809324,Dr Erica Cilliers,18.6254265,-33.901724,clinic,Western Cape,hdx,4468809324,False
+HDX-8337004518,Dr Faeza Arnold,18.4564435,-33.9317748,clinic,Western Cape,hdx,8337004518,False
+HDX-4468809325,Dr Frans van Eetveldt,18.6254267,-33.9017442,clinic,Western Cape,hdx,4468809325,False
+HDX-7528071489,Dr J Lalloo,18.5491619,-34.0717894,clinic,Western Cape,hdx,7528071489,False
+HDX-537112095,Dr K van der Westhuizen,18.4454764,-33.934794,clinic,Western Cape,hdx,537112095,False
+HDX-2456767526,Dr Ninaber,22.051103,-34.19304,clinic,Western Cape,hdx,2456767526,False
+HDX-5396453923,Dr Q Botha - Chiropractor,18.6517067,-33.8424653,clinic,Western Cape,hdx,5396453923,False
+HDX-10907264685,Dr Schalk V Burger,18.6609171,-33.8221979,clinic,Western Cape,hdx,10907264685,False
+HDX-4635208954,Dr Wentley,18.8788399,-33.9232772,clinic,Western Cape,hdx,4635208954,False
+HDX-9077151004,Dr van der Merwe,18.5159538,-34.0208551,clinic,Western Cape,hdx,9077151004,False
+HDX-9498808343,Dr. Faizal B. Khalfa,18.4476593,-33.9289408,clinic,Western Cape,hdx,9498808343,False
+HDX-3694807625,Dr. Herbst,18.8540415,-34.0847605,clinic,Western Cape,hdx,3694807625,False
+HDX-7356920003,Dr. Lionel Jedeikin Alchimia Clinic,18.4066931,-33.9344269,clinic,Western Cape,hdx,7356920003,False
+HDX-4069587517,Dr. Naude,19.8871078,-33.7998009,clinic,Western Cape,hdx,4069587517,False
+HDX-4071204499,Dr. Perold,19.8829199,-33.8022964,clinic,Western Cape,hdx,4071204499,False
+HDX-9300706210,Dr. Sehaam Abrahams,18.447983,-33.9293161,clinic,Western Cape,hdx,9300706210,False
+HDX-8984221675,Drs. Augustyn / De la Bat / Ferreira,22.4855252,-33.9663102,clinic,Western Cape,hdx,8984221675,False
+HDX-6766478085,Durbanville Health & Spine,18.6517365,-33.8425942,clinic,Western Cape,hdx,6766478085,False
+HDX-4494439871,General Practitioners,18.5818788,-33.8834186,clinic,Western Cape,hdx,4494439871,False
+HDX-13506329901,HART Fertility Clinic Inc,18.432584,-33.9192602,clinic,Western Cape,hdx,13506329901,False
+HDX-453030860,Hout Bay Family Medical Center,18.3505366,-34.0415114,clinic,Western Cape,hdx,453030860,False
+HDX-12105811018,Idas Valley Clinic,18.8748188,-33.9252721,clinic,Western Cape,hdx,12105811018,False
+HDX-5422372421,Ivan Toms Centre for Men‘s Health,18.4150308,-33.9058181,clinic,Western Cape,hdx,5422372421,False
+HDX-9893457154,Jubilee Health Centre,18.4696334,-33.932925,clinic,Western Cape,hdx,9893457154,False
+HDX-11703860988,Kendalwood Surgery,18.4650099,-34.0333134,clinic,Western Cape,hdx,11703860988,False
+HDX-2505871209,Kenilworth Medicross,18.4795833,-33.9901105,clinic,Western Cape,hdx,2505871209,False
+HDX-4258245245,Kuyasa Clinic,18.6894179,-34.0558864,clinic,Western Cape,hdx,4258245245,False
+HDX-4258276567,Kuyasa Male Clinic,18.6939032,-34.0543245,clinic,Western Cape,hdx,4258276567,False
+HDX-1812401324,LFY Clinic,18.4637366,-33.9817699,clinic,Western Cape,hdx,1812401324,False
+HDX-9343346617,Lanzet Laboratories,18.8513154,-33.9433758,clinic,Western Cape,hdx,9343346617,False
+HDX-4258324001,Lizo Nobanda TB Centre,18.666642,-34.054201,clinic,Western Cape,hdx,4258324001,False
+HDX-3874740380,MSF Mobile Clinic,18.6716292,-34.0623374,clinic,Western Cape,hdx,3874740380,False
+HDX-5843733567,MSF Mobile Clinic,18.6712866,-34.061221,clinic,Western Cape,hdx,5843733567,False
+HDX-4258245226,Matthew Goniwe Clinic,18.7057411,-34.0441705,clinic,Western Cape,hdx,4258245226,False
+HDX-4258263796,Mayenzeke Clinic,18.7019955,-34.0521372,clinic,Western Cape,hdx,4258263796,False
+HDX-6074242053,Medical Doctor,18.8777878,-33.9264132,clinic,Western Cape,hdx,6074242053,False
+HDX-11886135233,Medical Practice,18.8577519,-33.9322074,clinic,Western Cape,hdx,11886135233,False
+HDX-13413148587,Medicape,18.4212864,-33.9104336,clinic,Western Cape,hdx,13413148587,False
+HDX-5902522030,Medicross Langeberg,18.7052624,-33.8390192,clinic,Western Cape,hdx,5902522030,False
+HDX-2452000559,Medicross Mossel Bay,22.1138485,-34.1838265,clinic,Western Cape,hdx,2452000559,False
+HDX-5017711082,Medicross Private Hospital,18.5886423,-33.9046668,clinic,Western Cape,hdx,5017711082,False
+HDX-12606888810,Mediderm,22.9974935,-34.0432324,clinic,Western Cape,hdx,12606888810,False
+HDX-13506263901,Morton & Partners Radiologists,18.4300266,-33.9181157,clinic,Western Cape,hdx,13506263901,False
+HDX-12029806861,Netmed,18.831955,-34.1170233,clinic,Western Cape,hdx,12029806861,False
+HDX-4258245250,Nolungile Community Health Clinic,18.6504012,-34.0134603,clinic,Western Cape,hdx,4258245250,False
+HDX-8299869917,Openways Surgery,18.4853071,-33.9766437,clinic,Western Cape,hdx,8299869917,False
+HDX-13359236501,Panorama Annex,18.5768532,-33.8768999,clinic,Western Cape,hdx,13359236501,False
+HDX-9456373999,Panorama Dermatology Clinic,18.5763113,-33.8782048,clinic,Western Cape,hdx,9456373999,False
+HDX-2929700391,Queen street surgery,23.0505917,-34.0373269,clinic,Western Cape,hdx,2929700391,False
+HDX-1062276860,Seabreeze Medical Centre,18.0336584,-33.0906832,clinic,Western Cape,hdx,1062276860,False
+HDX-4258245248,Site B Community Health Clinic,18.6655032,-34.0281877,clinic,Western Cape,hdx,4258245248,False
+HDX-4258245252,Site B Male Clinic,18.6660541,-34.0264014,clinic,Western Cape,hdx,4258245252,False
+HDX-4258245247,Site B Youth Clinic,18.6655076,-34.0294362,clinic,Western Cape,hdx,4258245247,False
+HDX-4258245251,Site C Youth Clinic,18.64995,-34.0135629,clinic,Western Cape,hdx,4258245251,False
+HDX-10660826754,St Vincent Community Health Clinic,18.6485822,-33.9452291,clinic,Western Cape,hdx,10660826754,False
+HDX-6643224884,Stelkor Doctors,18.859753,-33.9397469,clinic,Western Cape,hdx,6643224884,False
+HDX-11756908077,StellDoc,18.8590213,-33.9349402,clinic,Western Cape,hdx,11756908077,False
+HDX-11207084479,Stellenbosch Eye Centre,18.8622742,-33.9401128,clinic,Western Cape,hdx,11207084479,False
+HDX-12556653863,Stellenbosch Medical Centre,18.8550168,-33.9233486,clinic,Western Cape,hdx,12556653863,False
+HDX-12028808292,Strand Community Day Centre,18.8299987,-34.1168624,clinic,Western Cape,hdx,12028808292,False
+HDX-6932220085,Surgery,18.5665279,-33.9091788,clinic,Western Cape,hdx,6932220085,False
+HDX-11459582097,Swellendam School Clinic,20.4387599,-34.0205442,clinic,Western Cape,hdx,11459582097,False
+HDX-4340762890,Therapy in Action Somerset West,18.861026,-34.093288,clinic,Western Cape,hdx,4340762890,False
+HDX-9687458695,"Unnamed clinic (-33.8963, 18.6599)",18.6599328,-33.8963312,clinic,Western Cape,hdx,9687458695,False
+HDX-3470396606,"Unnamed clinic (-34.1939, 22.0460)",22.0459934,-34.1938811,clinic,Western Cape,hdx,3470396606,False
+HDX-9034907736,"Unnamed doctor (-33.9823, 18.6771)",18.6771335,-33.9823475,clinic,Western Cape,hdx,9034907736,False
+HDX-1201552233,"Unnamed doctors (-33.0062, 17.9439)",17.943934,-33.0061915,clinic,Western Cape,hdx,1201552233,False
+HDX-616726496,"Unnamed doctors (-33.2840, 19.1443)",19.1442643,-33.2840336,clinic,Western Cape,hdx,616726496,False
+HDX-4791897994,"Unnamed doctors (-33.6448, 19.4508)",19.4508029,-33.6447883,clinic,Western Cape,hdx,4791897994,False
+HDX-2291484939,"Unnamed doctors (-33.8830, 18.5274)",18.5273558,-33.8830061,clinic,Western Cape,hdx,2291484939,False
+HDX-6938263246,"Unnamed doctors (-33.8999, 18.4890)",18.4890313,-33.8999432,clinic,Western Cape,hdx,6938263246,False
+HDX-2386999355,"Unnamed doctors (-33.9365, 18.5035)",18.5035302,-33.9365104,clinic,Western Cape,hdx,2386999355,False
+HDX-2233742666,"Unnamed doctors (-33.9574, 22.4555)",22.4555306,-33.9573791,clinic,Western Cape,hdx,2233742666,False
+HDX-13538047015,"Unnamed doctors (-33.9915, 19.2929)",19.2928899,-33.9915413,clinic,Western Cape,hdx,13538047015,False
+HDX-3785818139,"Unnamed doctors (-34.1945, 18.4409)",18.4409386,-34.194535,clinic,Western Cape,hdx,3785818139,False
+HDX-5636758029,Van Der Vyver & Partners,19.0229954,-34.1496226,clinic,Western Cape,hdx,5636758029,False
+HDX-8320831820,Victoria Medi-Place,18.4504146,-33.9295035,clinic,Western Cape,hdx,8320831820,False
+HDX-9063006033,Walk in  Doctors + Dentist,22.5018254,-33.9881104,clinic,Western Cape,hdx,9063006033,False
+HDX-4258245249,Wellness Hub 1,18.6653318,-34.0171862,clinic,Western Cape,hdx,4258245249,False
+HDX-4258263797,Wellness Hub 2,18.6437456,-34.0066588,clinic,Western Cape,hdx,4258263797,False
+HDX-4460411690,Wesfleur Private Clinic,18.4942037,-33.5652585,clinic,Western Cape,hdx,4460411690,False
+HDX-5006535722,Western Cape Blood Service (George Regional Office),22.461495,-33.9566541,clinic,Western Cape,hdx,5006535722,False
+HDX-13070338740,Wynberg Family Practice,18.4772339,-34.0100868,clinic,Western Cape,hdx,13070338740,False
+HDX-4258263795,Zakhele Clinic,18.6594467,-34.0413602,clinic,Western Cape,hdx,4258263795,False
+DEP-WC-01,"Western Cape Medical Depot (Cape Medical Depot, Milnerton)",18.514,-33.869,depot,Western Cape,seed,,True
+HDX-2348576075,Akeso Stepping Stones,18.3250024,-34.1412363,hospital,Western Cape,hdx,2348576075,False
+HDX-50159939,Claremont Hospital,18.4665444,-33.9866104,hospital,Western Cape,hdx,50159939,False
+HDX-8866159617,Covid Testing,18.6115614,-33.9011923,hospital,Western Cape,hdx,8866159617,False
+HDX-11353561477,Faircape Hospital,18.4538934,-34.0606207,hospital,Western Cape,hdx,11353561477,False
+HOSP-WC-01,Groote Schuur Hospital,18.465,-33.941,hospital,Western Cape,seed,,True
+HDX-9651271590,Knysna Provincial Hospital,23.058464,-34.0368478,hospital,Western Cape,hdx,9651271590,False
+HDX-7352636272,Netcare Christiaan Barnard Memorial Hospital,18.4303698,-33.9178545,hospital,Western Cape,hdx,7352636272,False
+HDX-6638438865,PathCare MediClinic Cape Town,18.4103896,-33.9365369,hospital,Western Cape,hdx,6638438865,False
+HDX-6382556385,Pathcare George,22.4579829,-33.9579977,hospital,Western Cape,hdx,6382556385,False
+HDX-12040100412,Porterville Hospital,18.9943336,-33.0182654,hospital,Western Cape,hdx,12040100412,False
+HDX-11379205912,Spescare Helderberg,18.8383396,-34.112913,hospital,Western Cape,hdx,11379205912,False
+HOSP-WC-02,Tygerberg Hospital,18.608,-33.916,hospital,Western Cape,seed,,True
+HDX-60482323,UCT Private Academic Hospital,18.4633143,-33.942054,hospital,Western Cape,hdx,60482323,False
+HDX-2416665478,A. White Chemist,18.421477,-33.9260486,pharmacy,Western Cape,hdx,2416665478,False
+HDX-2588469235,Alpha,19.0326056,-34.3400953,pharmacy,Western Cape,hdx,2588469235,False
+HDX-3982175681,Alpha Pharm,18.4319477,-34.1932985,pharmacy,Western Cape,hdx,3982175681,False
+HDX-9889333617,Alpha Pharm,18.4829187,-33.9776842,pharmacy,Western Cape,hdx,9889333617,False
+HDX-13157762301,Alpha Pharm,23.0496978,-34.0357027,pharmacy,Western Cape,hdx,13157762301,False
+HDX-4573728080,Alpha Pharm Broadway Pharmacy,18.614536,-33.8937065,pharmacy,Western Cape,hdx,4573728080,False
+HDX-11841464114,Alpha Pharm Kwanonqaba Pharmacy,22.0902116,-34.1812978,pharmacy,Western Cape,hdx,11841464114,False
+HDX-1159368452,AlphaPharm,18.8533036,-34.0851959,pharmacy,Western Cape,hdx,1159368452,False
+HDX-10591673653,Arrie Nel,18.8581194,-33.9021349,pharmacy,Western Cape,hdx,10591673653,False
+HDX-2815901230,Ashers Pharmacy,18.467509,-34.0213971,pharmacy,Western Cape,hdx,2815901230,False
+HDX-523833490,Blooms,18.4090599,-33.9320826,pharmacy,Western Cape,hdx,523833490,False
+HDX-9516748665,Chemist Apteek Onrusriver,19.1643117,-34.4076304,pharmacy,Western Cape,hdx,9516748665,False
+HDX-6041496059,Citrusdal Pharmacy,19.0129138,-32.5914804,pharmacy,Western Cape,hdx,6041496059,False
+HDX-10846277036,City-Kem,18.6309021,-33.9012652,pharmacy,Western Cape,hdx,10846277036,False
+HDX-1806153630,Clicks,18.4644474,-33.9801585,pharmacy,Western Cape,hdx,1806153630,False
+HDX-1203494061,Clicks,18.39736,-33.9081851,pharmacy,Western Cape,hdx,1203494061,False
+HDX-1822766633,Clicks,18.8426977,-33.9773886,pharmacy,Western Cape,hdx,1822766633,False
+HDX-10779919189,Clicks,18.5386562,-33.8486023,pharmacy,Western Cape,hdx,10779919189,False
+HDX-11528025003,Clicks,18.8603872,-33.9360128,pharmacy,Western Cape,hdx,11528025003,False
+HDX-60696607,Clicks,18.4302702,-34.1395998,pharmacy,Western Cape,hdx,60696607,False
+HDX-13296144255,Clicks,23.3718213,-34.0560204,pharmacy,Western Cape,hdx,13296144255,False
+HDX-11777713678,Clicks,18.7294668,-33.4555628,pharmacy,Western Cape,hdx,11777713678,False
+HDX-4460089860,Clicks,18.6854286,-33.8324428,pharmacy,Western Cape,hdx,4460089860,False
+HDX-4791672978,Clicks,19.4353942,-33.6320346,pharmacy,Western Cape,hdx,4791672978,False
+HDX-5320274821,Clicks,19.2389873,-34.4200868,pharmacy,Western Cape,hdx,5320274821,False
+HDX-6205096508,Clicks,18.8819464,-34.1504127,pharmacy,Western Cape,hdx,6205096508,False
+HDX-6238105888,Clicks,23.369305,-34.0422084,pharmacy,Western Cape,hdx,6238105888,False
+HDX-1159368393,Clicks,18.8530835,-34.0853174,pharmacy,Western Cape,hdx,1159368393,False
+HDX-1246957394,Clicks,18.6719996,-33.856462,pharmacy,Western Cape,hdx,1246957394,False
+HDX-1819196946,Clicks,18.6772987,-33.8442916,pharmacy,Western Cape,hdx,1819196946,False
+HDX-1822576775,Clicks,23.0482693,-34.0361167,pharmacy,Western Cape,hdx,1822576775,False
+HDX-1822617846,Clicks,18.3574636,-34.0426211,pharmacy,Western Cape,hdx,1822617846,False
+HDX-1828465640,Clicks,18.6811816,-33.8838616,pharmacy,Western Cape,hdx,1828465640,False
+HDX-1828629851,Clicks,22.1436327,-34.1805191,pharmacy,Western Cape,hdx,1828629851,False
+HDX-1828975863,Clicks,18.4705684,-33.9601839,pharmacy,Western Cape,hdx,1828975863,False
+HDX-1829084107,Clicks,18.5106082,-33.9331877,pharmacy,Western Cape,hdx,1829084107,False
+HDX-1829177023,Clicks,18.68246,-33.9087831,pharmacy,Western Cape,hdx,1829177023,False
+HDX-1829733524,Clicks,18.6467395,-33.8315395,pharmacy,Western Cape,hdx,1829733524,False
+HDX-1833503247,Clicks,18.6747007,-33.8151117,pharmacy,Western Cape,hdx,1833503247,False
+HDX-1852763690,Clicks,18.4976841,-33.9404012,pharmacy,Western Cape,hdx,1852763690,False
+HDX-6034158138,Clicks,18.5032074,-33.8620582,pharmacy,Western Cape,hdx,6034158138,False
+HDX-601128630,Clicks,22.4450628,-33.9715411,pharmacy,Western Cape,hdx,601128630,False
+HDX-1806073467,Clicks,18.5583156,-33.8913005,pharmacy,Western Cape,hdx,1806073467,False
+HDX-1827497252,Clicks,18.508928,-33.8813974,pharmacy,Western Cape,hdx,1827497252,False
+HDX-1828254901,Clicks,18.5790828,-33.8739688,pharmacy,Western Cape,hdx,1828254901,False
+HDX-1829588424,Clicks,18.4173294,-33.9341932,pharmacy,Western Cape,hdx,1829588424,False
+HDX-1835809909,Clicks,18.4432202,-34.0210633,pharmacy,Western Cape,hdx,1835809909,False
+HDX-3265461985,Clicks,18.8448342,-34.1319296,pharmacy,Western Cape,hdx,3265461985,False
+HDX-4071134299,Clicks,19.8771646,-33.8062078,pharmacy,Western Cape,hdx,4071134299,False
+HDX-4104812520,Clicks,22.5840388,-32.3579197,pharmacy,Western Cape,hdx,4104812520,False
+HDX-4115924510,Clicks,22.2049678,-33.5904933,pharmacy,Western Cape,hdx,4115924510,False
+HDX-1870155348,Clicks,18.5068581,-31.6661021,pharmacy,Western Cape,hdx,1870155348,False
+HDX-2008114191,Clicks,18.4813865,-34.08864,pharmacy,Western Cape,hdx,2008114191,False
+HDX-2119095799,Clicks,18.5225415,-34.0006354,pharmacy,Western Cape,hdx,2119095799,False
+HDX-2688093328,Clicks,18.3820215,-33.9216488,pharmacy,Western Cape,hdx,2688093328,False
+HDX-6555914515,Clicks,18.4509161,-34.063968,pharmacy,Western Cape,hdx,6555914515,False
+HDX-6715609041,Clicks,18.4556049,-34.0396618,pharmacy,Western Cape,hdx,6715609041,False
+HDX-8354575522,Clicks,18.4625152,-33.9371071,pharmacy,Western Cape,hdx,8354575522,False
+HDX-9439515460,Clicks,18.4922204,-33.5640119,pharmacy,Western Cape,hdx,9439515460,False
+HDX-7599436849,Clicks,18.4854111,-33.989223,pharmacy,Western Cape,hdx,7599436849,False
+HDX-9259457973,Clicks,18.4429056,-33.9276696,pharmacy,Western Cape,hdx,9259457973,False
+HDX-10094543722,Clicks,18.5784849,-33.8740226,pharmacy,Western Cape,hdx,10094543722,False
+HDX-11961047413,Clicks,22.5049447,-33.9856059,pharmacy,Western Cape,hdx,11961047413,False
+HDX-12158385448,Clicks,18.6974147,-33.8536371,pharmacy,Western Cape,hdx,12158385448,False
+HDX-12559490988,Clicks,21.2593922,-34.0933248,pharmacy,Western Cape,hdx,12559490988,False
+HDX-11341329572,Clicks,18.5113991,-33.8920577,pharmacy,Western Cape,hdx,11341329572,False
+HDX-12437629615,Clicks,22.4944803,-33.9796374,pharmacy,Western Cape,hdx,12437629615,False
+HDX-12484509170,Clicks,18.4747285,-33.934121,pharmacy,Western Cape,hdx,12484509170,False
+HDX-13413148584,Clicks,18.4232198,-33.91837,pharmacy,Western Cape,hdx,13413148584,False
+HDX-13424208063,Clicks,20.4464475,-34.0199222,pharmacy,Western Cape,hdx,13424208063,False
+HDX-300279837,Culemborg Pharmacy,18.4253587,-33.9191885,pharmacy,Western Cape,hdx,300279837,False
+HDX-1221142715,Cylnor Pharmacy,18.8339704,-34.0634414,pharmacy,Western Cape,hdx,1221142715,False
+HDX-1829741990,Dis-Chem,18.394699,-33.9104763,pharmacy,Western Cape,hdx,1829741990,False
+HDX-12929614087,Dis-Chem,18.464496,-33.9802224,pharmacy,Western Cape,hdx,12929614087,False
+HDX-12959927060,Dis-Chem,18.517179,-34.0188909,pharmacy,Western Cape,hdx,12959927060,False
+HDX-4566713977,Dis-Chem,18.5555117,-33.8914571,pharmacy,Western Cape,hdx,4566713977,False
+HDX-7599436848,Dis-Chem,18.4849605,-33.9892764,pharmacy,Western Cape,hdx,7599436848,False
+HDX-6240478616,Dis-Chem Pharmacy,22.1163867,-34.1851788,pharmacy,Western Cape,hdx,6240478616,False
+HDX-5115705335,Dis-Chem Pharmacy,22.5019151,-33.9879178,pharmacy,Western Cape,hdx,5115705335,False
+HDX-11459181976,Dis-Chem Pharmacy,18.8598405,-33.935002,pharmacy,Western Cape,hdx,11459181976,False
+HDX-13359236601,Dis-Chem Pharmacy Oncology,18.5758103,-33.8779905,pharmacy,Western Cape,hdx,13359236601,False
+HDX-1920527203,Dis-Chem | Die Boord,18.8512469,-33.9441729,pharmacy,Western Cape,hdx,1920527203,False
+HDX-13157762203,Dischem,23.0452322,-34.0350424,pharmacy,Western Cape,hdx,13157762203,False
+HDX-1465364959,Dischem Pharmacy,18.6317205,-33.871804,pharmacy,Western Cape,hdx,1465364959,False
+HDX-915478881,Dr. Mariam Herbalist,18.7011571,-34.046409,pharmacy,Western Cape,hdx,915478881,False
+HDX-2180481533,Durbell,18.6129234,-33.8586778,pharmacy,Western Cape,hdx,2180481533,False
+HDX-4466001107,Durbell Pharmacy,18.5760805,-33.876058,pharmacy,Western Cape,hdx,4466001107,False
+HDX-4493934980,Durbell Pharmacy,18.6955871,-33.8395239,pharmacy,Western Cape,hdx,4493934980,False
+HDX-2700506479,Family Care Pharmacy,22.2026959,-33.5907679,pharmacy,Western Cape,hdx,2700506479,False
+HDX-456017805,Forest Glade Pharmacy,18.43475,-34.0618679,pharmacy,Western Cape,hdx,456017805,False
+HDX-10862495505,Fraaikem,22.1498654,-34.0797057,pharmacy,Western Cape,hdx,10862495505,False
+HDX-304692792,Franschhoek Pharmacy,19.1178227,-33.9090469,pharmacy,Western Cape,hdx,304692792,False
+HDX-8806524357,Gansbaai Clicks,19.3505577,-34.5879831,pharmacy,Western Cape,hdx,8806524357,False
+HDX-2292906458,Gansbaai Pharmacy,19.3518561,-34.5820951,pharmacy,Western Cape,hdx,2292906458,False
+HDX-2363067479,Geneva Pharmacy,22.4884958,-33.960136,pharmacy,Western Cape,hdx,2363067479,False
+HDX-705485853,Goedehoop Pharmacy,18.8307879,-34.1007328,pharmacy,Western Cape,hdx,705485853,False
+HDX-2294160326,Hermanus Pharmacy,19.2429295,-34.4192828,pharmacy,Western Cape,hdx,2294160326,False
+HDX-4815762860,Kempark Pharmacy,18.4786286,-34.0115373,pharmacy,Western Cape,hdx,4815762860,False
+HDX-11039592534,Knysna Village Pharmacy,23.0441581,-34.0356856,pharmacy,Western Cape,hdx,11039592534,False
+HDX-5289226621,Lakeside Pharmacy,18.4572854,-34.0862589,pharmacy,Western Cape,hdx,5289226621,False
+HDX-8354763554,Lifestyle Pharmacy,18.4665991,-33.941802,pharmacy,Western Cape,hdx,8354763554,False
+HDX-1062276880,Link Langebaan Pharmacy,18.0336934,-33.090548,pharmacy,Western Cape,hdx,1062276880,False
+HDX-300283912,Litekem Pharmacy,18.4226813,-33.9243529,pharmacy,Western Cape,hdx,300283912,False
+HDX-4843875750,Main Street Pharmacy,23.3725215,-34.0551984,pharmacy,Western Cape,hdx,4843875750,False
+HDX-1827808898,Meadowridge Pharmacy,18.4563431,-34.0401913,pharmacy,Western Cape,hdx,1827808898,False
+HDX-596597471,Medi-Cross Pharmacy,18.4907258,-33.8247307,pharmacy,Western Cape,hdx,596597471,False
+HDX-2456767525,Medicine Depot,22.0509966,-34.1930547,pharmacy,Western Cape,hdx,2456767525,False
+HDX-8315384221,Mediplace Pharmacy,18.4548487,-33.9312911,pharmacy,Western Cape,hdx,8315384221,False
+HDX-11768637385,Medirite Plus,18.8592741,-33.9385068,pharmacy,Western Cape,hdx,11768637385,False
+HDX-596606276,Merlot Pharmacy,18.5049415,-33.8226183,pharmacy,Western Cape,hdx,596606276,False
+HDX-5820145308,Montagu Apteek,20.1253078,-33.7859474,pharmacy,Western Cape,hdx,5820145308,False
+HDX-2412310030,Mossel Bay Pharmacy,22.1431385,-34.1804014,pharmacy,Western Cape,hdx,2412310030,False
+HDX-2505596961,Noyes Pharmacy,18.4686033,-33.9958628,pharmacy,Western Cape,hdx,2505596961,False
+HDX-6932188184,Nu-Crane Pharmacy,18.5664314,-33.9091913,pharmacy,Western Cape,hdx,6932188184,False
+HDX-4459272689,Panorama Pharmacy,18.5819746,-33.8835026,pharmacy,Western Cape,hdx,4459272689,False
+HDX-13068212318,Park Road Pharmacy,18.4737538,-34.0123284,pharmacy,Western Cape,hdx,13068212318,False
+HDX-6222629230,Pharma Kem,18.8294409,-34.1159504,pharmacy,Western Cape,hdx,6222629230,False
+HDX-3250950045,Pharma Warehouse,22.4327589,-33.9509344,pharmacy,Western Cape,hdx,3250950045,False
+HDX-4509683342,Pharmacy City,18.5609068,-33.8908367,pharmacy,Western Cape,hdx,4509683342,False
+HDX-13389231799,Pharmacy De Agterbaai,17.9742812,-32.7251243,pharmacy,Western Cape,hdx,13389231799,False
+HDX-4523531001,Pharmacy Spar,18.6953047,-33.8159864,pharmacy,Western Cape,hdx,4523531001,False
+HDX-12337425726,Pharmacy at SPAR,19.4268961,-34.2317732,pharmacy,Western Cape,hdx,12337425726,False
+HDX-1633531587,Plax Pharmacy,18.5042328,-33.9903836,pharmacy,Western Cape,hdx,1633531587,False
+HDX-2363067483,Protea Pharmacy,22.4560539,-33.9604742,pharmacy,Western Cape,hdx,2363067483,False
+HDX-4597702241,Quenets Pharmacy,19.4461191,-33.6433854,pharmacy,Western Cape,hdx,4597702241,False
+HDX-462085416,Reddam Pharmacy,18.4318257,-34.073109,pharmacy,Western Cape,hdx,462085416,False
+HDX-11919285184,Rivetts Pharmacy - Ravensmead,18.597328,-33.9239358,pharmacy,Western Cape,hdx,11919285184,False
+HDX-4071131079,Robertson Pharmacy,19.8818168,-33.8036402,pharmacy,Western Cape,hdx,4071131079,False
+HDX-2379192496,Roodeberg Pharmacy,18.9626247,-33.7439715,pharmacy,Western Cape,hdx,2379192496,False
+HDX-745254986,Rustenberg Pharmacy,18.4710697,-34.1073491,pharmacy,Western Cape,hdx,745254986,False
+HDX-5781677222,Rustenburg Pharmacy,18.4702694,-33.9603182,pharmacy,Western Cape,hdx,5781677222,False
+HDX-9923854744,Sederkem,18.8927653,-32.1753813,pharmacy,Western Cape,hdx,9923854744,False
+HDX-453030861,Sentinal Pharmacy,18.3499199,-34.0406036,pharmacy,Western Cape,hdx,453030861,False
+HDX-2796764039,Spar Pharmacy,18.1557856,-32.7712489,pharmacy,Western Cape,hdx,2796764039,False
+HDX-6635599765,Stelkor Pharmacy,18.8652627,-33.9328644,pharmacy,Western Cape,hdx,6635599765,False
+HDX-3091418484,Stelkor Pharmacy,18.8597264,-33.939677,pharmacy,Western Cape,hdx,3091418484,False
+HDX-6074242055,Stelkor Pharmacy,18.8779058,-33.9263865,pharmacy,Western Cape,hdx,6074242055,False
+HDX-3309269515,Stellenbosch Square Pharmacy,18.842011,-33.9781446,pharmacy,Western Cape,hdx,3309269515,False
+HDX-12495346608,Suidpunt Pharmacy,20.0407618,-34.7947623,pharmacy,Western Cape,hdx,12495346608,False
+HDX-2466048676,Top Pharm,20.4402176,-34.0230928,pharmacy,Western Cape,hdx,2466048676,False
+HDX-303299025,Tradtional Healer,18.3592979,-34.029456,pharmacy,Western Cape,hdx,303299025,False
+HDX-11379260454,Twin Palms Pharmacy,18.8416417,-34.1135603,pharmacy,Western Cape,hdx,11379260454,False
+HDX-3181154083,"Unnamed pharmacy (-33.3467, 18.1589)",18.1588786,-33.3466936,pharmacy,Western Cape,hdx,3181154083,False
+HDX-7202543657,"Unnamed pharmacy (-33.3722, 19.3058)",19.3058431,-33.3722081,pharmacy,Western Cape,hdx,7202543657,False
+HDX-4107238333,"Unnamed pharmacy (-33.3729, 19.3024)",19.302376,-33.3729026,pharmacy,Western Cape,hdx,4107238333,False
+HDX-1342466865,"Unnamed pharmacy (-33.3762, 18.3806)",18.3805997,-33.3762262,pharmacy,Western Cape,hdx,1342466865,False
+HDX-3228749826,"Unnamed pharmacy (-33.4938, 21.2670)",21.2669768,-33.4937634,pharmacy,Western Cape,hdx,3228749826,False
+HDX-4459130299,"Unnamed pharmacy (-33.8362, 18.6751)",18.6751262,-33.8362047,pharmacy,Western Cape,hdx,4459130299,False
+HDX-5902522031,"Unnamed pharmacy (-33.8390, 18.7054)",18.7053697,-33.838988,pharmacy,Western Cape,hdx,5902522031,False
+HDX-1488476101,"Unnamed pharmacy (-33.8800, 18.6853)",18.6853264,-33.8800182,pharmacy,Western Cape,hdx,1488476101,False
+HDX-4459639079,"Unnamed pharmacy (-33.9081, 18.5773)",18.5773124,-33.9081228,pharmacy,Western Cape,hdx,4459639079,False
+HDX-6910401133,"Unnamed pharmacy (-33.9141, 18.6336)",18.6336137,-33.9140755,pharmacy,Western Cape,hdx,6910401133,False
+HDX-993730218,"Unnamed pharmacy (-33.9576, 22.4572)",22.4571639,-33.9576122,pharmacy,Western Cape,hdx,993730218,False
+HDX-2233742694,"Unnamed pharmacy (-33.9579, 22.4649)",22.4648644,-33.957869,pharmacy,Western Cape,hdx,2233742694,False
+HDX-2233742970,"Unnamed pharmacy (-33.9713, 22.4459)",22.4458737,-33.9713365,pharmacy,Western Cape,hdx,2233742970,False
+HDX-13538053013,"Unnamed pharmacy (-33.9909, 19.2912)",19.2911775,-33.9908921,pharmacy,Western Cape,hdx,13538053013,False
+HDX-1954446963,"Unnamed pharmacy (-34.0810, 18.8495)",18.8494823,-34.0810226,pharmacy,Western Cape,hdx,1954446963,False
+HDX-12175448401,Urban Health 24hr Pharmacy,18.4981078,-33.9867634,pharmacy,Western Cape,hdx,12175448401,False
+HDX-6932375771,Valley Pharmacy,18.5967967,-33.9120142,pharmacy,Western Cape,hdx,6932375771,False
+HDX-252702618,Vitacare Pharmacy,18.5787044,-33.8741581,pharmacy,Western Cape,hdx,252702618,False
+HDX-2358843757,Warrens,18.4309717,-34.1386656,pharmacy,Western Cape,hdx,2358843757,False
+HDX-5257373097,Waterfront Pharmacy,18.4209687,-33.9033175,pharmacy,Western Cape,hdx,5257373097,False
+HDX-13408249724,Waterside Pharmacy,23.0542106,-34.0400414,pharmacy,Western Cape,hdx,13408249724,False
+HDX-4115924519,Watson & Brink,22.2049244,-33.5907207,pharmacy,Western Cape,hdx,4115924519,False
+HDX-7528698995,Wavecrest Pharmacy,18.549319,-34.0719681,pharmacy,Western Cape,hdx,7528698995,False
+HDX-11886036725,Westcare Pharmacy,18.5751111,-33.9290105,pharmacy,Western Cape,hdx,11886036725,False
+HDX-4847417439,Westgate Pharmacy,18.5855735,-34.041325,pharmacy,Western Cape,hdx,4847417439,False
+HDX-453030862,Wheelers Pharmacy,18.3590379,-34.0426779,pharmacy,Western Cape,hdx,453030862,False
+HDX-689900591,Witzen Pharmacy,19.3165934,-33.366214,pharmacy,Western Cape,hdx,689900591,False
+HDX-3223287264,Wynberg Pharmacy,18.4689202,-34.0088022,pharmacy,Western Cape,hdx,3223287264,False
+HDX-3665871016,A. Coetzee,22.4588407,-33.9496116,unknown,Western Cape,hdx,3665871016,False
+HDX-11887315647,Anton Böhmer,18.854827,-33.9375499,unknown,Western Cape,hdx,11887315647,False
+HDX-11037370247,Athletic Recovery Centre,18.4097828,-33.934343,unknown,Western Cape,hdx,11037370247,False
+HDX-2500800309,Audiologist - Lize Pretorius,22.1364868,-34.1821383,unknown,Western Cape,hdx,2500800309,False
+HDX-4468809320,Basil Adriaanse Physiotherapy,18.6251407,-33.9014657,unknown,Western Cape,hdx,4468809320,False
+HDX-4468809321,Better Smiles Dental Surgery,18.625167,-33.9016147,unknown,Western Cape,hdx,4468809321,False
+HDX-10186356717,Bierman Malan,19.2438075,-34.417525,unknown,Western Cape,hdx,10186356717,False
+HDX-6294968044,Blouberg Dental,18.4828663,-33.8177528,unknown,Western Cape,hdx,6294968044,False
+HDX-5636802321,Bosman,19.0234994,-34.1494924,unknown,Western Cape,hdx,5636802321,False
+HDX-2692329550,Cape Town Dental Studio,18.3887434,-33.9171804,unknown,Western Cape,hdx,2692329550,False
+HDX-993730186,Chris Du Preez,22.4557957,-33.9572505,unknown,Western Cape,hdx,993730186,False
+HDX-13353409967,Chris Pistorius Dental Practice,18.8502853,-33.9638705,unknown,Western Cape,hdx,13353409967,False
+HDX-12339702698,Coetzee Hearing Practice,19.2442628,-34.4174102,unknown,Western Cape,hdx,12339702698,False
+HDX-4466979811,Dana Bay Dentists,22.0510168,-34.193021,unknown,Western Cape,hdx,4466979811,False
+HDX-6909590761,Dental & Ortho Clinic,18.6456338,-33.9749626,unknown,Western Cape,hdx,6909590761,False
+HDX-13421688203,Dental Studio,18.4203539,-33.9215378,unknown,Western Cape,hdx,13421688203,False
+HDX-3693729742,DentalWize,18.8476791,-34.0784309,unknown,Western Cape,hdx,3693729742,False
+HDX-9942909511,DentalWize,18.4945902,-33.5650367,unknown,Western Cape,hdx,9942909511,False
+HDX-4459130297,Dentist,18.6758432,-33.836221,unknown,Western Cape,hdx,4459130297,False
+HDX-4471891755,Dentist,18.673948,-33.8146903,unknown,Western Cape,hdx,4471891755,False
+HDX-11763258203,Dorp Street Dental,18.8573228,-33.9395282,unknown,Western Cape,hdx,11763258203,False
+HDX-4349376695,Dr B M Sher,18.4106385,-33.9086572,unknown,Western Cape,hdx,4349376695,False
+HDX-12373429760,Dr Francois du Toit,22.4953612,-33.9613045,unknown,Western Cape,hdx,12373429760,False
+HDX-12384653221,Dr Plessis van der Merwe,19.4570044,-34.4402278,unknown,Western Cape,hdx,12384653221,False
+HDX-3581188481,Dr. Bauermeister,18.8506626,-34.0769295,unknown,Western Cape,hdx,3581188481,False
+HDX-13386143675,Dr. Christa Engelbrecht,18.8594404,-33.942447,unknown,Western Cape,hdx,13386143675,False
+HDX-4071153321,Dr. D. le Roux,19.8796828,-33.801644,unknown,Western Cape,hdx,4071153321,False
+HDX-3581156632,Dr. J. Lochner,18.8463817,-34.0809414,unknown,Western Cape,hdx,3581156632,False
+HDX-4494439870,Dr. P.E. Beyers,18.5821045,-33.8833891,unknown,Western Cape,hdx,4494439870,False
+HDX-3581142393,Dr. S. Bouwer,18.827675,-34.0706567,unknown,Western Cape,hdx,3581142393,False
+HDX-2500800308,Dr. Wessel G Pretorius,22.136472,-34.1821228,unknown,Western Cape,hdx,2500800308,False
+HDX-8984221676,Drs. De Neckers / Zoomers / Burchell,22.4857259,-33.9663111,unknown,Western Cape,hdx,8984221676,False
+HDX-11759189120,Dynamic Dental,18.8601948,-33.9330519,unknown,Western Cape,hdx,11759189120,False
+HDX-11768736388,Eikestad Denstists,18.8600761,-33.9407187,unknown,Western Cape,hdx,11768736388,False
+HDX-11668881175,Execuspecs,19.242769,-34.4167059,unknown,Western Cape,hdx,11668881175,False
+HDX-3693723789,Gideon van Tonder,18.8501174,-34.079631,unknown,Western Cape,hdx,3693723789,False
+HDX-2662100492,Green Point Chiropractic Centre,18.400614,-33.9081814,unknown,Western Cape,hdx,2662100492,False
+HDX-10758875009,Helderberg Hospice,18.8343771,-34.0669227,unknown,Western Cape,hdx,10758875009,False
+HDX-12022833075,"Herbs, Health & Healing",18.8496865,-34.0811024,unknown,Western Cape,hdx,12022833075,False
+HDX-8067717086,Institute of Healthy Aging,18.3864978,-33.919506,unknown,Western Cape,hdx,8067717086,False
+HDX-8528539219,JJS Dentistry,18.4225189,-33.9123147,unknown,Western Cape,hdx,8528539219,False
+HDX-11039595166,John Winfield,23.0473726,-34.0401688,unknown,Western Cape,hdx,11039595166,False
+HDX-10908224228,Kinnell Physiotherapy,18.4880735,-33.9619172,unknown,Western Cape,hdx,10908224228,False
+HDX-2505576755,Lady Michaelis Community Health Centre,18.4653354,-34.0213818,unknown,Western Cape,hdx,2505576755,False
+HDX-7514770885,Living Hope,18.3843493,-34.1323547,unknown,Western Cape,hdx,7514770885,False
+HDX-10591673648,Lize-Jeanne Coetzee Biokineticist,18.8577667,-33.9022257,unknown,Western Cape,hdx,10591673648,False
+HDX-12198929088,Mandala Integrated Health Centre,22.8117452,-34.0170544,unknown,Western Cape,hdx,12198929088,False
+HDX-12022833074,Nanette Rosslee,18.8504739,-34.0815036,unknown,Western Cape,hdx,12022833074,False
+HDX-9307289817,Pathcare,18.8520591,-33.9451532,unknown,Western Cape,hdx,9307289817,False
+HDX-6074242052,Physiotherapist,18.8777288,-33.9264221,unknown,Western Cape,hdx,6074242052,False
+HDX-4468809328,Physiotherapy & Rehabilitation,18.6254038,-33.9016089,unknown,Western Cape,hdx,4468809328,False
+HDX-8991378228,Potgier & Pike Biokineticists,22.4886777,-33.9602653,unknown,Western Cape,hdx,8991378228,False
+HDX-13228157320,Process Oriented Psychotherapist,18.3790143,-34.2024827,unknown,Western Cape,hdx,13228157320,False
+HDX-6643252640,Rene Visagie & Associates,18.8513073,-33.943223,unknown,Western Cape,hdx,6643252640,False
+HDX-624175578,Rosendal Spa,19.9876679,-33.8020728,unknown,Western Cape,hdx,624175578,False
+HDX-4071204497,S Burger Physiotherapist,19.8842324,-33.8034024,unknown,Western Cape,hdx,4071204497,False
+HDX-6074242059,Simonsrust Dentist,18.8781714,-33.9263064,unknown,Western Cape,hdx,6074242059,False
+HDX-9017968620,St. Lukes Hospice,18.5124036,-33.831332,unknown,Western Cape,hdx,9017968620,False
+HDX-12649858868,The Local Choice Pharmacy Plett Medicine Depot,23.3709153,-34.0554835,unknown,Western Cape,hdx,12649858868,False
+HDX-9164567723,UCT Community of Hope Vaccination Centre,18.4691258,-33.9470869,unknown,Western Cape,hdx,9164567723,False
+HDX-2705655940,"Unnamed dentist (-33.8315, 18.6441)",18.6441064,-33.8314886,unknown,Western Cape,hdx,2705655940,False
+HDX-395226277,"Unnamed dentist (-33.8728, 18.6546)",18.6546202,-33.8728394,unknown,Western Cape,hdx,395226277,False
+HDX-6643224880,"Unnamed dentist (-33.9339, 18.8603)",18.8603384,-33.9339294,unknown,Western Cape,hdx,6643224880,False
+HDX-2058957411,"Unnamed dentist (-34.0218, 20.4415)",20.4415222,-34.0218157,unknown,Western Cape,hdx,2058957411,False
+HDX-2292004183,"Unnamed dentist (-34.4190, 19.2353)",19.2352613,-34.4190292,unknown,Western Cape,hdx,2292004183,False
+HDX-9709008332,"Unnamed physiotherapist (-33.8490, 18.4918)",18.4917733,-33.8489907,unknown,Western Cape,hdx,9709008332,False
+HDX-9048291415,"Unnamed yes (-33.9655, 18.6445)",18.6444506,-33.9655288,unknown,Western Cape,hdx,9048291415,False
+HDX-6074242056,Van Neel Optometrist,18.8779756,-33.9263664,unknown,Western Cape,hdx,6074242056,False
+HDX-11037370246,WP Physio Gardens,18.4096829,-33.9344369,unknown,Western Cape,hdx,11037370246,False
+HDX-9063006034,Walk In Doctor and Dentist,22.5017905,-33.9881616,unknown,Western Cape,hdx,9063006034,False
+HDX-13452007493,Winelands Radiology,18.8503385,-33.9447044,unknown,Western Cape,hdx,13452007493,False
+HDX-9427998888,Woodstock Dental Studio,18.4547308,-33.9312467,unknown,Western Cape,hdx,9427998888,False

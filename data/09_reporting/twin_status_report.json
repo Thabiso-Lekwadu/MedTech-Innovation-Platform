@@ -1,0 +1,181 @@
+{
+  "generated_at": "2026-09-14T21:23:47.694188+00:00",
+  "twins": 4,
+  "by_calibration_status": {
+    "synthetic_only": 4
+  },
+  "field_calibrated": 0,
+  "field_calibrated_fraction": 0.0,
+  "degrading_assets": [],
+  "biased_residual_assets": [],
+  "not_field_calibrated": [
+    "JOZ-ILR-01",
+    "JOZ-FRIDGE-02",
+    "JOZ-FRIDGE-03",
+    "GIY-FRIDGE-01"
+  ],
+  "last_calibration_run": {
+    "episodes_detected": 24,
+    "accepted": 24,
+    "rejected": 0,
+    "source": "local_sim"
+  },
+  "assets": [
+    {
+      "asset_id": "JOZ-ILR-01",
+      "facility_id": "CLIN-KZN-01",
+      "product": "hexavalent_dtp_hepb_hib_ipv",
+      "kind": "ice_lined_refrigerator",
+      "doses": 600,
+      "k": {
+        "value": 0.3272,
+        "ci95_low": 0.30002,
+        "ci95_high": 0.35683,
+        "relative_sd": 0.0452,
+        "observations": 6,
+        "last_updated": "2026-01-05T11:24:33.094964+00:00"
+      },
+      "latent_reserve_hours": 20.0,
+      "calibration_status": "synthetic_only",
+      "is_field_calibrated": false,
+      "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+      "calibrations_accepted": 6,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "stable",
+        "calibrations": 6,
+        "k_early": 0.3184,
+        "k_late": 0.3339,
+        "change_pct": 4.9,
+        "z_score": 1.07,
+        "detail": "No statistically significant change in k."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-14T21:23:45.572027+00:00",
+      "updated_at": "2026-01-05T11:24:33.094964+00:00"
+    },
+    {
+      "asset_id": "JOZ-FRIDGE-02",
+      "facility_id": "CLIN-KZN-01",
+      "product": "hexavalent_dtp_hepb_hib_ipv",
+      "kind": "domestic_refrigerator",
+      "doses": 400,
+      "k": {
+        "value": 0.48273,
+        "ci95_low": 0.43846,
+        "ci95_high": 0.53148,
+        "relative_sd": 0.0503,
+        "observations": 6,
+        "last_updated": "2026-01-06T10:11:08.586652+00:00"
+      },
+      "latent_reserve_hours": 1.5,
+      "calibration_status": "synthetic_only",
+      "is_field_calibrated": false,
+      "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+      "calibrations_accepted": 6,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "stable",
+        "calibrations": 6,
+        "k_early": 0.4452,
+        "k_late": 0.4668,
+        "change_pct": 4.9,
+        "z_score": 0.41,
+        "detail": "No statistically significant change in k."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-14T21:23:45.576054+00:00",
+      "updated_at": "2026-01-06T10:11:08.586652+00:00"
+    },
+    {
+      "asset_id": "JOZ-FRIDGE-03",
+      "facility_id": "CLIN-KZN-01",
+      "product": "hexavalent_dtp_hepb_hib_ipv",
+      "kind": "domestic_refrigerator",
+      "doses": 250,
+      "k": {
+        "value": 1.31818,
+        "ci95_low": 1.20247,
+        "ci95_high": 1.44503,
+        "relative_sd": 0.048,
+        "observations": 6,
+        "last_updated": "2026-01-06T08:14:04.140915+00:00"
+      },
+      "latent_reserve_hours": 0.0,
+      "calibration_status": "synthetic_only",
+      "is_field_calibrated": false,
+      "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+      "calibrations_accepted": 6,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "stable",
+        "calibrations": 6,
+        "k_early": 1.166,
+        "k_late": 1.3632,
+        "change_pct": 16.9,
+        "z_score": 1.67,
+        "detail": "No statistically significant change in k."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-14T21:23:45.576054+00:00",
+      "updated_at": "2026-01-06T08:14:04.140915+00:00"
+    },
+    {
+      "asset_id": "GIY-FRIDGE-01",
+      "facility_id": "CLIN-LP-01",
+      "product": "measles_rubella",
+      "kind": "domestic_refrigerator",
+      "doses": 320,
+      "k": {
+        "value": 0.70141,
+        "ci95_low": 0.63767,
+        "ci95_high": 0.77152,
+        "relative_sd": 0.0498,
+        "observations": 6,
+        "last_updated": "2026-01-05T16:06:27.842209+00:00"
+      },
+      "latent_reserve_hours": 0.5,
+      "calibration_status": "synthetic_only",
+      "is_field_calibrated": false,
+      "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+      "calibrations_accepted": 6,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "stable",
+        "calibrations": 6,
+        "k_early": 0.6615,
+        "k_late": 0.7009,
+        "change_pct": 6.0,
+        "z_score": 0.46,
+        "detail": "No statistically significant change in k."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-14T21:23:45.578069+00:00",
+      "updated_at": "2026-01-05T16:06:27.842209+00:00"
+    }
+  ]
+}

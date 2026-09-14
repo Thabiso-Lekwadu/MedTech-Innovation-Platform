@@ -1,0 +1,163 @@
+# =============================================================================
+# ColdProof SA data catalog.
+#
+# Every dataset has an entry and a layer. No node reads or writes a hard-coded
+# path — paths live here and nowhere else, so the FastAPI service and the
+# pipeline can never drift onto different files.
+#
+# Layers: 01_raw 02_intermediate 03_primary 04_feature 05_model_input
+#         06_models 07_model_output 08_graph 09_reporting
+# =============================================================================
+
+# ------------------------------------------------------------------ 01_raw ----
+raw_facility_export:
+  type: json.JSONDataset
+  filepath: data/01_raw/facilities/facility_export_marker.json
+  metadata: {kedro-viz: {layer: "01_raw"}}
+
+raw_boundary:
+  type: json.JSONDataset
+  filepath: data/01_raw/map/boundary_marker.json
+  metadata: {kedro-viz: {layer: "01_raw"}}
+
+raw_roads:
+  type: json.JSONDataset
+  filepath: data/01_raw/map/roads_marker.json
+  metadata: {kedro-viz: {layer: "01_raw"}}
+
+# --------------------------------------------------------------- 03_primary ---
+# The national facility registry: every possible drop point in the country.
+facility_registry:
+  type: json.JSONDataset
+  filepath: data/03_primary/facility_registry.json
+  metadata: {kedro-viz: {layer: "03_primary"}}
+
+facility_registry_table:
+  type: pandas.CSVDataset
+  filepath: data/03_primary/facility_registry.csv
+  metadata: {kedro-viz: {layer: "03_primary"}}
+
+# ----------------------------------------------------------------- 08_graph ---
+# The routable national road graph. Bundle shape {G_main, cluster_coord,
+# main_nodes, meta} — the single artefact the app also loads.
+road_graph_bundle:
+  type: pickle.PickleDataset
+  filepath: data/08_graph/road_graph_bundle.pkl
+  metadata: {kedro-viz: {layer: "08_graph"}}
+
+graph_metrics:
+  type: json.JSONDataset
+  filepath: data/08_graph/graph_metrics.json
+  metadata: {kedro-viz: {layer: "08_graph"}}
+
+facility_snap:
+  type: json.JSONDataset
+  filepath: data/08_graph/facility_snap.json
+  metadata: {kedro-viz: {layer: "08_graph"}}
+
+# ----------------------------------------------------------- 05_model_input ---
+asset_register:
+  type: json.JSONDataset
+  filepath: data/05_model_input/asset_register.json
+  metadata: {kedro-viz: {layer: "05_model_input"}}
+
+routing_od_pairs:
+  type: json.JSONDataset
+  filepath: data/05_model_input/routing_od_pairs.json
+  metadata: {kedro-viz: {layer: "05_model_input"}}
+
+# ------------------------------------------------------------- 06_models ------
+# The digital twins: persistent, self-calibrating models of each appliance.
+#
+# This file is READ by `twin_initialise` (through digital_twin.registry_path,
+# not a catalog entry) and WRITTEN by `twin_calibrate`. Reading it via a second
+# aliased catalog entry pointing at the same path was tried and rejected: two
+# entries sharing one filepath is a foot-gun, and it silently cost a run's
+# accumulated calibration the first time it was exercised. The node loads its
+# own previous state explicitly instead, and logs what it found.
+asset_twins:
+  type: json.JSONDataset
+  filepath: data/06_models/asset_twins.json
+  metadata: {kedro-viz: {layer: "06_models"}}
+
+asset_twins_initialised:
+  type: json.JSONDataset
+  filepath: data/06_models/asset_twins_initialised.json
+
+twin_telemetry:
+  type: json.JSONDataset
+  filepath: data/02_intermediate/twin_telemetry.json
+  metadata: {kedro-viz: {layer: "02_intermediate"}}
+
+twin_calibration_log:
+  type: json.JSONDataset
+  filepath: data/09_reporting/twin_calibration_log.json
+
+twin_status_report:
+  type: json.JSONDataset
+  filepath: data/09_reporting/twin_status_report.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}
+
+twin_table:
+  type: pandas.CSVDataset
+  filepath: data/09_reporting/twin_state.csv
+
+# ---------------------------------------------------------- 07_model_output ---
+storage_risk_results:
+  type: json.JSONDataset
+  filepath: data/07_model_output/storage_risk_results.json
+  metadata: {kedro-viz: {layer: "07_model_output"}}
+
+storage_triage:
+  type: json.JSONDataset
+  filepath: data/07_model_output/storage_triage.json
+  metadata: {kedro-viz: {layer: "07_model_output"}}
+
+storage_triage_table:
+  type: pandas.CSVDataset
+  filepath: data/07_model_output/storage_triage.csv
+  metadata: {kedro-viz: {layer: "07_model_output"}}
+
+route_evaluations:
+  type: json.JSONDataset
+  filepath: data/07_model_output/route_evaluations.json
+  metadata: {kedro-viz: {layer: "07_model_output"}}
+
+departure_windows:
+  type: json.JSONDataset
+  filepath: data/07_model_output/departure_windows.json
+  metadata: {kedro-viz: {layer: "07_model_output"}}
+
+# -------------------------------------------------------------- 09_reporting --
+facility_coverage_report:
+  type: json.JSONDataset
+  filepath: data/09_reporting/facility_coverage.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}
+
+facility_audit:
+  type: json.JSONDataset
+  filepath: data/09_reporting/audit/facility_audit.json
+
+graph_audit:
+  type: json.JSONDataset
+  filepath: data/09_reporting/audit/graph_audit.json
+
+data_quality_report:
+  type: json.JSONDataset
+  filepath: data/09_reporting/data_quality_report.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}
+
+validation_report:
+  type: json.JSONDataset
+  filepath: data/09_reporting/validation_report.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}
+
+validation_report_md:
+  type: text.TextDataset
+  filepath: data/09_reporting/validation_report.md
+  metadata: {kedro-viz: {layer: "09_reporting"}}
+
+system_status:
+  type: json.JSONDataset
+  filepath: data/09_reporting/system_status.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}

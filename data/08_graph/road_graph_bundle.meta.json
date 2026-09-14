@@ -1,0 +1,13 @@
+{
+  "extract_path": "C:\\Users\\amare\\OneDrive\\Desktop\\Projects\\MedTech-Innovation\\data\\01_raw\\map\\south_africa_roads.gpkg",
+  "nodes_total": 1621795,
+  "edges_total": 1668899,
+  "nodes_main": 1607796,
+  "edges_main": 1656058,
+  "component_count": 1341,
+  "stranded_nodes": 13999,
+  "stranded_fraction": 0.00863,
+  "snap_tolerance_m": 150.0,
+  "points_outside_sa_dropped": 51229,
+  "total_length_km": 197366.0
+}

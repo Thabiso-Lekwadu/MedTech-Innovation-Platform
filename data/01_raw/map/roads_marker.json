@@ -1,0 +1,30 @@
+{
+  "available": true,
+  "path": "C:\\Users\\amare\\OneDrive\\Desktop\\Projects\\MedTech-Innovation\\data\\01_raw\\map\\south_africa_roads.gpkg",
+  "reused": true,
+  "signature": {
+    "bbox": [
+      16.0,
+      -35.1,
+      33.2,
+      -22.0
+    ],
+    "fclasses": [
+      "motorway",
+      "motorway_link",
+      "primary",
+      "primary_link",
+      "secondary",
+      "secondary_link",
+      "tertiary",
+      "tertiary_link",
+      "trunk",
+      "trunk_link",
+      "unclassified"
+    ],
+    "url": "https://download.geofabrik.de/africa/south-africa-latest-free.shp.zip"
+  },
+  "segments_total": 2076738,
+  "segments_in_bbox": 2076719,
+  "segments_kept": 227700
+}
