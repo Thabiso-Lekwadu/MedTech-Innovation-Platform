@@ -1,13 +1,13 @@
 window,rank,asset_id,facility,product,doses,prob_breach_pct,minutes_available,window_minutes,recommended_action,parameter_source,field_calibrated,k_uncertainty_pct
-distribution_fault,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,250,100.0,6.7,240,evacuate_stock_now,digital_twin,False,4.8
-distribution_fault,2,GIY-FRIDGE-01,Giyani Health Centre,measles_rubella,320,99.4,64.4,240,stage_backup_cooling,digital_twin,False,5.0
-distribution_fault,3,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,400,83.1,173.7,240,prepare_contingency,digital_twin,False,5.0
-distribution_fault,4,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.3,2099.6,240,monitor,digital_twin,False,4.5
-evening_load_reduction,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,250,100.0,6.7,90,evacuate_stock_now,digital_twin,False,4.8
-evening_load_reduction,2,GIY-FRIDGE-01,Giyani Health Centre,measles_rubella,320,96.3,64.4,90,stage_backup_cooling,digital_twin,False,5.0
-evening_load_reduction,3,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,400,0.3,173.7,90,monitor,digital_twin,False,5.0
-evening_load_reduction,4,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.3,2099.6,90,monitor,digital_twin,False,4.5
-municipal_maintenance,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,250,100.0,6.7,240,evacuate_stock_now,digital_twin,False,4.8
-municipal_maintenance,2,GIY-FRIDGE-01,Giyani Health Centre,measles_rubella,320,100.0,64.4,240,stage_backup_cooling,digital_twin,False,5.0
-municipal_maintenance,3,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,400,96.3,173.7,240,prepare_contingency,digital_twin,False,5.0
-municipal_maintenance,4,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.3,2099.6,240,monitor,digital_twin,False,4.5
+distribution_fault,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,250,100.0,6.5,240,evacuate_stock_now,digital_twin_conservative_bound,False,4.0
+distribution_fault,2,GIY-FRIDGE-01,Giyani Health Centre,measles_rubella,320,99.4,62.8,240,stage_backup_cooling,digital_twin_conservative_bound,False,5.0
+distribution_fault,3,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,400,83.8,171.4,240,prepare_contingency,digital_twin_conservative_bound,False,5.0
+distribution_fault,4,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.3,2097.9,240,monitor,digital_twin_conservative_bound,False,4.5
+evening_load_reduction,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,250,100.0,6.5,90,evacuate_stock_now,digital_twin_conservative_bound,False,4.0
+evening_load_reduction,2,GIY-FRIDGE-01,Giyani Health Centre,measles_rubella,320,96.9,62.8,90,stage_backup_cooling,digital_twin_conservative_bound,False,5.0
+evening_load_reduction,3,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,400,0.3,171.4,90,monitor,digital_twin_conservative_bound,False,5.0
+evening_load_reduction,4,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.3,2097.9,90,monitor,digital_twin_conservative_bound,False,4.5
+municipal_maintenance,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,250,100.0,6.5,240,evacuate_stock_now,digital_twin_conservative_bound,False,4.0
+municipal_maintenance,2,GIY-FRIDGE-01,Giyani Health Centre,measles_rubella,320,100.0,62.8,240,stage_backup_cooling,digital_twin_conservative_bound,False,5.0
+municipal_maintenance,3,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,400,96.7,171.4,240,prepare_contingency,digital_twin_conservative_bound,False,5.0
+municipal_maintenance,4,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.3,2097.9,240,monitor,digital_twin_conservative_bound,False,4.5

@@ -206,13 +206,14 @@ class FacilityRegistry:
 
         Accepts GeoJSON, or CSV/Parquet with lon/lat columns. Points only —
         polygon-tagged facilities are reduced to their centroid.
-        `scripts/build_national_data.py` performs the download.
+        `uv run coldproof-build --facilities` performs the download.
         """
         path = Path(path)
         registry = cls(SEED_FACILITIES if include_seed else [])
         if not path.exists():
             logger.warning("[FACILITIES] HDX export not found at %s — seed set only "
-                           "(%d facilities). Run scripts/build_national_data.py.",
+                           "(%d facilities). Run "
+                           "`uv run coldproof-build --facilities`.",
                            path, len(registry))
             return registry
 

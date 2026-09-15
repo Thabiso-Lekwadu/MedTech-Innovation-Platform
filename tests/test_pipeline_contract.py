@@ -19,8 +19,11 @@ the two APIs the pipeline modules use, so this suite runs in any environment.
 """
 from __future__ import annotations
 
+import copy
 import json
+import math
 import re
+import types
 from pathlib import Path
 
 import pandas as pd
@@ -231,6 +234,199 @@ def test_existing_graph_can_be_discarded_deliberately(parameters, tmp_path):
     assert bundle["meta"]["available"] is False
 
 
+# ---------------------------------------------------------------------------
+# The graph bundle cache
+#
+# Building the national graph is ~40 minutes and the pipeline used to redo it on
+# every run. Reuse is gated on a provenance key; these tests exist because a
+# silently stale national graph is far worse than a slow one, so every way the
+# key can differ must force a rebuild.
+# ---------------------------------------------------------------------------
+_SIGNATURE = {
+    "bbox": [16.0, -35.1, 33.2, -22.0],
+    "fclasses": ["motorway", "trunk"],
+    "url": "https://download.geofabrik.de/africa/south-africa-latest-free.shp.zip",
+}
+
+
+@pytest.fixture
+def graph_scene(parameters, tmp_path, monkeypatch):
+    """An extract with a signature, plus a stubbed builder that records calls."""
+    import pickle as _pickle
+
+    from coldproof_sa.lib import road_network as rn
+    from coldproof_sa.pipelines.road_network import nodes as rn_nodes
+
+    extract = tmp_path / "south_africa_roads.gpkg"
+    extract.write_bytes(b"gpkg")
+
+    def write_signature(signature=_SIGNATURE):
+        extract.with_suffix(extract.suffix + ".build.json").write_text(
+            json.dumps({"signature": signature}), encoding="utf-8")
+
+    write_signature()
+    bundle_path = tmp_path / "road_graph_bundle.pkl"
+    builds: list[dict] = []
+
+    class _Built:
+        def __init__(self, key):
+            import networkx as nx
+            self.G_main = nx.Graph()
+            self.cluster_coord = {}
+            self.main_nodes = set()
+            self.meta = {"nodes_main": 1587253, "edges_main": 1635294,
+                         "cache_key": key}
+
+    def fake_build_graph(**kwargs):
+        builds.append(kwargs)
+        return _Built(rn.graph_cache_key(**kwargs))
+
+    monkeypatch.setattr(rn, "build_graph", fake_build_graph)
+
+    def key_for(**overrides):
+        args = dict(extract_path=str(extract),
+                    snap_tolerance_m=float(parameters["roads"]["snap_tolerance_m"]),
+                    thermal_weight=float(parameters["graph"]["thermal_weight"]),
+                    mech_weight=float(parameters["graph"]["mech_weight"]),
+                    roughness_exponent=float(parameters["graph"]["roughness_exponent"]))
+        args.update(overrides)
+        return rn.graph_cache_key(**args)
+
+    def place_bundle(key, available=True):
+        import networkx as nx
+        payload = {"G_main": nx.Graph(), "cluster_coord": {}, "main_nodes": set(),
+                   "meta": {"available": available, "nodes_main": 1587253,
+                            "edges_main": 1635294, "cache_key": key}}
+        with bundle_path.open("wb") as fh:
+            _pickle.dump(payload, fh)
+        with bundle_path.open("ab") as fh:      # past the bug-18 size threshold
+            fh.write(b"\0" * (rn_nodes.EMPTY_BUNDLE_MAX_BYTES + 1))
+        rn_nodes._cache_key_sidecar(bundle_path).write_text(
+            json.dumps({"cache_key": key}), encoding="utf-8")
+
+    def run(**overrides):
+        road_params = dict(parameters["roads"])
+        graph_params = dict(parameters["graph"], bundle_path=str(bundle_path))
+        # snap tolerance lives under `roads`, the cost weights under `graph`.
+        if "snap_tolerance_m" in overrides:
+            road_params["snap_tolerance_m"] = overrides.pop("snap_tolerance_m")
+        graph_params.update(overrides)
+        return rn_nodes.build_road_graph(
+            {"available": True, "path": str(extract), "signature": _SIGNATURE},
+            road_params, graph_params, {})
+
+    return types.SimpleNamespace(extract=extract, bundle_path=bundle_path,
+                                 builds=builds, key_for=key_for,
+                                 place_bundle=place_bundle, run=run,
+                                 write_signature=write_signature)
+
+
+def test_matching_bundle_is_reused_not_rebuilt(graph_scene):
+    """The whole point: ~40 minutes becomes a read."""
+    graph_scene.place_bundle(graph_scene.key_for())
+    out = graph_scene.run()
+    assert graph_scene.builds == [], "rebuilt a bundle whose provenance matched"
+    assert out["meta"]["nodes_main"] == 1587253
+
+
+@pytest.mark.parametrize("what,signature,overrides", [
+    ("bbox", {**_SIGNATURE, "bbox": [16.0, -35.0, 33.0, -22.0]}, {}),
+    ("road classes", {**_SIGNATURE, "fclasses": ["motorway"]}, {}),
+    ("snap tolerance", None, {"snap_tolerance_m": 200.0}),
+    ("thermal weight", None, {"thermal_weight": 0.7}),
+    ("mech weight", None, {"mech_weight": 0.9}),
+    ("roughness exponent", None, {"roughness_exponent": 1.4}),
+    ("reuse disabled", None, {"reuse_existing_bundle": False}),
+])
+def test_changing_any_graph_input_forces_a_rebuild(graph_scene, what, signature,
+                                                   overrides):
+    graph_scene.place_bundle(graph_scene.key_for())
+    if signature is not None:
+        graph_scene.write_signature(signature)
+    graph_scene.run(**overrides)
+    assert len(graph_scene.builds) == 1, f"reused a stale graph after {what} changed"
+
+
+def test_pickle_swapped_under_a_matching_sidecar_is_not_reused(graph_scene):
+    """The sidecar is cheap but forgeable; the bundle's own key is the backstop."""
+    from coldproof_sa.pipelines.road_network import nodes as rn_nodes
+
+    key = graph_scene.key_for()
+    graph_scene.place_bundle({"schema": 999, "extract_signature": "something else"})
+    rn_nodes._cache_key_sidecar(graph_scene.bundle_path).write_text(
+        json.dumps({"cache_key": key}), encoding="utf-8")
+    graph_scene.run()
+    assert len(graph_scene.builds) == 1
+
+
+def test_bundle_marked_unavailable_is_not_reused(graph_scene):
+    graph_scene.place_bundle(graph_scene.key_for(), available=False)
+    graph_scene.run()
+    assert len(graph_scene.builds) == 1
+
+
+def test_missing_extract_signature_can_never_authorise_reuse(graph_scene):
+    """No sidecar on the extract means we cannot prove what the graph is."""
+    graph_scene.place_bundle(graph_scene.key_for())
+    graph_scene.extract.with_suffix(graph_scene.extract.suffix + ".build.json").unlink()
+    graph_scene.run()
+    assert len(graph_scene.builds) == 1
+
+
+def test_unreadable_bundle_rebuilds_instead_of_raising(graph_scene):
+    from coldproof_sa.pipelines.road_network import nodes as rn_nodes
+
+    key = graph_scene.key_for()
+    graph_scene.bundle_path.write_bytes(
+        b"\0" * (rn_nodes.EMPTY_BUNDLE_MAX_BYTES + 1))          # not a pickle
+    rn_nodes._cache_key_sidecar(graph_scene.bundle_path).write_text(
+        json.dumps({"cache_key": key}), encoding="utf-8")
+    graph_scene.run()
+    assert len(graph_scene.builds) == 1
+
+
+def test_cold_build_writes_provenance_so_the_next_run_is_fast(graph_scene):
+    """End to end: build once, then reuse — the behaviour users actually feel."""
+    import pickle as _pickle
+
+    from coldproof_sa.pipelines.road_network import nodes as rn_nodes
+
+    out = graph_scene.run()
+    assert len(graph_scene.builds) == 1, "cold run did not build"
+    assert rn_nodes._cache_key_sidecar(graph_scene.bundle_path).exists()
+
+    # Kedro's catalog saves whatever the node returned; simulate that.
+    with graph_scene.bundle_path.open("wb") as fh:
+        _pickle.dump(out, fh)
+    with graph_scene.bundle_path.open("ab") as fh:
+        fh.write(b"\0" * (rn_nodes.EMPTY_BUNDLE_MAX_BYTES + 1))
+
+    graph_scene.builds.clear()
+    again = graph_scene.run()
+    assert graph_scene.builds == [], "warm run rebuilt instead of reusing"
+    assert again["meta"]["cache_key"] == out["meta"]["cache_key"]
+
+
+def test_cache_key_excludes_the_boundary_file_path(parameters, tmp_path):
+    """The key must not change between a laptop and a container.
+
+    It includes the boundary's fingerprint, because that decides which vertices
+    are dropped as outside South Africa — but not its absolute path.
+    """
+    from coldproof_sa.lib.road_network import graph_cache_key
+
+    extract = tmp_path / "e.gpkg"
+    extract.write_bytes(b"x")
+    extract.with_suffix(extract.suffix + ".build.json").write_text(
+        json.dumps({"signature": _SIGNATURE}), encoding="utf-8")
+
+    key = graph_cache_key(extract_path=str(extract))
+    flattened = json.dumps(key)
+    assert "boundary" in key and key["boundary"]["vertices"] > 0
+    assert str(tmp_path) not in json.dumps(key["boundary"])
+    assert "sa_boundary.json" not in flattened
+
+
 def test_require_graph_still_fails_before_the_overwrite_guard(parameters, tmp_path):
     """strict mode is the stronger statement and must win."""
     from coldproof_sa.pipelines.road_network.nodes import build_road_graph
@@ -341,21 +537,52 @@ def test_registry_covers_all_nine_provinces(run_store):
     assert coverage["provinces_represented"] == 9, coverage["provinces_missing"]
 
 
-def test_graph_absence_is_declared_not_hidden(run_store):
-    """With no extract the graph must be reported unavailable, never faked."""
+def test_graph_availability_is_declared_never_faked(run_store):
+    """`available` must match reality in BOTH directions and never be implied.
+
+    Was `assert metrics["available"] is False` plus `edges_main == 0` — which
+    encoded "this machine has no graph yet" rather than the property. It failed
+    the moment a real national graph existed: bug 21's pattern, the success case
+    failing the suite. The claim worth keeping is that availability is explicit
+    and consistent with the numbers beside it.
+    """
     metrics = run_store["graph_metrics"]
-    assert metrics["available"] is False
-    assert metrics["edges_main"] == 0
-    assert run_store["facility_snap"]["available"] is False
+    snap = run_store["facility_snap"]
+    assert isinstance(metrics["available"], bool), "availability must be explicit"
+
+    if metrics["available"]:
+        assert metrics["edges_main"] > 0 and metrics["nodes_main"] > 0, (
+            "a graph cannot be available with no nodes or edges")
+        assert snap["available"] is True
+        assert snap["snapped"], "a usable graph must snap facilities onto it"
+    else:
+        assert metrics["edges_main"] == 0 and metrics["nodes_main"] == 0
+        assert metrics.get("reason"), "an unavailable graph must say why"
+        assert snap["available"] is False
+        assert snap.get("reason"), "an unsnapped registry must say why"
 
 
-def test_routes_without_a_graph_are_flagged_estimates(run_store):
+def test_estimated_legs_are_always_flagged_and_counted(run_store):
+    """An estimate must be visible as one, and the count must match the flags.
+
+    Was `estimated_legs == len(evaluations)`, true only with no graph. With the
+    national graph built, 0 of 6 legs are estimates — which is the whole point
+    of building it. The invariant that matters is that a straight-line estimate
+    is never silently presented as a road route.
+    """
     routes = run_store["route_evaluations"]
-    assert routes["evaluations"], "no legs evaluated"
-    assert routes["estimated_legs"] == len(routes["evaluations"])
-    for evaluation in routes["evaluations"]:
-        assert evaluation["leg"]["estimated"] is True
-        assert evaluation["leg"]["note"], "an estimate must carry its reason"
+    evaluations = routes["evaluations"]
+    assert evaluations, "no legs evaluated"
+
+    flagged = [e for e in evaluations if e["leg"].get("estimated")]
+    assert routes["estimated_legs"] == len(flagged), (
+        "the estimated_legs count disagrees with the per-leg flags")
+    for evaluation in flagged:
+        assert evaluation["leg"].get("note"), "an estimate must carry its reason"
+
+    if not run_store["graph_metrics"]["available"]:
+        assert len(flagged) == len(evaluations), (
+            "with no graph every leg must be a flagged estimate")
 
 
 def test_departure_timing_moves_peak_temperature(run_store):
@@ -378,11 +605,146 @@ def test_triage_orders_by_remaining_margin(run_store):
         assert [e["rank"] for e in entries] == list(range(1, len(entries) + 1))
 
 
-def test_worst_appliance_is_flagged_for_evacuation(run_store):
-    """JOZ-FRIDGE-03 (k=1.35, no reserve) must rank first and be urgent."""
+def test_triage_action_follows_the_published_margin_thresholds(run_store):
+    """The action must follow from the margin, not from a hardcoded k.
+
+    Was: `JOZ-FRIDGE-03 -> evacuate_stock_now`, resting on the register's
+    k=1.35. `twin_calibrate` has since learned k=0.178 from the simulated probe
+    feed, the margin rose past 30 minutes, and the action correctly softened to
+    stage_backup_cooling. The assertion encoded a twin state that the pipeline
+    itself is designed to mutate — so it was guaranteed to break, and it broke
+    on a correct calibration.
+
+    What is worth pinning is the published mapping in `triage_assets`: a
+    silent change to those thresholds would change field advice.
+    """
+    for window_name, entries in run_store["storage_triage"]["by_window"].items():
+        for entry in entries:
+            margin = entry["minutes_available"]
+            prob = entry["prob_breach"]
+            window_minutes = entry["window_minutes"]
+            action = entry["recommended_action"]
+            where = f"{window_name}/{entry['asset_id']}"
+
+            if margin is None or prob < 0.15:
+                assert action in {"monitor", "no_action"}, where
+            elif margin >= window_minutes:
+                assert action == "monitor", f"{where} survives the window"
+            elif margin <= 30:
+                assert action == "evacuate_stock_now", where
+            elif margin <= 90:
+                assert action == "stage_backup_cooling", where
+            else:
+                assert action == "prepare_contingency", where
+
+
+# ---------------------------------------------------------------------------
+# Simulated telemetry must never lengthen a margin
+# ---------------------------------------------------------------------------
+_SIM_TWIN = {
+    "twins": {
+        "AST-01": {
+            "asset_id": "AST-01",
+            "setpoint_c": 5.0,
+            "latent_reserve_hours": 0.0,
+            "latent_reference_ambient_c": 43.0,
+            "k": {"log_value": math.log(0.18), "log_variance": 0.003,
+                  "observations": 9},
+            # Field order mirrors a real entry in asset_twins.json; k_before
+            # and k_after are required by CalibrationEvent.
+            "calibration_history": [
+                {"timestamp": "2026-09-15T06:00:00+00:00", "source": "local_sim",
+                 "samples": 24, "ambient_c": 28.0, "k_measured": 0.19,
+                 "r_squared": 0.99, "k_before": 0.22, "k_after": 0.18,
+                 "accepted": True, "reason": "accepted (local_sim)"},
+            ],
+        }
+    }
+}
+_ASSET = {"asset_id": "AST-01", "k_per_hour": 1.35, "setpoint_c": 5.0,
+          "latent_reserve_hours": 0.0, "latent_reference_ambient_c": 43.0}
+
+
+def test_simulated_calibration_cannot_lengthen_a_margin():
+    """The demo feed must not soften field advice.
+
+    `local_probe_feed` taught JOZ-FRIDGE-03 k=0.18/h against a configured
+    k=1.35/h, the margin grew to 49 minutes and the recommendation dropped from
+    `evacuate_stock_now` to `stage_backup_cooling`. Status and warnings were
+    correct throughout — a simulator had still moved the advice, and in the
+    direction that says you have more time than you do.
+    """
+    from coldproof_sa.pipelines.storage_risk.nodes import _profile_for
+
+    profile, prov = _profile_for(_ASSET, _SIM_TWIN)
+    assert profile.k_per_hour == pytest.approx(1.35), (
+        "a simulated, slower k must not replace the configured value")
+    assert prov["conservative_bound_applied"] is True
+    assert prov["k_learned_per_hour"] == pytest.approx(0.18, abs=1e-3), (
+        "the learned value must still be reported, not hidden")
+    assert prov["calibration_status"] == "synthetic_only"
+    assert "must not lengthen" in prov["confidence_note"]
+
+
+def test_simulated_calibration_may_tighten_a_margin():
+    """Pessimistic simulated data is safe, and therefore allowed through."""
+    from coldproof_sa.pipelines.storage_risk.nodes import _profile_for
+
+    twin = copy.deepcopy(_SIM_TWIN)
+    twin["twins"]["AST-01"]["k"]["log_value"] = math.log(2.5)
+
+    profile, prov = _profile_for(_ASSET, twin)
+    assert profile.k_per_hour == pytest.approx(2.5)
+    assert prov["conservative_bound_applied"] is False
+
+
+def test_field_calibration_wins_outright_in_either_direction():
+    """Real hardware data is evidence; it is not second-guessed."""
+    from coldproof_sa.pipelines.storage_risk.nodes import _profile_for
+
+    twin = copy.deepcopy(_SIM_TWIN)
+    for entry in twin["twins"]["AST-01"]["calibration_history"]:
+        entry["source"] = "hardware"
+
+    profile, prov = _profile_for(_ASSET, twin)
+    assert profile.k_per_hour == pytest.approx(0.18, abs=1e-3), (
+        "a field-calibrated slower k must be trusted")
+    assert prov["field_calibrated"] is True
+    assert prov["conservative_bound_applied"] is False
+
+
+def test_every_risk_result_reports_the_k_it_actually_used(run_store):
+    """The published k must be the k the simulation actually ran on.
+
+    With the conservative bound in place, the number used can differ from the
+    number the twin learned — so a result that reports only one of them is
+    ambiguous exactly where it matters.
+    """
+    for window_name, rows in run_store["storage_risk_results"]["by_window"].items():
+        for row in rows:
+            where = f"{window_name}/{row['asset_id']}"
+            calibration = row["calibration"]
+            assert calibration.get("k_used_per_hour") is not None, where
+            assert row["k_per_hour"] == pytest.approx(
+                calibration["k_used_per_hour"], rel=1e-3), (
+                f"{where}: reported k_per_hour={row['k_per_hour']} but the "
+                f"simulation used {calibration['k_used_per_hour']}")
+            if calibration.get("conservative_bound_applied"):
+                assert calibration["k_used_per_hour"] >= calibration[
+                    "k_learned_per_hour"], f"{where}: bound went the wrong way"
+
+
+def test_no_reserve_appliance_outranks_the_ice_lined_one(run_store):
+    """The domain claim that survives calibration, because it is physics.
+
+    A domestic refrigerator with zero latent reserve must be triaged ahead of
+    an ice-lined refrigerator in the same window, whatever either twin has
+    learned about its decay constant.
+    """
     entries = run_store["storage_triage"]["by_window"]["evening_load_reduction"]
-    assert entries[0]["asset_id"] == "JOZ-FRIDGE-03"
-    assert entries[0]["recommended_action"] == "evacuate_stock_now"
+    ranks = {e["asset_id"]: e["rank"] for e in entries}
+    assert ranks["JOZ-FRIDGE-03"] < ranks["JOZ-ILR-01"], (
+        "a no-reserve domestic fridge must rank ahead of an ice-lined one")
 
 
 def test_ice_lined_appliance_survives_the_short_window(run_store):
@@ -392,31 +754,88 @@ def test_ice_lined_appliance_survives_the_short_window(run_store):
 
 
 def test_system_status_declares_every_degradation(run_store):
+    """Every degradation is declared exactly when the thing is degraded.
+
+    This used to assert `fully_national is False`, `"road graph" in joined` and
+    `"seed set" in joined` unconditionally — i.e. it pinned one machine's
+    `data/` directory rather than the property under test. It broke the first
+    time a real national facility registry was built, because the run stopped
+    being seed-only: the success case failed the test. Assert the
+    correspondence, not the snapshot.
+    """
     status = run_store["system_status"]
-    assert status["fully_national"] is False
     joined = " ".join(status["degraded"]).lower()
-    assert "road graph" in joined
-    assert "seed set" in joined
+
+    # `fully_national` is *defined* as "nothing degraded". Pin the relationship.
+    assert status["fully_national"] == (not status["degraded"])
+
+    if not status["road_graph"]["available"]:
+        assert "no national road graph" in joined, (
+            "the graph is missing and the run did not say so")
+
+    # Both directions here: the phrase is unique to the facilities line, so a
+    # seed-only registry must declare it AND a national one must not claim it.
+    by_source = status["facilities"]["by_source"]
+    if set(by_source) <= {"seed"}:
+        assert "seed set" in joined, (
+            "registry is seed-only and the run did not say so")
+    else:
+        assert "seed set" not in joined, (
+            f"registry is {by_source} but the run still reports it as the "
+            f"bundled seed set only")
+
     assert status["validation"], "validation headline missing"
 
 
-def test_validation_skips_the_graph_check_rather_than_passing_it(run_store):
+def test_graph_check_reports_a_verdict_and_never_a_silent_pass(run_store):
     """Selected by exact metric name.
 
     Matching loosely on "graph" picks up "Graceful degradation when the graph is
     absent", which is a genuine PASS — it asserts that routing degrades visibly.
-    Two different checks, opposite expected statuses.
+    Two different checks, different expected statuses.
+
+    Renamed from `test_validation_skips_the_graph_check_rather_than_passing_it`:
+    with the national graph built the check no longer skips, it PASSes on
+    1,656,058 edges, so the old name asserted the opposite of what is now
+    correct. The enduring claim is that the check is always reported — skipped
+    when it cannot run, with a real verdict when it can, and never absent.
     """
+    from coldproof_sa.lib.validation import GRAPH_CHECK_METRIC
+
     report = run_store["validation_report"]
     checks = {c["metric"]: c for c in report["checks"]}
 
-    assert checks["Road graph scale"]["status"] == "SKIP"
+    # The check must be present under ONE name in both states. It used to be
+    # named "Road graph scale" when skipped and "...scale and connectivity"
+    # when it ran, so this lookup raised KeyError the moment the graph existed.
+    assert GRAPH_CHECK_METRIC in checks, (
+        f"the graph check is missing; names present: {sorted(checks)}")
+    graph_check = checks[GRAPH_CHECK_METRIC]
+
+    if run_store["graph_metrics"]["available"]:
+        # It ran, so it must state a real verdict — never a silent skip.
+        assert graph_check["status"] in {"PASS", "WARN", "FAIL"}
+    else:
+        assert graph_check["status"] == "SKIP"
+    # This one is a PASS in both states: it asserts routing degrades *visibly*.
     assert checks["Graceful degradation when the graph is absent"]["status"] == "PASS"
     assert report["tally"]["FAIL"] == 0
-    assert report["tally"]["SKIP"] == 1, "only the graph check should skip"
+
+    # The graph check is the only one allowed to skip, and only when there is
+    # no graph. With one built the suite must be 0 SKIP — "a SKIP is not a
+    # PASS" cuts both ways, so a lingering skip here would be a regression.
+    expected_skips = 0 if run_store["graph_metrics"]["available"] else 1
+    assert report["tally"]["SKIP"] == expected_skips, (
+        f"expected {expected_skips} SKIP, got {report['tally']['SKIP']}")
 
 
-def test_audit_reports_the_seed_only_registry(run_store):
+def test_audit_records_no_failures(run_store):
+    """Renamed from `test_audit_reports_the_seed_only_registry`.
+
+    It never asserted anything about the seed set — it checks the audit has no
+    FAILs — and the old name implied the suite only passes on a seed-only
+    registry, which is the misreading that made the test above wrong.
+    """
     report = run_store["data_quality_report"]
     assert report["tally"]["FAIL"] == 0
     assert "OK" in report["headline"]

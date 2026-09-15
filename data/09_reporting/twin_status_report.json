@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-14T21:23:47.694188+00:00",
+  "generated_at": "2026-09-15T09:24:30.342089+00:00",
   "twins": 4,
   "by_calibration_status": {
     "synthetic_only": 4
@@ -15,10 +15,10 @@
     "GIY-FRIDGE-01"
   ],
   "last_calibration_run": {
-    "episodes_detected": 24,
-    "accepted": 24,
-    "rejected": 0,
-    "source": "local_sim"
+    "episodes_detected": 6,
+    "accepted": 3,
+    "rejected": 3,
+    "source": "field"
   },
   "assets": [
     {
@@ -106,27 +106,27 @@
       "kind": "domestic_refrigerator",
       "doses": 250,
       "k": {
-        "value": 1.31818,
-        "ci95_low": 1.20247,
-        "ci95_high": 1.44503,
-        "relative_sd": 0.048,
-        "observations": 6,
-        "last_updated": "2026-01-06T08:14:04.140915+00:00"
+        "value": 0.17736,
+        "ci95_low": 0.16439,
+        "ci95_high": 0.19136,
+        "relative_sd": 0.0395,
+        "observations": 15,
+        "last_updated": "2026-09-16T21:27:01.953408+00:00"
       },
       "latent_reserve_hours": 0.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 6,
-      "calibrations_rejected": 0,
+      "calibrations_accepted": 15,
+      "calibrations_rejected": 9,
       "drift": {
-        "status": "stable",
-        "calibrations": 6,
-        "k_early": 1.166,
-        "k_late": 1.3632,
-        "change_pct": 16.9,
-        "z_score": 1.67,
-        "detail": "No statistically significant change in k."
+        "status": "improving",
+        "calibrations": 15,
+        "k_early": 1.2403,
+        "k_late": 0.1709,
+        "change_pct": -86.2,
+        "z_score": -15.77,
+        "detail": "k has fallen 86% (z=-15.8) \u2014 consistent with a repair, a re-seal, or the appliance being kept fuller."
       },
       "residuals": {
         "count": 0,
@@ -136,7 +136,7 @@
         "interpretation": "Too few predictions scored to judge bias."
       },
       "created_at": "2026-09-14T21:23:45.576054+00:00",
-      "updated_at": "2026-01-06T08:14:04.140915+00:00"
+      "updated_at": "2026-09-16T21:27:01.953408+00:00"
     },
     {
       "asset_id": "GIY-FRIDGE-01",

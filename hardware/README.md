@@ -107,6 +107,49 @@ Naming one extra prunes the other, so pass both in a single command if you want
 both. `pip install paho-mqtt` appears to work and then vanishes at the next
 `uv sync`.
 
+### A local broker on Windows (Eclipse Mosquitto)
+
+`net start mosquitto` (as Administrator) starts the service; `net stop
+mosquitto` stops it. Then:
+
+```powershell
+python -m app.mqtt_bridge --host localhost --no-tls --insecure-demo --origin wokwi
+```
+
+`--insecure-demo` is still required even on localhost, and `--no-tls` because
+the default service has no certificate. Two Mosquitto 2.x defaults to know:
+
+- **It binds to loopback only** unless a `listener` is configured. A bridge on
+  the same machine connects; an ESP32 or a phone on the LAN cannot.
+- **`allow_anonymous` defaults to false**, with local connections permitted
+  when no authentication is configured at all. If the bridge is refused with
+  `rc=5` (not authorised), that is this.
+
+To let a device on the LAN publish, add a listener **with credentials** — not
+`allow_anonymous true`, which would recreate on your own network exactly what
+this project refuses `test.mosquitto.org` for:
+
+```
+# C:\Program Files\mosquitto\mosquitto.conf
+listener 1883 0.0.0.0
+password_file C:\Program Files\mosquitto\passwd
+```
+
+```powershell
+# create the credential, then restart the service
+& "C:\Program Files\mosquitto\mosquitto_passwd.exe" -c "C:\Program Files\mosquitto\passwd" probe-clinic-01
+net stop mosquitto ; net start mosquitto
+```
+
+**A Wokwi node cannot reach a local broker.** The hosted web simulator's
+network gateway gives the sketch internet access; it does not route to a
+private LAN address, so pointing `MQTT_HOST` at `10.3.6.98` or `localhost` from
+wokwi.com will not connect. Either publish to a broker reachable from the
+internet (private, TLS, per-device credentials) or run the simulation from the
+Wokwi VS Code extension, which can reach services on your own machine. For a
+local-only demo the simplest path is `app/local_probe_feed.py`, which posts
+straight to the API and needs no broker at all.
+
 ```bash
 # local test broker
 python -m app.mqtt_bridge --host localhost --no-tls --insecure-demo --origin wokwi
@@ -166,8 +209,58 @@ Identifier:  the asset id, or a device id mapped in
 Frequency:   30–60 s is plenty for a 6-hour leg
 ```
 
-That is the whole setup. The endpoint speaks the OsmAnd protocol on both GET
-and POST, so the phone needs no reconfiguration.
+The endpoint speaks the OsmAnd protocol on both GET and POST, so the phone
+needs no reconfiguration. But **three things on the host side have to be right,
+and the default backend command gets the first one wrong**:
+
+1. **Bind the API to the network, not to loopback.** Every other command in
+   these docs uses `uvicorn app.backend:app --port 8000`, which binds
+   `127.0.0.1` — reachable from the laptop and from nothing else. A phone
+   pointed at it gets no response at all, with no error on the host to explain
+   why. For the phone path:
+
+   ```powershell
+   uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000
+   ```
+
+2. **Use the host's LAN address, not `localhost`.** `ipconfig` (Windows) or
+   `ip addr` (Linux/macOS) → the IPv4 of the adapter that is actually on the
+   same network as the phone. On Windows that is usually under
+   "Wireless LAN adapter WiFi"; ignore the VMware/VMnet adapters, which are
+   virtual and unreachable from a phone. So the Server URL becomes
+   `http://10.3.6.98:8000/v1/telematics/incoming` for a host at 10.3.6.98.
+   That address changes when the network does — re-check it before a demo.
+
+3. **Let it through the firewall.** Windows blocks inbound 8000 by default and
+   fails silently from the phone's point of view. Once, as Administrator:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "ColdProof API (private networks)" `
+     -Direction Inbound -Protocol TCP -LocalPort 8000 `
+     -Profile Private -Action Allow
+   ```
+
+   `-Profile Private` deliberately excludes public networks. Remove it with
+   `Remove-NetFirewallRule -DisplayName "ColdProof API (private networks)"`.
+
+**Confirm the host before blaming the phone.** From the laptop, against its own
+LAN address rather than localhost:
+
+```powershell
+Invoke-WebRequest "http://10.3.6.98:8000/v1/telematics/incoming?id=TEST-01&lat=-26.2&lon=28.05&timestamp=$([int](Get-Date -UFile %s))&speed=0"
+```
+
+A 2xx means the host side is correct and anything still missing is the phone,
+its identifier, or its network. An immediate connection failure means the bind
+address; a hang or timeout means the firewall.
+
+> **Exposure note.** `--host 0.0.0.0` publishes an API that has **no
+> authentication** to every device on that network. That is acceptable on a
+> personal hotspot or a lab network you control, and it is not acceptable on
+> clinic or conference WiFi — the same POPIA reasoning that makes this project
+> refuse public MQTT brokers applies here. Bind to loopback again as soon as
+> the demo is over, and never leave it exposed on a network carrying real
+> facility data.
 
 Two details this gets right that are easy to get wrong:
 

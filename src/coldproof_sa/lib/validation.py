@@ -293,14 +293,24 @@ def check_boundary_excludes_enclaves() -> Check:
     )
 
 
+#: One stable identity for the graph check, whether it runs or skips. It used
+#: to report as "Road graph scale" when skipped and "Road graph scale and
+#: connectivity" when it ran, so the same check changed name with its status:
+#: anyone tracking a check across runs by name lost it exactly when the state
+#: changed, which is the moment the history matters most.
+GRAPH_CHECK_METRIC = "Road graph scale and connectivity"
+
+
 def check_graph_coverage(graph_meta: dict | None = None) -> Check:
     """The national graph must exist and be nationally scaled."""
     if not graph_meta:
         return Check(
-            "National coverage", "Road graph scale", "not built", "> 200,000 edges",
+            "National coverage", GRAPH_CHECK_METRIC, "not built",
+            "> 200,000 edges",
             SKIP,
-            "Run scripts/build_national_data.py. Until then routing degrades to "
-            "flagged straight-line estimates. SKIP is not PASS.",
+            "Build it with `uv run coldproof-build --roads --graph` (needs the "
+            "geo extra). Until then routing degrades to flagged straight-line "
+            "estimates. SKIP is not PASS.",
         )
     edges = int(graph_meta.get("edges_main", 0))
     stranded = float(graph_meta.get("stranded_fraction", 0.0))
@@ -315,7 +325,7 @@ def check_graph_coverage(graph_meta: dict | None = None) -> Check:
     else:
         status, note = PASS, "National scale with acceptable connectivity."
     return Check(
-        "National coverage", "Road graph scale and connectivity",
+        "National coverage", GRAPH_CHECK_METRIC,
         f"{edges:,} edges, {stranded * 100:.2f}% stranded",
         "> 200,000 edges, < 5% stranded", status, note,
     )

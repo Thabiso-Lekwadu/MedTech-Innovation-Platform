@@ -37,10 +37,12 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -380,8 +382,17 @@ def _flush_telemetry(force: bool = False) -> None:
         if not st.history:
             continue
         known = {r.get("ts") for r in by_asset.get(asset_id, [])}
+        # `sensor` is persisted alongside `source` because the instrument is
+        # half the provenance. The API accepts it, `AssetState.observe` keeps
+        # it in memory, and the verdict qualification depends on it — but it
+        # used to be dropped on the way to disk, so the stored history could
+        # not answer "which probe produced the readings behind this verdict"
+        # after a restart, and the pipeline (which reads this file, not live
+        # state) never saw it at all. A freeze claim rests on the instrument
+        # being able to read below zero; that has to survive persistence.
         fresh = [{"ts": r["ts"], "temp_c": r["temp_c"],
-                  "source": r.get("probe_origin") or "unknown"}
+                  "source": r.get("probe_origin") or "unknown",
+                  "sensor": r.get("sensor") or "unknown"}
                  for r in st.history if r["ts"] not in known]
         if not fresh:
             continue
@@ -1363,26 +1374,54 @@ def _record_position(position: Position) -> PositionTrack:
     return track
 
 
+async def _osmand_fields_from_request(request: Request) -> dict:
+    """Collect the OsmAnd fields from wherever the client actually put them.
+
+    This endpoint used to declare `lat`, `lon`, … as plain function arguments,
+    which makes FastAPI bind them from the QUERY STRING only. Traccar Client
+    POSTs the OsmAnd fields as a **form-encoded body**, so every field arrived
+    as None, `lat`/`lon` were missing, and the endpoint answered 422 on every
+    ping — while a hand-built GET with the same fields in the query string
+    returned 200. The docstring already promised it "accepts both without the
+    phone being reconfigured"; this makes that true.
+
+    Query string wins over the body, so an explicit URL parameter can still
+    override a client that hard-codes something in its payload.
+    """
+    raw: dict = dict(request.query_params)
+    if request.method == "GET":
+        return raw
+
+    content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    try:
+        if content_type in ("application/x-www-form-urlencoded", "multipart/form-data"):
+            for key, value in (await request.form()).items():
+                raw.setdefault(key, value)
+        elif content_type == "application/json":
+            body = await request.json()
+            if isinstance(body, dict):
+                for key, value in body.items():
+                    raw.setdefault(key, value)
+        else:
+            # No or unknown content type: sniff it. Some OsmAnd clients send a
+            # urlencoded body with no header at all.
+            text = (await request.body()).decode("utf-8", "replace").strip()
+            if text.startswith("{"):
+                body = json.loads(text)
+                if isinstance(body, dict):
+                    for key, value in body.items():
+                        raw.setdefault(key, value)
+            elif "=" in text:
+                for key, value in parse_qsl(text):
+                    raw.setdefault(key, value)
+    except Exception as exc:
+        logger.warning("Could not parse the telematics request body (%s); "
+                       "falling back to query parameters only.", exc)
+    return raw
+
+
 @app.api_route("/v1/telematics/incoming", methods=["GET", "POST"])
-def telematics_incoming(
-    id: str | None = None,
-    lat: float | None = None,
-    lon: float | None = None,
-    timestamp: float | None = None,
-    speed: float | None = None,
-    bearing: float | None = None,
-    altitude: float | None = None,
-    accuracy: float | None = None,
-    batt: float | None = None,
-    temperature: float | None = None,
-    humidity: float | None = None,
-    # Provenance of the TEMPERATURE, if one rides along. It defaults to
-    # "unspecified" rather than "traccar" on purpose: Traccar is a transport,
-    # not an instrument, and it says nothing about what measured the cargo. A
-    # node that knows it is a real probe should say `probe_origin=hardware`.
-    probe_origin: str = "unspecified",
-    sensor: str | None = None,
-):
+async def telematics_incoming(request: Request):
     """OsmAnd-protocol endpoint — point Traccar Client straight at this.
 
     In Traccar Client (Android/iOS) set:
@@ -1391,9 +1430,10 @@ def telematics_incoming(
         Identifier:  the asset id, or a device id mapped in
                      `parameters.yml: telematics.devices`
 
-    The app posts `id`, `lat`, `lon`, `timestamp`, `speed`, `bearing`,
-    `altitude`, `accuracy`, `batt` as query parameters on GET or POST, and this
-    accepts both without the phone being reconfigured.
+    `id`, `lat`, `lon`, `timestamp`, `speed`, `bearing`, `altitude`,
+    `accuracy`, `batt` are accepted on GET or POST, and on POST whether the
+    client puts them in the query string, a form body or a JSON body. No phone
+    reconfiguration, and no guessing which dialect a client speaks.
 
     Two things this does that the predecessor did not:
 
@@ -1406,16 +1446,33 @@ def telematics_incoming(
       provenance rather than merged into one record where a GPS timestamp ends
       up vouching for a temperature.
     """
-    fields = parse_osmand({
-        "id": id, "lat": lat, "lon": lon, "timestamp": timestamp,
-        "speed": speed, "bearing": bearing, "altitude": altitude,
-        "accuracy": accuracy, "batt": batt,
-        "temperature": temperature, "humidity": humidity,
-    })
+    raw = await _osmand_fields_from_request(request)
+    # Provenance of the TEMPERATURE, if one rides along. It defaults to
+    # "unspecified" rather than "traccar" on purpose: Traccar is a transport,
+    # not an instrument, and it says nothing about what measured the cargo. A
+    # node that knows it is a real probe should say `probe_origin=hardware`.
+    probe_origin = str(raw.get("probe_origin") or "unspecified")
+    sensor = raw.get("sensor") or None
+    # Keep the ingest work in a worker thread, as it was when this was a sync
+    # endpoint: it writes the telemetry file, and that must not sit on the
+    # event loop.
+    return await run_in_threadpool(_ingest_osmand, raw, probe_origin, sensor)
+
+
+def _ingest_osmand(raw: dict, probe_origin: str, sensor: str | None) -> dict:
+    fields = parse_osmand(raw)
 
     has_fix = fields["lat"] is not None and fields["lon"] is not None
     if not has_fix and fields["temperature_c"] is None:
-        raise HTTPException(422, "A ping must carry either lat+lon or a temperature.")
+        # Name what arrived. A bare "must carry lat+lon" sent this project
+        # looking at the phone, the URL and the firewall in turn while the real
+        # answer was that the fields were in a body nobody read.
+        raise HTTPException(
+            422,
+            "A ping must carry either lat+lon or a temperature. Fields received: "
+            f"{sorted(raw) or '(none)'}. If that list is empty the client sent "
+            "the OsmAnd fields somewhere this endpoint did not look — it reads "
+            "the query string, a form body and a JSON body.")
 
     asset_id, mapped = _asset_for_device(fields["device_id"])
     result: dict = {"status": "received", "asset_id": asset_id,
@@ -1502,6 +1559,15 @@ def post_position(body: PositionIn):
             "fix_count": len(track.fixes), "position": track.latest.as_dict()}
 
 
+#: Plural/collection names people type after /v1/fleet/ when they mean the
+#: collection endpoint or the ingest endpoint. Matching one is a routing
+#: mistake, not a missing vehicle, and saying so saves a wrong diagnosis.
+_COLLECTION_LOOKALIKES = frozenset({
+    "positions", "position", "vehicles", "vehicle", "tracks", "track",
+    "all", "list", "incoming", "telematics",
+})
+
+
 @app.get("/v1/fleet")
 def fleet():
     """Every vehicle the system has heard from."""
@@ -1530,7 +1596,26 @@ def fleet():
 def fleet_vehicle(asset_id: str, limit: int = Query(500, ge=1, le=2000)):
     track = TRACKS.get(asset_id)
     if track is None:
-        raise HTTPException(404, f"No position fix has been received for '{asset_id}'.")
+        # This path swallows anything after /v1/fleet/, so a mistyped
+        # collection URL like /v1/fleet/positions arrives here as an asset id
+        # and used to answer "No position fix has been received for
+        # 'positions'" — which reads as "the vehicle exists and has no fix",
+        # sending you to debug telemetry that was never the problem. It cost
+        # real debugging time twice. Say which of the two it is.
+        detail = f"No position fix has been received for '{asset_id}'."
+        if asset_id in _COLLECTION_LOOKALIKES:
+            detail = (f"There is no '/v1/fleet/{asset_id}' endpoint — this path "
+                      f"takes a single asset id. For every vehicle the system "
+                      f"has heard from, use GET /v1/fleet. To INGEST a position "
+                      f"from Traccar Client, point the phone at "
+                      f"/v1/telematics/incoming.")
+        elif asset_id not in STATE:
+            detail = (f"'{asset_id}' is not a known asset and has sent no "
+                      f"position. Known assets: "
+                      f"{', '.join(sorted(STATE)) or '(none registered)'}. "
+                      f"Vehicles with fixes: "
+                      f"{', '.join(sorted(TRACKS)) or '(none yet)'}.")
+        raise HTTPException(404, detail)
     return track.as_dict(limit=limit)
 
 

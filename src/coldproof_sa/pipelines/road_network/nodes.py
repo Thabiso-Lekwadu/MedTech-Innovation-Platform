@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import pickle
 from pathlib import Path
 
 import networkx as nx
@@ -32,6 +33,67 @@ logger = logging.getLogger("coldproof_sa")
 EMPTY_BUNDLE_MAX_BYTES = 64 * 1024
 
 
+def _cache_key_sidecar(bundle_path: Path) -> Path:
+    """Where the node records what the bundle was built from.
+
+    Kedro's PickleDataset writes only the pickle, so `GraphBundle.save`'s
+    `.meta.json` does not exist for a bundle the pipeline wrote. This tiny file
+    makes a cache decision cost one small read instead of unpickling several
+    hundred MB only to find the key does not match.
+    """
+    return bundle_path.with_suffix(bundle_path.suffix + ".cache.json")
+
+
+def _read_recorded_cache_key(bundle_path: Path) -> dict | None:
+    """The key beside the bundle: the node's sidecar, or the CLI's meta.json."""
+    for candidate in (_cache_key_sidecar(bundle_path),
+                      bundle_path.with_suffix(".meta.json")):
+        try:
+            if candidate.exists():
+                payload = json.loads(candidate.read_text(encoding="utf-8"))
+                key = payload.get("cache_key")
+                if key:
+                    return key
+        except Exception:
+            continue
+    return None
+
+
+def _load_cached_bundle(bundle_path: Path, expected: dict) -> dict | None:
+    """Return the bundle on disk iff it provably matches `expected`.
+
+    Checked twice on purpose: the cheap sidecar first, then the key inside the
+    unpickled bundle. The sidecar can be right while the pickle beside it has
+    been replaced by hand, and reusing a graph that does not match its own
+    provenance record is the failure this whole mechanism exists to prevent.
+    """
+    if not bundle_path.exists():
+        return None
+    if _read_recorded_cache_key(bundle_path) != expected:
+        return None
+
+    try:
+        with bundle_path.open("rb") as fh:
+            bundle = pickle.load(fh)
+    except Exception as exc:
+        logger.warning("[ROAD NETWORK] Could not read the cached bundle at %s "
+                       "(%s); rebuilding.", bundle_path, exc)
+        return None
+
+    if not isinstance(bundle, dict) or "G_main" not in bundle:
+        return None
+    meta = bundle.get("meta") or {}
+    if meta.get("cache_key") != expected:
+        logger.warning("[ROAD NETWORK] %s has a provenance sidecar that matches but "
+                       "an internal cache_key that does not. The pickle was "
+                       "replaced independently of its sidecar; rebuilding.",
+                       bundle_path)
+        return None
+    if not meta.get("available"):
+        return None
+    return bundle
+
+
 def _existing_graph_bundle(bundle_path: str | None) -> dict:
     """Describe an already-built bundle on disk, without loading it.
 
@@ -44,11 +106,21 @@ def _existing_graph_bundle(bundle_path: str | None) -> dict:
         return {"present": False, "path": None, "nodes": None, "edges": None}
 
     path = Path(bundle_path)
+    absent = {"present": False, "path": path, "nodes": None, "edges": None}
     try:
-        if not path.exists() or path.stat().st_size <= EMPTY_BUNDLE_MAX_BYTES:
-            return {"present": False, "path": path, "nodes": None, "edges": None}
+        if not path.exists():
+            return absent
+        # Size is a heuristic: the empty placeholder is ~340 bytes, a national
+        # bundle >100 MB, and deciding by stat() avoids unpickling hundreds of
+        # MB just to answer "am I about to destroy something?". But a
+        # legitimately small graph (a dev-scale extract) would slip under it, so
+        # a provenance record counts as evidence too — nothing writes one of
+        # those unless a real graph was built.
+        big_enough = path.stat().st_size > EMPTY_BUNDLE_MAX_BYTES
+        if not big_enough and _read_recorded_cache_key(path) is None:
+            return absent
     except OSError:
-        return {"present": False, "path": path, "nodes": None, "edges": None}
+        return absent
 
     nodes = edges = None
     sidecar = path.with_suffix(".meta.json")
@@ -179,16 +251,61 @@ def build_road_graph(marker: dict, road_params: dict, graph_params: dict,
                 "meta": {"available": False, "reason": marker.get("reason", "no extract"),
                          "nodes_main": 0, "edges_main": 0}}
 
-    from coldproof_sa.lib.road_network import build_graph
+    from coldproof_sa.lib.road_network import (
+        build_graph,
+        graph_cache_key,
+        graph_cache_key_is_reusable,
+    )
 
-    bundle = build_graph(
+    build_args = dict(
         extract_path=marker["path"],
         snap_tolerance_m=float(road_params["snap_tolerance_m"]),
         thermal_weight=float(graph_params["thermal_weight"]),
         mech_weight=float(graph_params["mech_weight"]),
         roughness_exponent=float(graph_params["roughness_exponent"]),
     )
+    expected_key = graph_cache_key(**build_args)
+    bundle_path = Path(graph_params["bundle_path"])
+
+    # Reuse before rebuild. Building the national graph is ~40 minutes and the
+    # pipeline did it on every run, which made `kedro run` unusable for
+    # iteration once a real extract existed. Reuse is gated on the full
+    # provenance key (extract signature + snap tolerance + cost weights +
+    # boundary fingerprint), so anything that would change the graph forces a
+    # rebuild — a stale national graph is worse than a slow one.
+    if (bool(graph_params.get("reuse_existing_bundle", True))
+            and graph_cache_key_is_reusable(expected_key)):
+        cached = _load_cached_bundle(bundle_path, expected_key)
+        if cached is not None:
+            meta = cached.get("meta") or {}
+            logger.info("[ROAD NETWORK] Reusing the graph bundle at %s "
+                        "(%s nodes / %s edges) — provenance matches, so it was "
+                        "built from this exact extract and these exact weights. "
+                        "Delete the file or change a parameter to force a "
+                        "rebuild.", bundle_path,
+                        meta.get("nodes_main"), meta.get("edges_main"))
+            return cached
+        logger.info("[ROAD NETWORK] No reusable bundle at %s; building "
+                    "(expect tens of minutes at national scale).", bundle_path)
+
+    bundle = build_graph(**build_args)
     meta = {**bundle.meta, "available": True}
+
+    # Record the provenance beside the bundle. Kedro writes the pickle itself,
+    # so without this the next run has no cheap way to know what it holds.
+    try:
+        bundle_path.parent.mkdir(parents=True, exist_ok=True)
+        _cache_key_sidecar(bundle_path).write_text(
+            json.dumps({"cache_key": meta.get("cache_key"),
+                        "nodes_main": meta.get("nodes_main"),
+                        "edges_main": meta.get("edges_main")}, indent=2),
+            encoding="utf-8")
+    except OSError as exc:
+        # Losing the sidecar costs a rebuild next run; it is never a reason to
+        # throw away a graph that just took 40 minutes.
+        logger.warning("[ROAD NETWORK] Could not write the provenance sidecar "
+                       "(%s). The graph is fine; the next run will rebuild it.", exc)
+
     return {"G_main": bundle.G_main, "cluster_coord": bundle.cluster_coord,
             "main_nodes": bundle.main_nodes, "meta": meta}
 

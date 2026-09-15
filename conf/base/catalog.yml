@@ -155,6 +155,20 @@ validation_report:
 validation_report_md:
   type: text.TextDataset
   filepath: data/09_reporting/validation_report.md
+  # UTF-8 EXPLICITLY. kedro-datasets' TextDataset opens the file with only
+  # `mode`, so Python falls back to the platform default encoding — cp1252 on
+  # Windows, which cannot encode the PASS/FAIL marks the report uses. That
+  # killed the run with `UnicodeEncodeError: 'charmap' codec can't encode
+  # character '✅'` AFTER the 25-minute graph build, taking 8 downstream
+  # nodes with it. Pinning UTF-8 also makes the report byte-identical whoever
+  # generates it, instead of depending on the machine's locale.
+  # These nest under `fs_args` — TextDataset's constructor takes
+  # (filepath, version, credentials, fs_args, metadata) and pops
+  # `open_args_load` / `open_args_save` from fs_args. A top-level
+  # `fs_open_args_save:` here would be an unknown kwarg and break the entry.
+  fs_args:
+    open_args_save: {mode: w, encoding: utf-8}
+    open_args_load: {mode: r, encoding: utf-8}
   metadata: {kedro-viz: {layer: "09_reporting"}}
 
 system_status:

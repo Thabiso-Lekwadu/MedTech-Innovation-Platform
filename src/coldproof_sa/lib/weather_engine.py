@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -98,9 +99,37 @@ def load_dotenv(dotenv_path: str | Path | None = None) -> bool:
 
 _PLACEHOLDER_PREFIXES = ("your-", "paste", "replace", "xxx", "<", "changeme")
 
+#: Variable names that mean "this is an OpenWeatherMap key" unambiguously.
+#: `API_KEY` is deliberately NOT one of them — see `_looks_like_owm_key`.
+_UNAMBIGUOUS_KEY_NAMES = frozenset({"OPENWEATHERMAP_API_KEY", "OWM_API_KEY"})
+
+#: An OpenWeatherMap key is 32 hexadecimal characters.
+_OWM_KEY_PATTERN = re.compile(r"^[0-9a-fA-F]{32}$")
+
 
 def _is_placeholder(value: str) -> bool:
     return (not value) or value.lower().startswith(_PLACEHOLDER_PREFIXES)
+
+
+def _looks_like_owm_key(value: str) -> bool:
+    """Shape check, used only for the generic `API_KEY` variable.
+
+    `API_KEY` is accepted for compatibility with the predecessor project, but it
+    is a name half the world uses. Taking whatever sits in it as an
+    OpenWeatherMap key has two costs, and both were live:
+
+      * `ACTIVE_PROVIDER` flips to "openweathermap" and the system reports
+        station-blended readings, while every request 401s and the data
+        silently comes from Open-Meteo instead. The provenance is then wrong in
+        a system whose entire argument is that provenance is enforced.
+      * An unrelated secret (an LLM or maps key) gets sent to
+        api.openweathermap.org on every lookup.
+
+    A 32-hex-character string is an OpenWeatherMap key; `sk-...`, `AIza...` and
+    friends are not. Requiring the shape for the generic name only keeps the
+    compatibility path without guessing.
+    """
+    return bool(_OWM_KEY_PATTERN.match(value))
 
 
 def _key_from_credentials_file() -> tuple[str, str]:
@@ -140,9 +169,18 @@ def resolve_owm_api_key() -> str:
         value = os.environ.get(name, "").strip()
         # Reject the shipped placeholder so a forgotten .env.example copy does not
         # send a meaningless key on every request.
-        if not _is_placeholder(value):
-            KEY_SOURCE = f"environment ({name})"
-            return value
+        if _is_placeholder(value):
+            continue
+        if name not in _UNAMBIGUOUS_KEY_NAMES and not _looks_like_owm_key(value):
+            logger.warning(
+                "[WEATHER] %s is set but does not look like an OpenWeatherMap "
+                "key (they are 32 hex characters), so it is being IGNORED "
+                "rather than sent to api.openweathermap.org. If it really is "
+                "one, put it in OPENWEATHERMAP_API_KEY. Using the keyless "
+                "Open-Meteo provider.", name)
+            continue
+        KEY_SOURCE = f"environment ({name})"
+        return value
 
     value, path = _key_from_credentials_file()
     if value:
@@ -221,7 +259,13 @@ def _probe_open_meteo() -> dict:
 load_dotenv()
 OPENWEATHERMAP_API_KEY = resolve_owm_api_key()
 WEATHER_KEY_CONFIGURED = bool(OPENWEATHERMAP_API_KEY)
+#: The provider we INTEND to use, decided on key presence alone. Not evidence
+#: that it works — see `served_provider()` for what actually answered.
 ACTIVE_PROVIDER = "openweathermap" if WEATHER_KEY_CONFIGURED else "open-meteo"
+
+#: The provider that actually served the most recent reading. Empty until the
+#: first lookup. Set by `get_current_weather`.
+LAST_SERVED_SOURCE = ""
 
 if WEATHER_KEY_CONFIGURED:
     logger.info("[WEATHER] OpenWeatherMap key detected; station-blended readings (key not logged).")
@@ -352,9 +396,28 @@ def get_current_weather(lat: float, lon: float) -> WeatherReading:
     if reading is None:
         reading = _fallback_reading()
 
+    # Record what ACTUALLY served this reading. `ACTIVE_PROVIDER` is decided at
+    # import time on whether a key is present, so it claims "openweathermap"
+    # for a key that is expired, unactivated or simply the wrong key — while
+    # the data quietly comes from Open-Meteo, or from the synthetic fallback.
+    # Reporting a provider nobody answered from is the one thing this project
+    # cannot do.
+    global LAST_SERVED_SOURCE
+    LAST_SERVED_SOURCE = reading.get("source", "unknown")
+
     with _cache_lock:
         _cache[key] = (now, reading)
     return reading
+
+
+def served_provider() -> str:
+    """What last answered a weather request, or "" before the first one.
+
+    Prefer this over `ACTIVE_PROVIDER` anywhere the answer is shown to a user
+    or written into a report: `ACTIVE_PROVIDER` is the CONFIGURED intent, this
+    is the observed outcome, and they disagree exactly when it matters.
+    """
+    return LAST_SERVED_SOURCE
 
 
 def get_weather_profile(coordinates) -> list[WeatherReading]:

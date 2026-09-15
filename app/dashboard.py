@@ -34,6 +34,17 @@ from route_map import route_map_html  # noqa: E402
 BACKEND = os.environ.get("COLDPROOF_BACKEND_URL", "http://127.0.0.1:8000")
 TIMEOUT = 20.0
 
+#: Seconds between silent refreshes of the live monitor panel. 0 disables it.
+#: Five seconds is a deliberate choice: a probe posts at most every couple of
+#: seconds, a fridge is a slow thermal system, and a shorter interval only adds
+#: request load for numbers that cannot have moved meaningfully.
+LIVE_REFRESH_SECONDS = float(os.environ.get("COLDPROOF_DASHBOARD_REFRESH", "5"))
+
+#: `st.fragment` landed in Streamlit 1.37 (as `st.experimental_fragment` before
+#: that). Resolve it once rather than assuming a version: an older Streamlit
+#: then degrades to a single render instead of crashing the whole dashboard.
+_FRAGMENT = getattr(st, "fragment", None) or getattr(st, "experimental_fragment", None)
+
 st.set_page_config(page_title="ColdProof SA", page_icon="💉", layout="wide",
                    initial_sidebar_state="expanded")
 
@@ -56,9 +67,49 @@ st.markdown("""
 
 
 # ---------------------------------------------------------------------------
+#: Endpoints that are legitimately slow and must not be judged by TIMEOUT.
+#: The first advisory loads a 1.5B-parameter model and then generates up to 700
+#: tokens on CPU; 20 s is not remotely enough, and the timeout was being
+#: reported as "Backend unreachable" while the server was working perfectly
+#: (the log showed the model loading and `[AI] Local model ready` seconds
+#: after the dashboard had already given up).
+SLOW_PATHS = {"/v1/ai/advisory": 600.0}
+
+
+def _timeout_for(path: str) -> float:
+    for prefix, seconds in SLOW_PATHS.items():
+        if path.startswith(prefix):
+            return seconds
+    return TIMEOUT
+
+
+def _explain_request_failure(path: str, exc: Exception) -> str:
+    """Say which failure this is. They have different fixes.
+
+    A read timeout means the backend ANSWERED the connection and is still
+    working — calling that "unreachable" sends you to check whether the server
+    is running, which it demonstrably is.
+    """
+    if isinstance(exc, requests.exceptions.ReadTimeout):
+        return (f"The backend accepted the request to `{path}` but did not "
+                f"answer within {_timeout_for(path):.0f}s. It is running — it is "
+                f"still working. The first AI briefing loads a 1.5B model and "
+                f"generates on CPU, which can take minutes; watch the uvicorn "
+                f"log for `[AI] Local model ready`, then try again (the model "
+                f"stays loaded, so later calls are fast).")
+    if isinstance(exc, requests.exceptions.ConnectTimeout):
+        return (f"Could not open a connection to {BACKEND} — nothing accepted "
+                f"it. Is uvicorn running, and on that host and port?")
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return (f"Backend unreachable at {BACKEND} — connection refused. Start "
+                f"it with `uv run uvicorn app.backend:app --port 8000`.")
+    return f"Request to `{path}` failed — {exc}"
+
+
 def api_get(path: str, silent: bool = False, **params):
     try:
-        r = requests.get(f"{BACKEND}{path}", params=params, timeout=TIMEOUT)
+        r = requests.get(f"{BACKEND}{path}", params=params,
+                         timeout=_timeout_for(path))
         if r.status_code == 503:
             if not silent:
                 st.warning(f"Not available yet: {r.json().get('detail', path)}")
@@ -67,13 +118,14 @@ def api_get(path: str, silent: bool = False, **params):
         return r.json()
     except requests.RequestException as exc:
         if not silent:
-            st.error(f"Backend unreachable at {BACKEND} — {exc}")
+            st.error(_explain_request_failure(path, exc))
         return None
 
 
 def api_post(path: str, body: dict | None = None, silent: bool = False, **params):
     try:
-        r = requests.post(f"{BACKEND}{path}", json=body or {}, params=params, timeout=TIMEOUT)
+        r = requests.post(f"{BACKEND}{path}", json=body or {}, params=params,
+                          timeout=_timeout_for(path))
         if r.status_code >= 400:
             if not silent:
                 st.error(f"{r.status_code}: {r.json().get('detail', r.text[:200])}")
@@ -81,8 +133,31 @@ def api_post(path: str, body: dict | None = None, silent: bool = False, **params
         return r.json()
     except requests.RequestException as exc:
         if not silent:
-            st.error(f"Backend unreachable at {BACKEND} — {exc}")
+            st.error(_explain_request_failure(path, exc))
         return None
+
+
+def api_get_sticky(path: str, cache_key: str, **params):
+    """Fetch, but keep the last good payload when a poll misses.
+
+    Returns `(payload, is_stale)`. Inside an auto-refreshing panel a transient
+    failure must not blank the numbers: an empty frame between two good frames
+    is exactly the flicker this design is trying to avoid, and it also makes a
+    working system look broken. The panel shows the previous values and marks
+    them stale instead.
+    """
+    data = api_get(path, silent=True, **params)
+    stamp_key, value_key = f"_sticky_at::{cache_key}", f"_sticky::{cache_key}"
+    if data is not None:
+        st.session_state[value_key] = data
+        st.session_state[stamp_key] = datetime.now()
+        return data, False
+    return st.session_state.get(value_key), True
+
+
+def sticky_age_seconds(cache_key: str) -> float | None:
+    stamp = st.session_state.get(f"_sticky_at::{cache_key}")
+    return None if stamp is None else (datetime.now() - stamp).total_seconds()
 
 
 def disposition_tag(status: str) -> str:
@@ -127,7 +202,10 @@ with st.sidebar:
     meta = health.get("graph_meta") or {}
     if graph_ok:
         st.metric("Road graph edges", f"{meta.get('edges_main', 0):,}")
-        stranded = meta.get("stranded_fraction", 0) * 100
+        # `.get(key, 0)` returns None when the key is PRESENT and null, which it
+        # is in a degraded run's metrics — and None * 100 raises. The default
+        # only applies to a missing key.
+        stranded = (meta.get("stranded_fraction") or 0) * 100
         if stranded > 5:
             st.warning(f"{stranded:.1f}% of nodes stranded on islands")
     else:
@@ -181,12 +259,46 @@ tabs = st.tabs([
 # ===========================================================================
 # 1. COLD CHAIN MONITOR
 # ===========================================================================
-with tabs[0]:
-    st.title("Cold Chain Monitor")
-    st.caption("Live appliance and consignment state. Every reading carries its "
-               "provenance — a simulated feed can never be mistaken for hardware.")
+# ---------------------------------------------------------------------------
+# The live monitor, as a FRAGMENT.
+#
+# Streamlit re-runs the whole script on interaction, so the obvious way to show
+# new readings — `st.rerun()` on a timer — repaints every tab and the page
+# visibly blinks. A fragment re-runs ONLY its own subtree: the surrounding page,
+# the tab strip, the sidebar and the other six tabs are untouched, so new
+# readings appear in place with no flash, no scroll jump and no lost widget
+# state.
+#
+# Two further things keep it unnoticeable:
+#   * `api_get_sticky` holds the last good payload, so a transient miss
+#     re-renders the previous numbers instead of blanking the panel. A blank
+#     frame between two good frames IS the flicker people notice.
+#   * failures are silent inside the panel. An auto-refreshing widget that
+#     raises a red banner every few seconds is worse than a slightly stale
+#     number.
+# ---------------------------------------------------------------------------
+def _monitor_body():
+    assets, stale = api_get_sticky("/v1/assets", "assets")
 
-    assets = api_get("/v1/assets")
+    # One quiet line, not a banner: enough to tell a live panel from a frozen
+    # one, small enough that nobody watches it. Rendered first so the rest of
+    # the panel keeps a stable position between refreshes — content that
+    # changes height is read as flicker even when nothing flashes.
+    age = sticky_age_seconds("assets")
+    if _FRAGMENT is not None and LIVE_REFRESH_SECONDS > 0:
+        if stale and age is not None:
+            note = (f"⟳ live · last successful read {age:.0f}s ago "
+                    f"(the backend did not answer the last poll — showing the "
+                    f"previous values)")
+        else:
+            note = (f"⟳ live · updated {datetime.now().strftime('%H:%M:%S')} · "
+                    f"refreshing every {LIVE_REFRESH_SECONDS:.0f}s")
+    else:
+        note = (f"Snapshot {datetime.now().strftime('%H:%M:%S')} — auto-refresh "
+                f"is off (COLDPROOF_DASHBOARD_REFRESH=0).")
+    st.caption(f"<span style='color:{PALETTE['muted']};font-size:.78rem'>{note}"
+               f"</span>", unsafe_allow_html=True)
+
     if not assets or not assets["assets"]:
         st.info("No assets registered yet. Register one below, or start the probe feed:\n\n"
                 "`python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage`")
@@ -360,6 +472,21 @@ with tabs[0]:
                     st.caption(out["confidence_note"])
                     st.info(out["interpretation"])
 
+
+if _FRAGMENT is not None and LIVE_REFRESH_SECONDS > 0:
+    _monitor_panel = _FRAGMENT(run_every=LIVE_REFRESH_SECONDS)(_monitor_body)
+else:
+    # No fragment support in this Streamlit, or auto-refresh disabled by
+    # COLDPROOF_DASHBOARD_REFRESH=0. Render once, exactly as before.
+    _monitor_panel = _monitor_body
+
+
+with tabs[0]:
+    st.title("Cold Chain Monitor")
+    st.caption("Appliance and consignment state. Every reading carries its "
+               "provenance — a simulated feed can never be mistaken for hardware.")
+    _monitor_panel()
+
 # ===========================================================================
 # 2. INTERRUPTION RISK
 # ===========================================================================
@@ -407,15 +534,35 @@ with tabs[1]:
             icon, colour, label = action_style.get(row["recommended_action"],
                                                    ("•", PALETTE["muted"],
                                                     row["recommended_action"]))
-            mins = row["minutes_available"]
+            mins = row.get("minutes_available")
+            window = row.get("window_minutes")
+            prob = row.get("prob_breach") or 0.0
+
+            # `minutes_available` is None when the appliance never crosses the
+            # threshold in the modelled window — the BEST outcome, which is why
+            # `triage_assets` maps it to monitor/no_action. Formatting it with
+            # `{:.0f}` raised "unsupported format string passed to
+            # NoneType.__format__" and took down the whole tab on exactly the
+            # good case: an ice-lined fridge that holds is what success looks
+            # like, and the panel refused to render it.
+            if mins is None:
+                margin_text = (
+                    f"holds through the {window:.0f}-minute window — no breach "
+                    f"predicted" if window is not None
+                    else "no breach predicted within the window")
+            elif window is not None:
+                margin_text = (f"{mins:.0f} minutes of margin against a "
+                               f"{window:.0f}-minute window")
+            else:
+                margin_text = f"{mins:.0f} minutes of margin"
+
             st.markdown(
                 f"<div class='cp-card' style='border-left:4px solid {colour}'>"
                 f"<b>{row['rank']}. {row['asset_id']}</b> &nbsp; "
                 f"<span style='color:{colour};font-weight:600'>{icon} {label}</span><br>"
                 f"<span style='color:{PALETTE['muted']};font-size:.85rem'>"
-                f"{mins:.0f} minutes of margin against a "
-                f"{row['window_minutes']:.0f}-minute window · "
-                f"P(breach) {row['prob_breach'] * 100:.0f}%</span></div>",
+                f"{margin_text} · "
+                f"P(breach) {prob * 100:.0f}%</span></div>",
                 unsafe_allow_html=True)
 
         st.subheader("Detail")

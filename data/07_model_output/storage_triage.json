@@ -6,7 +6,7 @@
         "rank": 1,
         "asset_id": "JOZ-FRIDGE-03",
         "prob_breach": 1.0,
-        "minutes_available": 6.7,
+        "minutes_available": 6.5,
         "window_minutes": 90,
         "recommended_action": "evacuate_stock_now",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -14,24 +14,27 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 250,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.2025,
-            1.445
+            0.1644,
+            0.1914
           ],
-          "k_uncertainty_pct": 4.8,
-          "calibrations": 6,
-          "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "k_uncertainty_pct": 4.0,
+          "calibrations": 15,
+          "drift": "improving",
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.1774/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.1774,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 1.35
         }
       },
       {
         "rank": 2,
         "asset_id": "GIY-FRIDGE-01",
-        "prob_breach": 0.9627,
-        "minutes_available": 64.4,
+        "prob_breach": 0.9687,
+        "minutes_available": 62.8,
         "window_minutes": 90,
         "recommended_action": "stage_backup_cooling",
         "product": "measles_rubella",
@@ -39,7 +42,7 @@
         "facility_name": "Giyani Health Centre",
         "doses": 320,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -49,14 +52,17 @@
           "k_uncertainty_pct": 5.0,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.7014/h). That is slower than this appliance's configured k=0.8/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.7014,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.8
         }
       },
       {
         "rank": 3,
         "asset_id": "JOZ-FRIDGE-02",
         "prob_breach": 0.0027,
-        "minutes_available": 173.7,
+        "minutes_available": 171.4,
         "window_minutes": 90,
         "recommended_action": "monitor",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -64,7 +70,7 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -74,14 +80,17 @@
           "k_uncertainty_pct": 5.0,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.4827/h). That is slower than this appliance's configured k=0.55/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.4827,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.55
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.0027,
-        "minutes_available": 2099.6,
+        "minutes_available": 2097.9,
         "window_minutes": 90,
         "recommended_action": "monitor",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -89,7 +98,7 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 600,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -99,7 +108,10 @@
           "k_uncertainty_pct": 4.5,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.3272/h). That is slower than this appliance's configured k=0.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.3272,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.35
         }
       }
     ],
@@ -108,7 +120,7 @@
         "rank": 1,
         "asset_id": "JOZ-FRIDGE-03",
         "prob_breach": 1.0,
-        "minutes_available": 6.7,
+        "minutes_available": 6.5,
         "window_minutes": 240,
         "recommended_action": "evacuate_stock_now",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -116,24 +128,27 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 250,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.2025,
-            1.445
+            0.1644,
+            0.1914
           ],
-          "k_uncertainty_pct": 4.8,
-          "calibrations": 6,
-          "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "k_uncertainty_pct": 4.0,
+          "calibrations": 15,
+          "drift": "improving",
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.1774/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.1774,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 1.35
         }
       },
       {
         "rank": 2,
         "asset_id": "GIY-FRIDGE-01",
         "prob_breach": 1.0,
-        "minutes_available": 64.4,
+        "minutes_available": 62.8,
         "window_minutes": 240,
         "recommended_action": "stage_backup_cooling",
         "product": "measles_rubella",
@@ -141,7 +156,7 @@
         "facility_name": "Giyani Health Centre",
         "doses": 320,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -151,14 +166,17 @@
           "k_uncertainty_pct": 5.0,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.7014/h). That is slower than this appliance's configured k=0.8/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.7014,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.8
         }
       },
       {
         "rank": 3,
         "asset_id": "JOZ-FRIDGE-02",
-        "prob_breach": 0.9627,
-        "minutes_available": 173.7,
+        "prob_breach": 0.9667,
+        "minutes_available": 171.4,
         "window_minutes": 240,
         "recommended_action": "prepare_contingency",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -166,7 +184,7 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -176,14 +194,17 @@
           "k_uncertainty_pct": 5.0,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.4827/h). That is slower than this appliance's configured k=0.55/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.4827,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.55
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.0027,
-        "minutes_available": 2099.6,
+        "minutes_available": 2097.9,
         "window_minutes": 240,
         "recommended_action": "monitor",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -191,7 +212,7 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 600,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -201,7 +222,10 @@
           "k_uncertainty_pct": 4.5,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.3272/h). That is slower than this appliance's configured k=0.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.3272,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.35
         }
       }
     ],
@@ -210,7 +234,7 @@
         "rank": 1,
         "asset_id": "JOZ-FRIDGE-03",
         "prob_breach": 1.0,
-        "minutes_available": 6.7,
+        "minutes_available": 6.5,
         "window_minutes": 240,
         "recommended_action": "evacuate_stock_now",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -218,24 +242,27 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 250,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.2025,
-            1.445
+            0.1644,
+            0.1914
           ],
-          "k_uncertainty_pct": 4.8,
-          "calibrations": 6,
-          "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "k_uncertainty_pct": 4.0,
+          "calibrations": 15,
+          "drift": "improving",
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.1774/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.1774,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 1.35
         }
       },
       {
         "rank": 2,
         "asset_id": "GIY-FRIDGE-01",
         "prob_breach": 0.994,
-        "minutes_available": 64.4,
+        "minutes_available": 62.8,
         "window_minutes": 240,
         "recommended_action": "stage_backup_cooling",
         "product": "measles_rubella",
@@ -243,7 +270,7 @@
         "facility_name": "Giyani Health Centre",
         "doses": 320,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -253,14 +280,17 @@
           "k_uncertainty_pct": 5.0,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.7014/h). That is slower than this appliance's configured k=0.8/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.7014,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.8
         }
       },
       {
         "rank": 3,
         "asset_id": "JOZ-FRIDGE-02",
-        "prob_breach": 0.8313,
-        "minutes_available": 173.7,
+        "prob_breach": 0.838,
+        "minutes_available": 171.4,
         "window_minutes": 240,
         "recommended_action": "prepare_contingency",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -268,7 +298,7 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -278,14 +308,17 @@
           "k_uncertainty_pct": 5.0,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.4827/h). That is slower than this appliance's configured k=0.55/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.4827,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.55
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.0027,
-        "minutes_available": 2099.6,
+        "minutes_available": 2097.9,
         "window_minutes": 240,
         "recommended_action": "monitor",
         "product": "hexavalent_dtp_hepb_hib_ipv",
@@ -293,7 +326,7 @@
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 600,
         "calibration": {
-          "parameter_source": "digital_twin",
+          "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
@@ -303,7 +336,10 @@
           "k_uncertainty_pct": 4.5,
           "calibrations": 6,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset."
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.3272/h). That is slower than this appliance's configured k=0.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 0.3272,
+          "conservative_bound_applied": true,
+          "k_used_per_hour": 0.35
         }
       }
     ]

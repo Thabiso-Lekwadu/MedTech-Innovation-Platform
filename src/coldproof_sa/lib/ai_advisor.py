@@ -103,8 +103,11 @@ def _load_pipeline():
             _pipeline = hf_pipeline("text-generation", model=HF_MODEL)
             logger.info("[AI] Local model ready.")
         except ImportError:
-            _load_error = ("transformers is not installed. Install with "
-                           "`pip install transformers torch` to enable the local model.")
+            _load_error = ("transformers is not installed. Enable the local model "
+                           "with `uv sync --extra ai --extra geo --extra app` "
+                           "(naming one extra prunes the others). A bare "
+                           "`pip install` into a uv-managed venv is removed by "
+                           "the next `uv sync`.")
             logger.info("[AI] %s Using the deterministic briefing instead.", _load_error)
         except Exception as exc:
             _load_error = f"{exc.__class__.__name__}: {exc}"

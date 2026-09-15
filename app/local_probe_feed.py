@@ -150,7 +150,21 @@ def main(argv=None) -> int:
     speed = args.speed if args.speed else (
         CYCLE_SIM_HOURS[args.scenario] * 3600.0 / CYCLE_SECONDS)
     sim_interval_s = args.interval * speed
-    sim_start = datetime.now(timezone.utc).timestamp()
+
+    # Anchor the simulated clock BACKWARDS so the episode ENDS at about now,
+    # instead of starting at now and running forward at `speed`.
+    #
+    # Starting at now stamped every reading after the first in the future — a
+    # 90x run puts 3 h of simulated time roughly 3 h ahead, and repeated runs
+    # pushed the twin's `last_updated` ~36 h past real time. That is not
+    # cosmetic: `detect_warming_episodes` orders by measurement time and splits
+    # into contiguous same-source runs, so the FIRST REAL hardware reading
+    # would sort as older than the simulation and be filed as the twin's
+    # "early" history, with simulated data as "recent" — inverting the drift
+    # comparison and burying the one measurement that turns verification into
+    # validation. Simulated data must never be dated ahead of real data.
+    span_s = (args.cycles or 1.0) * CYCLE_SECONDS * speed
+    sim_start = datetime.now(timezone.utc).timestamp() - span_s
 
     print(f"[FEED] Scenario '{args.scenario}' — {DESCRIPTIONS[args.scenario]}")
     print(f"[FEED] Asset {args.asset} -> {url} every {args.interval}s")
@@ -163,6 +177,17 @@ def main(argv=None) -> int:
               f"with its SIMULATED measurement time, "
               f"{sim_interval_s / 60:.1f} min apart, so the curve and the clock "
               "describe the same event.")
+        print(f"[FEED] Simulated window ends at ~now and starts "
+              f"{span_s / 3600:.1f} h ago, so nothing is dated in the future "
+              "and a real hardware reading always sorts as the newest.")
+        if not args.cycles:
+            print(f"[FEED] NOTE: unbounded run. The anchor covers one cycle, so "
+                  f"after ~{CYCLE_SECONDS:.0f}s of wall clock the stamps pass "
+                  f"real time and start running ahead of it. Compressing time "
+                  f"{speed:.0f}x and keeping the newest reading at 'now' are "
+                  f"not both possible indefinitely. Use `--cycles 1` (or set "
+                  f"--cycles to what you intend to run) before feeding a twin "
+                  f"you care about.")
     print("[FEED] Every reading is tagged probe_origin='local_sim'. The dashboard "
           "will show it as a SIMULATED FALLBACK FEED, never as hardware.")
     print("[FEED] Ctrl+C to stop.\n")

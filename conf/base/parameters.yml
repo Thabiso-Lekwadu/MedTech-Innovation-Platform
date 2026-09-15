@@ -120,6 +120,13 @@ graph:
   # behaviour on a fresh checkout. Set true only to deliberately discard a
   # built graph.
   overwrite_existing_graph: false
+  # true -> reuse the bundle on disk when its recorded provenance matches this
+  # run exactly: the extract's signature, the snap tolerance, all three cost
+  # weights, and the boundary fingerprint. Anything else forces a rebuild.
+  # Building the national graph is ~40 minutes and the pipeline used to redo it
+  # every run. Set false to always rebuild (e.g. when changing build_graph
+  # itself, which the key cannot see).
+  reuse_existing_bundle: true
 
 # --- Data audit ---------------------------------------------------------------
 audit:

@@ -10,5 +10,41 @@
   "snap_tolerance_m": 150.0,
   "points_outside_sa_dropped": 51229,
   "total_length_km": 197366.0,
-  "available": true
+  "available": true,
+  "cache_key": {
+    "schema": 1,
+    "extract_signature": {
+      "bbox": [
+        16.0,
+        -35.1,
+        33.2,
+        -22.0
+      ],
+      "fclasses": [
+        "motorway",
+        "motorway_link",
+        "primary",
+        "primary_link",
+        "secondary",
+        "secondary_link",
+        "tertiary",
+        "tertiary_link",
+        "trunk",
+        "trunk_link",
+        "unclassified"
+      ],
+      "url": "https://download.geofabrik.de/africa/south-africa-latest-free.shp.zip"
+    },
+    "snap_tolerance_m": 150.0,
+    "thermal_weight": 0.5,
+    "mech_weight": 0.5,
+    "roughness_exponent": 1.0,
+    "boundary": {
+      "origin": "OpenStreetMap relation via Nominatim",
+      "tolerance_m": 111,
+      "polygons": 2,
+      "holes": 1,
+      "vertices": 4746
+    }
+  }
 }

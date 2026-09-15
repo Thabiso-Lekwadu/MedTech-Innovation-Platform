@@ -115,7 +115,8 @@ def route_between(
 
     if bundle is None or bundle.G_main.number_of_nodes() == 0:
         return fallback("No national road graph loaded — straight-line estimate "
-                        "(x1.30 detour factor). Run scripts/build_national_data.py.")
+                        "(x1.30 detour factor). Build it with "
+                        "`uv run coldproof-build --roads --graph`.")
 
     snapped = snapped or {}
     o_snap = snapped.get(origin.facility_id)

@@ -65,7 +65,24 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
     actually demonstrated. Once a twin has field evidence its number wins, and
     the provenance travels with the result so a margin computed from a guess is
     never mistaken for one computed from a measurement.
+
+    **A twin WITHOUT field evidence cannot lengthen a margin.** This function
+    used to let any accepted calibration win, field or simulated — which
+    contradicted the paragraph above and had a real consequence: the demo probe
+    feed (`local_sim`, k~0.19) taught JOZ-FRIDGE-03 a decay constant 7x slower
+    than its configured k=1.32, the margin rose from minutes to 49, and the
+    triage recommendation softened from `evacuate_stock_now` to
+    `stage_backup_cooling`. Every warning fired and the status correctly read
+    `synthetic_only` — but a simulator had still moved field advice, in the
+    unsafe direction. For a system informing a discard decision, the failure
+    mode "you have more time than you do" is the wrong way round.
+
+    So for a non-field-calibrated twin we take the CONSERVATIVE bound: the
+    faster-warming of {configured, learned}. Simulated data can still tighten a
+    margin (that is informative and safe) but can never loosen one.
     """
+    from dataclasses import replace
+
     from coldproof_sa.lib.digital_twin import AssetTwin
 
     asset_id = asset["asset_id"]
@@ -75,7 +92,7 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
         if twin.accepted_calibrations:
             profile = twin.to_profile()
             lo, hi = twin.k.interval()
-            return profile, {
+            provenance = {
                 "parameter_source": "digital_twin",
                 "calibration_status": twin.calibration_status,
                 "field_calibrated": twin.is_field_calibrated,
@@ -84,7 +101,28 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
                 "calibrations": len(twin.accepted_calibrations),
                 "drift": twin.drift_report()["status"],
                 "confidence_note": twin.confidence_note(),
+                "k_learned_per_hour": round(float(profile.k_per_hour), 4),
+                "conservative_bound_applied": False,
             }
+
+            if not twin.is_field_calibrated:
+                configured_k = float(asset.get("k_per_hour", 0.8))
+                if configured_k > float(profile.k_per_hour):
+                    profile = replace(profile, k_per_hour=configured_k)
+                    provenance.update({
+                        "parameter_source": "digital_twin_conservative_bound",
+                        "conservative_bound_applied": True,
+                        "confidence_note": (
+                            f"Calibrated from SIMULATED telemetry only "
+                            f"(k={provenance['k_learned_per_hour']}/h). That is "
+                            f"slower than this appliance's configured "
+                            f"k={configured_k}/h, and simulated data must not "
+                            f"lengthen a margin, so the configured value is used. "
+                            f"A real holdover test replaces both."),
+                    })
+
+            provenance["k_used_per_hour"] = round(float(profile.k_per_hour), 4)
+            return profile, provenance
 
     return FridgeThermalProfile(
         asset_id=asset_id,
@@ -103,6 +141,9 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
         "confidence_note": ("Using the indicative value from parameters.yml. This "
                             "appliance has taught the system nothing yet — treat the "
                             "margin as an order-of-magnitude guide."),
+        "k_learned_per_hour": None,
+        "k_used_per_hour": round(float(asset.get("k_per_hour", 0.8)), 4),
+        "conservative_bound_applied": False,
     }
 
 

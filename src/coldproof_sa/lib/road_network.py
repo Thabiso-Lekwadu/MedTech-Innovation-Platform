@@ -313,6 +313,69 @@ def extract_national_roads(
 # ---------------------------------------------------------------------------
 # Graph construction
 # ---------------------------------------------------------------------------
+GRAPH_CACHE_SCHEMA = 1
+
+
+def graph_cache_key(
+    extract_path: str | Path,
+    snap_tolerance_m: float = SNAP_TOLERANCE_M,
+    thermal_weight: float = 0.5,
+    mech_weight: float = 0.5,
+    roughness_exponent: float = 1.0,
+) -> dict:
+    """Everything that changes the graph, in one comparable record.
+
+    Building the national graph takes ~40 minutes, and the pipeline rebuilt it on
+    every `kedro run`. Reusing it is only safe if we can say precisely what it
+    was built from — the same discipline as the extract's own `.build.json`
+    sidecar, and for the same reason: a silently stale national graph is worse
+    than a slow one.
+
+    Included, because each of them changes the result:
+      * the extract's signature (bbox, road classes, source url) — read from its
+        sidecar, so a re-extract invalidates the graph automatically;
+      * the snap tolerance, which decides which OSM ways become one junction;
+      * the three cost weights baked into `spoilage_cost_edge`;
+      * the boundary's fingerprint — it decides which vertices are dropped as
+        outside South Africa, so a boundary change must invalidate the graph.
+        The file PATH is deliberately excluded: it differs between a developer
+        machine and a container without changing the answer.
+    """
+    from .sa_boundary import boundary_info
+
+    path = Path(extract_path)
+    sidecar = path.with_suffix(path.suffix + ".build.json")
+    signature = None
+    try:
+        signature = json.loads(sidecar.read_text(encoding="utf-8")).get("signature")
+    except Exception:
+        # No sidecar means we cannot prove what the extract is, so the key is
+        # deliberately unusable for reuse rather than optimistically equal.
+        signature = None
+
+    info = boundary_info()
+    return {
+        "schema": GRAPH_CACHE_SCHEMA,
+        "extract_signature": signature,
+        "snap_tolerance_m": float(snap_tolerance_m),
+        "thermal_weight": float(thermal_weight),
+        "mech_weight": float(mech_weight),
+        "roughness_exponent": float(roughness_exponent),
+        "boundary": {
+            "origin": info.get("origin"),
+            "tolerance_m": info.get("tolerance_m"),
+            "polygons": info.get("polygons"),
+            "holes": info.get("holes"),
+            "vertices": info.get("vertices"),
+        },
+    }
+
+
+def graph_cache_key_is_reusable(key: dict | None) -> bool:
+    """A key with no extract signature can never authorise reuse."""
+    return bool(key) and key.get("extract_signature") is not None
+
+
 def build_graph(
     extract_path: str | Path,
     snap_tolerance_m: float = SNAP_TOLERANCE_M,
@@ -414,6 +477,14 @@ def build_graph(
         "points_outside_sa_dropped": skipped_outside,
         "total_length_km": round(
             sum(d.get("length_km", 0.0) for _, _, d in G_main.edges(data=True)), 1),
+        # Provenance, so this bundle can be reused instead of rebuilt. Stamped
+        # here rather than by the caller so BOTH entry points — `coldproof-build
+        # --graph` (via GraphBundle.save, which writes meta.json) and the Kedro
+        # node — record it identically. A bundle without this key is simply
+        # never reused.
+        "cache_key": graph_cache_key(extract_path, snap_tolerance_m,
+                                     thermal_weight, mech_weight,
+                                     roughness_exponent),
     }
 
     logger.info("[ROADS] Graph: %d nodes / %d edges in the largest of %d components. "
