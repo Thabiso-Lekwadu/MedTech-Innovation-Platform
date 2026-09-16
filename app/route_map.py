@@ -80,6 +80,14 @@ def route_map_html(geometry: dict,
         "note": geometry.get("note", ""),
         "title": title,
         "live": live or None,
+        # Road names, when the index has been built. `pointRoads` is one label
+        # per drawn vertex (for the hover readout) and `roads` is the route
+        # collapsed into an ordered itinerary (for the panel). Both are absent
+        # rather than faked when the index is missing, and the map says so.
+        "pointRoads": geometry.get("point_roads") or [],
+        "roads": geometry.get("roads") or [],
+        "roadsIndexed": bool(geometry.get("roads_indexed")),
+        "roadsNote": geometry.get("roads_note", ""),
     }
     return _PAGE.replace("__PAYLOAD__", json.dumps(payload)) \
                 .replace("__HEIGHT__", str(height)) \
@@ -120,6 +128,13 @@ _PAGE = """
      border:1px solid rgba(0,0,0,.18);background:#fff;padding:4px 10px;}
   #ctrl button:hover {background:#f3f4f6;}
   #ctrl input {width:92px;}
+  #roads {top:10px;left:56px;max-width:250px;display:none;}
+  #roads .hd {font-weight:600;margin-bottom:3px;}
+  #roads ol {margin:0;padding-left:17px;}
+  #roads li {margin:1px 0;line-height:1.3;}
+  #roads .km {color:#4b5563;}
+  #roads .miss {color:#6b7280;font-size:11px;line-height:1.35;}
+  .road-tip {font:12px system-ui,-apple-system,Segoe UI,sans-serif;}
 </style>
 <div id="wrap">
   <div id="map"></div>
@@ -129,6 +144,7 @@ _PAGE = """
     <div class="bar"></div>
     <div class="ends"><span id="lgLo"></span><span id="lgHi"></span></div>
   </div>
+  <div class="chip" id="roads"></div>
   <div class="chip" id="ctrl">
     <button id="play">▶ Run the trip</button>
     <input id="scrub" type="range" min="0" max="1000" value="0" step="1"/>
@@ -199,6 +215,71 @@ if (D.estimated) {
   }
 } else {
   L.polyline(D.coords, {color:'#1a7f5a', weight:4.5, opacity:.95}).addTo(map);
+}
+
+// --- which road am I looking at? ------------------------------------------
+// A wide, fully transparent polyline laid over the coloured route. It exists
+// only to catch the pointer: the coloured segments are rebuilt per temperature
+// sample and binding a tooltip to each of them would give a different answer
+// depending on which sub-segment the cursor happened to land on. One hit layer
+// over the whole line gives one consistent answer.
+//
+// The label comes from the nearest DRAWN VERTEX rather than from an
+// interpolated position, because that is the resolution at which the backend
+// matched road names — reporting anything finer would be inventing precision.
+if (D.pointRoads && D.pointRoads.length) {
+  const tip = L.tooltip({sticky: true, className: 'road-tip', opacity: 0.95});
+  const hit = L.polyline(D.coords, {color:'#000', weight:16, opacity:0,
+                                    interactive:true}).addTo(map);
+  function nearestVertex(latlng) {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < D.coords.length; i++) {
+      const d = latlng.distanceTo(L.latLng(D.coords[i]));
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+  hit.on('mouseover mousemove', function (e) {
+    const i = nearestVertex(e.latlng);
+    const road = D.pointRoads[Math.min(i, D.pointRoads.length - 1)]
+                 || 'unnamed road';
+    const frac = (cum[Math.min(i, cum.length - 1)] || 0) / total;
+    const t = tempAt(frac);
+    let html = '<b>' + road + '</b>';
+    if (t !== null && t !== undefined) {
+      html += '<br>predicted cargo ' + t.toFixed(1) + ' °C';
+    }
+    html += '<br><span style="color:#6b7280">' +
+            (cum[Math.min(i, cum.length - 1)] / 1000).toFixed(0) +
+            ' km along the route</span>';
+    tip.setContent(html).setLatLng(e.latlng);
+    if (!map.hasLayer(tip)) tip.addTo(map);
+  });
+  hit.on('mouseout', function () { if (map.hasLayer(tip)) map.removeLayer(tip); });
+}
+
+// --- the route, as roads ---------------------------------------------------
+const roadsBox = document.getElementById('roads');
+if (D.roads && D.roads.length) {
+  const items = D.roads
+    .filter(function (r) { return r.distance_km >= 0.5; })
+    .map(function (r) {
+      return '<li>' + r.label +
+             ' <span class="km">' + r.distance_km.toFixed(0) + ' km</span></li>';
+    }).join('');
+  roadsBox.innerHTML = '<div class="hd">Roads on this route</div><ol>' +
+                       items + '</ol>';
+  roadsBox.style.display = 'block';
+} else if (!D.roadsIndexed && !D.estimated) {
+  roadsBox.innerHTML = '<div class="hd">Road names not indexed</div>' +
+    '<div class="miss">' + (D.roadsNote ||
+    'Build the index with: uv run coldproof-build --road-names') + '</div>';
+  roadsBox.style.display = 'block';
+}
+// The itinerary occupies the HUD's corner, so move the HUD clear of it.
+if (roadsBox.style.display === 'block') {
+  document.getElementById('hud').style.top =
+    (roadsBox.offsetHeight + 18) + 'px';
 }
 
 L.marker([D.origin.lat, D.origin.lon]).addTo(map)

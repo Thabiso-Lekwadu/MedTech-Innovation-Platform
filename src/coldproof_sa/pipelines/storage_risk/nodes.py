@@ -57,6 +57,22 @@ def build_asset_register(asset_params: dict, registry_rows: list[dict]) -> list[
     return register
 
 
+def _as_float_or_none(value) -> float | None:
+    return None if value is None else float(value)
+
+
+def _with_alarm_band(profile: FridgeThermalProfile, asset: dict) -> FridgeThermalProfile:
+    """Attach this appliance's commissioned alarm thresholds to a profile."""
+    from dataclasses import replace as _replace
+
+    return _replace(
+        profile,
+        alarm_min_c=_as_float_or_none(asset.get("alarm_min_c")),
+        alarm_max_c=_as_float_or_none(asset.get("alarm_max_c")),
+        appliance_model=str(asset.get("appliance_model", "")),
+    )
+
+
 def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalProfile, dict]:
     """Prefer the twin's CALIBRATED parameters over the configured guess.
 
@@ -122,7 +138,12 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
                     })
 
             provenance["k_used_per_hour"] = round(float(profile.k_per_hour), 4)
-            return profile, provenance
+            # The twin learns THERMAL parameters. The appliance's own alarm
+            # thresholds are commissioning facts from the register and the twin
+            # knows nothing about them, so they are re-attached here — dropping
+            # them would silently widen a tightly commissioned appliance back
+            # to the product label as soon as it became calibrated.
+            return _with_alarm_band(profile, asset), provenance
 
     return FridgeThermalProfile(
         asset_id=asset_id,
@@ -130,6 +151,9 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
         setpoint_c=float(asset.get("setpoint_c", 5.0)),
         latent_reserve_hours=float(asset.get("latent_reserve_hours", 0.0)),
         latent_reference_ambient_c=float(asset.get("latent_reference_ambient_c", 43.0)),
+        alarm_min_c=_as_float_or_none(asset.get("alarm_min_c")),
+        alarm_max_c=_as_float_or_none(asset.get("alarm_max_c")),
+        appliance_model=str(asset.get("appliance_model", "")),
     ), {
         "parameter_source": "configured",
         "calibration_status": "uncalibrated",
@@ -177,12 +201,19 @@ def run_interruption_simulation(register: list[dict], twins: dict,
 
     results_by_window: dict[str, list[dict]] = {}
     for window_spec in storage_params.get("windows", []):
+        # `duration_std_hours` is passed through ONLY when a window explicitly
+        # sets it. Defaulting it (as this did) forced every window onto a
+        # symmetric duration distribution and overrode the cause profile, which
+        # is what made the cause selector cosmetic. Absent it, the cause decides
+        # the shape and dispersion -- see storage_risk.InterruptionCause.
         window = InterruptionWindow(
             start_iso=generated_at,
             expected_hours=float(window_spec["expected_hours"]),
             source=str(window_spec.get("source", "unknown")),
-            duration_std_hours=float(window_spec.get("duration_std_hours", 0.25)),
-            scheduled=bool(window_spec.get("scheduled", True)),
+            duration_std_hours=(float(window_spec["duration_std_hours"])
+                                if "duration_std_hours" in window_spec else None),
+            scheduled=(bool(window_spec["scheduled"])
+                       if "scheduled" in window_spec else None),
         )
         rows = []
         for asset in register:

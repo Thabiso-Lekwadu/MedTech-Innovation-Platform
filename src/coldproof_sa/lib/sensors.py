@@ -6,11 +6,19 @@ The system's central differentiator is that it detects **freezing**, which a
 vaccine vial monitor cannot. Freezing destroys aluminium-adjuvanted vaccines
 instantly and irreversibly, and a VVM's colour dot registers nothing.
 
-That claim is only as good as the sensor underneath it. A DHT22 has an operating
+That claim is only as good as the sensor underneath it. A DHT11 has an operating
 range of **0 to 50 degC**. It cannot read a negative temperature — not
 inaccurately, *at all*. A consignment that spent four hours at −3 degC produces a
-DHT22 log that looks like a clean run, and every downstream layer of this system
+DHT11 log that looks like a clean run, and every downstream layer of this system
 would then certify a destroyed batch as usable.
+
+Note the part that is easy to get wrong, because this codebase got it wrong for
+several revisions: the **DHT22/AM2302 is NOT a 0–50 degC part.** Its datasheet
+range is −40 to +80 degC at ±0.5 degC, so it does cover the freeze side. The
+0–50 degC floor belongs to the DHT11, a visually similar and much cheaper part.
+Conflating the two caused every DHT22-fed appliance to be wrongly marked
+freeze-blind and downgraded to `review`. Ranges here are datasheet values and
+are cited in `hardware/README.md`; do not edit them from memory.
 
 So sensor capability is modelled explicitly, it travels with the reading, and the
 verdict refuses to claim more than the instrument can support. `freeze_detection`
@@ -49,7 +57,7 @@ class SensorSpec:
     name: str
     min_c: float
     max_c: float
-    accuracy_c: float                 # datasheet typical, over the 0–50 degC band
+    accuracy_c: float                 # datasheet typical, over the part's rated band
     resolution_c: float
     interface: str = ""
     note: str = ""
@@ -90,12 +98,17 @@ SENSORS: dict[str, SensorSpec] = {
              "over a 6 degC window it cannot police the upper bound either. Not "
              "usable for a pharmaceutical disposition under any framing."),
     "dht22": SensorSpec(
-        key="dht22", name="DHT22 / AM2302", min_c=0.0, max_c=50.0,
+        key="dht22", name="DHT22 / AM2302", min_c=-40.0, max_c=80.0,
         accuracy_c=0.5, resolution_c=0.1, interface="1-wire proprietary",
-        note="Accuracy is borderline acceptable, but the 0 degC floor is fatal: "
-             "it cannot report a freeze excursion, which is the failure this "
-             "system exists to catch. Usable for demonstrating heat-side "
-             "behaviour only."),
+        note="Range -40 to +80 degC per the AM2302 datasheet, so it DOES cover "
+             "the freeze side -- unlike the DHT11 it is routinely confused "
+             "with. It therefore CAN evidence a freeze excursion. Two caveats "
+             "that hold it short of a disposition-grade instrument: +-0.5 degC "
+             "exactly meets the PQS bar with no margin left for drift, and it "
+             "is a polymer humidity sensor with a temperature side-channel "
+             "rather than a metrology part, with no traceable calibration "
+             "path. Good enough to develop, demonstrate and trend against; "
+             "verify against a reference before it certifies a batch."),
     "tmp117": SensorSpec(
         key="tmp117", name="TI TMP117", min_c=-55.0, max_c=150.0,
         accuracy_c=0.1, resolution_c=0.0078, interface="I2C",
@@ -265,7 +278,8 @@ def qualify_verdict(verdict: dict, assessment: SensorAssessment) -> dict:
         qualified["reason"] = "freeze_detection_unavailable"
         qualified["detail"] = (
             f"No potency loss was recorded, but {assessment.sensor.name} cannot "
-            f"measure below 0 degC and {assessment.product_name} is destroyed "
+            f"measure below {assessment.sensor.min_c:.0f} degC and "
+            f"{assessment.product_name} is destroyed "
             f"irreversibly by freezing. This consignment is UNVERIFIED rather "
             f"than passed: the instrument cannot support the claim. "
             + str(verdict.get("detail", "")))

@@ -1,4 +1,4 @@
-# ColdProof SA — 2026 South Africa MedTech Innovation Challenge
+c# ColdProof SA — 2026 South Africa MedTech Innovation Challenge
 
 **Working application dossier · Category A · Track 2 primary**
 Prepared 14 September 2026 · Closing date 25 September 2026, 23:59 SAST (11 days)

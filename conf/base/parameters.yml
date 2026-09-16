@@ -152,48 +152,135 @@ audit:
 # and configuration only thinks it does. Known keys: dht11, dht22, tmp117,
 # sht4x, ds18b20, pt100 (see lib/sensors.py). A probe that cannot read below
 # 0 degC cannot support a "no freeze excursion" claim, whatever is written here.
+# (The DHT22/AM2302 reads -40 to +80 degC and CAN; the DHT11 reads 0 to 50 and
+# cannot. They are different parts and were conflated here for a while.)
+#
+# `alarm_min_c` / `alarm_max_c` are THIS APPLIANCE's own thresholds, as
+# commissioned — not the product's. They are optional, and when present the
+# TIGHTER of the two bounds governs the verdict: a site can warn itself earlier
+# than the label requires, and cannot loosen a clinical limit by mis-setting a
+# thermostat. Recording them is what lets the system tell a device fault
+# ("this unit is outside its own band") from a product risk ("this stock is
+# outside its label"). See storage_risk.effective_limits.
+#
+# `doses` is a counted dose figure. `vials` is a counted VIAL figure, which the
+# system converts using the product's typical presentation and then labels as
+# estimated — because a nurse counts vials and the risk engine reports doses,
+# and the conversion should be visible rather than assumed. Give one or the
+# other, not both.
 assets:
   register:
+    # --- Jozini Clinic, uMkhanyakude, KwaZulu-Natal -----------------------
+    # Three appliances in ONE room, on one feeder, in one outage, with three
+    # different answers. That contrast is the product, so it is kept.
     - asset_id: JOZ-ILR-01
       facility_id: CLIN-KZN-01
       kind: ice_lined_refrigerator
+      appliance_model: WHO PQS E003 ice-lined refrigerator
       product: hexavalent_dtp_hepb_hib_ipv
       k_per_hour: 0.35
       latent_reserve_hours: 20.0
       latent_reference_ambient_c: 43.0
       setpoint_c: 5.0
+      alarm_min_c: 2.0
+      alarm_max_c: 8.0
       doses: 600
       sensor: dht22
     - asset_id: JOZ-FRIDGE-02
       facility_id: CLIN-KZN-01
       kind: domestic_refrigerator
-      product: hexavalent_dtp_hepb_hib_ipv
+      appliance_model: Domestic upright, ward 3, water bottles in empty space
+      product: pcv13
       k_per_hour: 0.55
       latent_reserve_hours: 1.5
       latent_reference_ambient_c: 43.0
       setpoint_c: 5.0
+      # Commissioned TIGHTER than the 2-8 degC label, to hold a margin. The
+      # tighter bound governs, so this appliance warns earlier than the label
+      # requires -- which is the point of recording it.
+      alarm_min_c: 3.0
+      alarm_max_c: 7.0
       doses: 400
       sensor: dht22
     - asset_id: JOZ-FRIDGE-03
       facility_id: CLIN-KZN-01
       kind: domestic_refrigerator
-      product: hexavalent_dtp_hepb_hib_ipv
+      appliance_model: Domestic bar fridge, perished door seal (flagged for repair)
+      product: opv
       k_per_hour: 1.35
       latent_reserve_hours: 0.0
       latent_reference_ambient_c: 43.0
       setpoint_c: 5.0
-      doses: 250
+      alarm_min_c: 2.0
+      alarm_max_c: 8.0
+      # Counted as VIALS, converted to doses using the product's typical
+      # 20-dose presentation. The derived figure is labelled as derived.
+      vials: 30
       sensor: dht22
+
+    # --- Manguzi Hospital Clinic, uMhlabuyalingana, KwaZulu-Natal ---------
+    - asset_id: MAN-ILR-01
+      facility_id: CLIN-KZN-02
+      kind: ice_lined_refrigerator
+      appliance_model: WHO PQS E003 ice-lined refrigerator
+      product: measles_rubella
+      k_per_hour: 0.30
+      latent_reserve_hours: 18.0
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 5.0
+      alarm_min_c: 2.0
+      alarm_max_c: 8.0
+      vials: 40
+      sensor: tmp117
+
+    # --- Giyani Health Centre, Mopani, Limpopo ----------------------------
     - asset_id: GIY-FRIDGE-01
       facility_id: CLIN-LP-01
       kind: domestic_refrigerator
-      product: measles_rubella
+      appliance_model: Domestic upright, ward 1
+      product: rotavirus
       k_per_hour: 0.80
       latent_reserve_hours: 0.5
       latent_reference_ambient_c: 43.0
       setpoint_c: 5.0
+      alarm_min_c: 2.0
+      alarm_max_c: 8.0
       doses: 320
       sensor: dht22
+
+    # --- Springbok Clinic, Namakwa, Northern Cape -------------------------
+    # The hot, remote, far-from-a-depot case: high ambient, long road distance
+    # to the provincial store, which is where the routing engine earns its keep.
+    - asset_id: SPR-FRIDGE-01
+      facility_id: CLIN-NC-01
+      kind: domestic_refrigerator
+      appliance_model: Domestic upright, consulting room
+      product: bcg
+      k_per_hour: 0.95
+      latent_reserve_hours: 0.0
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 5.0
+      alarm_min_c: 2.0
+      alarm_max_c: 8.0
+      vials: 15
+      sensor: ds18b20
+
+    # --- Kimberley provincial depot, Northern Cape ------------------------
+    # A cooler box in transit, not a fixed appliance: no phase-change reserve
+    # left and the highest decay constant in the estate.
+    - asset_id: NC-COOLER-01
+      facility_id: DEP-NC-01
+      kind: cooler_box
+      appliance_model: Passive cooler box, conditioned ice packs
+      product: hexavalent_dtp_hepb_hib_ipv
+      k_per_hour: 2.40
+      latent_reserve_hours: 6.0
+      latent_reference_ambient_c: 43.0
+      setpoint_c: 4.0
+      alarm_min_c: 2.0
+      alarm_max_c: 8.0
+      doses: 180
+      sensor: tmp117
 
 # --- Digital twin -------------------------------------------------------------
 # Each appliance has a persistent twin that recalibrates itself from ordinary
@@ -270,26 +357,38 @@ telematics:
 # --- Storage interruption risk ------------------------------------------------
 storage_risk:
   trials: 1500
-  # Interruption windows to evaluate. `source` is provenance, not physics: the
-  # engine takes a window and is indifferent to the cause, which is what keeps
-  # it useful now that national load shedding has been suspended for over a year.
-  # Scheduled sources have tight duration variance; faults are heavy-tailed.
+  # Interruption windows to evaluate.
+  #
+  # `source` IS physics, not just provenance. It selects a duration model in
+  # storage_risk.INTERRUPTION_CAUSES, which sets the shape (symmetric for a
+  # published window, lognormal for anything unplanned) and the dispersion. A
+  # published 4-hour load-reduction window and a 4-hour "we think" distribution
+  # fault have the same expectation and very different breach probabilities,
+  # because breach is a threshold crossing and threshold crossings live in the
+  # tail.
+  #
+  # For an unplanned cause, `expected_hours` is the MEDIAN duration, not a bound.
+  #
+  # Do NOT set `duration_std_hours` or `scheduled` here unless you specifically
+  # want to override the cause profile. Setting `duration_std_hours` forces the
+  # symmetric shape and discards the cause's tail, which is exactly the mistake
+  # that made the cause selector cosmetic in earlier revisions.
+  #
+  # Valid sources: load_reduction | municipal_planned | distribution_fault |
+  #                equipment_failure
   windows:
     - name: evening_load_reduction
       expected_hours: 1.5
       source: load_reduction
-      scheduled: true
-      duration_std_hours: 0.2
     - name: municipal_maintenance
       expected_hours: 4.0
       source: municipal_planned
-      scheduled: true
-      duration_std_hours: 0.5
     - name: distribution_fault
       expected_hours: 4.0
       source: distribution_fault
-      scheduled: false
-      duration_std_hours: 1.2
+    - name: compressor_failure
+      expected_hours: 6.0
+      source: equipment_failure
   # null -> look the ambient up live per facility. A number here forces it, which
   # is what makes a run reproducible offline.
   ambient_c: 27.0

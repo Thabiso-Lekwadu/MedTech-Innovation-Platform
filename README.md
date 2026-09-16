@@ -217,30 +217,37 @@ how an estimate starts being read as a measurement.
 
 ## The instrument decides what a verdict may claim
 
-A DHT22 operates from **0 to +50 °C**. It cannot report a negative temperature —
+A DHT11 operates from **0 to +50 °C**. It cannot report a negative temperature —
 not inaccurately, *at all*. Freezing destroys aluminium-adjuvanted vaccines
-irreversibly and a vaccine vial monitor shows nothing, so a DHT22 is blind to
+irreversibly and a vaccine vial monitor shows nothing, so a DHT11 is blind to
 precisely the failure this system exists to catch: a batch frozen at −3 °C for
 four hours produces a log that looks like a clean run.
 
 `lib/sensors.py` therefore holds a probe capability registry, every reading
 carries its sensor model, and **a probe that cannot read below zero is not
 permitted to support a "no freeze excursion" claim.** A clean run on a
-freeze-sensitive product measured by a DHT22 comes back as `review` with reason
-`freeze_detection_unavailable` — *unverified*, not passed. Qualification only
-ever holds a verdict back; it can never upgrade one.
+freeze-sensitive product measured by a freeze-blind probe comes back as `review`
+with reason `freeze_detection_unavailable` — *unverified*, not passed.
+Qualification only ever holds a verdict back; it can never upgrade one.
 
 | Part | Range | Accuracy | Verdict |
 |---|---|---|---|
 | DHT11 | 0…50 °C | ±2 °C | Unusable — blind to freezing, and ±2 °C cannot police 8 °C either |
-| DHT22 | 0…50 °C | ±0.5 °C | Blind to freezing. Heat-side demonstration only |
+| DHT22 / AM2302 | **−40…80 °C** | ±0.5 °C | Covers freezing. Meets PQS with no drift margin; verify before certifying |
 | **TMP117** | −55…150 °C | **±0.1 °C** | **The right part.** I²C, a few hundred rand |
 | SHT4x | −40…125 °C | ±0.2 °C | Good second choice, keeps humidity |
 | DS18B20 | −55…125 °C | ±0.5 °C | Covers freezing, just meets PQS |
 
+**A correction worth recording.** Earlier revisions of this project listed the
+DHT22 as a 0–50 °C part and marked it freeze-blind. That is the DHT11's range.
+The [AM2302/DHT22 datasheet](https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf)
+specifies **−40 to +80 °C, ±0.5 °C, 0.1 °C resolution**, so the DHT22 *can*
+evidence a freeze excursion and the fitted node is not blind. The two parts look
+alike and are sold interchangeably, which is how the error survived; it mattered
+because it wrongly downgraded every DHT22-fed appliance to `review`.
+
 `GET /v1/sensors/assess?sensor=dht22` gives the judgement before deployment.
-Wiring, firmware and the Wokwi trap (Wokwi's DHT22 simulates −10 °C; a real one
-cannot) are in [`hardware/README.md`](hardware/README.md).
+Wiring and firmware are in [`hardware/README.md`](hardware/README.md).
 
 ---
 

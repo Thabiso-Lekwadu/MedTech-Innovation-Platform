@@ -781,3 +781,301 @@ def test_mismatched_extract_explains_itself_instead_of_claiming_absence(tmp_path
     assert "coldproof-build --roads" in message
     # The old wording, which is what caused the wasted re-download.
     assert "No valid extract" not in message
+
+
+# ---------------------------------------------------------------------------
+# Interruption cause profiles
+#
+# These exist because of a defect a user found by using the product: the cause
+# selector in the dashboard changed nothing. The cause was carried as a bare
+# string and reached the physics only through a boolean, so `load_reduction` and
+# `municipal_planned` produced bit-identical output, and so did
+# `distribution_fault` and `equipment_failure`. The tests below are the guard
+# against that regressing, and they assert the DIRECTION of each effect rather
+# than snapshot values, so refitting the dispersions does not break them.
+# ---------------------------------------------------------------------------
+def _sim_for_cause(cause_key, expected_hours=4.0, trials=3000, seed=42):
+    from coldproof_sa.lib.storage_risk import (
+        FridgeThermalProfile, InterruptionWindow, simulate_storage_interruption)
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    fridge = FridgeThermalProfile(asset_id="T-01", k_per_hour=0.55,
+                                  latent_reserve_hours=1.5)
+    window = InterruptionWindow("2026-09-16T17:00:00+02:00",
+                               expected_hours=expected_hours, source=cause_key)
+    return simulate_storage_interruption(
+        fridge=fridge, window=window,
+        product=EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"],
+        ambient_mean_c=27.0, trials=trials, seed=seed,
+        door_openings_lambda=0.5)
+
+
+def test_every_cause_produces_a_distinct_result():
+    """The regression this file exists for. Four causes, four answers."""
+    from coldproof_sa.lib.storage_risk import INTERRUPTION_CAUSES
+
+    signatures = set()
+    for key in INTERRUPTION_CAUSES:
+        r = _sim_for_cause(key)
+        signatures.add((r["prob_breach"], r["p95_peak_temp_c"],
+                        r["mean_vvm_budget_consumed"]))
+    assert len(signatures) == len(INTERRUPTION_CAUSES), (
+        "causes collapsed onto each other again: %d distinct results for %d "
+        "causes" % (len(signatures), len(INTERRUPTION_CAUSES)))
+
+
+def test_an_unplanned_cause_has_a_longer_tail_than_a_published_window():
+    """The whole point of modelling the cause. Same stated duration; the
+    unplanned ones must reach further."""
+    p95 = {k: _sim_for_cause(k)["window"]["duration_hours_p95"]
+           for k in ("load_reduction", "municipal_planned",
+                     "distribution_fault", "equipment_failure")}
+    assert (p95["load_reduction"] < p95["municipal_planned"]
+            < p95["distribution_fault"] < p95["equipment_failure"]), p95
+
+
+def test_the_stated_duration_is_the_median_for_an_unplanned_cause():
+    """`expected_hours` must mean something specific, and for a skewed
+    distribution 'expected' is ambiguous. It is the median."""
+    r = _sim_for_cause("distribution_fault", expected_hours=4.0, trials=6000)
+    assert abs(r["window"]["duration_hours_p50"] - 4.0) < 0.25
+    # Right-skewed: the mean sits above the median, never on it.
+    assert r["window"]["duration_hours_mean"] > r["window"]["duration_hours_p50"]
+
+
+def test_severity_rises_with_the_tail_even_where_likelihood_falls():
+    """The counterintuitive result, asserted so nobody 'fixes' it.
+
+    A heavy-tailed fault with the same median as a published window is LESS
+    likely to breach -- half of all faults are restored sooner than the median,
+    so fewer trials cross the limit at all. But the breaches it does produce run
+    longer and end hotter. Both halves of that are load-bearing, so both are
+    pinned here."""
+    published = _sim_for_cause("load_reduction")
+    failure = _sim_for_cause("equipment_failure")
+    assert failure["p95_peak_temp_c"] > published["p95_peak_temp_c"]
+    assert failure["p95_vvm_budget_consumed"] >= published["p95_vvm_budget_consumed"]
+    assert failure["prob_breach"] < published["prob_breach"]
+
+
+def test_the_planning_horizon_is_the_p95_not_the_stated_duration():
+    from coldproof_sa.lib.storage_risk import planning_horizon_minutes
+
+    r = _sim_for_cause("equipment_failure", expected_hours=2.0)
+    horizon = planning_horizon_minutes(r)
+    assert horizon > 2.0 * 60.0 * 1.5, (
+        "planning against the median means being wrong half the time; "
+        "got %.0f min for a 120-minute median" % horizon)
+
+
+def test_the_cause_can_move_an_asset_between_actions():
+    """Cause-sensitivity where it counts: the recommendation, not just a number."""
+    from coldproof_sa.lib.storage_risk import triage_assets
+
+    published = triage_assets([_sim_for_cause("load_reduction", expected_hours=2.0)])
+    failure = triage_assets([_sim_for_cause("equipment_failure", expected_hours=2.0)])
+    assert published[0]["window_minutes"] < failure[0]["window_minutes"]
+    assert published[0]["recommended_action"] != failure[0]["recommended_action"], (
+        "a compressor failure and a published window produced the same advice "
+        "for the same appliance")
+
+
+def test_an_unrecognised_cause_is_conservative_rather_than_benign():
+    from coldproof_sa.lib.storage_risk import cause_profile
+
+    unknown = cause_profile("a-cause-nobody-implemented")
+    assert unknown.key == "unknown"
+    assert unknown.scheduled is False
+    assert unknown.duration_shape == "lognormal"
+    # Silence must not buy a tighter distribution than the honest worst planned
+    # case. Compare against the published window, the tightest profile there is.
+    assert unknown.dispersion > cause_profile("load_reduction").dispersion
+
+
+def test_equipment_failure_records_that_cooling_does_not_return():
+    """A dead compressor does not restart when the grid does, and the advice
+    has to be able to say so."""
+    from coldproof_sa.lib.storage_risk import cause_profile
+
+    assert cause_profile("equipment_failure").cooling_returns is False
+    for key in ("load_reduction", "municipal_planned", "distribution_fault"):
+        assert cause_profile(key).cooling_returns is True, key
+
+
+def test_a_legacy_explicit_std_still_overrides_the_cause_profile():
+    """Older configuration and stored windows must keep their exact behaviour."""
+    from coldproof_sa.lib.storage_risk import InterruptionWindow
+
+    w = InterruptionWindow("x", expected_hours=4.0, source="distribution_fault",
+                           duration_std_hours=0.2)
+    assert w.cause.duration_shape == "normal"
+    assert w.cause.dispersion == 0.2
+
+
+def test_no_breach_fraction_is_reported_with_the_conditional_percentiles():
+    """`p05_minutes_to_breach` is conditional on breaching. Quoting it without
+    the share of trials that never breached overstates it badly."""
+    r = _sim_for_cause("load_reduction")
+    assert abs(r["no_breach_fraction"] + r["prob_breach"] - 1.0) < 1e-9
+
+
+# ---------------------------------------------------------------------------
+# Appliance alarm thresholds, and the product catalogue
+# ---------------------------------------------------------------------------
+def test_the_tighter_of_label_and_alarm_band_governs():
+    """An appliance may warn itself EARLIER than the product label requires,
+    and must never be able to warn later by having its thermostat set wide."""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+    from coldproof_sa.lib.storage_risk import FridgeThermalProfile, effective_limits
+
+    product = EPI_PRODUCTS["pcv13"]        # 2-8 degC label
+
+    none_set = effective_limits(
+        FridgeThermalProfile(asset_id="A", k_per_hour=0.5), product)
+    assert (none_set["lower_c"], none_set["upper_c"]) == (2.0, 8.0)
+    assert none_set["upper_source"] == "product label"
+
+    tighter = effective_limits(
+        FridgeThermalProfile(asset_id="A", k_per_hour=0.5,
+                             alarm_min_c=3.0, alarm_max_c=7.0), product)
+    assert (tighter["lower_c"], tighter["upper_c"]) == (3.0, 7.0)
+    assert tighter["upper_source"] == "appliance alarm"
+
+    # A wide thermostat cannot loosen a clinical limit.
+    wider = effective_limits(
+        FridgeThermalProfile(asset_id="A", k_per_hour=0.5,
+                             alarm_min_c=0.0, alarm_max_c=12.0), product)
+    assert (wider["lower_c"], wider["upper_c"]) == (2.0, 8.0)
+    assert wider["upper_source"] == "product label"
+
+
+def test_a_tighter_thermostat_shortens_the_reported_margin():
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+    from coldproof_sa.lib.storage_risk import (
+        FridgeThermalProfile, InterruptionWindow, simulate_storage_interruption)
+
+    window = InterruptionWindow("x", expected_hours=3.0, source="distribution_fault")
+    margins = []
+    for lo, hi in ((2.0, 8.0), (3.0, 7.0)):
+        result = simulate_storage_interruption(
+            fridge=FridgeThermalProfile(asset_id="A", k_per_hour=0.55,
+                                        latent_reserve_hours=1.5,
+                                        alarm_min_c=lo, alarm_max_c=hi),
+            window=window, product=EPI_PRODUCTS["pcv13"],
+            ambient_mean_c=27.0, trials=1200, seed=42)
+        margins.append(result["safe_margin_minutes"])
+    assert margins[1] < margins[0], margins
+
+
+def test_an_appliance_that_cannot_hold_the_product_is_flagged_at_registration():
+    """The check is worth running before an outage rather than during one. A
+    2-8 degC vaccine in a freezer would otherwise be reported as a very urgent
+    fridge, when the finding is that the stock is in the wrong appliance."""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+    from coldproof_sa.lib.storage_risk import (
+        FridgeThermalProfile, appliance_compatibility)
+
+    freezer = FridgeThermalProfile(asset_id="FRZ", k_per_hour=0.4,
+                                   alarm_min_c=-25.0, alarm_max_c=-15.0)
+    verdict = appliance_compatibility(freezer, EPI_PRODUCTS["pcv13"])
+    assert verdict["status"] == "incompatible"
+    assert verdict["findings"]
+
+    ok = FridgeThermalProfile(asset_id="OK", k_per_hour=0.4,
+                              alarm_min_c=2.0, alarm_max_c=8.0)
+    assert appliance_compatibility(ok, EPI_PRODUCTS["pcv13"])["status"] == "ok"
+
+
+def test_allowing_sub_zero_on_a_freeze_sensitive_product_is_incompatible():
+    """Not merely 'wider than the label'. An appliance allowed below the freeze
+    point can destroy the stock without sounding its own alarm, and a vial
+    monitor shows nothing afterwards."""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+    from coldproof_sa.lib.storage_risk import (
+        FridgeThermalProfile, appliance_compatibility)
+
+    unit = FridgeThermalProfile(asset_id="A", k_per_hour=0.5,
+                                alarm_min_c=-3.0, alarm_max_c=8.0)
+    verdict = appliance_compatibility(
+        unit, EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"])
+    assert verdict["status"] == "incompatible", verdict
+    assert any("freez" in f.lower() for f in verdict["findings"])
+
+    # The same appliance is merely limited for a freeze-tolerant product.
+    tolerant = appliance_compatibility(unit, EPI_PRODUCTS["bcg"])
+    assert tolerant["status"] != "incompatible"
+
+
+def test_an_inverted_alarm_band_is_rejected_rather_than_stored():
+    from coldproof_sa.lib.storage_risk import FridgeThermalProfile
+
+    with pytest.raises(ValueError):
+        FridgeThermalProfile(asset_id="A", k_per_hour=0.5,
+                             alarm_min_c=8.0, alarm_max_c=2.0)
+
+
+def test_rotavirus_is_freeze_sensitive():
+    """A clinical correction, guarded. This was `freeze_sensitive=False`, which
+    is wrong in the unsafe direction: a frozen rotavirus consignment would have
+    been certified `usable`. The manufacturer's instruction is 'Do not freeze.
+    Discard if the vaccine has been frozen.'"""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    assert EPI_PRODUCTS["rotavirus"].freeze_sensitive is True
+
+
+def test_the_lyophilised_products_remain_freeze_tolerant():
+    """Being unforgiving is not the same as being indiscriminate. Freeze-dried
+    products genuinely do tolerate freezing, and marking them sensitive would
+    condemn good stock."""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    for key in ("bcg", "measles_rubella", "opv"):
+        assert EPI_PRODUCTS[key].freeze_sensitive is False, key
+
+
+def test_every_product_carries_what_a_picker_needs():
+    """The dashboard generates its product picker from this payload instead of
+    hard-coding keys and dose counts beside it."""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    for key, profile in EPI_PRODUCTS.items():
+        payload = profile.as_dict()
+        for field in ("label", "storage_window_c", "freeze_point_c", "vvm_class",
+                      "doses_per_vial", "presentation", "storage_note",
+                      "stability_source", "spoil_point_note"):
+            assert payload.get(field) not in (None, "", []), (key, field)
+        assert payload["doses_per_vial"] >= 1
+        lo, hi = payload["storage_window_c"]
+        assert lo < hi
+
+
+def test_there_is_no_single_spoiling_temperature():
+    """Deliberate: freezing is a threshold and heat is a budget. Presenting a
+    matching pair of limits would teach the wrong model of the product, so the
+    payload carries an explicit null and an explanation instead."""
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    payload = EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"].as_dict()
+    assert payload["spoil_point_c"] is None
+    assert payload["heat_damage_is_cumulative"] is True
+    assert "budget" in payload["spoil_point_note"]
+
+
+def test_vials_convert_to_doses_by_presentation():
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    assert EPI_PRODUCTS["opv"].doses_from_vials(30) == 600     # 20-dose vials
+    assert EPI_PRODUCTS["measles_rubella"].doses_from_vials(4) == 40
+    assert EPI_PRODUCTS["pcv13"].doses_from_vials(7) == 7      # single-dose
+
+
+def test_vvm_class_is_derived_not_stored_twice():
+    from coldproof_sa.lib.potency import EPI_PRODUCTS
+
+    assert EPI_PRODUCTS["opv"].vvm_class == "VVM2"
+    assert EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"].vvm_class == "VVM7"
+    assert EPI_PRODUCTS["measles_rubella"].vvm_class == "VVM14"
+    assert EPI_PRODUCTS["bcg"].vvm_class == "VVM30"
+    assert EPI_PRODUCTS["whole_blood_red_cells"].vvm_class == "none"
+

@@ -51,38 +51,48 @@ rather than a silent sensor looking like a healthy one.
 
 ### The sensor — the decisive point
 
-**A DHT22 operates from 0 to +50 °C. It cannot report a negative temperature —
-not inaccurately, at all.**
+**The DHT22/AM2302 fitted here operates from −40 to +80 °C at ±0.5 °C, 0.1 °C
+resolution** ([AM2302 datasheet](https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf)).
+It *can* report a negative temperature, so it can evidence a freeze excursion.
 
-Freezing destroys aluminium-adjuvanted vaccines (hexavalent, HepB, PCV, HPV)
-irreversibly, and a vaccine vial monitor shows nothing when it happens. That
-failure is this system's central differentiator, and a DHT22 is blind to it. A
-batch frozen at −3 °C for four hours produces a DHT22 log that looks like a
-clean run.
+Do not confuse it with the **DHT11**, a visually similar and much cheaper part
+that runs 0–50 °C at ±2 °C. The DHT11 genuinely cannot represent a sub-zero
+reading, and earlier revisions of this project applied the DHT11's range to the
+DHT22 — which wrongly marked every DHT22-fed appliance freeze-blind. If you are
+unsure which part is on the bench: the DHT22 is usually white with four pins and
+is marked AM2302; the DHT11 is usually blue. `SENSOR_MODEL` must match the part
+that is physically connected, because the server believes this field.
 
-So the system does not pretend otherwise. `lib/sensors.py` holds a capability
-registry, the reading carries its sensor model, and a probe that cannot read
-below zero is **not permitted to support a "no freeze excursion" claim**: a
-clean run on a freeze-sensitive product comes back as `review` with the reason
-`freeze_detection_unavailable`, not `usable`. The dashboard says so on the
-asset card, and `/v1/sensors/assess?sensor=dht22` says so before you deploy.
+Why the distinction carries so much weight: freezing destroys
+aluminium-adjuvanted vaccines (hexavalent, HepB, PCV, HPV) irreversibly, and a
+vaccine vial monitor shows nothing when it happens. Detecting that is this
+system's central differentiator. So capability is modelled explicitly rather
+than assumed. `lib/sensors.py` holds a capability registry, the reading carries
+its sensor model, and a probe that cannot read below zero is **not permitted to
+support a "no freeze excursion" claim**: a clean run on a freeze-sensitive
+product comes back as `review` with the reason `freeze_detection_unavailable`,
+not `usable`. The dashboard says so on the asset card, and
+`/v1/sensors/assess?sensor=dht22` says so before you deploy.
 
 | Part | Range | Accuracy | Verdict |
 |---|---|---|---|
 | DHT11 | 0…50 °C | ±2 °C | Unusable — blind to freezing *and* cannot police 8 °C |
-| **DHT22** | 0…50 °C | ±0.5 °C | **Blind to freezing.** Heat-side demonstration only |
-| **TMP117** | −55…150 °C | **±0.1 °C** | **The right part.** I²C, NIST-traceable, a few hundred rand |
+| **DHT22 / AM2302** | **−40…80 °C** | ±0.5 °C | **Covers freezing.** Meets the PQS bar exactly, with no margin for drift, and has no traceable calibration path — fine to develop, demonstrate and trend on; verify against a reference before certifying a batch |
+| **TMP117** | −55…150 °C | **±0.1 °C** | **The best part here.** I²C, NIST-traceable, a few hundred rand |
 | SHT4x | −40…125 °C | ±0.2 °C | Good second choice, keeps humidity |
 | DS18B20 | −55…125 °C | ±0.5 °C | Covers freezing, just meets PQS, no humidity |
 
 WHO PQS E006 asks for ±0.5 °C across 2–8 °C. The 2–8 °C window is only 6 °C
-wide, so ±2 °C cannot tell 7 °C from 9 °C either.
+wide, so ±2 °C cannot tell 7 °C from 9 °C either. The DHT22 sits exactly on the
+±0.5 °C bar: it clears it on the datasheet and has nothing in hand once the part
+ages, which is the honest reason to prefer a TMP117 for a certifying
+installation — not an inability to see freezing.
 
-> **Wokwi trap.** Wokwi's DHT22 part will happily simulate −10 °C. A real DHT22
-> cannot. The simulation is *more capable than the hardware*, which is exactly
-> the kind of gap that turns into a false claim — which is why a Wokwi build
-> sets `SIMULATED_NODE 1`, tags every reading `wokwi`, and can never become
-> field evidence no matter what temperature it reports.
+> **Wokwi note.** Wokwi's DHT22 part simulates sub-zero temperatures, and for a
+> DHT22 that is faithful rather than a trap: the real part reads to −40 °C. What
+> a Wokwi build still cannot do is evidence anything about a *physical*
+> appliance, which is why it sets `SIMULATED_NODE 1`, tags every reading
+> `wokwi`, and can never become field evidence no matter what it reports.
 
 ### The broker
 

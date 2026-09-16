@@ -35,21 +35,28 @@
  * -------------------------------------------------------------------------
  * THE SENSOR — read this before wiring anything
  * -------------------------------------------------------------------------
- * A DHT22 operates from 0 to +50 degC. It cannot report a negative temperature.
- * Not inaccurately — AT ALL.
+ * The DHT22/AM2302 runs -40 to +80 degC at +/-0.5 degC, 0.1 degC resolution
+ * (AM2302 datasheet). It CAN report a negative temperature, so it can evidence
+ * a freeze excursion. Sub-zero readings from this part are real data and must
+ * never be filtered, clamped or treated as faults.
  *
- * Freezing destroys aluminium-adjuvanted vaccines (hexavalent, HepB, PCV, HPV)
- * irreversibly, and a vaccine vial monitor shows nothing when it happens. That
- * failure is this system's whole reason for existing, and a DHT22 is blind to
- * it. A batch frozen at -3 degC for four hours produces a DHT22 log that looks
- * like a clean run.
+ * Do NOT confuse it with the DHT11: 0 to 50 degC, +/-2 degC, visually similar,
+ * usually blue where the DHT22 is white and marked AM2302. A DHT11 genuinely
+ * cannot represent a sub-zero reading. Earlier revisions of this project
+ * applied the DHT11's range to the DHT22 and so marked every DHT22-fed
+ * appliance freeze-blind. Set SENSOR_MODEL to match the part that is physically
+ * connected — the server believes this field.
  *
- * So: build with a DHT22 to develop against, and understand that the server
- * will mark every freeze-sensitive consignment it guards as UNVERIFIED rather
- * than usable. Fit a TMP117 (-55 to +150 degC, +/-0.1 degC, I2C, a few hundred
- * rand) or an SHT4x (-40 to +125 degC, +/-0.2 degC, keeps humidity) and the
- * same firmware reports a covered instrument instead. Set SENSOR_MODEL to match
- * what is physically connected — the server believes this field.
+ * Why this matters more here than in most projects: freezing destroys
+ * aluminium-adjuvanted vaccines (hexavalent, HepB, PCV, HPV) irreversibly, and
+ * a vaccine vial monitor shows nothing when it happens. Detecting that is this
+ * system's whole reason for existing. A batch frozen at -3 degC for four hours
+ * produces a clean-looking log on any probe that cannot read below zero.
+ *
+ * The DHT22 clears the WHO PQS +/-0.5 degC bar exactly, with nothing in hand
+ * for ageing, and it has no traceable calibration path. Fit a TMP117 (-55 to
+ * +150 degC, +/-0.1 degC, I2C) or an SHT4x (-40 to +125 degC, +/-0.2 degC,
+ * keeps humidity) for an installation that certifies batches.
  *
  * -------------------------------------------------------------------------
  * THE BROKER
@@ -83,6 +90,15 @@
 // ---------------------------------------------------------------------------
 #define ASSET_ID      "JOZ-FRIDGE-03"   // must exist in the asset register
 #define SENSOR_MODEL  "dht22"           // dht22 | tmp117 | sht4x | ds18b20
+
+// Rated span of the part named in SENSOR_MODEL. DHT22/AM2302 is -40..+80 degC;
+// a DHT11 would be 0..+50. Used only to flag an implausible reading in the
+// serial log — nothing is ever clamped or dropped on the basis of it, because
+// the sub-zero readings are the ones this system exists to capture.
+#define SENSOR_MIN_C   -40.0f
+#define SENSOR_MAX_C    80.0f
+// At or below this, say plainly that a freeze excursion has been recorded.
+#define FREEZE_ALERT_C  -0.5f
 #define FIRMWARE_VER  "coldproof-1.0.0"
 
 // Wokwi has no physical sensor. Leave this 1 in simulation: a reading tagged
@@ -321,12 +337,21 @@ void sampleOnce() {
                 (unsigned long)sequence, bufferCount);
 
 #if SIMULATED_NODE == 0
-  // A real DHT22 reading at its floor is suspicious: the part cannot go below
-  // 0 degC, so a pinned 0.0 may be a genuine 0 degC or may be anything colder.
-  if (data.temperature <= 0.05) {
-    Serial.println("[DHT] Reading is at the sensor's lower limit. This part "
-                   "cannot measure below 0 C — the true temperature may be "
-                   "far lower. Fit a TMP117 or SHT4x before trusting this.");
+  // Range check against the part's ACTUAL rated span (-40..+80 degC for a
+  // DHT22/AM2302), not against zero. A sub-zero reading from this part is real
+  // data about a freeze excursion and is never suppressed here: the buffer push
+  // above has already happened, deliberately, before any of this runs.
+  if (data.temperature < SENSOR_MIN_C || data.temperature > SENSOR_MAX_C) {
+    Serial.printf("[DHT] %.2f C is outside this part's rated range "
+                  "(%.0f..%.0f C). Reported anyway and flagged — the server "
+                  "decides. Check wiring and SENSOR_MODEL.\n",
+                  data.temperature, (double)SENSOR_MIN_C, (double)SENSOR_MAX_C);
+  } else if (data.temperature <= FREEZE_ALERT_C) {
+    // The excursion this whole system exists to catch.
+    Serial.printf("[DHT] FREEZE EXCURSION: %.2f C at or below %.1f C. "
+                  "Aluminium-adjuvanted vaccine is destroyed irreversibly by "
+                  "this and a VVM shows nothing.\n",
+                  data.temperature, (double)FREEZE_ALERT_C);
   }
 #endif
 }

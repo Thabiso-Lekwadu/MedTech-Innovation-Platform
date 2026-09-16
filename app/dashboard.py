@@ -248,13 +248,144 @@ with st.sidebar:
 
 tabs = st.tabs([
     "🌡️ Cold Chain Monitor",
-    "⚡ Interruption Risk",
+    "⚡ Interruption Simulator",
     "🧬 Digital Twins",
     "🚚 Dispatch & Routing",
     "🌤️ Weather & Ambient",
     "🤖 AI Advisory",
     "🧪 Validation",
 ])
+
+# ---------------------------------------------------------------------------
+# Shared pickers
+#
+# These exist because the register form used to be three free-text boxes with
+# "CLIN-KZN-01" typed into one of them. A free-text facility id, in a system
+# holding 1,831 real registered facilities, is not a shortcut — it is a way to
+# create an appliance nobody can find: the id resolves to nothing, the ambient
+# lookup silently falls back to 25 degC, and the routing engine cannot place it.
+# ---------------------------------------------------------------------------
+@st.cache_data(ttl=300, show_spinner=False)
+def _facility_search(term: str, kind: str | None, limit: int = 40):
+    """Facility lookup against the real register.
+
+    Cached: the register does not change between keystrokes, and an uncached
+    search would re-query the backend on every rerun of every widget on the page.
+    """
+    params = {"limit": limit}
+    if term:
+        params["q"] = term
+    if kind:
+        params["kind"] = kind
+    payload = api_get("/v1/facilities", silent=True, **params)
+    return (payload or {}).get("facilities", [])
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _product_catalogue() -> dict:
+    """The product catalogue, from the engine.
+
+    The picker is GENERATED from this rather than maintained beside it, so a
+    product added to `EPI_PRODUCTS` shows up here without anybody having to
+    remember a second list.
+    """
+    return api_get("/v1/products", silent=True) or {}
+
+
+def facility_picker(label: str, key: str, default_query: str = "",
+                    kind: str | None = None, help: str | None = None):
+    """Search-and-select over the real facility register.
+
+    Returns a facility dict, or None when nothing matched — and says so, rather
+    than falling back to a plausible-looking default.
+    """
+    col_q, col_pick = st.columns([1, 2])
+    term = col_q.text_input("%s — search" % label, default_query,
+                            key="%s_q" % key,
+                            placeholder="clinic, hospital or depot name",
+                            help=help)
+    matches = _facility_search(term.strip(), kind)
+    if not matches:
+        col_pick.selectbox(label, ["— no match —"], key="%s_empty" % key,
+                           disabled=True)
+        st.caption("<span style='color:%s'>No registered facility matches that. "
+                   "Try part of the name, or clear the box to list the "
+                   "register.</span>" % PALETTE["bad"], unsafe_allow_html=True)
+        return None
+    labels = []
+    for f in matches:
+        suffix = " · %s" % f["province"] if f.get("province") else ""
+        labels.append("%s · %s%s" % (f["name"], f["facility_id"], suffix))
+    chosen = col_pick.selectbox(label, labels, key=key)
+    return matches[labels.index(chosen)]
+
+
+def product_picker(label: str, key: str, default: str | None = None):
+    """Select a product by its display name, and show what that choice means.
+
+    Returns (product_key, product_payload). The payload carries the storage
+    window, freeze point, VVM class and presentation, so nothing downstream has
+    to know anything about vaccines.
+    """
+    catalogue = _product_catalogue()
+    if not catalogue:
+        st.warning("Product catalogue unavailable — the backend did not answer.")
+        return None, {}
+    keys = list(catalogue)
+    labels = [catalogue[k].get("label", k) for k in keys]
+    index = keys.index(default) if default in keys else 0
+    chosen = st.selectbox(label, labels, index=index, key=key)
+    product_key = keys[labels.index(chosen)]
+    return product_key, catalogue[product_key]
+
+
+def product_facts(product: dict) -> None:
+    """The three facts about a product that change what an operator should do.
+
+    Rendered wherever a product is chosen, because "hexavalent" tells a user
+    nothing and "2-8 degC, destroyed by one freeze, VVM7" tells them everything
+    they need.
+    """
+    if not product:
+        return
+    lo, hi = product.get("storage_window_c", [2.0, 8.0])
+    cols = st.columns(3)
+    cols[0].metric("Storage window", "%g to %g °C" % (lo, hi),
+                   help="The manufacturer's label limits. A regulatory "
+                        "boundary, not a destruction threshold.")
+    if product.get("freeze_sensitive"):
+        cols[1].metric("Freeze point", "%g °C" % product["freeze_point_c"],
+                       delta="destroyed by one freeze", delta_color="inverse",
+                       help="Freeze-sensitive. %.0f minutes below this point is "
+                            "irreversible, and a vaccine vial monitor registers "
+                            "nothing at all."
+                            % product.get("freeze_dwell_minutes", 15.0))
+    else:
+        cols[1].metric("Freeze point", "tolerates freezing",
+                       help="Freeze-dried. The sealed vial survives freezing — "
+                            "but the diluent does not, and a reconstituted vial "
+                            "does not.")
+    vvm = product.get("vvm_class", "none")
+    days = product.get("vvm_days_at_37c")
+    cols[2].metric("Heat budget", vvm if vvm != "none" else "no VVM",
+                   delta=None if days is None else "%g days at 37 °C" % days,
+                   delta_color="off",
+                   help="Heat damage is cumulative, not a threshold. This is "
+                        "the WHO vial-monitor category: days to the discard "
+                        "endpoint at a sustained 37 degC.")
+    with st.expander("Why there is no single “spoiling temperature”"):
+        st.markdown(product.get("spoil_point_note", ""))
+        if product.get("storage_note"):
+            st.markdown("**This product:** %s" % product["storage_note"])
+        if product.get("presentation"):
+            line = "Presentation: %s · %s dose(s) per vial" % (
+                product["presentation"], product.get("doses_per_vial", 1))
+            if product.get("epi_schedule"):
+                line += " · EPI schedule: %s" % product["epi_schedule"]
+            st.caption(line)
+        if product.get("stability_source"):
+            st.caption("Thermal figures from: %s" % product["stability_source"])
+
 
 # ===========================================================================
 # 1. COLD CHAIN MONITOR
@@ -265,9 +396,8 @@ tabs = st.tabs([
 # Streamlit re-runs the whole script on interaction, so the obvious way to show
 # new readings — `st.rerun()` on a timer — repaints every tab and the page
 # visibly blinks. A fragment re-runs ONLY its own subtree: the surrounding page,
-# the tab strip, the sidebar and the other six tabs are untouched, so new
-# readings appear in place with no flash, no scroll jump and no lost widget
-# state.
+# the tab strip, the sidebar and the other tabs are untouched, so new readings
+# appear in place with no flash, no scroll jump and no lost widget state.
 #
 # Two further things keep it unnoticeable:
 #   * `api_get_sticky` holds the last good payload, so a transient miss
@@ -276,201 +406,261 @@ tabs = st.tabs([
 #   * failures are silent inside the panel. An auto-refreshing widget that
 #     raises a red banner every few seconds is worse than a slightly stale
 #     number.
+#
+# WHAT MUST NOT GO IN HERE: anything a user interacts with and then reads the
+# result of. The register form and the holdover-test form were originally inside
+# this function, and the consequence was a bug that only appeared when you
+# actually used the product — you pressed "Fold into the twin", the fit results
+# rendered, and five seconds later the fragment re-ran, the button read False
+# again, and the results VANISHED. Same for the "Registered" confirmation. Both
+# forms now live outside the fragment, below.
 # ---------------------------------------------------------------------------
+def _reading_chart(asset: dict) -> None:
+    """The appliance's recent trace, drawn against the limits that govern it.
+
+    Plotting the temperature on its own was a missed opportunity: a reading only
+    means something relative to its window, so the window is drawn with it.
+    """
+    asset_id = asset["asset_id"]
+    history = api_get("/v1/assets/%s/history" % asset_id, silent=True, limit=400)
+    readings = (history or {}).get("readings", [])
+
+    if len(readings) > 1:
+        frame = pd.DataFrame(readings)
+        frame["ts"] = pd.to_datetime(frame["ts"], format="mixed", utc=True)
+        chart = frame.set_index("ts")[["temp_c"]].rename(
+            columns={"temp_c": "Temperature (°C)"})
+        limits = asset.get("limits") or {}
+        lower, upper = limits.get("lower_c"), limits.get("upper_c")
+        colours = None
+        if lower is not None and upper is not None:
+            chart["Lower limit"] = lower
+            chart["Upper limit"] = upper
+            colours = [PALETTE["cold"], PALETTE["muted"], PALETTE["muted"]]
+        st.line_chart(chart, height=190, color=colours)
+        return
+
+    # No trace. Say why, and say what to do about it, rather than leaving a gap
+    # where a chart should be. An appliance with no feed is the NORMAL case for
+    # an estate where one probe has been fitted so far, and a dash with no
+    # explanation beside it reads as a broken panel.
+    st.markdown(
+        "<div class='cp-card' style='border-left:4px solid %s'>"
+        "<b>No readings yet for %s.</b><br>"
+        "<span style='color:%s;font-size:.85rem'>"
+        "This appliance is registered, and its thermal model is in use for the "
+        "risk numbers above — but no probe has reported against it, so there is "
+        "nothing to chart and the live KPIs read “—”. That is the honest state, "
+        "not a fault.</span></div>"
+        % (PALETTE["muted"], asset_id, PALETTE["muted"]),
+        unsafe_allow_html=True)
+    with st.expander("Start a feed for %s" % asset_id):
+        st.markdown(
+            "**A physical probe** — flash `hardware/esp32_coldproof` with "
+            "`ASSET_ID \"%s\"` and point it at the MQTT bridge. Readings arrive "
+            "tagged `hardware` and count as field evidence.\n\n"
+            "**A simulated feed**, for a demonstration — one appliance at a "
+            "time, and every reading is tagged `local_sim` so it can never "
+            "become evidence about a physical appliance:" % asset_id)
+        st.code("python -m app.local_probe_feed --asset %s --scenario outage "
+                "--cycles 1" % asset_id, language="powershell")
+
+
+def _asset_card(asset: dict) -> None:
+    head = st.columns([3, 1.4, 1.4, 1.4, 2.4])
+
+    doses_note = "%s doses" % format(asset.get("doses") or 0, ",")
+    if asset.get("doses_are_estimated") and asset.get("vials") is not None:
+        doses_note = "%s vials ≈ %s doses (est.)" % (
+            format(asset["vials"], ","), format(asset.get("doses") or 0, ","))
+    product = asset.get("product_detail") or {}
+    head[0].markdown(
+        "**%s** · %s  \n<span style='color:%s;font-size:.82rem'>%s · %s</span>"
+        % (asset["asset_id"], product.get("label", asset["product"]),
+           PALETTE["muted"],
+           asset.get("appliance_model") or asset.get("kind", "appliance"),
+           doses_note), unsafe_allow_html=True)
+
+    temp = asset["last_temp_c"]
+    limits = asset.get("limits") or {}
+    lo = limits.get("lower_c", asset["target_range_c"][0])
+    hi = limits.get("upper_c", asset["target_range_c"][1])
+    in_range = temp is not None and lo <= temp <= hi
+    head[1].metric(
+        "Temperature", "%.2f °C" % temp if temp is not None else "—",
+        delta=None if temp is None else ("in range" if in_range
+                                         else "OUT OF RANGE"),
+        delta_color="normal" if in_range else "inverse",
+        help="Judged against %g–%g °C — the tighter of this product's label "
+             "window and this appliance's own alarm band. Upper bound from: %s."
+             % (lo, hi, limits.get("upper_source", "product label")))
+
+    exposure = asset["exposure"]
+    mkt = exposure.get("mkt_c")
+    head[2].metric("MKT", "%.2f °C" % mkt if mkt is not None else "—",
+                   help="Mean Kinetic Temperature — the single steady "
+                        "temperature that would do the same cumulative damage "
+                        "as the whole recorded history. Exceeds the arithmetic "
+                        "mean whenever there have been excursions.")
+
+    used = exposure.get("vvm_budget_used_fraction")
+    head[3].metric("Heat budget used",
+                   "%.2f%%" % (used * 100) if used is not None else "n/a",
+                   help="Share of this product's WHO vial-monitor heat budget "
+                        "consumed (%s). 100%% is the discard endpoint. Heat "
+                        "damage is cumulative, so this only ever rises."
+                        % product.get("vvm_class", "no VVM"))
+
+    head[4].markdown(disposition_tag(asset["disposition"]) + "<br>"
+                     + provenance_tag(asset["data_feed_source"]),
+                     unsafe_allow_html=True)
+
+    calibration = asset.get("calibration", {})
+    k_used = asset.get("k_per_hour_in_use", asset["k_per_hour"])
+    source = calibration.get("parameter_source")
+    if source == "digital_twin":
+        episodes = calibration.get("calibrations", 0)
+        k_note = ("decay constant **k = %.3f/h** ±%.0f%% *(learned from %d "
+                  "episode%s%s)*"
+                  % (k_used, calibration.get("k_uncertainty_pct") or 0.0,
+                     episodes, "s" if episodes != 1 else "",
+                     "" if calibration.get("field_calibrated") else ", simulated"))
+    elif source == "digital_twin_conservative_bound":
+        k_note = ("decay constant **k = %.3f/h** *(configured — the twin learned "
+                  "%s/h from simulated data only, which would lengthen the "
+                  "margin, so it is not used)*"
+                  % (k_used, calibration.get("k_learned_per_hour")))
+    else:
+        k_note = "decay constant **k = %.3f/h** *(assumed, not measured)*" % k_used
+
+    detail = st.columns([1, 1, 1, 1])
+    detail[0].caption(k_note)
+    detail[1].caption("latent reserve **%.1f h** · limits **%g–%g °C**"
+                      % (asset["latent_reserve_hours"], lo, hi))
+    detail[2].caption("min **%s** °C · max **%s** °C"
+                      % (exposure.get("min_temp_c", "—"),
+                         exposure.get("max_temp_c", "—")))
+    detail[3].caption("**%.1f h** recorded · %s readings"
+                      % (exposure.get("total_hours", 0),
+                         asset["reading_count"]))
+
+    # A device-level finding is not a product-level finding, and separating them
+    # is what stops a failing thermostat hiding behind a wide label.
+    if asset.get("device_alarm"):
+        st.warning("**%s is %s.** The stock may still be inside its product "
+                   "window — this is a finding about the appliance, and it is "
+                   "how a degrading unit announces itself before it spoils "
+                   "anything." % (asset["asset_id"], asset["device_alarm"]),
+                   icon="🔧")
+
+    assessment = asset.get("sensor_assessment") or {}
+    spec = assessment.get("sensor") or {}
+    spec_range = spec.get("range_c", [0, 0])
+    if assessment.get("freeze_detection") == "blind":
+        st.error(
+            "**%s cannot detect freezing.** Its range starts at %.0f °C, so a "
+            "sub-zero excursion would not appear in this record at all. “No "
+            "freeze event” from this instrument means “no freeze event "
+            "**measurable**”, and for a freeze-sensitive product those are not "
+            "the same claim — which is why this asset reads REVIEW rather than "
+            "USABLE. Fit a DHT22 (−40 to +80 °C), a TMP117 (±0.1 °C) or an "
+            "SHT4x." % (spec.get("name", "This probe"), spec_range[0]),
+            icon="🌡️")
+    elif assessment.get("freeze_detection") == "simulated":
+        st.info("Simulated feed (%s) — demonstrates the pipeline, proves "
+                "nothing about a physical appliance."
+                % spec.get("name", "no instrument"), icon="🧪")
+    elif spec and not spec.get("meets_pqs_accuracy", True):
+        st.warning("**%s** accuracy ±%s °C against a %g °C window. WHO PQS "
+                   "E006 asks for ±0.5 °C."
+                   % (spec.get("name"), spec.get("accuracy_c"), hi - lo))
+    elif spec.get("can_detect_freezing") and not spec.get("calibration_verified_here"):
+        st.caption("Probe: **%s** (±%s °C, %.0f to %.0f °C) — covers both sides "
+                   "of the window. Not yet verified against a reference in this "
+                   "installation."
+                   % (spec.get("name"), spec.get("accuracy_c"),
+                      spec_range[0], spec_range[1]))
+
+    if exposure.get("freeze_event"):
+        st.error("**Freeze excursion recorded** — %.0f minutes below the freeze "
+                 "point. For a freeze-sensitive product this is irreversible, "
+                 "and a vaccine vial monitor would show nothing."
+                 % exposure.get("minutes_below_freeze_point", 0))
+
+    _reading_chart(asset)
+
+
 def _monitor_body():
     assets, stale = api_get_sticky("/v1/assets", "assets")
 
     # One quiet line, not a banner: enough to tell a live panel from a frozen
     # one, small enough that nobody watches it. Rendered first so the rest of
-    # the panel keeps a stable position between refreshes — content that
-    # changes height is read as flicker even when nothing flashes.
+    # the panel keeps a stable position between refreshes — content that changes
+    # height is read as flicker even when nothing flashes.
     age = sticky_age_seconds("assets")
     if _FRAGMENT is not None and LIVE_REFRESH_SECONDS > 0:
         if stale and age is not None:
-            note = (f"⟳ live · last successful read {age:.0f}s ago "
-                    f"(the backend did not answer the last poll — showing the "
-                    f"previous values)")
+            note = ("⟳ live · last successful read %.0fs ago (the backend did "
+                    "not answer the last poll — showing the previous values)"
+                    % age)
         else:
-            note = (f"⟳ live · updated {datetime.now().strftime('%H:%M:%S')} · "
-                    f"refreshing every {LIVE_REFRESH_SECONDS:.0f}s")
+            note = ("⟳ live · updated %s · refreshing every %.0fs"
+                    % (datetime.now().strftime("%H:%M:%S"), LIVE_REFRESH_SECONDS))
     else:
-        note = (f"Snapshot {datetime.now().strftime('%H:%M:%S')} — auto-refresh "
-                f"is off (COLDPROOF_DASHBOARD_REFRESH=0).")
-    st.caption(f"<span style='color:{PALETTE['muted']};font-size:.78rem'>{note}"
-               f"</span>", unsafe_allow_html=True)
+        note = ("Snapshot %s — auto-refresh is off "
+                "(COLDPROOF_DASHBOARD_REFRESH=0)."
+                % datetime.now().strftime("%H:%M:%S"))
+    st.caption("<span style='color:%s;font-size:.78rem'>%s</span>"
+               % (PALETTE["muted"], note), unsafe_allow_html=True)
 
     if not assets or not assets["assets"]:
-        st.info("No assets registered yet. Register one below, or start the probe feed:\n\n"
-                "`python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage`")
-    else:
-        rows = assets["assets"]
-        c = st.columns(4)
-        c[0].metric("Appliances", len(rows))
-        c[1].metric("In specification", sum(1 for r in rows if r["in_spec"]))
-        c[2].metric("Needing review", sum(1 for r in rows if r["disposition"] == "review"))
-        c[3].metric("For discard", sum(1 for r in rows if r["disposition"] == "discard"))
+        st.info("No appliances registered yet. Register one below.")
+        return
 
-        st.divider()
+    rows = assets["assets"]
+    reporting = [r for r in rows if r["last_temp_c"] is not None]
+    cols = st.columns(5)
+    cols[0].metric("Appliances", len(rows))
+    cols[1].metric("Reporting", "%d/%d" % (len(reporting), len(rows)),
+                   help="Appliances that have delivered at least one reading. "
+                        "The rest are registered and modelled but have no probe "
+                        "fitted — their live KPIs read “—”, which is correct.")
+    cols[2].metric("In specification", sum(1 for r in reporting if r["in_spec"]))
+    cols[3].metric("Needing review",
+                   sum(1 for r in rows if r["disposition"] == "review"))
+    cols[4].metric("For discard",
+                   sum(1 for r in rows if r["disposition"] == "discard"))
 
-        for r in rows:
+    if len(reporting) < len(rows):
+        st.caption(
+            "<span style='color:%s;font-size:.82rem'>%d of %d appliances have "
+            "no probe reporting yet. They are still modelled — the risk engine "
+            "uses their registered thermal parameters — but nothing on their "
+            "card is a measurement. Each one below says how to start a feed."
+            "</span>" % (PALETTE["muted"], len(rows) - len(reporting), len(rows)),
+            unsafe_allow_html=True)
+
+    st.divider()
+
+    # Grouped by facility. A flat list of seven appliances across four provinces
+    # reads as one undifferentiated estate; the facility is the unit a district
+    # pharmacist actually acts on.
+    by_facility: dict[str, list[dict]] = {}
+    for row in rows:
+        by_facility.setdefault(row["facility_id"], []).append(row)
+
+    for facility_id, group in by_facility.items():
+        total_doses = sum(r.get("doses") or 0 for r in group)
+        st.markdown(
+            "#### %s<span style='color:%s;font-size:.8rem;font-weight:400'> "
+            "&nbsp;%d appliance%s · %s doses</span>"
+            % (facility_id, PALETTE["muted"], len(group),
+               "s" if len(group) != 1 else "", format(total_doses, ",")),
+            unsafe_allow_html=True)
+        for row in group:
             with st.container():
-                head = st.columns([3, 1.4, 1.4, 1.4, 2.4])
-                head[0].markdown(f"**{r['asset_id']}** · `{r['product']}`  \n"
-                                 f"<span style='color:{PALETTE['muted']};font-size:.82rem'>"
-                                 f"{r['facility_id']} · {r['doses']} doses</span>",
-                                 unsafe_allow_html=True)
-
-                temp = r["last_temp_c"]
-                lo, hi = r["target_range_c"]
-                head[1].metric("Temperature",
-                               f"{temp:.2f} °C" if temp is not None else "—",
-                               delta=None if temp is None else
-                               ("in range" if lo <= temp <= hi else "OUT OF RANGE"),
-                               delta_color="normal" if (temp is not None and lo <= temp <= hi)
-                               else "inverse")
-
-                exp = r["exposure"]
-                mkt = exp.get("mkt_c")
-                head[2].metric("MKT", f"{mkt:.2f} °C" if mkt is not None else "—",
-                               help="Mean Kinetic Temperature — the single temperature "
-                                    "that would do the same cumulative damage. Exceeds "
-                                    "the arithmetic mean whenever there have been "
-                                    "excursions.")
-
-                used = exp.get("vvm_budget_used_fraction")
-                head[3].metric("VVM budget",
-                               f"{used * 100:.2f}%" if used is not None else "n/a",
-                               help="Share of this product's WHO vaccine-vial-monitor "
-                                    "heat budget consumed. 100% is the discard endpoint.")
-
-                head[4].markdown(
-                    disposition_tag(r["disposition"]) + "<br>"
-                    + provenance_tag(r["data_feed_source"]), unsafe_allow_html=True)
-
-                cal = r.get("calibration", {})
-                k_used = r.get("k_per_hour_in_use", r["k_per_hour"])
-                if cal.get("parameter_source") == "digital_twin":
-                    k_note = (f"decay constant **k = {k_used:.3f}/h** "
-                              f"±{cal['k_uncertainty_pct']:.0f}% "
-                              f"*(twin, {cal['calibrations']} episode"
-                              f"{'s' if cal['calibrations'] != 1 else ''}"
-                              f"{'' if cal['field_calibrated'] else ', simulated'})*")
-                else:
-                    k_note = f"decay constant **k = {k_used:.3f}/h** *(assumed)*"
-                detail = st.columns([1, 1, 1, 1])
-                detail[0].caption(k_note)
-                detail[1].caption(f"latent reserve **{r['latent_reserve_hours']:.1f} h**")
-                detail[2].caption(f"min **{exp.get('min_temp_c', '—')}** °C · "
-                                  f"max **{exp.get('max_temp_c', '—')}** °C")
-                detail[3].caption(f"**{exp.get('total_hours', 0):.1f} h** recorded · "
-                                  f"{r['reading_count']} readings")
-
-                sa = r.get("sensor_assessment") or {}
-                spec = sa.get("sensor") or {}
-                if sa.get("freeze_detection") == "blind":
-                    st.error(
-                        f"**{spec.get('name', 'This probe')} cannot detect "
-                        f"freezing.** Its range starts at "
-                        f"{spec.get('range_c', [0, 50])[0]:.0f} °C, so a sub-zero "
-                        f"excursion would not appear in this record at all. "
-                        f"\"No freeze event\" from this instrument means \"no "
-                        f"freeze event **measurable**\", and for an adjuvanted "
-                        f"product those are not the same claim — which is why "
-                        f"this asset reads REVIEW rather than USABLE. "
-                        f"Fit a TMP117 (±0.1 °C, −55 to +150 °C) or an SHT4x.",
-                        icon="🌡️")
-                elif sa.get("freeze_detection") == "simulated":
-                    st.info(f"Simulated feed ({spec.get('name', 'no instrument')}) "
-                            f"— demonstrates the pipeline, proves nothing about a "
-                            f"physical appliance.", icon="🧪")
-                elif spec and not spec.get("meets_pqs_accuracy", True):
-                    st.warning(f"**{spec.get('name')}** accuracy "
-                               f"±{spec.get('accuracy_c')} °C against a 6 °C window. "
-                               f"WHO PQS E006 asks for ±0.5 °C.")
-                elif spec.get("can_detect_freezing") and not spec.get("calibration_verified_here"):
-                    st.caption(f"Probe: **{spec.get('name')}** "
-                               f"(±{spec.get('accuracy_c')} °C, "
-                               f"{spec.get('range_c', [0, 0])[0]:.0f} to "
-                               f"{spec.get('range_c', [0, 0])[1]:.0f} °C) — covers both "
-                               f"sides of the window. Not yet verified against a "
-                               f"reference in this installation.")
-
-                if exp.get("freeze_event"):
-                    st.error(f"**Freeze excursion recorded** — "
-                             f"{exp.get('minutes_below_freeze_point', 0):.0f} minutes below "
-                             f"the freeze point. For an adjuvanted product this is "
-                             f"irreversible, and a vaccine vial monitor would show nothing.")
-
-                hist = api_get(f"/v1/assets/{r['asset_id']}/history", silent=True, limit=400)
-                if hist and len(hist["readings"]) > 1:
-                    df = pd.DataFrame(hist["readings"])
-                    df["ts"] = pd.to_datetime(df["ts"])
-                    chart = df.set_index("ts")[["temp_c"]].rename(
-                        columns={"temp_c": "Cargo temperature (°C)"})
-                    st.line_chart(chart, height=170)
+                _asset_card(row)
                 st.divider()
-
-    with st.expander("Register an appliance"):
-        f1, f2, f3 = st.columns(3)
-        a_id = f1.text_input("Asset ID", "NEW-FRIDGE-01", key="asset_id")
-        fac = f2.text_input("Facility ID", "CLIN-KZN-01", key="facility_id")
-        prods = api_get("/v1/products", silent=True) or {}
-        prod = f3.selectbox("Product", list(prods) or ["hexavalent_dtp_hepb_hib_ipv"], key="product_2")
-        g1, g2, g3, g4 = st.columns(4)
-        k = g1.number_input("Decay constant k (/h)", 0.05, 5.0, 0.8, 0.05,
-                            help="Fit this from a real holdover test rather than guessing.", key="decay_constant_k_h")
-        reserve = g2.number_input("Latent reserve (h)", 0.0, 40.0, 0.0, 0.5,
-                                  help="Ice-lined refrigerators hold on phase change. "
-                                       "A domestic fridge is 0.", key="latent_reserve_h")
-        setp = g3.number_input("Setpoint (°C)", 0.0, 12.0, 5.0, 0.5, key="setpoint_c")
-        doses = g4.number_input("Doses", 0, 100000, 0, 50, key="doses_2")
-        if st.button("Register", type="primary", key="register"):
-            out = api_post("/v1/assets", {
-                "asset_id": a_id, "facility_id": fac, "product": prod,
-                "k_per_hour": k, "latent_reserve_hours": reserve,
-                "setpoint_c": setp, "doses": int(doses)})
-            if out:
-                st.success(f"Registered {out['asset_id']}")
-                st.rerun()
-
-    with st.expander("Teach a twin from a holdover test"):
-        st.caption("Unplug the appliance with a logger inside and paste the warming "
-                   "curve here. The curve is folded into that appliance's twin as "
-                   "**evidence**, not installed as the truth — one curve is a noisy "
-                   "look at a quantity that also drifts, so it moves the estimate in "
-                   "proportion to how well the twin already knew the appliance.")
-        fc1, fc2, fc3 = st.columns(3)
-        fit_asset = fc1.text_input("Asset ID", "JOZ-FRIDGE-02", key="fit_asset")
-        interval = fc2.number_input("Sample interval (hours)", 0.001, 2.0, 1 / 12, 0.001,
-                                    format="%.4f", key="sample_interval_hours")
-        amb = fc3.number_input("Room ambient during the test (°C)", 5.0, 50.0, 28.0, 0.5, key="room_ambient_during_the_test")
-        src = st.selectbox(
-            "Where did this curve come from?",
-            ["field", "hardware", "holdover_test", "local_sim"],
-            help="Only real sources count as field evidence. A twin fed nothing but "
-                 "simulated curves stays marked `synthetic_only` permanently.", key="where_did_this_curve_come_fr")
-        raw = st.text_area("Temperatures, comma or newline separated",
-                           "4.0, 6.2, 8.1, 9.8, 11.3, 12.6, 13.8, 14.8, 15.7, 16.5, 17.2, 17.8", key="temperatures_comma_or_newlin")
-        if st.button("Fold into the twin", key="fold_into_the_twin"):
-            try:
-                temps = [float(x) for x in raw.replace("\n", ",").split(",") if x.strip()]
-            except ValueError:
-                st.error("Could not parse those numbers.")
-                temps = []
-            if len(temps) >= 4:
-                out = api_post("/v1/assets/fit", {
-                    "asset_id": fit_asset, "temps_c": temps,
-                    "interval_hours": interval, "ambient_c": amb, "source": src})
-                if out:
-                    m1, m2, m3, m4 = st.columns(4)
-                    m1.metric("Measured this curve",
-                              f"{out['measured_k_per_hour']:.3f} /h")
-                    m2.metric("Twin's estimate", f"{out['k_per_hour']:.3f} /h",
-                              delta=f"{out['k_per_hour'] - out['previous_k_per_hour']:+.3f}")
-                    m3.metric("Uncertainty", f"±{out['k_uncertainty_pct']:.1f}%")
-                    m4.metric("R²", f"{out['r_squared']:.4f}")
-                    st.caption(out["confidence_note"])
-                    st.info(out["interpretation"])
 
 
 if _FRAGMENT is not None and LIVE_REFRESH_SECONDS > 0:
@@ -481,47 +671,398 @@ else:
     _monitor_panel = _monitor_body
 
 
+# ---------------------------------------------------------------------------
+# Forms. OUTSIDE the auto-refreshing fragment — see the note above.
+# ---------------------------------------------------------------------------
+def _register_form() -> None:
+    with st.expander("Register or update an appliance"):
+        st.caption("Registering an appliance that already exists UPDATES it and "
+                   "keeps its reading history. Correcting a dose count no "
+                   "longer erases the record.")
+
+        facility = facility_picker(
+            "Facility", key="reg_facility", default_query="Jozini",
+            help="Searches the real registered facility list. A free-text id "
+                 "that resolves to nothing creates an appliance nobody can "
+                 "find, so it is rejected.")
+
+        col_a, col_b = st.columns([2, 3])
+        asset_id = col_a.text_input("Asset ID", "NEW-FRIDGE-01",
+                                    key="reg_asset_id",
+                                    help="Your own label for the physical unit.")
+        appliance_model = col_b.text_input(
+            "Appliance description", "", key="reg_model",
+            placeholder="e.g. WHO PQS E003 ice-lined refrigerator, ward 3")
+
+        kind = st.selectbox("Type", ["domestic_refrigerator",
+                                     "ice_lined_refrigerator", "cooler_box",
+                                     "freezer", "cold_room"], key="reg_kind")
+
+        product_key, product = product_picker("Product stored", "reg_product")
+        product_facts(product)
+
+        st.markdown("**Stock**")
+        stock_mode = st.radio(
+            "Counted as", ["Vials", "Doses"], horizontal=True,
+            key="reg_stock_mode",
+            help="Count whichever you can actually see. Vials are converted "
+                 "using this product's typical presentation and the result is "
+                 "labelled as an estimate — because the presentation of the "
+                 "vial in the fridge is whatever the depot sent.")
+        per_vial = max(1, int(product.get("doses_per_vial", 1) or 1))
+        vials = doses = None
+        if stock_mode == "Vials":
+            vials = st.number_input("Vials", 0, 100000, 0, 10, key="reg_vials")
+            st.caption("%s vials × %d doses/vial ≈ **%s doses** (estimated)"
+                       % (format(vials, ","), per_vial,
+                          format(vials * per_vial, ",")))
+        else:
+            doses = st.number_input("Doses", 0, 1000000, 0, 50, key="reg_doses")
+
+        st.markdown("**Temperature thresholds — this appliance's own alarm band**")
+        st.caption(
+            "What this unit is commissioned to alarm at, which is not the same "
+            "thing as what the product tolerates. The **tighter** of the two "
+            "governs the verdict: you can warn yourself earlier than the label "
+            "requires, and you cannot loosen a clinical limit by setting a "
+            "thermostat wide. Leave these at the product window if the unit has "
+            "not been commissioned.")
+        window_lo, window_hi = product.get("storage_window_c", [2.0, 8.0])
+        col_lo, col_hi, col_sp = st.columns(3)
+        alarm_min = col_lo.number_input("Low alarm (°C)", -60.0, 60.0,
+                                        float(window_lo), 0.5,
+                                        key="reg_alarm_min")
+        alarm_max = col_hi.number_input("High alarm (°C)", -60.0, 60.0,
+                                        float(window_hi), 0.5,
+                                        key="reg_alarm_max")
+        setpoint = col_sp.number_input("Setpoint (°C)", -40.0, 20.0,
+                                       float((window_lo + window_hi) / 2.0), 0.5,
+                                       key="reg_setpoint")
+
+        st.markdown("**Thermal model**")
+        col_k, col_r, col_s = st.columns(3)
+        k_per_hour = col_k.number_input(
+            "Decay constant k (/h)", 0.05, 10.0, 0.8, 0.05, key="reg_k",
+            help="How fast this unit warms once it stops cooling. Fit it from a "
+                 "real holdover test rather than guessing — or leave it and let "
+                 "the system learn it, which it now does automatically from "
+                 "every outage in this appliance's own stream.")
+        reserve = col_r.number_input(
+            "Latent reserve (h)", 0.0, 40.0, 0.0, 0.5, key="reg_reserve",
+            help="Phase-change holdover. A WHO PQS ice-lined refrigerator is "
+                 "18–24 h at 43 °C ambient; a domestic fridge with nothing "
+                 "frozen in it is 0.")
+        sensor = col_s.selectbox(
+            "Probe fitted", ["", "tmp117", "sht4x", "ds18b20", "dht22", "dht11",
+                             "pt100", "simulated"], key="reg_sensor",
+            help="What you intend to fit. A node that reports a different model "
+                 "overrides this, and the mismatch is logged.")
+
+        if alarm_min >= alarm_max:
+            st.error("The low alarm must be below the high alarm.")
+        elif st.button("Register / update", type="primary", key="reg_submit"):
+            if facility is None:
+                st.error("Pick a facility first.")
+            else:
+                body = {"asset_id": asset_id,
+                        "facility_id": facility["facility_id"],
+                        "kind": kind, "product": product_key,
+                        "k_per_hour": k_per_hour,
+                        "latent_reserve_hours": reserve,
+                        "setpoint_c": setpoint,
+                        "alarm_min_c": alarm_min, "alarm_max_c": alarm_max,
+                        "appliance_model": appliance_model,
+                        "sensor": sensor or None}
+                if vials is not None:
+                    body["vials"] = int(vials)
+                else:
+                    body["doses"] = int(doses or 0)
+                out = api_post("/v1/assets", body)
+                if out:
+                    verb = "Registered" if out.get("created") else "Updated"
+                    extra = ""
+                    if not out.get("created"):
+                        extra = (", %d existing readings kept"
+                                 % out.get("readings_preserved", 0))
+                    st.success("%s **%s** at %s — %s doses, alarm band "
+                               "%g–%g °C%s"
+                               % (verb, out["asset_id"],
+                                  out.get("facility_name",
+                                          facility["facility_id"]),
+                                  format(out["doses"], ","),
+                                  alarm_min, alarm_max, extra))
+                    compatibility = out.get("compatibility") or {}
+                    status = compatibility.get("status")
+                    for finding in compatibility.get("findings", []):
+                        if status == "incompatible":
+                            st.error(finding, icon="🚫")
+                        elif status == "wider_than_label":
+                            st.warning(finding, icon="⚠️")
+                        else:
+                            st.info(finding, icon="ℹ️")
+                    _facility_search.clear()
+
+
+def _holdover_form() -> None:
+    with st.expander("Teach a twin from a deliberate holdover test (optional)"):
+        st.info(
+            "**You do not have to do this.** Every warming episode in an "
+            "appliance's own telemetry — each power cut, long door-open and "
+            "defrost cycle — is detected and folded into that appliance's twin "
+            "automatically, with the episode's own provenance attached. See "
+            "*what each appliance has taught itself* on the Digital Twins tab."
+            "\n\nThis form is for a **deliberate** test: unplug the appliance "
+            "with a logger inside and paste the warming curve. It is the "
+            "fastest way to calibrate a unit that has not happened to have an "
+            "outage yet.", icon="🤖")
+        st.caption(
+            "Either way the curve is folded in as **evidence**, not installed "
+            "as the truth — one curve is a noisy look at a quantity that also "
+            "drifts, so it moves the estimate in proportion to how well the "
+            "twin already knew the appliance.")
+
+        assets = api_get("/v1/assets", silent=True) or {}
+        ids = [a["asset_id"] for a in assets.get("assets", [])]
+        col_a, col_b, col_c = st.columns(3)
+        if ids:
+            asset_id = col_a.selectbox("Appliance", ids, key="fit_asset")
+        else:
+            asset_id = col_a.text_input("Appliance", "JOZ-FRIDGE-02",
+                                        key="fit_asset_text")
+        interval = col_b.number_input("Sample interval (hours)", 0.001, 2.0,
+                                      1 / 12, 0.001, format="%.4f",
+                                      key="fit_interval")
+        ambient = col_c.number_input("Room ambient during the test (°C)", 5.0,
+                                     50.0, 28.0, 0.5, key="fit_ambient")
+        source = st.selectbox(
+            "Where did this curve come from?",
+            ["field", "hardware", "holdover_test", "local_sim"],
+            key="fit_source",
+            help="Only real sources count as field evidence. A twin fed nothing "
+                 "but simulated curves stays marked `synthetic_only` "
+                 "permanently, and its numbers can never lengthen a margin.")
+        raw = st.text_area(
+            "Temperatures, comma or newline separated",
+            "4.0, 6.2, 8.1, 9.8, 11.3, 12.6, 13.8, 14.8, 15.7, 16.5, 17.2, 17.8",
+            key="fit_temps")
+
+        if st.button("Fold into the twin", key="fit_submit"):
+            try:
+                temps = [float(x) for x in raw.replace("\n", ",").split(",")
+                         if x.strip()]
+            except ValueError:
+                st.error("Could not parse those numbers.")
+                temps = []
+            if len(temps) < 4:
+                st.error("At least four readings are needed to fit a curve.")
+            else:
+                out = api_post("/v1/assets/fit",
+                               {"asset_id": asset_id, "temps_c": temps,
+                                "interval_hours": interval,
+                                "ambient_c": ambient, "source": source})
+                if out:
+                    m = st.columns(4)
+                    m[0].metric("Measured this curve",
+                                "%.3f /h" % out["measured_k_per_hour"])
+                    m[1].metric("Twin's estimate", "%.3f /h" % out["k_per_hour"],
+                                delta="%+.3f" % (out["k_per_hour"]
+                                                 - out["previous_k_per_hour"]))
+                    m[2].metric("Uncertainty",
+                                "±%.1f%%" % out["k_uncertainty_pct"])
+                    m[3].metric("R²", "%.4f" % out["r_squared"])
+                    st.caption(out["confidence_note"])
+                    st.info(out["interpretation"])
+
+
 with tabs[0]:
     st.title("Cold Chain Monitor")
-    st.caption("Appliance and consignment state. Every reading carries its "
-               "provenance — a simulated feed can never be mistaken for hardware.")
+    st.caption("Appliance and consignment state, as it is right now. Every "
+               "reading carries its provenance — a simulated feed can never be "
+               "mistaken for hardware.")
     _monitor_panel()
+    _register_form()
+    _holdover_form()
+
 
 # ===========================================================================
-# 2. INTERRUPTION RISK
+# 2. INTERRUPTION SIMULATOR
 # ===========================================================================
+# This tab SIMULATES. The Cold Chain Monitor measures. Both act on the same real
+# appliances, and the distinction is stated on the page rather than left for the
+# user to infer, because a predicted margin and a measured temperature look
+# equally authoritative in a metric tile.
+#
+# The input signature below exists because of a real usability failure. The
+# results were held in `st.session_state["sim"]` and rendered on every rerun, so
+# changing the cause or the duration and NOT pressing Run left the previous
+# answer on screen looking like the new one. Combined with the engine defect
+# that made the cause do nothing at all, the honest conclusion a user drew was
+# "the simulation does not recalculate". It now says plainly when what is shown
+# no longer matches what is selected.
+# ---------------------------------------------------------------------------
+def _sim_signature(hours, source, ambient, trials, doors) -> tuple:
+    return (round(float(hours), 4), str(source),
+            None if not ambient else round(float(ambient), 2),
+            int(trials), round(float(doors), 3))
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _interruption_causes() -> list[dict]:
+    """The causes the ENGINE models, fetched from it.
+
+    Hard-coding this list beside the engine is how a control ends up offering an
+    option the engine does not recognise — which then silently falls back to the
+    conservative "unknown" profile while the label claims otherwise.
+    """
+    payload = api_get("/v1/storage/causes", silent=True)
+    if payload and payload.get("causes"):
+        return payload["causes"]
+    # Older backend. Degrade to the four keys it will accept, without guidance.
+    return [{"key": k, "label": k.replace("_", " ").title(), "guidance": ""}
+            for k in ("load_reduction", "municipal_planned",
+                      "distribution_fault", "equipment_failure")]
+
+
 with tabs[1]:
-    st.title("Interruption Risk")
-    st.caption("Will this appliance breach before the power comes back — and how "
-               "many minutes does the person standing in front of it have? "
+    st.title("Interruption Simulator")
+    st.caption("Will this appliance breach before the cooling comes back — and "
+               "how many minutes does the person standing in front of it have? "
                "This is the question no threshold alarm can answer, because the "
-               "answer is a property of the asset, not of the reading.")
+               "answer is a property of the appliance, not of the reading.")
 
-    st.info("**On load shedding:** South Africa passed 300 consecutive days without "
-            "load shedding on 12 March 2026. The engine takes an interruption "
-            "*window* and is indifferent to its cause — scheduled load reduction "
-            "(05:00–09:00, 17:00–22:00), municipal maintenance, a distribution "
-            "fault, or a failed compressor all produce the same physics.",
-            icon="ℹ️")
+    st.info(
+        "**This tab is a simulation, run against your real appliances.** It "
+        "takes each appliance's own thermal parameters — measured where the "
+        "appliance has taught the system anything, assumed where it has not — "
+        "and asks what would happen if cooling stopped now. The Cold Chain "
+        "Monitor tab shows what is *actually* happening. Nothing here is a "
+        "measurement of the future; the value is that the uncertainty is "
+        "quantified rather than hidden.", icon="🔬")
 
-    c1, c2, c3, c4 = st.columns(4)
-    hours = c1.number_input("Expected duration (hours)", 0.25, 48.0, 2.0, 0.25, key="expected_duration_hours")
-    source = c2.selectbox("Cause", ["load_reduction", "municipal_planned",
-                                    "distribution_fault", "equipment_failure"], key="cause")
-    ambient_override = c3.number_input("Ambient (°C, 0 = live)", 0.0, 50.0, 0.0, 0.5, key="ambient_c_0_live")
-    trials = c4.select_slider("Monte-Carlo trials", [500, 1500, 3000, 8000], 1500, key="monte_carlo_trials")
+    with st.expander("On load shedding, load reduction, and why the cause matters"):
+        st.markdown(
+            "**National load shedding has not been implemented in South Africa "
+            "since 16 May 2025** — Eskom reported 441 consecutive days without "
+            "it as at 31 July 2026. Generation shortfall is no longer the main "
+            "threat to a clinic fridge.\n\n"
+            "What has *not* gone away:\n\n"
+            "* **Load reduction** — targeted cuts to overloaded distribution "
+            "networks, still applied to roughly 7% of Eskom's 7.2 million "
+            "customers, down from a peak of 23.5%. **KwaZulu-Natal, Gauteng "
+            "and the Eastern Cape are the only three provinces where it is "
+            "still in force.**\n"
+            "* **Municipal maintenance and local distribution faults**, which "
+            "are unscheduled and heavy-tailed.\n"
+            "* **The appliance failing on its own** — a compressor or a door "
+            "seal — which no amount of grid stability fixes.\n\n"
+            "So the engine takes an interruption *window* rather than a "
+            "load-shedding stage. But it is **not** indifferent to the cause: "
+            "the cause sets the shape of the duration distribution, and that is "
+            "what decides how much risk sits in the tail. A published four-hour "
+            "window and a fault 'expected to take about four hours' have the "
+            "same expectation and very different consequences.")
 
-    scheduled = source in ("load_reduction", "municipal_planned")
-    if st.button("Run simulation", type="primary", key="run_simulation"):
-        st.session_state["sim"] = api_post("/v1/storage/simulate", {
-            "expected_hours": hours, "source": source, "scheduled": scheduled,
-            "ambient_c": ambient_override or None, "trials": trials})
+    causes = _interruption_causes()
+    cause_labels = [c["label"] for c in causes]
+    cause_keys = [c["key"] for c in causes]
+
+    c1, c2 = st.columns([1, 2])
+    hours = c1.number_input(
+        "Expected duration (hours)", 0.25, 48.0, 2.0, 0.25,
+        key="sim_hours",
+        help="For a published window this is its length. For anything "
+             "unplanned it is the MEDIAN — half of those outages run longer.")
+    cause_label = c2.selectbox("Cause of the interruption", cause_labels,
+                               key="sim_cause")
+    source = cause_keys[cause_labels.index(cause_label)]
+    cause = causes[cause_labels.index(cause_label)]
+
+    if cause.get("guidance"):
+        icon = "🔧" if cause.get("cooling_returns") is False else "⚡"
+        st.caption("%s **%s** — %s" % (icon, cause["label"], cause["guidance"]))
+
+    c3, c4, c5 = st.columns(3)
+    ambient_override = c3.number_input(
+        "Ambient (°C, 0 = live)", 0.0, 50.0, 0.0, 0.5, key="sim_ambient",
+        help="Leave at 0 to look the outdoor temperature up per facility. A "
+             "fixed number here makes the run reproducible offline.")
+    doors = c4.number_input(
+        "Door openings (mean count)", 0.0, 20.0, 0.5, 0.5, key="sim_doors",
+        help="Each opening injects warm air as an instantaneous step and costs "
+             "phase-change reserve. Sampled as a Poisson count.")
+    trials = c5.select_slider("Monte-Carlo trials",
+                              [500, 1500, 3000, 8000], 1500, key="sim_trials")
+
+    signature = _sim_signature(hours, source, ambient_override, trials, doors)
+
+    run_now = st.button("Run simulation", type="primary", key="sim_run")
+    if run_now:
+        payload = api_post("/v1/storage/simulate", {
+            "expected_hours": hours, "source": source,
+            "ambient_c": ambient_override or None, "trials": trials,
+            "door_openings_lambda": doors})
+        if payload:
+            st.session_state["sim"] = payload
+            st.session_state["sim_signature"] = signature
 
     sim = st.session_state.get("sim")
-    if sim:
+    stale = sim is not None and st.session_state.get("sim_signature") != signature
+
+    if sim is None:
+        st.info("Set the interruption above and press **Run simulation**.")
+    else:
+        if stale:
+            st.warning(
+                "**The inputs have changed since this was run.** What is shown "
+                "below is the previous answer, not the one your current "
+                "selection would produce. Press **Run simulation** again.",
+                icon="♻️")
+
+        window = dict(sim.get("window", {}) or {})
+        used = window.get("cause", {}) or {}
+        # An older backend reports the sampled duration only inside each
+        # result. Fall back to the first one rather than showing dashes.
+        if window.get("duration_hours_p95") is None and sim.get("results"):
+            first = sim["results"][0].get("window") or {}
+            for field in ("duration_hours_p50", "duration_hours_p95",
+                          "duration_hours_mean"):
+                if window.get(field) is None:
+                    window[field] = first.get(field)
+            if not used:
+                used = first.get("cause", {}) or {}
+
+        # The duration distribution the cause produced. This block is the direct
+        # answer to "nothing changes when I change the cause": these numbers move
+        # even where the deterministic margin cannot.
+        st.subheader("What this cause means for the duration")
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("You entered", "%g h" % window.get("expected_hours", hours),
+                  help="Treated as the median for an unplanned cause.")
+        d2.metric("Median sampled",
+                  "%.2f h" % window.get("duration_hours_p50", float("nan"))
+                  if window.get("duration_hours_p50") is not None else "—")
+        d3.metric("95th percentile",
+                  "%.2f h" % window.get("duration_hours_p95", float("nan"))
+                  if window.get("duration_hours_p95") is not None else "—",
+                  help="The duration to hold backup cooling ready for. Planning "
+                       "against the median means being wrong half the time.")
+        d4.metric("Distribution",
+                  "symmetric" if used.get("duration_shape") == "normal"
+                  else "long-tailed",
+                  delta="σ = %g" % used["dispersion"]
+                  if used.get("dispersion") is not None else None,
+                  delta_color="off",
+                  help="A published window is symmetric about its stated "
+                       "length. Repair times are multiplicative and strongly "
+                       "right-skewed, so they are drawn lognormally.")
+        if used.get("cooling_returns") is False:
+            st.caption("🔧 Cooling does **not** resume when grid power does — "
+                       "the appliance itself has failed, so the duration above "
+                       "is time-to-intervention, not time-to-restoration.")
+
         st.subheader("Triage — the order to act in")
-        st.caption("A district pharmacist with one cooler box and four hours does "
-                   "not need forty readings. They need an order.")
+        st.caption("A district pharmacist with one cooler box and four hours "
+                   "does not need forty readings. They need an order.")
 
         action_style = {
             "evacuate_stock_now": ("🛑", PALETTE["bad"], "Evacuate stock now"),
@@ -531,11 +1072,11 @@ with tabs[1]:
             "no_action": ("✔", PALETTE["ok"], "No action"),
         }
         for row in sim["triage"]:
-            icon, colour, label = action_style.get(row["recommended_action"],
-                                                   ("•", PALETTE["muted"],
-                                                    row["recommended_action"]))
+            icon, colour, label = action_style.get(
+                row["recommended_action"],
+                ("•", PALETTE["muted"], row["recommended_action"]))
             mins = row.get("minutes_available")
-            window = row.get("window_minutes")
+            horizon = row.get("window_minutes")
             prob = row.get("prob_breach") or 0.0
 
             # `minutes_available` is None when the appliance never crosses the
@@ -546,56 +1087,107 @@ with tabs[1]:
             # good case: an ice-lined fridge that holds is what success looks
             # like, and the panel refused to render it.
             if mins is None:
-                margin_text = (
-                    f"holds through the {window:.0f}-minute window — no breach "
-                    f"predicted" if window is not None
-                    else "no breach predicted within the window")
-            elif window is not None:
-                margin_text = (f"{mins:.0f} minutes of margin against a "
-                               f"{window:.0f}-minute window")
+                margin_text = ("holds through the %.0f-minute horizon — no "
+                               "breach predicted" % horizon
+                               if horizon is not None
+                               else "no breach predicted within the horizon")
+            elif horizon is not None:
+                margin_text = ("%.0f minutes of margin against a %.0f-minute "
+                               "planning horizon" % (mins, horizon))
             else:
-                margin_text = f"{mins:.0f} minutes of margin"
+                margin_text = "%.0f minutes of margin" % mins
+
+            peak = row.get("p95_peak_temp_c")
+            severity = ("" if peak is None
+                        else " · reaches %.1f °C in the worst 5%%" % peak)
 
             st.markdown(
-                f"<div class='cp-card' style='border-left:4px solid {colour}'>"
-                f"<b>{row['rank']}. {row['asset_id']}</b> &nbsp; "
-                f"<span style='color:{colour};font-weight:600'>{icon} {label}</span><br>"
-                f"<span style='color:{PALETTE['muted']};font-size:.85rem'>"
-                f"{margin_text} · "
-                f"P(breach) {prob * 100:.0f}%</span></div>",
+                "<div class='cp-card' style='border-left:4px solid %s'>"
+                "<b>%s. %s</b> &nbsp; "
+                "<span style='color:%s;font-weight:600'>%s %s</span><br>"
+                "<span style='color:%s;font-size:.85rem'>%s · P(breach) %.0f%%%s"
+                "</span></div>"
+                % (colour, row["rank"], row["asset_id"], colour, icon, label,
+                   PALETTE["muted"], margin_text, prob * 100, severity),
                 unsafe_allow_html=True)
 
-        st.subheader("Detail")
+        basis = (sim["triage"][0].get("window_basis") if sim["triage"] else None)
+        if basis:
+            st.caption("Margins are judged against the **%s**, not the stated "
+                       "duration. The margin itself is a property of the "
+                       "appliance, the load temperature and the room — an "
+                       "appliance holds for as long as it holds, whatever "
+                       "knocked the power out. What the cause changes is the "
+                       "horizon that margin is measured against, and that is "
+                       "enough to move an appliance between actions." % basis)
+
+        st.subheader("Likelihood and severity are different questions")
+        st.caption(
+            "Read these two columns together. At the same stated duration, a "
+            "long-tailed cause can be **less likely** to breach than a "
+            "published window and **much worse** when it does — half of all "
+            "faults are restored sooner than the median, so fewer runs cross "
+            "the limit at all, but the ones that do run far longer and end far "
+            "hotter. That is the arithmetic of a skewed distribution, not a "
+            "defect. A published window, by contrast, lasts its stated length "
+            "essentially every time, so it breaches almost always and lands in "
+            "the same place each time.")
+
         detail = pd.DataFrame([{
-            "Asset": r["asset_id"],
+            "Appliance": r["asset_id"],
+            "Facility": r.get("facility_id", "—"),
+            "Doses": r.get("doses", 0),
             "k (/h)": r["k_per_hour"],
-            "P(breach)": f"{r['prob_breach'] * 100:.1f}%",
-            "P(freeze)": f"{r['prob_freeze'] * 100:.1f}%",
-            "Safe margin (min)": r["safe_margin_minutes"],
-            "Worst case (min)": r["p05_minutes_to_breach"],
-            "Peak temp p95 (°C)": r["p95_peak_temp_c"],
-            "VVM budget consumed": f"{r['mean_vvm_budget_consumed'] * 100:.3f}%",
+            "Breach limits (°C)": "%g – %g" % (
+                (r.get("limits") or {}).get("lower_c", 2.0),
+                (r.get("limits") or {}).get("upper_c", 8.0)),
+            "Limit set by": (r.get("limits") or {}).get("upper_source", "—"),
+            "P(breach)": "%.1f%%" % (r["prob_breach"] * 100),
+            "P(freeze)": "%.1f%%" % (r["prob_freeze"] * 100),
+            "Never breached": "%.0f%%" % ((r.get("no_breach_fraction") or 0) * 100),
+            "Margin (min)": r["safe_margin_minutes"],
+            "Peak p95 (°C)": r["p95_peak_temp_c"],
+            "Peak p99 (°C)": r.get("p99_peak_temp_c"),
+            "Heat budget mean": "%.3f%%" % (r["mean_vvm_budget_consumed"] * 100),
+            "Heat budget p95": "%.3f%%" % ((r.get("p95_vvm_budget_consumed") or 0) * 100),
         } for r in sim["results"]])
         st.dataframe(detail, use_container_width=True, hide_index=True)
+        st.caption("*Never breached* is the share of runs in which the load "
+                   "stayed inside its limits for the whole outage. It matters "
+                   "because the time-to-breach percentiles are conditional on "
+                   "breaching: a worst case drawn from 2% of runs is a "
+                   "statement about that 2%, not about the appliance.")
 
         chart_df = pd.DataFrame({
-            "Asset": [r["asset_id"] for r in sim["results"]],
-            "Minutes of margin": [r["safe_margin_minutes"] or 0 for r in sim["results"]],
-        }).set_index("Asset")
+            "Appliance": [r["asset_id"] for r in sim["results"]],
+            "Minutes of margin": [r["safe_margin_minutes"] or 0
+                                  for r in sim["results"]],
+        }).set_index("Appliance")
         st.bar_chart(chart_df, height=240)
-        st.caption("Same room, same interruption, different answers. The difference "
-                   "is the appliance's own thermal decay constant, fitted from its "
-                   "own history.")
+        st.caption("Same room, same interruption, different answers. The "
+                   "difference is each appliance's own thermal decay constant "
+                   "and phase-change reserve — fitted from its own history "
+                   "where it has one.")
 
         founded = [r.get("calibration", {}) for r in sim["results"]]
         guessed = [c for c in founded if not c.get("field_calibrated")]
         if guessed:
             st.warning(
-                f"**{len(guessed)} of {len(founded)} of these results rest on "
-                f"UNCALIBRATED parameters.** Those margins are order-of-magnitude "
-                f"guides, not measurements of the appliance in front of you. Feed "
-                f"the twin real telemetry and they become measurements — see the "
-                f"Digital Twins tab.", icon="⚠️")
+                "**%d of %d of these results rest on UNCALIBRATED parameters.** "
+                "Those margins are order-of-magnitude guides, not measurements "
+                "of the appliance in front of you. They become measurements as "
+                "soon as each appliance lives through one outage with a probe "
+                "fitted — the system folds that curve in by itself. See the "
+                "Digital Twins tab." % (len(guessed), len(founded)), icon="⚠️")
+        bounded = [c for c in founded if c.get("conservative_bound_applied")]
+        if bounded:
+            st.info(
+                "**%d appliance(s) had a learned parameter overridden.** Their "
+                "twins were calibrated from simulated telemetry only, and the "
+                "learned value would have LENGTHENED the margin. Simulated data "
+                "may tighten a margin; it may never loosen one, so the "
+                "configured value was used instead." % len(bounded), icon="🧪")
+
 
 # ===========================================================================
 # 3. DIGITAL TWINS
@@ -823,7 +1415,43 @@ with tabs[3]:
                 "**Run the trip** to move the vehicle along it."
                 + (f" Drawn from {geom['source_nodes']:,} road-graph nodes."
                    if geom.get("source_nodes") else "")
+                + (" Hover the line to see which road you are on."
+                   if geom.get("point_roads") else "")
             )
+
+            # The route as roads. "312 km, 4.1 hours" is not a route; "N2 to
+            # Hluhluwe, then R22 north" is. Shown as a table as well as on the
+            # map so it can be read, copied and handed to a driver.
+            roads = geom.get("roads") or []
+            if roads:
+                significant = [r for r in roads if r["distance_km"] >= 0.5]
+                road_df = pd.DataFrame([{
+                    "#": i + 1,
+                    "Road": r["label"],
+                    "Class": r.get("fclass") or "—",
+                    "Distance (km)": round(r["distance_km"], 1),
+                } for i, r in enumerate(significant)])
+                st.markdown("**Roads on this route**")
+                st.dataframe(road_df, use_container_width=True, hide_index=True)
+                named_km = sum(r["distance_km"] for r in significant
+                               if r["label"] != "unnamed road")
+                total_km = sum(r["distance_km"] for r in significant) or 1.0
+                st.caption(
+                    "Road names come from the same OpenStreetMap extract as the "
+                    "graph itself, matched to each route vertex by nearest "
+                    "named segment. **%.0f%% of this route matched a named "
+                    "road**; the rest is reported as *unnamed road* rather than "
+                    "attributed to whatever happened to be closest, because a "
+                    "map that labels the wrong road is worse than one that says "
+                    "it does not know." % (100.0 * named_km / total_km))
+            elif geom.get("roads_indexed") is False and not geom.get("estimated"):
+                st.info(
+                    "**Road names are not indexed on this instance,** so the "
+                    "route is drawn without them. Build the index once — it "
+                    "reads the road extract you already have and does **not** "
+                    "rebuild the graph:", icon="🛣️")
+                st.code("uv run coldproof-build --road-names",
+                        language="powershell")
             if trip.get("trace"):
                 tdf = pd.DataFrame(trip["trace"])
                 tdf["Hours elapsed"] = tdf["hours"]
@@ -1164,3 +1792,195 @@ with tabs[6]:
                                file_name=f"validation_report_{datetime.now():%Y%m%d}.md", key="download_the_report_md")
     else:
         st.info("Run the suite to generate a report you can submit as evidence.")
+
+    # ---------------------------------------------------------------------
+    # Predict, then check. The part judges asked for and the part a physics
+    # argument cannot supply on its own.
+    #
+    # Everything above this line verifies that the system is internally
+    # consistent — the graph is national, the boundary is real, the engine
+    # behaves the way its tests say. None of it establishes that a PREDICTION
+    # was right, because that can only be settled by waiting and looking.
+    #
+    # So the system writes its own forecasts down and scores them later. Three
+    # defaults below are deliberate, and each one is a way the number could
+    # otherwise be made to look better than it is:
+    #
+    #   * hardware-only — scoring against a simulated reading measures the
+    #     simulator's agreement with the model, which is evidence about nothing.
+    #   * excursion regime — a powered fridge sits at its setpoint, so "still
+    #     about 5 °C in thirty minutes" is right essentially always and would
+    #     dominate the average.
+    #   * coverage reported beside error — a point estimate without a
+    #     calibrated interval is not something an operator can act on.
+    # ---------------------------------------------------------------------
+    st.divider()
+    st.subheader("Predict, then check — the system's own accuracy")
+    st.caption("Every few readings, each appliance's twin writes down what that "
+               "appliance will be at +30 minutes and +2 hours, with the "
+               "uncertainty band it gave. When the appliance has lived through "
+               "that horizon, the real reading nearest the target time is "
+               "matched to the prediction and the error recorded. These are "
+               "measurements of this instance's predictions, not a claim about "
+               "the method in general.")
+
+    fc1, fc2, fc3 = st.columns([2, 1, 1])
+    assets_payload = api_get("/v1/assets", silent=True) or {}
+    asset_ids = ["All appliances"] + [a["asset_id"]
+                                      for a in assets_payload.get("assets", [])]
+    which = fc1.selectbox("Appliance", asset_ids, key="fc_asset")
+    regime = fc2.selectbox(
+        "Regime", ["excursion", "all", "steady"], key="fc_regime",
+        help="`excursion` keeps only forecasts where the model committed to a "
+             "temperature materially different from the starting one. That is "
+             "the honest headline. `steady` is a working fridge staying put — "
+             "correct almost by default.")
+    hardware_only = fc3.toggle(
+        "Real probes only", value=True, key="fc_hardware",
+        help="Off, this pools in forecasts scored against simulated readings. "
+             "Those measure the simulator, not the appliance.")
+
+    forecasts = api_get("/v1/validation/forecasts", silent=True,
+                        asset_id=None if which == "All appliances" else which,
+                        regime=regime, hardware_only=hardware_only)
+
+    if not forecasts:
+        st.info("The forecast record is not available — the backend did not "
+                "answer. It is created automatically once telemetry is "
+                "flowing; nothing needs to be run by hand.")
+    else:
+        metrics = forecasts.get("metrics") or {}
+        n = metrics.get("n") or 0
+        g = st.columns(4)
+        g[0].metric("Forecasts scored", n,
+                    delta=("%d awaiting their horizon" % forecasts["pending"]
+                           if forecasts.get("pending") else None),
+                    delta_color="off")
+        g[1].metric("Mean absolute error",
+                    "%.2f °C" % metrics["mae_c"] if metrics.get("mae_c")
+                    is not None else "—",
+                    help="How far the point prediction lands from reality, on "
+                         "average, in degrees.")
+        g[2].metric("Bias",
+                    "%+.2f °C" % metrics["bias_c"] if metrics.get("bias_c")
+                    is not None else "—",
+                    delta="warm" if (metrics.get("bias_c") or 0) > 0.2
+                    else ("cold" if (metrics.get("bias_c") or 0) < -0.2
+                          else "balanced"),
+                    delta_color="inverse" if abs(metrics.get("bias_c") or 0) > 0.2
+                    else "off",
+                    help="Whether predictions run systematically warm or cold. "
+                         "A biased predictor is more dangerous than a noisy "
+                         "one: the errors do not cancel, and the direction "
+                         "tells you which way you will be wrong.")
+        coverage = metrics.get("interval_coverage")
+        g[3].metric("95% interval coverage",
+                    "%.1f%%" % (coverage * 100) if coverage is not None else "—",
+                    delta=None if coverage is None else "target ≈ 95%",
+                    delta_color="off",
+                    help="The share of outcomes that landed inside the stated "
+                         "95%% band. This validates the UNCERTAINTY rather "
+                         "than the estimate. Well below 95%% means the bands "
+                         "are dishonest; 100%% means they are too wide to act "
+                         "on.")
+
+        if metrics.get("note"):
+            if n == 0:
+                st.info(metrics["note"], icon="🕓")
+            elif n < 30:
+                st.warning(metrics["note"], icon="🧪")
+            else:
+                st.success(metrics["note"], icon="📏")
+
+        by_regime = forecasts.get("by_regime") or {}
+        if by_regime.get("excursion") and by_regime.get("steady"):
+            comparison = pd.DataFrame([{
+                "Regime": name,
+                "What it is": ("the model committing to a change"
+                               if name == "excursion"
+                               else "a working fridge staying put"),
+                "Scored": payload.get("n") or 0,
+                "MAE (°C)": payload.get("mae_c"),
+                "Bias (°C)": payload.get("bias_c"),
+                "Coverage": (None if payload.get("interval_coverage") is None
+                             else "%.1f%%" % (payload["interval_coverage"] * 100)),
+            } for name, payload in by_regime.items()])
+            st.dataframe(comparison, use_container_width=True, hide_index=True)
+            st.caption("Shown side by side on purpose. If the two columns are "
+                       "far apart, quoting the pooled figure would be "
+                       "measuring how often fridges work rather than how well "
+                       "warming is predicted.")
+
+        by_horizon = forecasts.get("by_horizon") or {}
+        rows = [{"Horizon (h)": float(h), "Scored": p.get("n") or 0,
+                 "MAE (°C)": p.get("mae_c"), "Bias (°C)": p.get("bias_c"),
+                 "Coverage": (None if p.get("interval_coverage") is None
+                              else "%.1f%%" % (p["interval_coverage"] * 100))}
+                for h, p in sorted(by_horizon.items(), key=lambda kv: float(kv[0]))]
+        if rows:
+            st.dataframe(pd.DataFrame(rows), use_container_width=True,
+                         hide_index=True)
+            st.caption("A thirty-minute claim and a two-hour claim are not "
+                       "equally hard, so they are not averaged together.")
+
+        recent = forecasts.get("recent") or []
+        if recent:
+            frame = pd.DataFrame([{
+                "Appliance": r["asset_id"],
+                "Made at": r["made_at"][:19].replace("T", " "),
+                "Horizon (h)": r["horizon_hours"],
+                "Predicted (°C)": r["predicted_c"],
+                "Band (°C)": (None if r["lower_c"] is None
+                              else "%.1f – %.1f" % (r["lower_c"], r["upper_c"])),
+                "Observed (°C)": r["observed_c"],
+                "Error (°C)": (None if r["error_c"] is None
+                               else round(r["error_c"], 2)),
+                "In band": ("—" if r["inside_interval"] is None
+                            else ("yes" if r["inside_interval"] else "no")),
+                "Observed by": r["observed_origin"],
+                "Calibrated twin": bool(r["field_calibrated"]),
+            } for r in recent])
+            with st.expander("Every scored forecast (%d)" % len(recent)):
+                st.dataframe(frame, use_container_width=True, hide_index=True,
+                             height=420)
+                st.download_button(
+                    "Download the forecast record (.csv)",
+                    frame.to_csv(index=False),
+                    file_name="forecast_record_%s.csv" % datetime.now().strftime("%Y%m%d"),
+                    key="download_forecast_record")
+
+            scored_rows = [r for r in recent if r["observed_c"] is not None]
+            if len(scored_rows) > 2:
+                scatter = pd.DataFrame({
+                    "Predicted (°C)": [r["predicted_c"] for r in scored_rows],
+                    "Observed (°C)": [r["observed_c"] for r in scored_rows],
+                }).sort_values("Predicted (°C)")
+                st.scatter_chart(scatter, x="Predicted (°C)",
+                                 y="Observed (°C)", height=300)
+                st.caption("Predicted against observed. A model with no bias "
+                           "scatters evenly about the diagonal; a cloud that "
+                           "sits consistently to one side of it is a "
+                           "systematic error, which is the failure worth "
+                           "finding.")
+        elif n == 0:
+            st.markdown(
+                "**Nothing has been scored yet, and that is the honest state.** "
+                "To produce this evidence, run a feed long enough for a "
+                "forecast horizon to elapse — thirty minutes of readings is "
+                "enough for the short horizon:\n")
+            st.code("python -m app.local_probe_feed --asset JOZ-FRIDGE-03 "
+                    "--scenario outage --cycles 2", language="powershell")
+            st.caption("Readings from `local_probe_feed` are tagged "
+                       "`local_sim`, so they will appear only with **Real "
+                       "probes only** switched off. For evidence that counts, "
+                       "the feed has to be a physical probe.")
+
+    st.info(
+        "**What this does and does not prove.** It measures whether this "
+        "system's predictions matched what its appliances actually did, over "
+        "the forecasts it has made so far. It does not establish clinical "
+        "outcomes, it is not a controlled study, and a figure computed over a "
+        "handful of forecasts from one appliance is indicative rather than "
+        "conclusive — which is why the count is shown next to every number.",
+        icon="⚖️")
+

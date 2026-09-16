@@ -42,11 +42,38 @@ MR = EPI_PRODUCTS["measles_rubella"]                    # freeze-tolerant
 
 
 # --- sensor capability -----------------------------------------------------
-def test_the_dht_family_cannot_detect_freezing():
-    """0–50 degC parts. This is the fact the whole module exists for."""
-    for key in ("dht11", "dht22"):
-        assert SENSORS[key].can_detect_freezing is False
-        assert SENSORS[key].min_c == 0.0
+def test_the_dht11_cannot_detect_freezing():
+    """A genuine 0–50 degC part. This is the fact the whole module exists for."""
+    assert SENSORS["dht11"].can_detect_freezing is False
+    assert SENSORS["dht11"].min_c == 0.0
+
+
+def test_the_dht22_is_not_a_dht11_and_does_cover_freezing():
+    """Regression guard on a real error this codebase carried for several
+    revisions: the DHT22/AM2302 was listed as a 0–50 degC part, which is the
+    DHT11's range, and every DHT22-fed appliance was wrongly marked
+    freeze-blind. The AM2302 datasheet says -40 to +80 degC at +/-0.5 degC.
+    If someone "tidies" these numbers from memory again, this fails."""
+    spec = SENSORS["dht22"]
+    assert spec.min_c == -40.0
+    assert spec.max_c == 80.0
+    assert spec.accuracy_c == 0.5
+    assert spec.resolution_c == 0.1
+    assert spec.can_detect_freezing is True
+    assert spec.meets_pqs_accuracy is True
+    assert spec.covers(-5.0, 45.0)
+
+
+def test_a_dht22_fed_freeze_sensitive_asset_is_not_downgraded():
+    """The consequence of the fix above: a clean run on a part that CAN see
+    freezing is passed, not held at `review`."""
+    state = ExposureState(product=HEXA)
+    state.observe_series([5.0] * 48, interval_hours=1.0)
+    assessment = assess_sensor("dht22", HEXA, probe_origin="hardware")
+    assert assessment.freeze_detection == "covered"
+    qualified = qualify_verdict(state.verdict(), assessment)
+    assert qualified["status"] == "usable"
+    assert qualified["downgraded_by_sensor"] is False
 
 
 def test_the_recommended_parts_cover_both_sides():
@@ -86,7 +113,7 @@ def test_a_freeze_blind_probe_downgrades_a_clean_verdict():
     verdict = state.verdict()
     assert verdict["status"] == "usable"
 
-    assessment = assess_sensor("dht22", HEXA, probe_origin="hardware")
+    assessment = assess_sensor("dht11", HEXA, probe_origin="hardware")
     qualified = qualify_verdict(verdict, assessment)
     assert qualified["status"] == "review"
     assert qualified["reason"] == "freeze_detection_unavailable"
@@ -106,13 +133,17 @@ def test_a_capable_probe_leaves_a_clean_verdict_alone():
 
 def test_a_freeze_tolerant_product_is_not_downgraded_for_freeze_blindness():
     """Measles-rubella survives freezing, so a 0 degC floor is a limitation, not
-    a disqualification. Being unforgiving is not the same as being indiscriminate."""
+    a disqualification. Being unforgiving is not the same as being indiscriminate.
+
+    Uses the DHT11, which is genuinely freeze-blind. (The DHT22 reads to
+    -40 degC — see test_the_dht22_is_not_a_dht11_and_does_cover_freezing.)"""
     state = ExposureState(product=MR)
     state.observe_series([5.0] * 48, interval_hours=1.0)
-    assessment = assess_sensor("dht22", MR, probe_origin="hardware")
+    assessment = assess_sensor("dht11", MR, probe_origin="hardware")
     qualified = qualify_verdict(state.verdict(), assessment)
     assert qualified["status"] == "usable"
-    assert assessment.adequacy == "limited"
+    assert qualified["downgraded_by_sensor"] is False
+    assert assessment.freeze_detection == "blind"
 
 
 def test_a_downgrade_never_rescues_a_discard():

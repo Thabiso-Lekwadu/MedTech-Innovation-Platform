@@ -51,8 +51,11 @@ from coldproof_sa.lib.custody_record import CustodyChain, pseudonymise, to_epi_s
 from coldproof_sa.lib.digital_twin import FIELD_SOURCES, TwinRegistry, detect_warming_episodes
 from coldproof_sa.lib.facilities import FacilityRegistry, province_of
 from coldproof_sa.lib.potency import EPI_PRODUCTS, ExposureState, ProductProfile
+from coldproof_sa.lib.road_names import index as road_name_index
+from coldproof_sa.lib.store import store
 from coldproof_sa.lib.sensors import (
     SENSORS,
+    SIMULATED_ORIGINS,
     assess_sensor,
     get_sensor,
     qualify_verdict,
@@ -78,8 +81,12 @@ from coldproof_sa.lib.sa_boundary import (
     classify_point,
 )
 from coldproof_sa.lib.storage_risk import (
+    INTERRUPTION_CAUSES,
     FridgeThermalProfile,
     InterruptionWindow,
+    appliance_compatibility,
+    cause_profile,
+    effective_limits,
     simulate_storage_interruption,
     triage_assets,
 )
@@ -125,6 +132,60 @@ TELEMETRY_MAX_PER_ASSET = int(os.environ.get("COLDPROOF_TELEMETRY_MAX", "12000")
 # original's SENSOR_STALE_SECONDS.
 SENSOR_STALE_SECONDS = float(os.environ.get("COLDPROOF_SENSOR_STALE_S", "30"))
 
+# --- automatic twin calibration ------------------------------------------
+# Every power cut, long door-open and defrost cycle is the appliance measuring
+# its own decay constant for free. `digital_twin.detect_warming_episodes` finds
+# those episodes, and for several revisions NOTHING CALLED IT on the live path:
+# calibration only ever happened when somebody remembered to paste a holdover
+# curve into the dashboard by hand. A self-calibrating twin that needs a human
+# to calibrate it is not self-calibrating, so the scan now runs on ingest.
+#
+# Scan every N readings rather than on each one -- a scan is O(history) and a
+# single reading cannot create an episode on its own.
+AUTO_CALIBRATION_EVERY = int(os.environ.get("COLDPROOF_AUTOCAL_EVERY", "12"))
+# ...and never more often than this, which bounds the cost of a fast replay
+# feed that delivers hundreds of readings a second.
+AUTO_CALIBRATION_MIN_INTERVAL_S = float(
+    os.environ.get("COLDPROOF_AUTOCAL_MIN_INTERVAL_S", "15"))
+# Only the recent tail is scanned. Older episodes have already been folded in,
+# and rescanning six weeks of history on every trigger is pure waste.
+AUTO_CALIBRATION_SCAN_READINGS = int(
+    os.environ.get("COLDPROOF_AUTOCAL_SCAN", "600"))
+# Set COLDPROOF_AUTOCAL=0 to require manual calibration only.
+AUTO_CALIBRATION_ENABLED = os.environ.get("COLDPROOF_AUTOCAL", "1") not in ("0", "false", "False")
+
+# --- self-validation ------------------------------------------------------
+# The system writes its own predictions down and later scores them against what
+# the appliance actually did. This is what turns "the model is principled" into
+# "the model is measurably accurate", and it is the evidence the Innovation
+# criterion asks for. See lib/store.ColdProofStore.forecast_metrics.
+#
+# A forecast every reading would be excessive and would pile up thousands of
+# near-identical steady-state predictions; one every N readings is plenty.
+FORECAST_EVERY_READINGS = int(os.environ.get("COLDPROOF_FORECAST_EVERY", "6"))
+# Horizons recorded each time. Short enough to be scored inside a demo, long
+# enough to be the question an operator actually asks.
+FORECAST_HORIZONS_H = tuple(
+    float(h) for h in os.environ.get("COLDPROOF_FORECAST_HORIZONS",
+                                     "0.5,2.0").split(",") if h.strip())
+FORECASTING_ENABLED = os.environ.get("COLDPROOF_FORECAST", "1") not in ("0", "false", "False")
+
+# How much history to pull back into memory at boot. The store keeps
+# everything; memory holds a working window.
+REHYDRATE_READINGS = int(os.environ.get("COLDPROOF_REHYDRATE", "2000"))
+
+# The durable record lives beside the pipeline's other artefacts, under
+# DATA_DIR, so a container that mounts one data volume gets the database with
+# it. `store()` caches on first call, and calling it without a path would pin
+# whatever the process CWD happened to be — which is how a service started from
+# a different directory quietly opens a second, empty database.
+DB_PATH = Path(os.environ.get("COLDPROOF_DB", DATA_DIR / "coldproof.sqlite3"))
+
+
+def _db():
+    """The durable store, always at DB_PATH."""
+    return store(DB_PATH)
+
 # Facility signing keys. In production these come from a secret store, one per
 # facility, held by the PROVINCIAL DEPOT — never by the reporting clinic, which
 # is what makes the record attributable rather than merely hashed.
@@ -164,6 +225,11 @@ class AssetState:
         self.probe_origin: str | None = None
         self.history: list[dict] = []
         self.doses: int = 0
+        # Vials is what a nurse counts; doses is what the risk engine reports.
+        # Holding both means the conversion is visible and a derived dose figure
+        # can be labelled as derived rather than presented as a stock count.
+        self.vials: int | None = None
+        self.doses_are_estimated: bool = False
         # What instrument is reporting. Set from the reading itself, because the
         # node knows and configuration only thinks it does.
         self.sensor_key: str | None = None
@@ -219,8 +285,25 @@ class AssetState:
         # stated. The verdict is never upgraded here, only held back.
         assessment = assess_sensor(self.sensor_key, product, self.probe_origin)
         verdict = qualify_verdict(self.exposure.verdict(), assessment)
+        # In specification against the limits that actually govern this
+        # appliance -- the tighter of the product label and the unit's own alarm
+        # band -- not against the label alone.
+        limits = effective_limits(self.profile, product)
         in_spec = (self.last_temp_c is not None
-                   and product.target_min_c <= self.last_temp_c <= product.target_max_c)
+                   and limits["lower_c"] <= self.last_temp_c <= limits["upper_c"])
+        # A reading can be inside the product's clinical window and still
+        # outside what this appliance is commissioned for. That is a device
+        # finding, not a product finding, and conflating the two is how a
+        # failing thermostat hides behind a wide label.
+        device_alarm = None
+        if self.last_temp_c is not None:
+            lo, hi = self.profile.alarm_min_c, self.profile.alarm_max_c
+            if hi is not None and self.last_temp_c > hi:
+                device_alarm = (f"above this appliance's own {hi:g} degC alarm "
+                                f"threshold")
+            elif lo is not None and self.last_temp_c < lo:
+                device_alarm = (f"below this appliance's own {lo:g} degC alarm "
+                                f"threshold")
         return {
             "asset_id": self.asset_id,
             "facility_id": self.facility_id,
@@ -230,7 +313,17 @@ class AssetState:
             "last_temp_c": self.last_temp_c,
             "last_humidity_pct": self.last_humidity_pct,
             "in_spec": in_spec,
+            # Kept for compatibility with existing callers: the PRODUCT window.
             "target_range_c": [product.target_min_c, product.target_max_c],
+            # What actually governs, and where each bound came from.
+            "limits": limits,
+            "effective_range_c": [limits["lower_c"], limits["upper_c"]],
+            "alarm_band_c": [self.profile.alarm_min_c, self.profile.alarm_max_c],
+            "device_alarm": device_alarm,
+            "appliance_model": self.profile.appliance_model,
+            "product_detail": product.as_dict(),
+            "vials": self.vials,
+            "doses_are_estimated": self.doses_are_estimated,
             "sensor_fresh": self.sensor_is_fresh,
             "probe_origin": self.probe_origin,
             "data_feed_source": _feed_source_label(self.probe_origin, self.sensor_is_fresh),
@@ -314,36 +407,323 @@ def _persist_twins() -> None:
                      TWIN_REGISTRY_PATH, exc)
 
 
+_autocal_since_scan: dict[str, int] = {}
+_autocal_last_scan_at: dict[str, float] = {}
+# Episodes already folded in, per asset, so a rescan of the same tail does not
+# fold the same natural experiment twice and manufacture false confidence.
+_autocal_folded: dict[str, set] = {}
+_autocal_log: dict[str, list] = {}
+# Warming runs that are still happening: seen, deliberately not folded yet.
+_autocal_open: dict[str, list] = {}
+
+
+def _episode_key(episode: dict) -> str:
+    """Identity of one warming episode, stable as the episode GROWS.
+
+    Keyed on the start timestamp alone, and this is not an arbitrary choice --
+    keying on the extent instead is a bug I wrote and then measured. An episode
+    still in progress is re-detected on every scan with a later end and a larger
+    sample count, so a key of (start, end, samples) makes each scan look like a
+    brand-new natural experiment. On a simulated three-hour outage scanned every
+    twelve readings, one physical episode presented as FOUR distinct keys and
+    would have been folded in four times: four Kalman updates from one event,
+    shrinking the reported uncertainty on k by roughly half and inventing
+    confidence that nothing had earned. An episode's start does not move, so the
+    start is the identity.
+    """
+    start = episode.get("start_ts")
+    if start:
+        return "ts:%s" % start
+    # No timestamps in the stream: fall back to the curve's opening values,
+    # which are equally stable as the episode extends to the right.
+    head = episode.get("temps_c", [])[:3]
+    return "head:%s" % ",".join("%.3f" % t for t in head)
+
+
+def _episode_is_closed(episode: dict, readings: list) -> bool:
+    """Has this warming run finished?
+
+    The detector always closes the trailing run at the last reading, so the
+    final episode in any scan of a live stream is usually still happening. Only
+    completed curves are folded in: a partial curve is weaker evidence, and
+    folding it now would consume this episode's one update on a fraction of the
+    data. An in-progress episode is reported as such and folded when the
+    appliance recovers.
+    """
+    return int(episode.get("end_index", 0)) < len(readings) - 1
+
+
+def _episode_source(readings: list, episode: dict) -> str:
+    """Provenance for an episode, taken from the readings it is made of.
+
+    Never "field" by assumption. An episode is only field evidence if the
+    readings underneath it came from a physical instrument, and if ANY of them
+    is simulated the whole episode is simulated -- the weakest link decides,
+    because a curve that is half arithmetic is not half a measurement. This is
+    what keeps a twin fed by `local_probe_feed` permanently marked
+    `synthetic_only` no matter how many episodes it accumulates.
+    """
+    window = readings[episode.get("start_index", 0):episode.get("end_index", 0) + 1]
+    origins = {str(r.get("probe_origin") or "unknown") for r in window}
+    if not origins:
+        return "unknown"
+    simulated = origins & set(SIMULATED_ORIGINS)
+    if simulated:
+        return sorted(simulated)[0]
+    if len(origins) == 1:
+        return origins.pop()
+    return "mixed"
+
+
+def _auto_calibrate(st: "AssetState") -> list[dict]:
+    """Fold any NEW warming episode in this appliance's own stream into its twin.
+
+    Called from the ingest paths while the lock is held. Returns the calibration
+    events it produced, for the ingest response — an operator watching a fridge
+    warm up should be able to see the moment the system learned something from
+    it.
+    """
+    if not AUTO_CALIBRATION_ENABLED:
+        return []
+
+    count = _autocal_since_scan.get(st.asset_id, 0) + 1
+    _autocal_since_scan[st.asset_id] = count
+    if count < AUTO_CALIBRATION_EVERY:
+        return []
+
+    now = time.time()
+    last = _autocal_last_scan_at.get(st.asset_id, 0.0)
+    if now - last < AUTO_CALIBRATION_MIN_INTERVAL_S:
+        return []
+
+    twin = twins().get(st.asset_id)
+    if twin is None:
+        # No twin to teach. Not an error: an appliance can be monitored before
+        # the digital_twin pipeline has ever run.
+        _autocal_since_scan[st.asset_id] = 0
+        return []
+
+    _autocal_since_scan[st.asset_id] = 0
+    _autocal_last_scan_at[st.asset_id] = now
+
+    tail = st.history[-AUTO_CALIBRATION_SCAN_READINGS:]
+    if len(tail) < 4:
+        return []
+
+    ambient = _ambient_cached(st.facility_id)
+    try:
+        episodes = detect_warming_episodes(tail, ambient)
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("[AUTOCAL] Episode scan failed for %s (%s).",
+                       st.asset_id, exc)
+        return []
+
+    folded = _autocal_folded.setdefault(st.asset_id, set())
+    produced = []
+    open_episodes = []
+    for episode in episodes:
+        key = _episode_key(episode)
+        if key in folded:
+            continue
+        if not _episode_is_closed(episode, tail):
+            # Noticed, not yet folded. Recorded so the operator watching a
+            # fridge warm up can see the system has seen it too.
+            open_episodes.append({
+                "asset_id": st.asset_id, "trigger": "automatic",
+                "state": "in_progress", "samples": episode.get("samples"),
+                "rise_c": episode.get("rise_c"),
+                "start_ts": episode.get("start_ts"), "accepted": False,
+                "reason": ("warming is still in progress — this curve is folded "
+                           "in when the appliance recovers, so the whole "
+                           "episode counts once instead of a fragment of it "
+                           "counting now"),
+            })
+            continue
+        folded.add(key)
+        source = _episode_source(tail, episode)
+        event = twin.calibrate_from_episode(
+            episode["temps_c"], episode["interval_hours"], ambient,
+            source=source, timestamp=episode.get("end_ts"))
+        record = {
+            "asset_id": st.asset_id,
+            "trigger": "automatic",
+            "source": source,
+            "samples": episode.get("samples"),
+            "rise_c": episode.get("rise_c"),
+            "interval_hours": episode.get("interval_hours"),
+            "start_ts": episode.get("start_ts"),
+            "end_ts": episode.get("end_ts"),
+            "accepted": event.accepted,
+            "reason": event.reason,
+            "k_before": event.k_before,
+            "k_after": event.k_after,
+            "k_measured": event.k_measured,
+            "r_squared": event.r_squared,
+        }
+        produced.append(record)
+        log = _autocal_log.setdefault(st.asset_id, [])
+        log.append(record)
+        del log[:-50]
+        try:
+            _db().record_calibration({
+                "asset_id": st.asset_id, "occurred_at": episode.get("end_ts"),
+                "trigger": "automatic", "source": source,
+                "samples": episode.get("samples"), "ambient_c": ambient,
+                "k_measured": event.k_measured, "r_squared": event.r_squared,
+                "k_before": event.k_before, "k_after": event.k_after,
+                "accepted": event.accepted, "reason": event.reason})
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("[STORE] Could not record a calibration (%s).", exc)
+        logger.info("[AUTOCAL] %s: episode of %s samples (%s) -> %s (k %s -> %s)",
+                    st.asset_id, episode.get("samples"), source,
+                    "ACCEPTED" if event.accepted else "rejected: %s" % event.reason,
+                    event.k_before, event.k_after)
+
+    # Bound the dedupe set. Keys are cheap but this process can run for weeks.
+    if len(folded) > 500:
+        _autocal_folded[st.asset_id] = set(list(folded)[-250:])
+
+    if any(r["accepted"] for r in produced):
+        _persist_twins()
+    _autocal_open[st.asset_id] = open_episodes
+    return produced + open_episodes
+
+
+_forecast_since: dict[str, int] = {}
+
+
+def _record_forecasts(st: "AssetState") -> list[dict]:
+    """Write down what this appliance is predicted to do, before it does it.
+
+    Called on ingest. Uses the twin's own uncertainty band, so the recorded
+    prediction carries the interval it was made with — which is what lets
+    coverage be measured later rather than asserted.
+
+    Deliberately does NOT record a forecast when there is no fresh reading to
+    start from: a prediction anchored on a setpoint rather than a measurement is
+    not a prediction about this appliance, and scoring it would flatter the
+    model with a free pass.
+    """
+    if not FORECASTING_ENABLED or st.last_temp_c is None:
+        return []
+    count = _forecast_since.get(st.asset_id, 0) + 1
+    _forecast_since[st.asset_id] = count
+    if count < FORECAST_EVERY_READINGS:
+        return []
+    _forecast_since[st.asset_id] = 0
+
+    twin = twins().get(st.asset_id)
+    if twin is None:
+        return []
+    ambient = _ambient_cached(st.facility_id)
+    recorded = []
+    for horizon in FORECAST_HORIZONS_H:
+        try:
+            band = twin.predict_with_uncertainty(st.last_temp_c, ambient, horizon)
+            _db().record_forecast(
+                asset_id=st.asset_id, horizon_hours=horizon,
+                predicted_c=band["expected_c"],
+                # cool_bound is the lower temperature, warm_bound the upper.
+                lower_c=min(band["cool_bound_c"], band["warm_bound_c"]),
+                upper_c=max(band["cool_bound_c"], band["warm_bound_c"]),
+                start_c=st.last_temp_c, ambient_c=ambient,
+                k_used=band["k_used"],
+                field_calibrated=twin.is_field_calibrated)
+            recorded.append({"horizon_hours": horizon,
+                             "predicted_c": band["expected_c"]})
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("[FORECAST] Could not record for %s (%s).",
+                           st.asset_id, exc)
+    return recorded
+
+
 def _twin_provenance(asset_id: str) -> dict:
-    """What the risk numbers for this asset are actually founded on."""
+    """What the risk numbers for this asset are actually founded on.
+
+    Mirrors `pipelines.storage_risk.nodes._profile_for`'s provenance shape, so
+    the dashboard renders a pipeline result and a live API result identically.
+    """
     twin = twins().get(asset_id)
     if twin is None or not twin.accepted_calibrations:
         return {"parameter_source": "configured", "calibration_status": "uncalibrated",
                 "field_calibrated": False, "calibrations": 0, "k_ci95": None,
                 "k_uncertainty_pct": None, "drift": "insufficient_data",
+                "conservative_bound_applied": False,
+                "k_learned_per_hour": None,
                 "confidence_note": (
                     "Using the indicative value from parameters.yml. This appliance "
                     "has taught the system nothing yet — treat the margin as an "
                     "order-of-magnitude guide.")}
     lo, hi = twin.k.interval()
-    return {"parameter_source": "digital_twin",
-            "calibration_status": twin.calibration_status,
-            "field_calibrated": twin.is_field_calibrated,
-            "calibrations": len(twin.accepted_calibrations),
-            "k_ci95": [round(lo, 4), round(hi, 4)],
-            "k_uncertainty_pct": round(twin.k.relative_sd * 100, 1),
-            "drift": twin.drift_report()["status"],
-            "confidence_note": twin.confidence_note()}
+    learned = round(float(twin.k.value), 4)
+    provenance = {"parameter_source": "digital_twin",
+                  "calibration_status": twin.calibration_status,
+                  "field_calibrated": twin.is_field_calibrated,
+                  "calibrations": len(twin.accepted_calibrations),
+                  "k_ci95": [round(lo, 4), round(hi, 4)],
+                  "k_uncertainty_pct": round(twin.k.relative_sd * 100, 1),
+                  "drift": twin.drift_report()["status"],
+                  "k_learned_per_hour": learned,
+                  "conservative_bound_applied": False,
+                  "confidence_note": twin.confidence_note()}
+
+    # Say so when the conservative bound in `_profile_for` overrode the learned
+    # value. A number that was silently replaced is worse than no number.
+    state = STATE.get(asset_id)
+    if state is not None and not twin.is_field_calibrated:
+        configured_k = float(state.profile.k_per_hour)
+        if configured_k > learned:
+            provenance.update({
+                "parameter_source": "digital_twin_conservative_bound",
+                "conservative_bound_applied": True,
+                "confidence_note": (
+                    f"Calibrated from SIMULATED telemetry only (k={learned}/h). "
+                    f"That is slower than this appliance's configured "
+                    f"k={configured_k}/h, and simulated data must never lengthen "
+                    f"a margin, so the configured value is used instead. A real "
+                    f"holdover test, or one real outage, replaces both."),
+            })
+    return provenance
 
 
 def _profile_for(state: "AssetState"):
-    """Prefer what the appliance has demonstrated over what configuration guessed."""
+    """Prefer what the appliance has demonstrated over what configuration guessed.
+
+    Two things this has to get right, both of which it previously did not.
+
+    1. A twin WITHOUT field evidence must not be able to LENGTHEN a margin.
+       The conservative bound was added to the pipeline's copy of this logic
+       (`pipelines/storage_risk/nodes._profile_for`) after the demo probe feed
+       taught JOZ-FRIDGE-03 a decay constant seven times slower than its
+       configured value and softened its triage from `evacuate_stock_now` to
+       `stage_backup_cooling`. It was never added HERE — so the pipeline was
+       safe and the live API, which is what the dashboard and the demo actually
+       read, was not. Simulated data may tighten a margin (informative and
+       safe); it may never loosen one.
+
+    2. The twin learns thermal parameters and knows nothing about the
+       appliance's commissioned ALARM THRESHOLDS, which come from the register.
+       `twin.to_profile()` therefore returns a profile with no alarm band, and
+       returning that directly would silently widen a tightly commissioned
+       appliance back out to the product label the moment it became calibrated.
+    """
     twin = twins().get(state.asset_id)
-    if twin is not None and twin.accepted_calibrations:
-        profile = twin.to_profile()
-        profile.latent_reserve_hours = twin.latent_reserve_hours
-        return profile
-    return state.profile
+    if twin is None or not twin.accepted_calibrations:
+        return state.profile
+
+    profile = twin.to_profile()
+    profile.latent_reserve_hours = twin.latent_reserve_hours
+
+    if not twin.is_field_calibrated:
+        configured_k = float(state.profile.k_per_hour)
+        if configured_k > float(profile.k_per_hour):
+            profile.k_per_hour = configured_k
+
+    # Commissioning facts are the register's, not the twin's.
+    profile.alarm_min_c = state.profile.alarm_min_c
+    profile.alarm_max_c = state.profile.alarm_max_c
+    profile.appliance_model = state.profile.appliance_model
+    return profile
 
 
 # ---------------------------------------------------------------------------
@@ -377,6 +757,22 @@ def _flush_telemetry(force: bool = False) -> None:
     global _pending_telemetry
     if not force and _pending_telemetry < TELEMETRY_FLUSH_EVERY:
         return
+
+    # The JSON file is now an EXPORT, not the record. The record is the
+    # database, which was written synchronously when the reading arrived; this
+    # produces the artefact the Kedro pipeline reads. Written to a temporary
+    # sibling and renamed, so an interrupted export cannot leave the pipeline a
+    # half-written file — which the previous full-file rewrite could, and a
+    # power cut is exactly when it would have happened.
+    try:
+        _db().export_telemetry_json(TELEMETRY_PATH,
+                                      max_per_asset=TELEMETRY_MAX_PER_ASSET)
+        _pending_telemetry = 0
+        return
+    except Exception as exc:
+        logger.warning("Could not export telemetry from the store (%s). "
+                       "Falling back to the in-memory merge.", exc)
+
     by_asset = _telemetry_on_disk()
     for asset_id, st in STATE.items():
         if not st.history:
@@ -480,6 +876,105 @@ def _startup() -> None:
     _load_asset_register()
     twins()
     _load_device_map()
+    _open_store_and_rehydrate()
+
+
+def _open_store_and_rehydrate() -> None:
+    """Bring the durable record into memory, and the legacy JSON into the store.
+
+    Order matters. The asset register is loaded first (above), so every
+    appliance exists before its history is attached to it; a reading for an
+    unknown appliance is kept in the store and simply not rehydrated, rather
+    than auto-creating a half-specified asset behind the operator's back.
+    """
+    try:
+        db = _db()
+    except Exception as exc:
+        logger.error("Could not open the durable store (%s). The service will "
+                     "run, but readings and positions will exist only for the "
+                     "lifetime of this process.", exc)
+        return
+
+    # One-time migration of the pre-database JSON stream. `INSERT OR IGNORE`
+    # makes this idempotent, so it is safe on every boot and needs no flag.
+    if TELEMETRY_PATH.exists():
+        try:
+            imported = db.import_telemetry_json(TELEMETRY_PATH)
+            if imported:
+                logger.info("Imported %d reading(s) from the legacy JSON stream "
+                            "at %s.", imported, TELEMETRY_PATH)
+        except Exception as exc:
+            logger.warning("Could not import %s (%s).", TELEMETRY_PATH, exc)
+
+    rehydrated = 0
+    for asset_id, st in STATE.items():
+        try:
+            rows = db.readings_for(asset_id, limit=REHYDRATE_READINGS)
+        except Exception as exc:
+            logger.warning("Could not rehydrate %s (%s).", asset_id, exc)
+            continue
+        if not rows:
+            continue
+        # Replay through `observe` so the exposure state, the MKT and the VVM
+        # budget are rebuilt rather than reset. A restart that keeps the
+        # readings but forgets the accumulated heat budget would silently
+        # re-certify a consignment that had already spent it.
+        previous_epoch = None
+        for row in rows:
+            measured = _parse_iso_epoch(row["measured_at"])
+            elapsed_h = 0.0
+            if previous_epoch is not None and measured is not None:
+                elapsed_h = min(max((measured - previous_epoch) / 3600.0, 0.0), 1.0)
+            previous_epoch = measured if measured is not None else previous_epoch
+            st.observe(row["temp_c"], elapsed_h, row["probe_origin"],
+                       row["humidity_pct"], measured_epoch=measured,
+                       sensor_key=row["sensor"])
+        rehydrated += len(rows)
+        # Rehydrated readings are history, not a live feed: a restart must not
+        # make a six-hour-old reading look fresh.
+        st.last_reading_ts = None
+
+    for asset_id in db.tracked_assets():
+        try:
+            fixes = db.positions_for(asset_id, limit=500)
+        except Exception:
+            continue
+        if not fixes:
+            continue
+        track = TRACKS.setdefault(asset_id, PositionTrack(asset_id))
+        for row in fixes:
+            epoch = _parse_iso_epoch(row["measured_at"])
+            track.fixes.append(Position(
+                asset_id=asset_id, lon=row["lon"], lat=row["lat"],
+                speed_kmh=row["speed_kmh"], bearing_deg=row["bearing_deg"],
+                measured_epoch=epoch,
+                received_epoch=epoch or time.time(),
+                source=row["source"] or "unknown", device_id=row["device_id"],
+                accuracy_m=row["accuracy_m"], battery_pct=row["battery_pct"]))
+        track.fixes.sort(key=lambda f: f.measured_epoch or f.received_epoch)
+
+    summary = db.summary()
+    logger.info("Durable store %s: %d reading(s), %d position(s), %d "
+                "forecast(s). Rehydrated %d reading(s) into memory.",
+                summary["path"], summary["rows"]["reading"],
+                summary["rows"]["position"], summary["rows"]["forecast"],
+                rehydrated)
+    if summary["reading_origins"]:
+        logger.info("Reading provenance on disk: %s",
+                    ", ".join("%s=%d" % kv
+                              for kv in summary["reading_origins"].items()))
+
+
+def _parse_iso_epoch(value: str | None) -> float | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
 
 
 @app.on_event("shutdown")
@@ -511,13 +1006,48 @@ def _load_asset_register() -> None:
         logger.info("No asset register at %s — seeding the three demo appliances. "
                     "Run `uv run kedro run --pipeline storage_risk` to generate it.",
                     ASSET_REGISTER_PATH)
+        # Kept in step with `assets.register` in conf/base/parameters.yml.
+        # Three appliances in one room with three different answers, plus two
+        # other provinces and two other products, so nothing downstream is
+        # exercised against a single hard-coded facility.
         entries = [
             {"asset_id": "JOZ-ILR-01", "facility_id": "CLIN-KZN-01",
-             "k_per_hour": 0.35, "latent_reserve_hours": 20.0, "doses": 600},
+             "kind": "ice_lined_refrigerator",
+             "product": "hexavalent_dtp_hepb_hib_ipv",
+             "k_per_hour": 0.35, "latent_reserve_hours": 20.0, "doses": 600,
+             "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "dht22",
+             "appliance_model": "WHO PQS E003 ice-lined refrigerator"},
             {"asset_id": "JOZ-FRIDGE-02", "facility_id": "CLIN-KZN-01",
-             "k_per_hour": 0.55, "latent_reserve_hours": 1.5, "doses": 400},
+             "kind": "domestic_refrigerator", "product": "pcv13",
+             "k_per_hour": 0.55, "latent_reserve_hours": 1.5, "doses": 400,
+             "alarm_min_c": 3.0, "alarm_max_c": 7.0, "sensor": "dht22",
+             "appliance_model": "Domestic upright, ward 3"},
             {"asset_id": "JOZ-FRIDGE-03", "facility_id": "CLIN-KZN-01",
-             "k_per_hour": 1.35, "latent_reserve_hours": 0.0, "doses": 250},
+             "kind": "domestic_refrigerator", "product": "opv",
+             "k_per_hour": 1.35, "latent_reserve_hours": 0.0, "vials": 30,
+             "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "dht22",
+             "appliance_model": "Domestic bar fridge, perished door seal"},
+            {"asset_id": "MAN-ILR-01", "facility_id": "CLIN-KZN-02",
+             "kind": "ice_lined_refrigerator", "product": "measles_rubella",
+             "k_per_hour": 0.30, "latent_reserve_hours": 18.0, "vials": 40,
+             "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "tmp117",
+             "appliance_model": "WHO PQS E003 ice-lined refrigerator"},
+            {"asset_id": "GIY-FRIDGE-01", "facility_id": "CLIN-LP-01",
+             "kind": "domestic_refrigerator", "product": "rotavirus",
+             "k_per_hour": 0.80, "latent_reserve_hours": 0.5, "doses": 320,
+             "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "dht22",
+             "appliance_model": "Domestic upright, ward 1"},
+            {"asset_id": "SPR-FRIDGE-01", "facility_id": "CLIN-NC-01",
+             "kind": "domestic_refrigerator", "product": "bcg",
+             "k_per_hour": 0.95, "latent_reserve_hours": 0.0, "vials": 15,
+             "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "ds18b20",
+             "appliance_model": "Domestic upright, consulting room"},
+            {"asset_id": "NC-COOLER-01", "facility_id": "DEP-NC-01",
+             "kind": "cooler_box", "product": "hexavalent_dtp_hepb_hib_ipv",
+             "k_per_hour": 2.40, "latent_reserve_hours": 6.0, "doses": 180,
+             "setpoint_c": 4.0,
+             "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "tmp117",
+             "appliance_model": "Passive cooler box, conditioned ice packs"},
         ]
 
     for entry in entries:
@@ -526,6 +1056,8 @@ def _load_asset_register() -> None:
             logger.warning("Asset %s declares unknown product '%s' — skipped.",
                            entry.get("asset_id"), product)
             continue
+        alarm_min = entry.get("alarm_min_c")
+        alarm_max = entry.get("alarm_max_c")
         state = AssetState(
             asset_id=entry["asset_id"],
             facility_id=entry.get("facility_id", "UNASSIGNED"),
@@ -536,15 +1068,44 @@ def _load_asset_register() -> None:
                 k_per_hour=float(entry.get("k_per_hour", 0.8)),
                 setpoint_c=float(entry.get("setpoint_c", 5.0)),
                 latent_reserve_hours=float(entry.get("latent_reserve_hours", 0.0)),
+                alarm_min_c=None if alarm_min is None else float(alarm_min),
+                alarm_max_c=None if alarm_max is None else float(alarm_max),
+                appliance_model=str(entry.get("appliance_model", "")),
             ),
         )
-        state.doses = int(entry.get("doses", 0))
+        if entry.get("vials") is not None:
+            state.vials = int(entry["vials"])
+            state.doses = EPI_PRODUCTS[product].doses_from_vials(entry["vials"])
+            state.doses_are_estimated = True
+        else:
+            state.doses = int(entry.get("doses", 0))
         # The probe configuration EXPECTS. A node that reports a different model
         # overrides this and the mismatch is logged — someone changed the
         # hardware, which is worth knowing about.
         state.sensor_key = entry.get("sensor")
         STATE[state.asset_id] = state
     logger.info("Monitoring %d appliances.", len(STATE))
+    # Mirror the register into the store so the durable record knows the
+    # appliance before its first reading arrives, and so an appliance's alarm
+    # thresholds survive a restart even if it never reports.
+    try:
+        db = _db()
+        for state in STATE.values():
+            db.upsert_appliance({
+                "asset_id": state.asset_id, "facility_id": state.facility_id,
+                "kind": state.kind, "product_key": state.product_key,
+                "k_per_hour": state.profile.k_per_hour,
+                "latent_reserve_hours": state.profile.latent_reserve_hours,
+                "setpoint_c": state.profile.setpoint_c,
+                "alarm_min_c": state.profile.alarm_min_c,
+                "alarm_max_c": state.profile.alarm_max_c,
+                "appliance_model": state.profile.appliance_model,
+                "sensor_key": state.sensor_key, "doses": state.doses,
+                "vials": state.vials,
+                "doses_are_estimated": state.doses_are_estimated})
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("Could not mirror the asset register into the store "
+                       "(%s).", exc)
 
 
 def _require(obj, label: str):
@@ -585,7 +1146,18 @@ class AssetIn(BaseModel):
     k_per_hour: float = Field(0.8, gt=0.0, le=10.0)
     latent_reserve_hours: float = Field(0.0, ge=0.0, le=48.0)
     setpoint_c: float = 5.0
+    # This appliance's OWN alarm thresholds, as commissioned. Optional: leaving
+    # them unset means the product label governs alone. See
+    # storage_risk.effective_limits.
+    alarm_min_c: float | None = Field(None, ge=-60.0, le=60.0)
+    alarm_max_c: float | None = Field(None, ge=-60.0, le=60.0)
+    appliance_model: str = ""
+    sensor: str | None = None
+    # Give EITHER doses (counted) or vials (counted, converted using the
+    # product's typical presentation). Vials is usually what somebody standing
+    # at the fridge can actually count.
     doses: int = 0
+    vials: int | None = Field(None, ge=0, le=100000)
 
 
 class FitIn(BaseModel):
@@ -609,8 +1181,12 @@ class CalibrateIn(BaseModel):
 class InterruptionIn(BaseModel):
     asset_ids: list[str] | None = None
     expected_hours: float = Field(2.0, gt=0.0, le=72.0)
+    # One of storage_risk.INTERRUPTION_CAUSES. This is not a label: it selects
+    # the duration distribution's shape and dispersion. An unrecognised value
+    # falls back to the conservative "unknown" profile rather than a benign one.
     source: str = "load_reduction"
-    scheduled: bool = True
+    # Normally derived from the cause. Set it only to override.
+    scheduled: bool | None = None
     ambient_c: float | None = None
     trials: int = Field(1500, ge=100, le=20000)
     door_openings_lambda: float = Field(0.5, ge=0.0, le=20.0)
@@ -681,7 +1257,33 @@ def health():
             "registry_path": str(TWIN_REGISTRY_PATH),
             "telemetry_path": str(TELEMETRY_PATH),
         },
+        "store": _store_health(),
         "degraded": _degraded_modes(),
+    }
+
+
+def _store_health() -> dict:
+    """What the durable record actually holds. The honest answer to "is any of
+    this real" is one query: the provenance counts."""
+    try:
+        summary = _db().summary()
+    except Exception as exc:                                     # pragma: no cover
+        return {"available": False, "error": str(exc)}
+    origins = summary.get("reading_origins", {}) or {}
+    real = sum(n for origin, n in origins.items()
+               if origin not in SIMULATED_ORIGINS and origin != "unknown")
+    total = sum(origins.values())
+    return {
+        "available": True,
+        "path": summary["path"],
+        "schema_version": summary["schema_version"],
+        "rows": summary["rows"],
+        "bytes_on_disk": summary["bytes_on_disk"],
+        "reading_origins": origins,
+        "readings_from_real_instruments": real,
+        "readings_total": total,
+        "real_fraction": round(real / total, 4) if total else None,
+        "forecasts_pending": summary["forecasts_pending"],
     }
 
 
@@ -710,12 +1312,24 @@ def _degraded_modes() -> list[str]:
 
 @app.get("/v1/products")
 def products():
-    return {k: {"name": p.name, "target_min_c": p.target_min_c,
-                "target_max_c": p.target_max_c,
-                "freeze_sensitive": p.freeze_sensitive,
-                "vvm_days_at_37c": p.vvm_days_at_37c,
-                "q10_at_5c": round(p.q10_at(5.0), 3)}
-            for k, p in EPI_PRODUCTS.items()}
+    """The product catalogue, with everything a picker or a product card needs.
+
+    Returned in full rather than as the four thermal numbers it used to be,
+    because the dashboard was hard-coding dose counts and product keys beside
+    it. A product's storage window, freeze point, VVM class, typical
+    presentation, doses per vial and stability source all live here, so the
+    picker can be generated from the engine instead of maintained next to it.
+    """
+    return {k: p.as_dict() for k, p in EPI_PRODUCTS.items()}
+
+
+@app.get("/v1/products/{product_key}")
+def product(product_key: str):
+    profile = EPI_PRODUCTS.get(product_key)
+    if profile is None:
+        raise HTTPException(404, f"Unknown product '{product_key}'. "
+                                 f"Known: {', '.join(sorted(EPI_PRODUCTS))}")
+    return profile.as_dict()
 
 
 # ---------------------------------------------------------------------------
@@ -785,17 +1399,95 @@ def assets():
 
 @app.post("/v1/assets")
 def upsert_asset(body: AssetIn):
+    """Register a new appliance, or update one that already exists.
+
+    This used to build a fresh `AssetState` and drop it into `STATE`
+    unconditionally, which meant re-registering an existing appliance -- to
+    correct a dose count, say, or to add the alarm thresholds it should have had
+    from the start -- silently DESTROYED its reading history, its accumulated
+    exposure and its reported sensor model. In a system whose whole claim is a
+    custody record, an edit that erases the record is not an acceptable way to
+    edit. An existing appliance is now updated in place.
+    """
     if body.product not in EPI_PRODUCTS:
-        raise HTTPException(400, f"Unknown product '{body.product}'")
+        raise HTTPException(
+            400, f"Unknown product '{body.product}'. "
+                 f"Known: {', '.join(sorted(EPI_PRODUCTS))}")
+    if (body.alarm_min_c is not None and body.alarm_max_c is not None
+            and body.alarm_min_c >= body.alarm_max_c):
+        raise HTTPException(
+            400, f"alarm_min_c ({body.alarm_min_c}) must be below alarm_max_c "
+                 f"({body.alarm_max_c}).")
+    # A facility id that resolves to nothing produces an appliance nobody can
+    # find and an ambient lookup that silently falls back to 25 degC.
+    facility = registry().get(body.facility_id)
+    if facility is None:
+        raise HTTPException(
+            404, f"Unknown facility '{body.facility_id}'. Search for one with "
+                 f"GET /v1/facilities?q=<name>, and use its facility_id.")
+
+    product = EPI_PRODUCTS[body.product]
+    profile = FridgeThermalProfile(
+        asset_id=body.asset_id, k_per_hour=body.k_per_hour,
+        setpoint_c=body.setpoint_c,
+        latent_reserve_hours=body.latent_reserve_hours,
+        alarm_min_c=body.alarm_min_c, alarm_max_c=body.alarm_max_c,
+        appliance_model=body.appliance_model)
+
     with _lock:
-        st = AssetState(
-            body.asset_id, body.facility_id, body.kind, body.product,
-            FridgeThermalProfile(asset_id=body.asset_id, k_per_hour=body.k_per_hour,
-                                 setpoint_c=body.setpoint_c,
-                                 latent_reserve_hours=body.latent_reserve_hours))
-        st.doses = body.doses
-        STATE[body.asset_id] = st
-    return st.snapshot()
+        existing = STATE.get(body.asset_id)
+        created = existing is None
+        if created:
+            st = AssetState(body.asset_id, body.facility_id, body.kind,
+                            body.product, profile)
+            STATE[body.asset_id] = st
+        else:
+            st = existing
+            product_changed = st.product_key != body.product
+            st.facility_id = body.facility_id
+            st.kind = body.kind
+            st.profile = profile
+            if product_changed:
+                # A different product has a different heat budget and a
+                # different freeze rule, so the accumulated exposure does not
+                # carry over. Reset it deliberately and say so, rather than
+                # reinterpreting one product's history as another's.
+                st.product_key = body.product
+                st.exposure = ExposureState(product=product)
+            if body.sensor:
+                st.sensor_key = body.sensor
+
+        if body.vials is not None:
+            st.vials = int(body.vials)
+            st.doses = product.doses_from_vials(body.vials)
+            st.doses_are_estimated = True
+        elif body.doses:
+            st.doses = int(body.doses)
+            st.vials = None
+            st.doses_are_estimated = False
+
+        snapshot = st.snapshot()
+
+    try:
+        _db().upsert_appliance({
+            "asset_id": body.asset_id, "facility_id": body.facility_id,
+            "kind": body.kind, "product_key": body.product,
+            "k_per_hour": body.k_per_hour,
+            "latent_reserve_hours": body.latent_reserve_hours,
+            "setpoint_c": body.setpoint_c,
+            "alarm_min_c": body.alarm_min_c, "alarm_max_c": body.alarm_max_c,
+            "appliance_model": body.appliance_model,
+            "sensor_key": body.sensor, "doses": st.doses, "vials": st.vials,
+            "doses_are_estimated": st.doses_are_estimated})
+    except Exception as exc:                                     # pragma: no cover
+        logger.error("[STORE] Could not persist the registration of %s (%s).",
+                     body.asset_id, exc)
+
+    snapshot["created"] = created
+    snapshot["readings_preserved"] = len(st.history)
+    snapshot["facility_name"] = facility.name
+    snapshot["compatibility"] = appliance_compatibility(profile, product)
+    return snapshot
 
 
 @app.get("/v1/assets/{asset_id}")
@@ -867,6 +1559,31 @@ def telemetry_incoming(body: TelemetryIn):
                         twin.predict_temperature(previous, ambient, elapsed_h),
                         body.temperature)
 
+        # Durable first. A reading that reached the process but not the disk
+        # is a reading the custody record cannot produce after a restart.
+        try:
+            _db().record_reading(
+                asset_id=body.asset_id,
+                measured_at=st.history[-1]["ts"],
+                temp_c=body.temperature, probe_origin=body.probe_origin,
+                humidity_pct=body.humidity, sensor=st.sensor_key,
+                received_at=st.history[-1]["received_at"])
+        except Exception as exc:                                 # pragma: no cover
+            logger.error("[STORE] Could not persist a reading for %s (%s). It "
+                         "is still in memory for this process only.",
+                         body.asset_id, exc)
+
+        # Learn from the appliance's own stream. Runs inside the lock, on a
+        # counter, so it costs nothing per reading.
+        auto_calibration = _auto_calibrate(st)
+        # Predict, then score whatever has come due. The two together are the
+        # self-validation loop.
+        forecasts = _record_forecasts(st)
+        try:
+            scored = _db().score_due_forecasts(asset_id=body.asset_id)
+        except Exception:                                        # pragma: no cover
+            scored = []
+
         global _pending_telemetry
         _pending_telemetry += 1
         _flush_telemetry()
@@ -888,7 +1605,14 @@ def telemetry_incoming(body: TelemetryIn):
             "sensor": assessment["sensor"]["name"],
             "freeze_detection": assessment["freeze_detection"],
             "sensor_warning": warning,
-            "recorded_for_calibration": True}
+            "recorded_for_calibration": True,
+            # What the appliance just taught its own twin, if anything. Usually
+            # an empty list: episodes are rare events, and a reading that
+            # teaches nothing says so rather than staying silent.
+            "auto_calibration": auto_calibration,
+            # The self-validation loop, visible per reading.
+            "forecasts_recorded": forecasts,
+            "forecasts_scored": scored}
 
 
 @app.post("/v1/assets/fit")
@@ -1096,6 +1820,45 @@ def twin_episodes(asset_id: str, ambient_c: float | None = None):
 # ---------------------------------------------------------------------------
 # Storage risk — the new core
 # ---------------------------------------------------------------------------
+@app.get("/v1/twins/{asset_id}/autocalibration")
+def twin_autocalibration(asset_id: str):
+    """What this appliance has taught its own twin, unprompted.
+
+    The answer to "do I have to keep pasting holdover curves in by hand?" —
+    no. Every warming episode in the appliance's own stream is detected and
+    folded in on ingest, with the episode's own provenance attached, and this is
+    the record of it. Rejected episodes are listed too, because "why has this
+    fridge not calibrated in six weeks" has to be answerable.
+    """
+    if asset_id not in STATE:
+        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    events = list(_autocal_log.get(asset_id, []))
+    accepted = [e for e in events if e["accepted"]]
+    return {
+        "asset_id": asset_id,
+        "enabled": AUTO_CALIBRATION_ENABLED,
+        "scan_every_readings": AUTO_CALIBRATION_EVERY,
+        "min_scan_interval_s": AUTO_CALIBRATION_MIN_INTERVAL_S,
+        "readings_since_last_scan": _autocal_since_scan.get(asset_id, 0),
+        "episodes_folded": len(_autocal_folded.get(asset_id, set())),
+        "events_recorded": len(events),
+        "events_accepted": len(accepted),
+        "events": events[-20:],
+        # Warming that is happening right now. Folded on recovery, and listed
+        # here meanwhile so "nothing has calibrated" and "an episode is under
+        # way" are distinguishable.
+        "in_progress": _autocal_open.get(asset_id, []),
+        "note": ("Automatic calibration is ON. This appliance learns its own "
+                 "decay constant from every power cut, long door-open and "
+                 "defrost in its stream; the manual holdover form is an "
+                 "OPTIONAL shortcut for a deliberate test, not the only route."
+                 if AUTO_CALIBRATION_ENABLED else
+                 "Automatic calibration is OFF (COLDPROOF_AUTOCAL=0). This "
+                 "appliance will only ever calibrate from a curve entered by "
+                 "hand."),
+    }
+
+
 @app.post("/v1/storage/simulate")
 def storage_simulate(body: InterruptionIn):
     """Will these appliances breach during an interruption, and in how long?"""
@@ -1103,10 +1866,14 @@ def storage_simulate(body: InterruptionIn):
     if not ids:
         raise HTTPException(400, "No assets registered.")
 
+    # The CAUSE sets the duration distribution's shape and dispersion. This used
+    # to pass an explicit std derived from `scheduled`, which collapsed four
+    # causes into two identical pairs and made the cause selector do nothing
+    # visible. `duration_std_hours` is now left unset so the cause profile
+    # applies; `scheduled` is passed through only when the caller overrides it.
     window = InterruptionWindow(
         start_iso=datetime.now(timezone.utc).isoformat(),
         expected_hours=body.expected_hours, source=body.source,
-        duration_std_hours=0.2 if body.scheduled else max(0.5, body.expected_hours * 0.3),
         scheduled=body.scheduled)
 
     results = []
@@ -1132,9 +1899,108 @@ def storage_simulate(body: InterruptionIn):
 
     if not results:
         raise HTTPException(404, "None of the requested assets are registered.")
-    return {"window": {"expected_hours": body.expected_hours, "source": body.source,
-                       "scheduled": body.scheduled},
+    profile = cause_profile(body.source)
+    # Lift the sampled duration summary to the top level. Every asset in one
+    # call draws from the same seed, cause and expected duration, so the
+    # distribution is a property of the CALL rather than of any one appliance —
+    # and the dashboard needs it where it can show it once.
+    sampled = (results[0].get("window") or {}) if results else {}
+    return {"window": {"expected_hours": body.expected_hours,
+                       "source": body.source,
+                       "scheduled": window.is_scheduled,
+                       "duration_hours_p50": sampled.get("duration_hours_p50"),
+                       "duration_hours_p95": sampled.get("duration_hours_p95"),
+                       "duration_hours_mean": sampled.get("duration_hours_mean"),
+                       "cause": {"key": profile.key, "label": profile.label,
+                                 "duration_shape": profile.duration_shape,
+                                 "dispersion": profile.dispersion,
+                                 "cooling_returns": profile.cooling_returns,
+                                 "guidance": profile.guidance},
+                       "trials": body.trials,
+                       "door_openings_lambda": body.door_openings_lambda,
+                       "ambient_c": body.ambient_c,
+                       "seed": body.seed},
             "results": results, "triage": triage_assets(results)}
+
+
+@app.get("/v1/store")
+def store_summary():
+    """The durable record, described. Row counts, size, and — the part that
+    matters for an honesty claim — how many readings came from a real
+    instrument rather than a simulator."""
+    return _store_health()
+
+
+@app.get("/v1/validation/forecasts")
+def validation_forecasts(asset_id: str | None = None,
+                         hardware_only: bool = True,
+                         regime: str = "excursion",
+                         horizon_hours: float | None = None,
+                         limit: int = Query(100, ge=1, le=1000)):
+    """How accurate this system's own predictions have turned out to be.
+
+    Not a claim about the model in general: a measurement of the predictions
+    THIS instance made and later scored against what the appliance actually
+    did. Three defaults are deliberate and are the difference between a figure
+    that means something and one that flatters:
+
+    * `hardware_only=True` — a forecast scored against a simulated reading
+      measures the simulator's agreement with the model, not the model.
+    * `regime="excursion"` — steady-state forecasts of a working fridge are
+      correct almost by default and would dominate the average. Pass
+      `regime=all` to see that for yourself.
+    * Coverage is reported alongside error, because a point estimate without a
+      calibrated interval is not a prediction anyone can act on.
+    """
+    db = _db()
+    # Score anything that has come due, so a caller never sees a stale figure
+    # merely because no reading has arrived since the last ingest.
+    try:
+        db.score_due_forecasts(asset_id=asset_id)
+    except Exception:                                            # pragma: no cover
+        pass
+    wanted = None if regime in ("all", "", None) else regime
+    return {
+        "metrics": db.forecast_metrics(asset_id=asset_id,
+                                       hardware_only=hardware_only,
+                                       regime=wanted,
+                                       horizon_hours=horizon_hours),
+        "by_regime": {
+            name: db.forecast_metrics(asset_id=asset_id,
+                                      hardware_only=hardware_only, regime=name)
+            for name in ("excursion", "steady")},
+        "by_horizon": {
+            "%g" % h: db.forecast_metrics(asset_id=asset_id,
+                                          hardware_only=hardware_only,
+                                          regime=wanted, horizon_hours=h)
+            for h in FORECAST_HORIZONS_H},
+        "pending": db.pending_forecasts(asset_id),
+        "recent": db.scored_forecasts(asset_id=asset_id, limit=limit),
+        "how_this_works": (
+            "Every few readings the system writes down what each appliance is "
+            "predicted to be at +%s hours, together with the uncertainty band "
+            "the twin gave it. Later, when the appliance has lived through that "
+            "horizon, the real reading nearest the target time is matched to "
+            "the prediction and the error recorded. Nothing is scored twice, "
+            "and a forecast with no reading near its target stays unscored "
+            "rather than being matched to whatever is nearest."
+            % ", ".join("%g" % h for h in FORECAST_HORIZONS_H)),
+    }
+
+
+@app.get("/v1/storage/causes")
+def storage_causes():
+    """The interruption causes the engine models, and what each one implies.
+
+    Exposed so the dashboard's cause selector is generated from the engine
+    rather than hard-coded beside it -- the two drifting apart is how a control
+    ends up offering an option the engine does not recognise.
+    """
+    return {"causes": [
+        {"key": c.key, "label": c.label, "duration_shape": c.duration_shape,
+         "dispersion": c.dispersion, "cooling_returns": c.cooling_returns,
+         "scheduled": c.scheduled, "guidance": c.guidance}
+        for c in INTERRUPTION_CAUSES.values()]}
 
 
 @app.get("/v1/storage/triage")
@@ -1229,12 +2095,44 @@ def _leg_geometry(leg, origin, dest) -> dict:
                 coords.append([round(float(point[0]), 5), round(float(point[1]), 5)])
 
     if len(coords) >= 2:
+        # Describe the route by road BEFORE thinning: the itinerary is computed
+        # from the full vertex list, so a short hop onto a link road is not lost
+        # to the decimation that only exists to bound the drawn payload.
+        itinerary, per_point, named = [], [], None
+        names = road_name_index()
+        if names is not None:
+            try:
+                itinerary = names.itinerary(coords)
+                named = True
+            except Exception as exc:                             # pragma: no cover
+                logger.warning("Road-name lookup failed (%s); the route is "
+                               "returned without names.", exc)
+                named = False
+
         # The facility itself is usually a few hundred metres off the road
         # network, so the drawn line starts and ends at the building.
         coords = ([[origin.lon, origin.lat]] + _thin(coords, MAX_GEOMETRY_POINTS)
                   + [[dest.lon, dest.lat]])
-        return {"type": "road", "estimated": False, "coordinates": coords,
-                "source_nodes": len(leg.path_nodes)}
+
+        if names is not None and named:
+            # One label per DRAWN vertex, aligned with `coordinates`, so the map
+            # can show the road under the cursor without a second request.
+            try:
+                per_point = [m["label"] for m in names.annotate(coords)]
+            except Exception:                                    # pragma: no cover
+                per_point = []
+
+        payload = {"type": "road", "estimated": False, "coordinates": coords,
+                   "source_nodes": len(leg.path_nodes),
+                   "roads": itinerary, "point_roads": per_point,
+                   "roads_indexed": names is not None}
+        if names is None:
+            payload["roads_note"] = (
+                "Road names are not indexed on this instance, so the route is "
+                "drawn without them. Build the index with "
+                "`uv run coldproof-build --road-names` — it reads the existing "
+                "extract and does NOT rebuild the graph.")
+        return payload
 
     return {"type": "straight_line", "estimated": True,
             "coordinates": [[origin.lon, origin.lat], [dest.lon, dest.lat]],
@@ -1371,6 +2269,23 @@ def _asset_for_device(device_id: str | None) -> tuple[str, bool]:
 def _record_position(position: Position) -> PositionTrack:
     track = TRACKS.setdefault(position.asset_id, PositionTrack(position.asset_id))
     track.add(position)
+    # TRACKS is a hot in-memory cache; the store is the record. Before this,
+    # every GPS fix the system had ever received lived only in this dictionary
+    # and was gone on restart — so a consignment's route could not be
+    # reconstructed after the process that watched it exited.
+    try:
+        _db().record_position(
+            asset_id=position.asset_id,
+            measured_at=datetime.fromtimestamp(
+                position.measured_epoch or position.received_epoch,
+                timezone.utc).isoformat(),
+            lon=position.lon, lat=position.lat,
+            speed_kmh=position.speed_kmh, bearing_deg=position.bearing_deg,
+            accuracy_m=position.accuracy_m, battery_pct=position.battery_pct,
+            source=position.source, device_id=position.device_id)
+    except Exception as exc:                                     # pragma: no cover
+        logger.error("[STORE] Could not persist a position for %s (%s).",
+                     position.asset_id, exc)
     return track
 
 
@@ -1517,6 +2432,23 @@ def _ingest_osmand(raw: dict, probe_origin: str, sensor: str | None) -> dict:
             st.observe(fields["temperature_c"], min(max(elapsed_h, 0.0), 1.0),
                        probe_origin, fields["humidity_pct"],
                        measured_epoch=measured, sensor_key=sensor)
+            try:
+                _db().record_reading(
+                    asset_id=st.asset_id, measured_at=st.history[-1]["ts"],
+                    temp_c=fields["temperature_c"], probe_origin=probe_origin,
+                    humidity_pct=fields["humidity_pct"], sensor=st.sensor_key,
+                    received_at=st.history[-1]["received_at"])
+            except Exception as exc:                             # pragma: no cover
+                logger.error("[STORE] Could not persist a reading for %s (%s).",
+                             st.asset_id, exc)
+            # The phone-borne probe teaches the twin on exactly the same terms
+            # as the MQTT path. One learning route, not two.
+            auto_calibration = _auto_calibrate(st)
+            _record_forecasts(st)
+            try:
+                _db().score_due_forecasts(asset_id=st.asset_id)
+            except Exception:                                    # pragma: no cover
+                pass
             global _pending_telemetry
             _pending_telemetry += 1
             _flush_telemetry()
@@ -1527,6 +2459,7 @@ def _ingest_osmand(raw: dict, probe_origin: str, sensor: str | None) -> dict:
                 "in_spec": snap["in_spec"],
                 "data_feed_source": snap["data_feed_source"],
                 "freeze_detection": snap["freeze_detection"],
+                "auto_calibration": auto_calibration,
             }
     return result
 

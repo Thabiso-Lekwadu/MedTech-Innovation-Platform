@@ -32,6 +32,7 @@ BOUNDARY_PATH = DATA / "01_raw" / "map" / "south_africa_boundary.geojson"
 FACILITIES_DIR = DATA / "01_raw" / "facilities"
 ROADS_EXTRACT = DATA / "01_raw" / "map" / "south_africa_roads.gpkg"
 GRAPH_PATH = DATA / "08_graph" / "road_graph_bundle.pkl"
+ROAD_NAMES_PATH = DATA / "08_graph" / "road_names.npz"
 
 HDX_DATASET = "hotosm_zaf_health_facilities"
 
@@ -150,6 +151,37 @@ def build_graph(params: dict) -> bool:
     return True
 
 
+def build_road_names(params: dict) -> bool:
+    """Index the road NAMES from the extract, for route descriptions and map
+    tooltips.
+
+    Separate from --graph on purpose, and this is the whole point of the stage:
+    the graph pickle keeps only the fields the routing cost function needs, so
+    adding names to it would mean rebuilding a 1.6-million-node national
+    network (about 25 minutes) to get a label on a map. This reads the same
+    extract, writes an 11 MB sidecar in well under a minute, and does not touch
+    the graph at all.
+    """
+    from coldproof_sa.lib.road_names import build_index
+
+    if not ROADS_EXTRACT.exists():
+        logger.error("No road extract at %s — run --roads first.", ROADS_EXTRACT)
+        return False
+
+    index = build_index(ROADS_EXTRACT)
+    if index.size == 0:
+        logger.error("The extract yielded no NAMED segments. Either the extract "
+                     "is empty or its `name`/`ref` columns are absent — check "
+                     "that it came from Geofabrik rather than a geometry-only "
+                     "export.")
+        return False
+    target = index.save(ROAD_NAMES_PATH)
+    size_mb = target.stat().st_size / (1024 * 1024)
+    logger.info("Road names -> %s (%.1f MB, %d segments, %d distinct roads)",
+                target, size_mb, index.size, len(index.names))
+    return True
+
+
 def check_keys() -> int:
     """`coldproof-build --check-keys` — the answer to "are my keys in right?"
 
@@ -223,6 +255,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--facilities", action="store_true")
     parser.add_argument("--roads", action="store_true")
     parser.add_argument("--graph", action="store_true")
+    parser.add_argument("--road-names", action="store_true",
+                        help="Index road names from the extract so routes can "
+                             "be described by road and hovered on the map. "
+                             "Needs --roads first; does NOT rebuild the graph.")
     parser.add_argument("--road-classes", choices=["freight", "core"], default="freight",
                         help="'core' drops tertiary/unclassified for a smaller graph.")
     parser.add_argument("--check-keys", action="store_true",
@@ -234,7 +270,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.check_keys:
         return check_keys()
 
-    if not any((args.all, args.boundary, args.facilities, args.roads, args.graph)):
+    if not any((args.all, args.boundary, args.facilities, args.roads,
+                args.graph, args.road_names)):
         parser.print_help()
         return 2
 
@@ -248,6 +285,8 @@ def main(argv: list[str] | None = None) -> int:
         stages.append(("roads", lambda: build_roads(params, args.road_classes)))
     if args.all or args.graph:
         stages.append(("graph", lambda: build_graph(params)))
+    if args.all or args.road_names:
+        stages.append(("road-names", lambda: build_road_names(params)))
 
     results: dict[str, str] = {}
     for name, run in stages:

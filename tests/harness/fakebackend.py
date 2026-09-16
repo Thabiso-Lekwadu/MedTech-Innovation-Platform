@@ -1,0 +1,727 @@
+"""A fake ColdProof backend for the dashboard harness.
+
+Payloads are generated from the REAL library wherever that is cheap — the
+product catalogue, the facility register, the storage simulation — so the shapes
+the dashboard consumes are the shapes the backend actually produces rather than
+hand-written guesses that drift. Where the real thing needs the graph or the
+network, a representative payload is returned instead.
+
+`missing` lets a test make chosen paths fail, which is how the dashboard's
+degraded rendering gets exercised: an appliance with no readings, a backend that
+does not answer, a twin that has never calibrated.
+"""
+from __future__ import annotations
+
+import sys
+import types
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, "src")
+
+from coldproof_sa.lib.potency import EPI_PRODUCTS, ExposureState      # noqa: E402
+from coldproof_sa.lib.sensors import assess_sensor, qualify_verdict    # noqa: E402
+from coldproof_sa.lib.storage_risk import (                            # noqa: E402
+    FridgeThermalProfile,
+    InterruptionWindow,
+    effective_limits,
+    simulate_storage_interruption,
+    triage_assets,
+)
+
+NOW = datetime(2026, 9, 16, 14, 0, tzinfo=timezone.utc)
+
+# asset_id, facility, product, k, reserve, alarm band, doses, sensor, readings
+FLEET = [
+    ("JOZ-ILR-01", "CLIN-KZN-01", "hexavalent_dtp_hepb_hib_ipv", 0.35, 20.0,
+     (2.0, 8.0), 600, "dht22", "steady"),
+    ("JOZ-FRIDGE-02", "CLIN-KZN-01", "pcv13", 0.55, 1.5,
+     (3.0, 7.0), 400, "dht22", "none"),
+    ("JOZ-FRIDGE-03", "CLIN-KZN-01", "opv", 1.35, 0.0,
+     (2.0, 8.0), 600, "dht22", "outage"),
+    ("MAN-ILR-01", "CLIN-KZN-02", "measles_rubella", 0.30, 18.0,
+     (2.0, 8.0), 400, "tmp117", "none"),
+    ("GIY-FRIDGE-01", "CLIN-LP-01", "rotavirus", 0.80, 0.5,
+     (2.0, 8.0), 320, "dht22", "freeze"),
+    ("SPR-FRIDGE-01", "CLIN-NC-01", "bcg", 0.95, 0.0,
+     (2.0, 8.0), 300, "ds18b20", "none"),
+    ("NC-COOLER-01", "DEP-NC-01", "hexavalent_dtp_hepb_hib_ipv", 2.40, 6.0,
+     (2.0, 8.0), 180, "tmp117", "steady"),
+]
+
+
+def _trace(kind: str):
+    if kind == "none":
+        return []
+    if kind == "steady":
+        return [5.0 + 0.4 * ((i % 7) - 3) / 3.0 for i in range(60)]
+    if kind == "outage":
+        return ([5.0 + 0.3 * ((i % 5) - 2) for i in range(20)]
+                + [27.0 + (5.0 - 27.0) * (2.718281828 ** (-1.35 * i * 5 / 60))
+                   for i in range(30)])
+    if kind == "freeze":
+        return ([5.0] * 20 + [5.0 - 0.6 * i for i in range(14)]
+                + [-3.2] * 10 + [0.5 * i - 3.2 for i in range(12)])
+    return []
+
+
+def _history(asset_id: str, kind: str, origin: str):
+    temps = _trace(kind)
+    return [{"ts": (NOW - timedelta(minutes=5 * (len(temps) - i))).isoformat(),
+             "received_at": (NOW - timedelta(minutes=5 * (len(temps) - i))).isoformat(),
+             "temp_c": round(t, 3), "humidity_pct": 48.0,
+             "probe_origin": origin, "sensor": None}
+            for i, t in enumerate(temps)]
+
+
+def _asset_snapshot(row, calibrated: bool):
+    (asset_id, facility, product_key, k, reserve, band, doses, sensor,
+     kind) = row
+    product = EPI_PRODUCTS[product_key]
+    profile = FridgeThermalProfile(
+        asset_id=asset_id, k_per_hour=k, latent_reserve_hours=reserve,
+        setpoint_c=5.0, alarm_min_c=band[0], alarm_max_c=band[1],
+        appliance_model="Test unit")
+    origin = "hardware" if sensor != "simulated" else "local_sim"
+    history = _history(asset_id, kind, origin)
+
+    exposure = ExposureState(product=product)
+    for reading in history:
+        exposure.observe(reading["temp_c"], 5 / 60.0)
+
+    last = history[-1]["temp_c"] if history else None
+    assessment = assess_sensor(sensor, product, origin if history else None)
+    verdict = qualify_verdict(exposure.verdict(), assessment)
+    limits = effective_limits(profile, product)
+
+    device_alarm = None
+    if last is not None:
+        if band[1] is not None and last > band[1]:
+            device_alarm = "above this appliance's own %g degC alarm threshold" % band[1]
+        elif band[0] is not None and last < band[0]:
+            device_alarm = "below this appliance's own %g degC alarm threshold" % band[0]
+
+    if calibrated:
+        calibration = {"parameter_source": "digital_twin",
+                       "calibration_status": "field_calibrated",
+                       "field_calibrated": True, "calibrations": 3,
+                       "k_ci95": [k * 0.9, k * 1.1],
+                       "k_uncertainty_pct": 8.4, "drift": "stable",
+                       "k_learned_per_hour": k,
+                       "conservative_bound_applied": False,
+                       "confidence_note": "Calibrated from three real episodes."}
+    else:
+        calibration = {"parameter_source": "configured",
+                       "calibration_status": "uncalibrated",
+                       "field_calibrated": False, "calibrations": 0,
+                       "k_ci95": None, "k_uncertainty_pct": None,
+                       "drift": "insufficient_data",
+                       "k_learned_per_hour": None,
+                       "conservative_bound_applied": False,
+                       "confidence_note": "Using the indicative value."}
+
+    return {
+        "asset_id": asset_id, "facility_id": facility, "kind": "fridge",
+        "product": product_key, "doses": doses,
+        "last_temp_c": last, "last_humidity_pct": 48.0 if history else None,
+        "in_spec": last is not None and limits["lower_c"] <= last <= limits["upper_c"],
+        "target_range_c": [product.target_min_c, product.target_max_c],
+        "limits": limits,
+        "effective_range_c": [limits["lower_c"], limits["upper_c"]],
+        "alarm_band_c": list(band),
+        "device_alarm": device_alarm,
+        "appliance_model": "Test unit",
+        "product_detail": product.as_dict(),
+        "vials": None, "doses_are_estimated": False,
+        "sensor_fresh": bool(history),
+        "probe_origin": origin if history else None,
+        "data_feed_source": ("GENUINE HARDWARE PROBE" if history
+                             else "NO PROBE DATA — thermal model only"),
+        "k_per_hour": k, "k_per_hour_in_use": k,
+        "k_fit_r_squared": 0.98 if calibrated else None,
+        "latent_reserve_hours": reserve,
+        "exposure": exposure.as_dict(),
+        "disposition": verdict["status"], "reason": verdict["reason"],
+        "detail": verdict.get("detail", ""),
+        "reading_count": len(history),
+        "sensor": assessment.sensor.as_dict(),
+        "sensor_assessment": assessment.as_dict(),
+        "freeze_detection": assessment.freeze_detection,
+        "downgraded_by_sensor": verdict.get("downgraded_by_sensor", False),
+        "calibration": calibration,
+    }
+
+
+FACILITIES = [
+    ("CLIN-KZN-01", "Jozini Clinic (uMkhanyakude)", "clinic", "KwaZulu-Natal", 32.056, -27.43),
+    ("CLIN-KZN-02", "Manguzi Hospital Clinic", "clinic", "KwaZulu-Natal", 32.75, -26.98),
+    ("CLIN-LP-01", "Giyani Health Centre", "clinic", "Limpopo", 30.719, -23.303),
+    ("CLIN-NC-01", "Springbok Clinic (Namakwa)", "clinic", "Northern Cape", 17.885, -29.664),
+    ("DEP-NC-01", "Northern Cape Provincial Depot (Kimberley)", "depot", "Northern Cape", 24.762, -28.742),
+    ("DEP-KZN-01", "KwaZulu-Natal Provincial Depot", "depot", "KwaZulu-Natal", 30.413, -29.658),
+]
+
+
+def _facility(row):
+    fid, name, kind, province, lon, lat = row
+    return {"facility_id": fid, "name": name, "kind": kind,
+            "province": province, "province_is_exact": True,
+            "lon": lon, "lat": lat, "source": "seed", "osm_id": None, "tags": {}}
+
+
+_TWIN_CACHE: dict = {}
+
+
+def _twins(calibrated: bool):
+    """Real AssetTwin objects, so `summary()` is the genuine payload shape."""
+    key = bool(calibrated)
+    if key in _TWIN_CACHE:
+        return _TWIN_CACHE[key]
+    from coldproof_sa.lib.digital_twin import AssetTwin
+
+    built = {}
+    for row in FLEET:
+        asset_id, facility, product_key, k, reserve, band, doses, sensor, kind = row
+        twin = AssetTwin.from_asset_record({
+            "asset_id": asset_id, "facility_id": facility,
+            "product": product_key, "kind": "fridge", "doses": doses,
+            "k_per_hour": k, "latent_reserve_hours": reserve,
+            "setpoint_c": 5.0})
+        if calibrated:
+            # Two real episodes, so the twin reports field evidence, a tightened
+            # interval and a genuine calibration history.
+            temps = [27.0 + (5.0 - 27.0) * (2.718281828 ** (-k * i * 5 / 60))
+                     for i in range(30)]
+            for _ in range(2):
+                twin.calibrate_from_episode(temps, 5 / 60.0, 27.0,
+                                            source="hardware")
+            for i in range(8):
+                twin.score_prediction(5.0 + i * 0.4, 5.0 + i * 0.4 + 0.1)
+        built[asset_id] = twin
+    _TWIN_CACHE[key] = built
+    return built
+
+
+_REG_CACHE: dict = {}
+
+
+def _registry():
+    """Real `Facility` objects for the fixture's facilities."""
+    if _REG_CACHE:
+        return _REG_CACHE
+    from coldproof_sa.lib.facilities import Facility
+
+    for fid, name, kind, province, lon, lat in FACILITIES:
+        _REG_CACHE[fid] = Facility(fid, name, lon, lat, kind, province, "seed")
+    return _REG_CACHE
+
+
+class FakeBackend:
+    def __init__(self, missing=(), calibrated=True):
+        self.missing = set(missing)
+        self.calibrated = calibrated
+        self.seen: list[tuple] = []
+
+    # ------------------------------------------------------------------
+    def handle(self, method: str, path: str, params: dict, body: dict):
+        self.seen.append((method, path))
+        for pattern in self.missing:
+            if pattern in path:
+                raise _Timeout("read timed out (simulated)")
+        fn = getattr(self, "_route", None)
+        return self._route(method, path, params or {}, body or {})
+
+    def _route(self, method, path, params, body):
+        if path == "/health":
+            # Mirrors app.backend.health() exactly. A harness whose payload
+            # shape drifts from the real one verifies nothing.
+            return {
+                "status": "ok",
+                "graph_loaded": True,
+                "graph_meta": {"nodes_main": 1607796, "edges_main": 1656058,
+                               "stranded_fraction": 0.012, "reason": None},
+                "facilities": 1831,
+                "facility_sources": {"hdx": 1796, "seed": 35},
+                "assets_monitored": len(FLEET),
+                "ai": {"mode": "deterministic", "model": None,
+                       "available": False},
+                "weather_provider": "openweathermap",
+                "national_bbox": {"min_lon": 16.0, "min_lat": -35.1,
+                                  "max_lon": 33.2, "max_lat": -22.0},
+                "boundary": {"source": "bundled", "rings": 1},
+                "fleet": {"vehicles_tracked": 1, "devices_mapped": 1},
+                "twins": {"count": len(FLEET) if self.calibrated else 0,
+                          "field_calibrated": 2 if self.calibrated else 0,
+                          "registry_path": "data/06_models/asset_twins.json",
+                          "telemetry_path": "data/02_intermediate/telemetry_readings.json"},
+                "degraded": [] if self.calibrated else
+                            ["No twin has field evidence"],
+            }
+
+        if path == "/v1/products":
+            return {k: p.as_dict() for k, p in EPI_PRODUCTS.items()}
+
+        if path == "/v1/assets":
+            rows = [_asset_snapshot(r, self.calibrated) for r in FLEET]
+            return {"count": len(rows), "assets": rows}
+
+        if path.startswith("/v1/assets/") and path.endswith("/history"):
+            asset_id = path.split("/")[3]
+            row = next((r for r in FLEET if r[0] == asset_id), None)
+            if row is None:
+                raise _HTTPError(404)
+            origin = "hardware" if row[7] != "simulated" else "local_sim"
+            return {"asset_id": asset_id,
+                    "readings": _history(asset_id, row[8], origin)}
+
+        if path == "/v1/facilities":
+            term = (params.get("q") or "").lower()
+            kind = params.get("kind")
+            rows = [_facility(r) for r in FACILITIES
+                    if (not term or term in r[1].lower())
+                    and (not kind or kind == r[2])]
+            return {"count": len(rows), "total_registered": 1831,
+                    "sources": {"hdx": 1796, "seed": 35}, "facilities": rows}
+
+        if path == "/v1/facilities/nearest":
+            # Matches lib.routing.nearest_reachable_facilities' keys exactly.
+            from coldproof_sa.lib.routing import haversine_km, route_between
+            reg = _registry()
+            origin = reg[params.get("facility_id") or "DEP-KZN-01"]
+            kind = params.get("kind")
+            rows = []
+            for row in FACILITIES:
+                if row[0] == origin.facility_id:
+                    continue
+                if kind and row[2] != kind:
+                    continue
+                target = reg[row[0]]
+                leg = route_between(None, origin, target, None, "spoilage")
+                rows.append({
+                    "facility": _facility(row),
+                    "straight_line_km": round(haversine_km(
+                        origin.lon, origin.lat, target.lon, target.lat), 1),
+                    "road_km": leg.distance_km,
+                    "drive_hours": leg.drive_hours,
+                    "estimated": leg.estimated,
+                })
+            rows.sort(key=lambda r: r["drive_hours"])
+            return {"origin": origin.as_dict(),
+                    "candidates": rows[:int(params.get("limit", 5))]}
+
+        if path == "/v1/storage/causes":
+            from coldproof_sa.lib.storage_risk import INTERRUPTION_CAUSES
+            return {"causes": [{"key": c.key, "label": c.label,
+                                "duration_shape": c.duration_shape,
+                                "dispersion": c.dispersion,
+                                "cooling_returns": c.cooling_returns,
+                                "scheduled": c.scheduled,
+                                "guidance": c.guidance}
+                               for c in INTERRUPTION_CAUSES.values()]}
+
+        if path == "/v1/storage/simulate":
+            source = body.get("source", "load_reduction")
+            hours = float(body.get("expected_hours", 2.0))
+            trials = int(body.get("trials", 800))
+            window = InterruptionWindow(NOW.isoformat(), expected_hours=hours,
+                                        source=source)
+            results = []
+            for row in FLEET:
+                product = EPI_PRODUCTS[row[2]]
+                profile = FridgeThermalProfile(
+                    asset_id=row[0], k_per_hour=row[3],
+                    latent_reserve_hours=row[4], setpoint_c=5.0,
+                    alarm_min_c=row[5][0], alarm_max_c=row[5][1])
+                result = simulate_storage_interruption(
+                    fridge=profile, window=window, product=product,
+                    ambient_mean_c=body.get("ambient_c") or 27.0,
+                    trials=min(trials, 400), seed=42,
+                    door_openings_lambda=body.get("door_openings_lambda", 0.5))
+                result["calibration"] = _asset_snapshot(row, self.calibrated)["calibration"]
+                result["facility_id"] = row[1]
+                result["doses"] = row[6]
+                results.append(result)
+            from coldproof_sa.lib.storage_risk import cause_profile
+            profile = cause_profile(source)
+            sampled = (results[0].get("window") or {}) if results else {}
+            return {"window": {"expected_hours": hours, "source": source,
+                               "scheduled": profile.scheduled,
+                               "duration_hours_p50": sampled.get("duration_hours_p50"),
+                               "duration_hours_p95": sampled.get("duration_hours_p95"),
+                               "duration_hours_mean": sampled.get("duration_hours_mean"),
+                               "cause": {"key": profile.key,
+                                         "label": profile.label,
+                                         "duration_shape": profile.duration_shape,
+                                         "dispersion": profile.dispersion,
+                                         "cooling_returns": profile.cooling_returns,
+                                         "guidance": profile.guidance},
+                               "trials": trials,
+                               "door_openings_lambda": body.get("door_openings_lambda", 0.5),
+                               "ambient_c": body.get("ambient_c"),
+                               "seed": 42},
+                    "results": results, "triage": triage_assets(results)}
+
+        if path == "/v1/twins":
+            summaries = [t.summary() for t in _twins(self.calibrated).values()]
+            return {"registry_path": "data/06_models/asset_twins.json",
+                    "count": len(summaries),
+                    "field_calibrated": sum(1 for x in summaries
+                                            if x["is_field_calibrated"]),
+                    "degrading": [x["asset_id"] for x in summaries
+                                  if x["drift"]["status"] == "degrading"],
+                    "twins": summaries}
+
+        if path.startswith("/v1/twins/") and path.endswith("/forecast"):
+            asset_id = path.split("/")[3]
+            twin = _twins(self.calibrated).get(asset_id)
+            if twin is None:
+                raise _HTTPError(404)
+            hours = float(params.get("hours", 6.0))
+            band = twin.predict_with_uncertainty(5.0, 27.0, hours)
+            return {"asset_id": asset_id, "start_c": 5.0, "ambient_c": 27.0,
+                    "hours": hours, "start_temp_source": "live probe",
+                    **band,
+                    "minutes_to_threshold_conservative":
+                        twin.minutes_to_threshold(5.0, 27.0, 8.0, conservative=True),
+                    "minutes_to_threshold_expected":
+                        twin.minutes_to_threshold(5.0, 27.0, 8.0, conservative=False),
+                    "threshold_c": 8.0,
+                    "confidence_note": twin.confidence_note(),
+                    "margin_note": "The conservative margin uses the fast end."}
+
+        if path.startswith("/v1/twins/") and path.endswith("/autocalibration"):
+            asset_id = path.split("/")[3]
+            return {"asset_id": asset_id, "enabled": True,
+                    "scan_every_readings": 12, "min_scan_interval_s": 15.0,
+                    "readings_since_last_scan": 4, "episodes_folded": 2,
+                    "events_recorded": 3, "events_accepted": 2,
+                    "events": [{"asset_id": asset_id, "trigger": "automatic",
+                                "source": "hardware", "samples": 41,
+                                "rise_c": 12.4, "interval_hours": 0.0833,
+                                "start_ts": NOW.isoformat(),
+                                "end_ts": NOW.isoformat(), "accepted": True,
+                                "reason": "accepted (hardware)",
+                                "k_before": 0.80, "k_after": 0.57,
+                                "k_measured": 0.55, "r_squared": 0.982}],
+                    "in_progress": [],
+                    "note": "Automatic calibration is ON."}
+
+        if path.startswith("/v1/twins/") and path.count("/") == 3:
+            asset_id = path.split("/")[3]
+            twin = _twins(self.calibrated).get(asset_id)
+            if twin is None:
+                raise _HTTPError(404)
+            return {**twin.summary(),
+                    "calibration_history": [e.as_dict()
+                                            for e in twin.calibration_history]}
+
+        if path == "/v1/fleet":
+            return {"count": 1, "fix_count": 2, "vehicles": [
+                {"asset_id": "NC-COOLER-01", "lon": 24.76, "lat": -28.75,
+                 "speed_kmh": 62.0, "bearing_deg": 210.0,
+                 "source": "traccar", "device_id": "phone-01",
+                 "fix_count": 2, "measured_at": NOW.isoformat(),
+                 "age_seconds": 12.0, "stale": False,
+                 "inside_south_africa": True}]}
+
+        if path == "/v1/trip/evaluate":
+            # Built by calling the REAL evaluate_route, so the payload shape is
+            # the backend's rather than a hand-written guess that drifts. The
+            # leg is the straight-line fallback (no graph in the harness), and
+            # the geometry is then overwritten with a road-shaped one carrying
+            # road names, which is what the dashboard has to render.
+            from coldproof_sa.lib.routing import evaluate_route, route_between
+            reg = _registry()
+            origin = reg[params.get("origin_id") or body.get("origin_id")
+                         or "DEP-KZN-01"]
+            dest = reg[params.get("destination_id") or body.get("destination_id")
+                       or "CLIN-KZN-01"]
+            product = EPI_PRODUCTS[body.get("product")
+                                   or "hexavalent_dtp_hepb_hib_ipv"]
+            leg = route_between(None, origin, dest, None, "spoilage")
+            result = evaluate_route(leg, product,
+                                    ambient_c=body.get("ambient_c") or 27.0,
+                                    idle_hours=body.get("idle_hours", 0.5),
+                                    active_cooling=body.get("active_cooling", True),
+                                    trace_points=60)
+            result["doses"] = body.get("doses", 0)
+            coords = [[origin.lon + (dest.lon - origin.lon) * f / 8.0,
+                       origin.lat + (dest.lat - origin.lat) * f / 8.0]
+                      for f in range(9)]
+            result["geometry"] = {
+                "type": "road", "estimated": False, "coordinates": coords,
+                "source_nodes": 4120,
+                "roads": [{"label": "N2 (National Route 2)", "name":
+                           "National Route 2", "ref": "N2", "fclass": "trunk",
+                           "distance_km": 210.0, "points": 6},
+                          {"label": "R22 (Kosi Bay Road)", "name":
+                           "Kosi Bay Road", "ref": "R22", "fclass": "primary",
+                           "distance_km": 102.4, "points": 3}],
+                "point_roads": (["N2 (National Route 2)"] * 6
+                                + ["R22 (Kosi Bay Road)"] * 3),
+                "roads_indexed": True,
+            }
+            result["origin"] = {"facility_id": origin.facility_id,
+                                "name": origin.name, "lon": origin.lon,
+                                "lat": origin.lat}
+            result["destination"] = {"facility_id": dest.facility_id,
+                                     "name": dest.name, "lon": dest.lon,
+                                     "lat": dest.lat}
+            return result
+
+        if path == "/v1/trip/compare-weightings":
+            from coldproof_sa.lib.routing import compare_weightings
+            reg = _registry()
+            origin = reg[params.get("origin_id") or "DEP-KZN-01"]
+            dest = reg[params.get("destination_id") or "CLIN-KZN-01"]
+            return compare_weightings(None, origin, dest, None)
+
+        if path == "/v1/trip/departure-windows":
+            # Built from the real compare_departure_windows, for the same reason
+            # the trip payload is: a hand-written shape drifts.
+            from coldproof_sa.lib.routing import (
+                compare_departure_windows, evaluate_route, route_between)
+            reg = _registry()
+            origin = reg[body.get("origin_id") or "DEP-KZN-01"]
+            dest = reg[body.get("destination_id") or "CLIN-KZN-01"]
+            product = EPI_PRODUCTS[body.get("product")
+                                   or "hexavalent_dtp_hepb_hib_ipv"]
+            leg = route_between(None, origin, dest, None, "spoilage")
+            # `ambient_by_hour` is a CALLABLE in the real signature — a
+            # forecast lookup in production, a closure in tests. A diurnal curve
+            # peaking mid-afternoon is what makes departure timing matter.
+            def ambient_by_hour(when):
+                hour = when.hour + when.minute / 60.0
+                return 16.0 + 11.0 * max(0.0, 1.0 - abs(hour - 14.0) / 9.0)
+
+            rows = compare_departure_windows(
+                leg, product, ambient_by_hour,
+                windows=body.get("windows", 6),
+                window_hours=body.get("window_hours", 4),
+                idle_hours=body.get("idle_hours", 0.5))
+            coords = [[origin.lon + (dest.lon - origin.lon) * f / 8.0,
+                       origin.lat + (dest.lat - origin.lat) * f / 8.0]
+                      for f in range(9)]
+            return {"leg": leg.as_dict(), "windows": rows,
+                    "geometry": {"type": "road", "estimated": False,
+                                 "coordinates": coords, "source_nodes": 4120,
+                                 "roads": [], "point_roads": [],
+                                 "roads_indexed": True},
+                    "origin": {"facility_id": origin.facility_id,
+                               "name": origin.name, "lon": origin.lon,
+                               "lat": origin.lat},
+                    "destination": {"facility_id": dest.facility_id,
+                                    "name": dest.name, "lon": dest.lon,
+                                    "lat": dest.lat},
+                    "recommended": next((r for r in rows
+                                         if r.get("recommended")), None)}
+
+        if path == "/v1/fleet/progress":
+            return {"asset_id": "NC-COOLER-01", "on_route": True,
+                    "off_route_km": 0.4, "progress_fraction": 0.42,
+                    "remaining_km": 181.2, "eta_hours": 2.4,
+                    "position": {"lon": 24.76, "lat": -28.75,
+                                 "measured_at": NOW.isoformat()},
+                    "note": ""}
+
+        if path.startswith("/v1/weather/facility/"):
+            fid = path.split("/")[-1]
+            row = next((r for r in FACILITIES if r[0] == fid), FACILITIES[0])
+            from coldproof_sa.lib.weather_engine import cold_chain_note
+            return {"facility": _facility(row),
+                    "temp_c": 25.29, "rain_mm": 0.0, "alert": "none",
+                    "source": "openweathermap",
+                    "cold_chain_note": cold_chain_note(25.29, 8.0)}
+
+        if path == "/v1/weather":
+            return {"temp_c": 25.29, "rain_mm": 0.0, "alert": "none",
+                    "source": "openweathermap"}
+
+        if path == "/v1/weather/route":
+            labels = ["Origin", "Waypoint 1", "Waypoint 2", "Destination"]
+            return {"points": [{"label": labels[i], "lon": 30.4 + i * 0.5,
+                                "lat": -29.6 + i * 0.7, "temp_c": 24.0 + i * 1.5,
+                                "rain_mm": 0.0,
+                                "alert": "none" if i < 3 else "heat",
+                                "source": "openweathermap"}
+                               for i in range(4)]}
+
+        if path == "/v1/ai/advisory":
+            # The real endpoint returns `ai_advisor.generate_advisory(...)`, so
+            # call that rather than guessing its keys.
+            from coldproof_sa.lib import ai_advisor
+            asset_id = body.get("asset_id") or FLEET[0][0]
+            row = next((r for r in FLEET if r[0] == asset_id), FLEET[0])
+            snap = _asset_snapshot(row, self.calibrated)
+            exposure = snap["exposure"]
+            context = {
+                "subject": "Appliance %s" % asset_id,
+                "facility": row[1], "product": row[2], "doses": row[6],
+                "disposition": snap["disposition"], "reason": snap["reason"],
+                "mkt_c": exposure.get("mkt_c"),
+                "vvm_budget_used_pct":
+                    (exposure.get("vvm_budget_used_fraction") or 0) * 100,
+                "freeze_event": exposure.get("freeze_event"),
+                "min_temp_c": exposure.get("min_temp_c"),
+                "max_temp_c": exposure.get("max_temp_c"),
+                "total_hours": exposure.get("total_hours"),
+                "ambient_c": 27.0, "safe_margin_minutes": 171.0,
+                "k_per_hour": row[3],
+            }
+            return ai_advisor.generate_advisory(context,
+                                                force_deterministic=True)
+
+        if path == "/v1/validation/run":
+            return {"generated_at": NOW.isoformat(),
+                    "tally": {"PASS": 16, "WARN": 0, "FAIL": 0, "SKIP": 0},
+                    "checks": [{"suite": "geo",
+                                "metric": "Road graph scale and connectivity",
+                                "status": "PASS", "value": "1,607,796 nodes",
+                                "tolerance": ">100,000 nodes",
+                                "notes": "National extract."}
+                               for _ in range(16)]}
+
+        if path == "/v1/validation/forecasts":
+            import math as _math
+            from coldproof_sa.lib.store import ColdProofStore
+            db = getattr(self, "_fcdb", None)
+            if db is None:
+                db = ColdProofStore(":memory:")
+                base = NOW - timedelta(hours=6)
+                for i in range(40):
+                    made = base + timedelta(minutes=5 * i)
+                    elapsed = i * 5 / 60.0
+                    now_c = 27.0 + (5.0 - 27.0) * _math.exp(-0.55 * elapsed)
+                    truth = 27.0 + (5.0 - 27.0) * _math.exp(-0.55 * (elapsed + 0.5))
+                    db.record_reading("JOZ-FRIDGE-03",
+                                      (made + timedelta(minutes=30)).isoformat(),
+                                      truth + (0.3 if i % 2 else -0.2), "hardware")
+                    db.record_forecast("JOZ-FRIDGE-03", 0.5, truth,
+                                       lower_c=truth - 1.1, upper_c=truth + 1.1,
+                                       start_c=now_c, ambient_c=27.0,
+                                       k_used=0.55, field_calibrated=True,
+                                       made_at=made.isoformat())
+                db.score_due_forecasts(now=NOW.isoformat())
+                self._fcdb = db
+            asset = params.get("asset_id") or None
+            regime = params.get("regime", "excursion")
+            hw = params.get("hardware_only", True)
+            hw = hw if isinstance(hw, bool) else str(hw).lower() not in ("false", "0")
+            wanted = None if regime in ("all", "", None) else regime
+            return {"metrics": db.forecast_metrics(asset_id=asset,
+                                                   hardware_only=hw,
+                                                   regime=wanted),
+                    "by_regime": {n: db.forecast_metrics(asset_id=asset,
+                                                         hardware_only=hw,
+                                                         regime=n)
+                                  for n in ("excursion", "steady")},
+                    "by_horizon": {"0.5": db.forecast_metrics(
+                        asset_id=asset, hardware_only=hw, regime=wanted,
+                        horizon_hours=0.5)},
+                    "pending": db.pending_forecasts(asset),
+                    "recent": db.scored_forecasts(asset_id=asset, limit=100),
+                    "how_this_works": "Predictions are written down first."}
+
+        if path == "/v1/validation/markdown":
+            return {"markdown": "# Validation\n\n16 PASS / 0 FAIL."}
+
+        if path == "/v1/assets":
+            return {"count": 0, "assets": []}
+
+        if path == "/v1/assets/fit":
+            return {"asset_id": body.get("asset_id"), "measured_k_per_hour": 0.55,
+                    "k_per_hour": 0.57, "previous_k_per_hour": 0.80,
+                    "k_uncertainty_pct": 9.1, "r_squared": 0.982,
+                    "accepted": True,
+                    "confidence_note": "Two real episodes recorded.",
+                    "interpretation": "This appliance warms faster than assumed."}
+
+        if path == "/v1/twins/calibrate":
+            return {"asset_id": body.get("asset_id"), "outcomes": [],
+                    "note": "No new episodes."}
+
+        raise _HTTPError(404)
+
+
+class _Timeout(Exception):
+    pass
+
+
+class _HTTPError(Exception):
+    def __init__(self, status):
+        super().__init__("HTTP %d" % status)
+        self.status = status
+
+
+class _Response:
+    def __init__(self, payload, status=200):
+        self._payload = payload
+        self.status_code = status
+        self.text = str(payload)[:500]
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise _HTTPError(self.status_code)
+
+
+def install(backend: FakeBackend):
+    """Replace `requests` with something that answers from `backend`."""
+    module = types.ModuleType("requests")
+
+    # The inheritance matters. Real requests makes Timeout, ConnectionError and
+    # HTTPError all subclasses of RequestException, and the dashboard catches
+    # the base class. A stub with independent exception classes lets failures
+    # escape uncaught, which tests the harness rather than the product.
+    class RequestException(Exception):
+        pass
+
+    class Timeout(RequestException):
+        pass
+
+    class ConnectionError_(RequestException):
+        pass
+
+    class HTTPError(RequestException):
+        pass
+
+    module.Timeout = Timeout
+    module.ConnectionError = ConnectionError_
+    module.ConnectionTimeout = Timeout
+    module.ReadTimeout = Timeout
+    module.RequestException = RequestException
+    module.HTTPError = HTTPError
+    exceptions = types.ModuleType("requests.exceptions")
+    exceptions.Timeout = Timeout
+    exceptions.ConnectionError = ConnectionError_
+    exceptions.RequestException = RequestException
+    exceptions.HTTPError = HTTPError
+    exceptions.ReadTimeout = Timeout
+    module.exceptions = exceptions
+
+    def _call(method, url, params=None, json=None, timeout=None, **kw):
+        path = url.split("://", 1)[-1]
+        path = path[path.index("/"):] if "/" in path else "/"
+        if "?" in path:
+            path = path.split("?", 1)[0]
+        try:
+            payload = backend.handle(method, path, params or {}, json or {})
+        except _Timeout as exc:
+            raise Timeout(str(exc))
+        except _HTTPError as exc:
+            return _Response({"detail": str(exc)}, status=exc.status)
+        return _Response(payload)
+
+    module.get = lambda url, **kw: _call("GET", url, **kw)
+    module.post = lambda url, **kw: _call("POST", url, **kw)
+    module.put = lambda url, **kw: _call("PUT", url, **kw)
+
+    class Session:
+        get = staticmethod(module.get)
+        post = staticmethod(module.post)
+
+    module.Session = Session
+    sys.modules["requests"] = module
+    sys.modules["requests.exceptions"] = exceptions
+    return module

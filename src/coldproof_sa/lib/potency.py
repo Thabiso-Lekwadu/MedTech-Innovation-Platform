@@ -92,6 +92,105 @@ class ProductProfile:
     # convention treats the upper label limit as the accrual threshold.
     heat_accrual_threshold_c: float = 8.0
 
+    # --- descriptive fields -------------------------------------------
+    # None of the following enters the physics. They exist so the product can
+    # be CHOSEN and UNDERSTOOD by a person rather than typed in as a key, and so
+    # a dose count means something: a nurse counts vials, the risk engine counts
+    # doses, and the conversion has to live somewhere explicit.
+    display_name: str = ""
+    # Typical WHO/UNICEF presentation. It is TYPICAL, not authoritative: the
+    # vial in the fridge is whatever the depot sent, and the register lets a
+    # site override it. Never quote a dose count computed from this as though it
+    # were counted.
+    doses_per_vial: int = 1
+    presentation: str = ""
+    epi_schedule: str = ""
+    storage_note: str = ""
+    # Where the thermal figures came from. A stability claim without a source is
+    # an assertion, and this field is what stops one being made silently.
+    stability_source: str = ""
+
+    # --- the asymmetry that the UI has to teach ------------------------
+    # Heat damage and freeze damage are NOT two versions of the same thing, and
+    # a system that presents them as a matching pair of limits teaches the wrong
+    # model of the product.
+    #
+    #   FREEZING is a threshold. One excursion below `freeze_point_c` for
+    #   `freeze_dwell_minutes` destroys an aluminium-adjuvanted vaccine
+    #   irreversibly. Duration barely matters past the threshold, recovery is
+    #   impossible, and a vaccine vial monitor registers nothing at all.
+    #
+    #   HEAT is a budget. Nothing is destroyed by touching 9 degC. Damage
+    #   accrues with time AND temperature through the Arrhenius term, so an hour
+    #   at 20 degC and a week at 10 degC are commensurable, and the VVM is a
+    #   physical integrator of exactly that budget.
+    #
+    # So there is no "spoiling point" to put beside the freezing point. Asking
+    # for the temperature at which a vaccine spoils is like asking for the speed
+    # at which a car runs out of fuel. `target_max_c` is the LABEL LIMIT, which
+    # is a regulatory boundary rather than a destruction threshold, and
+    # `vvm_days_at_37c` is the budget.
+    heat_damage_is_cumulative: bool = True
+
+    @property
+    def label(self) -> str:
+        """A name for a human. Falls back to the key rather than being empty."""
+        return self.display_name or self.name.replace("_", " ").title()
+
+    @property
+    def vvm_class(self) -> str:
+        """WHO VVM category, from the days-to-endpoint figure."""
+        if self.vvm_days_at_37c is None:
+            return "none"
+        for days, name in ((30, "VVM30"), (14, "VVM14"), (7, "VVM7"), (2, "VVM2")):
+            if abs(self.vvm_days_at_37c - days) < 0.5:
+                return name
+        return "VVM%g" % self.vvm_days_at_37c
+
+    def doses_from_vials(self, vials: int) -> int:
+        return int(vials) * max(1, int(self.doses_per_vial))
+
+    def as_dict(self) -> dict:
+        """Everything a picker or a product card needs, in one payload."""
+        return {
+            "key": self.name,
+            "name": self.name,
+            "label": self.label,
+            "display_name": self.label,
+            "target_min_c": self.target_min_c,
+            "target_max_c": self.target_max_c,
+            "storage_window_c": [self.target_min_c, self.target_max_c],
+            "freeze_sensitive": self.freeze_sensitive,
+            "freeze_point_c": self.freeze_point_c,
+            "freeze_dwell_minutes": self.freeze_dwell_minutes,
+            "vvm_days_at_37c": self.vvm_days_at_37c,
+            "vvm_class": self.vvm_class,
+            "heat_accrual_threshold_c": self.heat_accrual_threshold_c,
+            "heat_damage_is_cumulative": self.heat_damage_is_cumulative,
+            "activation_energy_j_per_mol": self.activation_energy_j_per_mol,
+            "q10_at_5c": round(self.q10_at(5.0), 3),
+            "doses_per_vial": self.doses_per_vial,
+            "presentation": self.presentation,
+            "epi_schedule": self.epi_schedule,
+            "storage_note": self.storage_note,
+            "stability_source": self.stability_source,
+            # Said once, in the payload, so every surface says the same thing.
+            "spoil_point_c": None,
+            "spoil_point_note": (
+                "There is no single spoiling temperature. Freezing is a "
+                "threshold -- one excursion below "
+                f"{self.freeze_point_c} degC for "
+                f"{self.freeze_dwell_minutes:.0f} minutes is irreversible for a "
+                "freeze-sensitive product. Heat is a budget: damage accrues with "
+                "time and temperature, and "
+                + (f"{self.vvm_class} means the WHO vial monitor reaches its "
+                   f"discard endpoint after {self.vvm_days_at_37c:g} days at a "
+                   "sustained 37 degC."
+                   if self.vvm_days_at_37c is not None
+                   else "this product carries no VVM, so the budget is tracked "
+                        "by the engine alone.")),
+        }
+
     def q10_at(self, temp_c: float) -> float:
         """Rate multiplier for a 10 degC rise starting at `temp_c`.
 
@@ -330,40 +429,169 @@ class ExposureState:
 # VVM categories per WHO PQS convention. Freeze sensitivity per the standard
 # adjuvanted/live distinction. VERIFY each against the specific SKU's package
 # insert before any operational use -- these are programme-level defaults.
+# ---------------------------------------------------------------------------
+# The catalogue
+#
+# Every product on the South African Expanded Programme on Immunisation
+# schedule, plus the non-vaccine cold-chain stock the same engine covers.
+#
+# All of these are 2-8 degC at SERVICE level, which is the level this system
+# monitors. OPV is held frozen further up the chain, at the national and
+# provincial stores, and that is noted per product rather than modelled here.
+#
+# `doses_per_vial` is the typical WHO/UNICEF presentation and is there to turn
+# the vials a nurse counts into the doses the risk engine reports. It is not
+# authoritative for any particular consignment: the asset register can override
+# it, and a dose figure derived from it is an estimate, labelled as one.
+#
+# Freeze sensitivity is the field to get right, because it is the one the rest
+# of the system cannot recover from. Lyophilised (freeze-dried) products
+# tolerate freezing; liquid and aluminium-adjuvanted products do not, and are
+# destroyed irreversibly by a single freeze-thaw while their vial monitor shows
+# nothing.
+# ---------------------------------------------------------------------------
 EPI_PRODUCTS: dict[str, ProductProfile] = {
     "hexavalent_dtp_hepb_hib_ipv": ProductProfile(
         name="hexavalent_dtp_hepb_hib_ipv",
+        display_name="Hexavalent (DTaP-IPV-Hib-HepB)",
         vvm_days_at_37c=7.0,
         freeze_sensitive=True,
+        doses_per_vial=1,
+        presentation="Liquid, single-dose prefilled syringe or vial",
+        epi_schedule="6, 10 and 14 weeks, plus 18 months",
+        storage_note="Aluminium-adjuvanted. A single freeze-thaw aggregates the "
+                     "adjuvant irreversibly and the vial looks normal "
+                     "afterwards. The most freeze-critical product on the "
+                     "schedule, and the highest-value one per dose.",
+        stability_source="WHO PQS / manufacturer label storage window 2-8 degC; "
+                         "VVM7 category",
     ),
     "hepatitis_b": ProductProfile(
-        name="hepatitis_b", vvm_days_at_37c=30.0, freeze_sensitive=True
+        name="hepatitis_b",
+        display_name="Hepatitis B (monovalent, birth dose)",
+        vvm_days_at_37c=30.0, freeze_sensitive=True,
+        doses_per_vial=1,
+        presentation="Liquid, single- or 10-dose vial",
+        epi_schedule="Birth",
+        storage_note="Aluminium-adjuvanted and freeze-sensitive. Relatively "
+                     "heat-stable (VVM30), which is exactly the trap: the most "
+                     "heat-tolerant products on the schedule tend to be the "
+                     "most freeze-vulnerable.",
+        stability_source="WHO PQS; VVM30 category",
     ),
     "pcv13": ProductProfile(
-        name="pcv13", vvm_days_at_37c=30.0, freeze_sensitive=True
+        name="pcv13",
+        display_name="Pneumococcal conjugate (PCV13)",
+        vvm_days_at_37c=30.0, freeze_sensitive=True,
+        doses_per_vial=1,
+        presentation="Liquid, single-dose prefilled syringe or vial",
+        epi_schedule="6 and 14 weeks, plus 9 months",
+        storage_note="Aluminium-adjuvanted, freeze-sensitive, and among the "
+                     "most expensive doses in the programme.",
+        stability_source="WHO PQS; VVM30 category",
     ),
-    "hpv": ProductProfile(name="hpv", vvm_days_at_37c=30.0, freeze_sensitive=True),
-    "measles_rubella": ProductProfile(
-        # Live attenuated: heat-labile, but tolerates freezing.
-        name="measles_rubella", vvm_days_at_37c=14.0, freeze_sensitive=False
-    ),
-    "bcg": ProductProfile(
-        name="bcg", vvm_days_at_37c=30.0, freeze_sensitive=False
-    ),
-    "opv": ProductProfile(
-        name="opv", vvm_days_at_37c=2.0, freeze_sensitive=False
+    "hpv": ProductProfile(
+        name="hpv",
+        display_name="Human papillomavirus (HPV)",
+        vvm_days_at_37c=30.0, freeze_sensitive=True,
+        doses_per_vial=1,
+        presentation="Liquid, single-dose prefilled syringe or vial",
+        epi_schedule="Grade 5 school programme",
+        storage_note="Aluminium-adjuvanted and freeze-sensitive. Delivered in "
+                     "school campaigns, so it spends unusually long in "
+                     "transport and in cooler boxes rather than in a fridge.",
+        stability_source="WHO PQS; VVM30 category",
     ),
     "rotavirus": ProductProfile(
-        name="rotavirus", vvm_days_at_37c=14.0, freeze_sensitive=False
+        name="rotavirus",
+        display_name="Rotavirus (oral)",
+        vvm_days_at_37c=14.0,
+        # CORRECTION. This was `freeze_sensitive=False` for several revisions,
+        # which is wrong and wrong in the unsafe direction: a frozen rotavirus
+        # consignment would have been certified `usable`. The manufacturer's
+        # own storage instruction is unambiguous -- "Do not freeze. Discard if
+        # the vaccine has been frozen" -- for the liquid presentation, the
+        # lyophilised vials, the diluent and the reconstituted vaccine alike.
+        freeze_sensitive=True,
+        doses_per_vial=1,
+        presentation="Oral applicator (liquid) or lyophilised vial with diluent",
+        epi_schedule="6 and 14 weeks",
+        storage_note="Do not freeze; discard if frozen. Live attenuated and "
+                     "heat-labile as well, so it is exposed on both sides of "
+                     "the window.",
+        stability_source="Rotarix prescribing information, storage and handling "
+                         "('Do not freeze. Discard if the vaccine has been "
+                         "frozen'); VVM14 category",
+    ),
+    "measles_rubella": ProductProfile(
+        # Live attenuated and lyophilised: heat-labile, tolerates freezing.
+        name="measles_rubella",
+        display_name="Measles-rubella (MR)",
+        vvm_days_at_37c=14.0, freeze_sensitive=False,
+        doses_per_vial=10,
+        presentation="Lyophilised, 10-dose vial with diluent",
+        epi_schedule="6 and 12 months",
+        storage_note="Freeze-dried, so freezing the sealed vial does not "
+                     "destroy it -- but the DILUENT must never be frozen, and "
+                     "once reconstituted the vaccine is discarded within six "
+                     "hours. Heat is the real threat here.",
+        stability_source="WHO PQS; VVM14 category",
+    ),
+    "bcg": ProductProfile(
+        name="bcg",
+        display_name="BCG (tuberculosis)",
+        vvm_days_at_37c=30.0, freeze_sensitive=False,
+        doses_per_vial=20,
+        presentation="Lyophilised, 20-dose vial with diluent",
+        epi_schedule="Birth",
+        storage_note="Freeze-dried and freeze-tolerant. The diluent is not: "
+                     "freeze the diluent and the vial is unusable. A 20-dose "
+                     "presentation means one lost vial is twenty lost doses.",
+        stability_source="WHO PQS; VVM30 category",
+    ),
+    "opv": ProductProfile(
+        name="opv",
+        display_name="Oral polio vaccine (bOPV)",
+        vvm_days_at_37c=2.0, freeze_sensitive=False,
+        doses_per_vial=20,
+        presentation="Oral, 20-dose vial with dropper",
+        epi_schedule="Birth and 6 weeks",
+        storage_note="Held FROZEN at national and provincial stores and at "
+                     "2-8 degC at service level, which is the level this system "
+                     "monitors. The most heat-labile product on the schedule by "
+                     "a wide margin: VVM2 means the discard endpoint is reached "
+                     "in two days at 37 degC, so an outage costs OPV roughly "
+                     "fifteen times what it costs a VVM30 product.",
+        stability_source="WHO PQS; VVM2 category",
+    ),
+    "td": ProductProfile(
+        name="td",
+        display_name="Tetanus-diphtheria (Td)",
+        vvm_days_at_37c=30.0, freeze_sensitive=True,
+        doses_per_vial=1,
+        presentation="Liquid, single- or 10-dose vial",
+        epi_schedule="6 and 12 years",
+        storage_note="Aluminium-adjuvanted and freeze-sensitive. Delivered "
+                     "through school campaigns.",
+        stability_source="WHO PQS; VVM30 category",
     ),
     # Non-vaccine cold-chain stock the same engine covers.
     "whole_blood_red_cells": ProductProfile(
         name="whole_blood_red_cells",
+        display_name="Whole blood / packed red cells",
         target_min_c=2.0,
         target_max_c=6.0,
         freeze_sensitive=True,
         freeze_point_c=-0.5,
         vvm_days_at_37c=None,  # no VVM; governed by SANBS storage rules
         heat_accrual_threshold_c=6.0,
+        doses_per_vial=1,
+        presentation="Single unit (approx. 280 mL)",
+        epi_schedule="Not applicable — transfusion stock",
+        storage_note="A 2-6 degC window, tighter than a vaccine's, and no vial "
+                     "monitor at all: there is no physical indicator on the "
+                     "bag, so the temperature record IS the evidence. "
+                     "Haemolysis from freezing is irreversible.",
+        stability_source="SANBS / SANS 1518 blood cold-chain storage rules",
     ),
 }

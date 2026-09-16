@@ -27,6 +27,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from coldproof_sa.lib.digital_twin import (  # noqa: E402
+    _trim_leading_plateau,
     EPISODE_VARIABILITY_LOG_VARIANCE,
     MIN_FIT_R_SQUARED,
     AssetTwin,
@@ -534,3 +535,182 @@ def test_summary_is_serialisable_and_carries_the_provenance():
     assert payload["calibration_status"] == "synthetic_only"
     assert payload["is_field_calibrated"] is False
     assert payload["calibrations_accepted"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Leading-plateau trim, and automatic calibration from a live stream
+#
+# Both of these guard measured defects, not hypothetical ones. See the
+# docstrings on `_trim_leading_plateau` and `app.backend._episode_key`.
+# ---------------------------------------------------------------------------
+def _outage_trace(k_true, ambient_c=27.0, setpoint_c=5.0, cycle_c=0.6,
+                  idle_samples=24, outage_samples=36, interval_h=5 / 60.0,
+                  noise_c=0.0, seed=7):
+    """Idling with a compressor duty cycle, then an unpowered warming curve."""
+    import math
+    import random
+
+    rng = random.Random(seed)
+    idle = [setpoint_c + cycle_c * math.sin(i * 1.9) + rng.gauss(0.0, noise_c)
+            for i in range(idle_samples)]
+    warming = [ambient_c + (setpoint_c - ambient_c) * math.exp(-k_true * i * interval_h)
+               + rng.gauss(0.0, noise_c) for i in range(outage_samples)]
+    return idle + warming, interval_h
+
+
+def test_the_plateau_trim_survives_compressor_cycling():
+    """The measured defect. A fridge idling with a normal duty cycle used to
+    have its excursion declared hours early, which dragged the fitted slope
+    toward zero and reported `k` around HALF its true value -- i.e. the
+    appliance holding twice as long as it does."""
+    from coldproof_sa.lib.digital_twin import fit_decay_constant
+
+    for k_true in (0.15, 0.55, 1.35, 2.5):
+        temps, interval = _outage_trace(k_true, cycle_c=0.8)
+        offset = _trim_leading_plateau(temps, threshold=0.2)
+        k_fitted, r_squared, _ = fit_decay_constant(temps[offset:], interval, 27.0)
+        assert abs(k_fitted / k_true - 1.0) < 0.15, (
+            "k=%.4f fitted against a true %.2f (%.0f%% out) after trimming %d "
+            "leading samples" % (k_fitted, k_true, 100 * (k_fitted / k_true - 1),
+                                 offset))
+        assert r_squared > 0.85, (k_true, r_squared)
+
+
+def test_the_plateau_trim_is_not_biased_low():
+    """Direction matters more than magnitude here. Under-estimating `k` tells an
+    operator an appliance holds longer than it does, so a rule that errs must
+    not err consistently downward."""
+    from coldproof_sa.lib.digital_twin import fit_decay_constant
+
+    errors = []
+    for k_true in (0.15, 0.35, 0.55, 1.35, 2.5):
+        for noise in (0.1, 0.3):
+            temps, interval = _outage_trace(k_true, noise_c=noise, cycle_c=0.8)
+            offset = _trim_leading_plateau(temps, threshold=0.2)
+            k_fitted, _, _ = fit_decay_constant(temps[offset:], interval, 27.0)
+            errors.append(k_fitted / k_true - 1.0)
+    assert all(abs(e) < 0.30 for e in errors), errors
+    # Not one-sided: the old rule was negative on every single case.
+    assert not all(e < 0 for e in errors), (
+        "every estimate came in low, which is the failure mode this guards: %r"
+        % errors)
+
+
+def test_a_quiet_appliance_is_still_trimmed_correctly():
+    """The easy case must not regress while the hard one is fixed."""
+    from coldproof_sa.lib.digital_twin import fit_decay_constant
+
+    temps, interval = _outage_trace(0.55, cycle_c=0.0, noise_c=0.0)
+    offset = _trim_leading_plateau(temps, threshold=0.2)
+    k_fitted, r_squared, _ = fit_decay_constant(temps[offset:], interval, 27.0)
+    assert abs(k_fitted - 0.55) < 0.02, k_fitted
+    assert r_squared > 0.99
+
+
+def test_one_outage_calibrates_a_twin_exactly_once():
+    """The other measured defect, in the ingest scan rather than the fit.
+
+    A live stream is rescanned as readings arrive, and the warming run still in
+    progress is re-detected each time with a later end and more samples. Keyed
+    on its extent, one physical outage presented as four separate episodes and
+    would have been folded in four times -- four Kalman updates from one event,
+    halving the reported uncertainty on `k` and inventing confidence nothing had
+    earned. The identity of an episode is its START, and only COMPLETED curves
+    are folded.
+
+    This reimplements the two rules from `app.backend` rather than importing
+    them, because importing the backend needs FastAPI. Keep them in step.
+    """
+    from datetime import datetime, timedelta, timezone
+    from coldproof_sa.lib.digital_twin import AssetTwin, detect_warming_episodes
+
+    def episode_key(episode):
+        start = episode.get("start_ts")
+        if start:
+            return "ts:%s" % start
+        return "head:%s" % ",".join("%.3f" % t for t in episode.get("temps_c", [])[:3])
+
+    def episode_is_closed(episode, readings):
+        return int(episode.get("end_index", 0)) < len(readings) - 1
+
+    temps, _ = _outage_trace(0.55, cycle_c=0.6)
+    recovery = [temps[-1] - (temps[-1] - 5.0) * (i / 12.0) for i in range(1, 13)]
+    stream = temps + recovery
+
+    base = datetime(2026, 9, 16, 8, 0, tzinfo=timezone.utc)
+    readings = [{"ts": (base + timedelta(minutes=5 * i)).isoformat(),
+                 "temp_c": round(t, 3), "probe_origin": "hardware"}
+                for i, t in enumerate(stream)]
+
+    twin = AssetTwin.from_asset_record(
+        {"asset_id": "GROW-01", "k_per_hour": 0.80, "setpoint_c": 5.0})
+    folded, accepted = set(), 0
+    for n in range(30, len(readings) + 1, 12):          # the live scan cadence
+        tail = readings[:n]
+        for episode in detect_warming_episodes(tail, 27.0):
+            key = episode_key(episode)
+            if key in folded or not episode_is_closed(episode, tail):
+                continue
+            folded.add(key)
+            event = twin.calibrate_from_episode(
+                episode["temps_c"], episode["interval_hours"], 27.0,
+                source="hardware", timestamp=episode.get("end_ts"))
+            accepted += 1 if event.accepted else 0
+
+    assert len(folded) == 1, (
+        "one outage folded %d times — the episode key is tracking extent "
+        "again" % len(folded))
+    assert accepted == 1
+    assert abs(twin.k.value - 0.55) < 0.12, twin.k.value
+    assert twin.is_field_calibrated
+
+
+def test_a_simulated_stream_never_becomes_field_evidence_via_autocalibration():
+    """Automatic calibration must not be a back door around provenance. A twin
+    taught only by `local_probe_feed` stays synthetic however many episodes it
+    accumulates."""
+    from datetime import datetime, timedelta, timezone
+    from coldproof_sa.lib.digital_twin import AssetTwin, detect_warming_episodes
+    from coldproof_sa.lib.sensors import SIMULATED_ORIGINS
+
+    def episode_source(readings, episode):
+        window = readings[episode.get("start_index", 0):episode.get("end_index", 0) + 1]
+        origins = {str(r.get("probe_origin") or "unknown") for r in window}
+        simulated = origins & set(SIMULATED_ORIGINS)
+        if simulated:
+            return sorted(simulated)[0]
+        return origins.pop() if len(origins) == 1 else "mixed"
+
+    temps, _ = _outage_trace(0.55)
+    base = datetime(2026, 9, 16, 8, 0, tzinfo=timezone.utc)
+
+    # All simulated.
+    readings = [{"ts": (base + timedelta(minutes=5 * i)).isoformat(),
+                 "temp_c": round(t, 3), "probe_origin": "local_sim"}
+                for i, t in enumerate(temps)]
+    episode = detect_warming_episodes(readings, 27.0)[0]
+    assert episode_source(readings, episode) == "local_sim"
+
+    twin = AssetTwin.from_asset_record({"asset_id": "SIM-01", "k_per_hour": 0.80})
+    twin.calibrate_from_episode(episode["temps_c"], episode["interval_hours"],
+                                27.0, source=episode_source(readings, episode))
+    assert twin.is_field_calibrated is False
+
+    # A simulated reading inside an otherwise real curve taints the episode: a
+    # curve that is part arithmetic is not part measurement.
+    #
+    # The taint is injected INSIDE the fitted window, which is found first
+    # rather than assumed. The detector trims the appliance's idling from the
+    # front of the curve, so readings near the start of the stream are not part
+    # of the episode at all — and a reading the fit never saw correctly has no
+    # bearing on that fit's provenance.
+    mixed = [dict(r, probe_origin="hardware") for r in readings]
+    window = detect_warming_episodes(mixed, 27.0)[0]
+    assert episode_source(mixed, window) == "hardware"
+    first, last = window["start_index"], window["end_index"]
+    assert last > first + 4, (first, last)
+    for reading in mixed[first + 2:first + 5]:
+        reading["probe_origin"] = "local_sim"
+    episode = detect_warming_episodes(mixed, 27.0)[0]
+    assert episode_source(mixed, episode) == "local_sim"
+

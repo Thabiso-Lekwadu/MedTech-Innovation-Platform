@@ -21,17 +21,25 @@ has a low k and survives for hours; a half-empty fridge with a perished door sea
 has a high k and fails in twenty minutes. Same clinic, same outage, opposite
 advice.
 
-Design note on scope: `power` here means "the appliance is not cooling". A
-national load-shedding stage is one cause and, as of 2026, the least common one;
-scheduled municipal maintenance, local feeder load reduction, distribution
-faults, and outright compressor failure are the rest. The engine takes an
-interruption WINDOW and is indifferent to why -- which is what keeps it useful
-now that national load shedding has been suspended for over a year.
+Design note on scope: `power` here means "the appliance is not cooling", from
+whatever cause. National load shedding has not been implemented in South Africa
+since 16 May 2025, so grid-scale generation shortfall is no longer the main
+threat; Eskom's targeted LOAD REDUCTION in overloaded distribution areas,
+municipal maintenance, local distribution faults and outright compressor
+failure are.
+
+The engine therefore takes an interruption window rather than a load-shedding
+stage. It is *not*, however, indifferent to the cause: the cause determines the
+SHAPE of the duration distribution, which is the one thing that decides how much
+of the risk sits in the tail. A published four-hour load-reduction window and a
+"probably about four hours" distribution fault are the same expectation and
+completely different risks. See `InterruptionCause` below -- getting this wrong
+is what made the cause selector cosmetic in earlier revisions.
 """
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Sequence
 
 import numpy as np
@@ -93,6 +101,30 @@ class FridgeThermalProfile:
     # temperature gradient driving heat in.
     latent_reference_ambient_c: float = 43.0
 
+    # --- the appliance's OWN alarm thresholds ---------------------------
+    # What this physical unit is set to alarm at, which is not the same thing as
+    # what the product tolerates. Both matter and they are different facts:
+    #
+    #   The PRODUCT window is clinical and comes from the manufacturer's
+    #   stability data. It decides whether a dose is still a dose.
+    #
+    #   The APPLIANCE thresholds are operational and come from how this unit is
+    #   commissioned. A site may run a fridge at 3-7 degC to hold a margin
+    #   inside the 2-8 degC label, or may be using a freezer whose band does not
+    #   overlap a 2-8 degC product at all.
+    #
+    # Leave them None to be governed by the product window alone. When both are
+    # present the TIGHTER bound governs, which is safe in both directions: a
+    # site can warn itself earlier than the label requires, and cannot loosen a
+    # clinical limit by mis-commissioning a thermostat. `effective_limits`
+    # reports which bound won, so a recommendation can always be traced to the
+    # thing that produced it.
+    alarm_min_c: float | None = None
+    alarm_max_c: float | None = None
+    # Free text from commissioning: "PQS E003/003, ILR, 2019", "domestic
+    # chest fridge, ward 3". Not used in any calculation.
+    appliance_model: str = ""
+
     fitted_from_samples: int = 0
     fit_r_squared: float | None = None
 
@@ -101,6 +133,15 @@ class FridgeThermalProfile:
             raise ValueError("k_per_hour must be positive")
         if self.latent_reserve_hours < 0:
             raise ValueError("latent_reserve_hours must be non-negative")
+        if (self.alarm_min_c is not None and self.alarm_max_c is not None
+                and self.alarm_min_c >= self.alarm_max_c):
+            raise ValueError(
+                "alarm_min_c (%.2f) must be below alarm_max_c (%.2f)"
+                % (self.alarm_min_c, self.alarm_max_c))
+
+    @property
+    def alarm_band_c(self) -> tuple[float | None, float | None]:
+        return (self.alarm_min_c, self.alarm_max_c)
 
     # --- forward model -------------------------------------------------
     def _effective_reserve_hours(self, start_c: float, ambient_c: float) -> float:
@@ -207,22 +248,266 @@ class FridgeThermalProfile:
 
 
 # ---------------------------------------------------------------------------
+# Where the breach limits come from
+# ---------------------------------------------------------------------------
+def effective_limits(fridge: FridgeThermalProfile, product) -> dict:
+    """The temperatures at which THIS load in THIS appliance is in breach.
+
+    The tighter of the product's label window and the appliance's own alarm
+    band, with the source of each bound named. Naming the source is the point:
+    "you have 40 minutes" is a different instruction depending on whether the
+    clock is running against a clinical limit or against a thermostat somebody
+    set by hand, and an operator is entitled to know which.
+    """
+    product_min = float(getattr(product, "target_min_c", 2.0))
+    product_max = float(getattr(product, "target_max_c", 8.0))
+
+    lower, lower_source = product_min, "product label"
+    upper, upper_source = product_max, "product label"
+
+    if fridge.alarm_min_c is not None and fridge.alarm_min_c > lower:
+        lower, lower_source = float(fridge.alarm_min_c), "appliance alarm"
+    if fridge.alarm_max_c is not None and fridge.alarm_max_c < upper:
+        upper, upper_source = float(fridge.alarm_max_c), "appliance alarm"
+
+    return {
+        "lower_c": lower, "upper_c": upper,
+        "lower_source": lower_source, "upper_source": upper_source,
+        "product_window_c": [product_min, product_max],
+        "appliance_alarm_band_c": [fridge.alarm_min_c, fridge.alarm_max_c],
+    }
+
+
+def appliance_compatibility(fridge: FridgeThermalProfile, product) -> dict:
+    """Can this appliance hold this product at all?
+
+    A check worth running at registration rather than discovering during an
+    outage. The failure it catches is an appliance whose alarm band does not
+    overlap the product's window -- a 2-8 degC vaccine assigned to a -25 to
+    -15 degC freezer, say. Nothing downstream would notice: the engine would
+    dutifully compute a breach probability of 1.0 and call it a very urgent
+    fridge, when the actual finding is that the stock is in the wrong appliance.
+    """
+    findings: list[str] = []
+    product_min = float(getattr(product, "target_min_c", 2.0))
+    product_max = float(getattr(product, "target_max_c", 8.0))
+    label = getattr(product, "label", getattr(product, "name", "this product"))
+    lo, hi = fridge.alarm_min_c, fridge.alarm_max_c
+
+    status = "ok"
+    if lo is not None and hi is not None:
+        if hi < product_min or lo > product_max:
+            status = "incompatible"
+            findings.append(
+                f"This appliance is commissioned for {lo:g} to {hi:g} degC and "
+                f"{label} must be held at {product_min:g} to {product_max:g} "
+                f"degC. The two bands do not overlap at all, so the stock is in "
+                f"the wrong appliance -- no amount of monitoring fixes that.")
+        elif lo < product_min or hi > product_max:
+            status = "wider_than_label"
+            findings.append(
+                f"The appliance may alarm as late as {hi:g} degC / as low as "
+                f"{lo:g} degC, which is outside {label}'s "
+                f"{product_min:g}-{product_max:g} degC window. The label bound "
+                f"governs the verdict, so the appliance can sit in breach "
+                f"without sounding its own alarm. Tighten the thermostat.")
+
+    if getattr(product, "freeze_sensitive", False):
+        if lo is not None and lo <= float(getattr(product, "freeze_point_c", -0.5)):
+            # Not merely "wider than the label". An appliance permitted to go
+            # below a freeze-sensitive product's freeze point can destroy the
+            # stock without ever sounding its own alarm, and no amount of
+            # monitoring recovers an aggregated adjuvant. This is the stronger
+            # finding and it overrides whatever was set above.
+            status = "incompatible"
+            findings.append(
+                f"{label} is destroyed irreversibly by freezing and this "
+                f"appliance is allowed down to {lo:g} degC. A vial monitor will "
+                f"show nothing when it happens.")
+
+    if lo is None and hi is None:
+        findings.append(
+            "No alarm thresholds recorded for this appliance, so the product "
+            "label alone governs. Record them at registration: they are what "
+            "lets the system tell a device fault from a product risk.")
+
+    return {"status": status, "findings": findings,
+            "limits": effective_limits(fridge, product)}
+
+
+# ---------------------------------------------------------------------------
 # Interruption windows
 # ---------------------------------------------------------------------------
+@dataclass
+class InterruptionCause:
+    """How an interruption's DURATION behaves, given what caused it.
+
+    This type exists because of a real defect. For several revisions the cause
+    was carried as a bare string and entered the physics only through a boolean
+    `scheduled` flag, which set a standard deviation. The consequence: choosing
+    "load reduction" or "municipal maintenance" produced bit-identical output,
+    and so did "distribution fault" or "equipment failure". A user changing the
+    cause saw nothing change and reasonably concluded the simulation was not
+    recalculating. It was; there was simply nothing to recalculate.
+
+    The cause matters because the expectation is the least interesting thing
+    about an outage. A published load-reduction window of four hours is four
+    hours give or take twenty minutes. A distribution fault "expected to take
+    about four hours" has a long right tail -- a crew has to be dispatched, the
+    fault has to be found, and a third of the time it takes twice as long. Those
+    two produce the same mean and very different probabilities of breach,
+    because breach is a threshold-crossing event and threshold crossings live in
+    the tail.
+
+    Fields
+    ------
+    duration_shape
+        ``"normal"`` for a duration that is announced in advance and therefore
+        symmetric about its stated length. ``"lognormal"`` for anything
+        unplanned: repair times are multiplicative processes and are strongly
+        right-skewed, never symmetric. A normal distribution on an unplanned
+        outage both invents impossible negative durations (which then have to be
+        clipped at zero, distorting the low end) and truncates the long tail
+        that carries the actual risk.
+    dispersion
+        For ``"normal"``: the standard deviation in hours. For
+        ``"lognormal"``: the standard deviation of the natural log of the
+        duration, so `expected_hours` is the MEDIAN and the mean sits above it.
+    cooling_returns
+        Whether cooling resumes when the window closes. False for equipment
+        failure: a dead compressor does not come back when the power does, so
+        `expected_hours` there means "hours until someone intervenes", not
+        "hours until supply is restored". Recorded so the recommendation can say
+        which of those two it is; it does not change the integration, which runs
+        only to the end of the window either way.
+
+    Dispersion values are judgement calibrated against published outage
+    statistics, not measurements of a specific network. They are configuration,
+    they are stated here in one place rather than scattered through the engine,
+    and they should be refitted from a district's own outage log once there is
+    one. `provenance` on every result records which profile was used.
+    """
+
+    key: str
+    label: str
+    duration_shape: str            # "normal" | "lognormal"
+    dispersion: float
+    cooling_returns: bool
+    scheduled: bool
+    guidance: str
+
+
+INTERRUPTION_CAUSES: dict[str, InterruptionCause] = {
+    "load_reduction": InterruptionCause(
+        key="load_reduction",
+        label="Eskom load reduction (published window)",
+        duration_shape="normal", dispersion=0.20,
+        cooling_returns=True, scheduled=True,
+        guidance="Published in advance and adhered to closely, so the duration "
+                 "is near its stated length. Pre-cool and pre-freeze packs "
+                 "before the window opens -- the whole risk is known hours "
+                 "ahead and is the cheapest of all of these to plan around."),
+    "municipal_planned": InterruptionCause(
+        key="municipal_planned",
+        label="Planned municipal maintenance",
+        duration_shape="lognormal", dispersion=0.30,
+        cooling_returns=True, scheduled=True,
+        guidance="Notified in advance but routinely overruns, so the stated "
+                 "duration is a median rather than a bound. Plan for the "
+                 "95th percentile shown, not the expectation."),
+    "distribution_fault": InterruptionCause(
+        key="distribution_fault",
+        label="Unplanned distribution fault",
+        duration_shape="lognormal", dispersion=0.65,
+        cooling_returns=True, scheduled=False,
+        guidance="No warning, and restoration depends on fault-finding and "
+                 "crew availability, so the duration is strongly right-skewed. "
+                 "This is where most residual cold-chain risk now sits, and it "
+                 "is the case that justifies holding backup cooling ready "
+                 "rather than sourcing it on the day."),
+    "equipment_failure": InterruptionCause(
+        key="equipment_failure",
+        label="Appliance / compressor failure",
+        duration_shape="lognormal", dispersion=0.95,
+        cooling_returns=False, scheduled=False,
+        guidance="The appliance itself has failed, so cooling does NOT resume "
+                 "when grid power does. The duration here is time-to-"
+                 "intervention -- a technician, or a decision to move the "
+                 "stock -- and it is the longest-tailed of the four. Evacuating "
+                 "stock is usually the correct first action rather than the "
+                 "fallback, because waiting has no upside."),
+}
+
+DEFAULT_CAUSE = InterruptionCause(
+    key="unknown", label="Unspecified interruption",
+    duration_shape="lognormal", dispersion=0.50,
+    cooling_returns=True, scheduled=False,
+    guidance="Cause not stated. Treated as unplanned with moderate dispersion, "
+             "which is the conservative reading: naming the cause narrows the "
+             "distribution and usually lowers the risk.")
+
+
+def cause_profile(key: str | None) -> InterruptionCause:
+    """Look up a cause. An unrecognised cause is UNKNOWN, never assumed benign."""
+    if not key:
+        return DEFAULT_CAUSE
+    return INTERRUPTION_CAUSES.get(str(key).strip().lower(), DEFAULT_CAUSE)
+
+
+def sample_durations(
+    expected_hours: float,
+    cause: InterruptionCause,
+    trials: int,
+    rng,
+) -> "np.ndarray":
+    """Draw `trials` interruption durations for this cause.
+
+    Drawn as one vector rather than per-trial so the duration distribution can
+    be reported alongside the risk. An operator who changes the cause and sees
+    the p95 duration move can tell that the model responded; that visibility is
+    the difference between a working control and a decorative one.
+    """
+    expected_hours = max(1e-6, float(expected_hours))
+    if cause.duration_shape == "normal":
+        draws = rng.normal(expected_hours, cause.dispersion, size=trials)
+        # A published window can run short but not negative.
+        return np.clip(draws, 0.0, None)
+    # Lognormal about the stated duration as MEDIAN.
+    return expected_hours * np.exp(rng.normal(0.0, cause.dispersion, size=trials))
+
+
 @dataclass
 class InterruptionWindow:
     """A period during which an appliance is expected to be without cooling.
 
-    `source` records provenance and materially changes how the duration should be
-    treated. Scheduled sources have tight duration variance; unplanned ones are
-    heavy-tailed and are where the residual risk now lives.
+    `source` names the cause, and the cause is not cosmetic: it selects an
+    `InterruptionCause` profile that sets the shape and dispersion of the
+    duration distribution. See `InterruptionCause`.
+
+    `expected_hours` is the MEDIAN duration for an unplanned cause and the
+    stated window length for a scheduled one.
     """
 
     start_iso: str
     expected_hours: float
-    source: str = "unknown"  # load_reduction | municipal_planned | fault | equipment
-    duration_std_hours: float = 0.25
-    scheduled: bool = True
+    source: str = "unknown"  # see INTERRUPTION_CAUSES
+    duration_std_hours: float | None = None   # legacy override; normal shape only
+    scheduled: bool | None = None             # derived from the cause when None
+
+    @property
+    def cause(self) -> InterruptionCause:
+        """The duration model this window's cause implies."""
+        profile = cause_profile(self.source)
+        # An explicit legacy std overrides the profile's dispersion and forces
+        # the symmetric shape, so older callers keep their exact behaviour.
+        if self.duration_std_hours is not None:
+            return replace(profile, duration_shape="normal",
+                           dispersion=float(self.duration_std_hours))
+        return profile
+
+    @property
+    def is_scheduled(self) -> bool:
+        return self.cause.scheduled if self.scheduled is None else bool(self.scheduled)
 
 
 # ---------------------------------------------------------------------------
@@ -253,11 +538,19 @@ def simulate_storage_interruption(
     """
     rng = np.random.default_rng(seed)
 
+    # The duration distribution comes from the CAUSE, and is drawn as one vector
+    # so it can be summarised in the result. This is what makes the cause
+    # selector functional rather than a label.
+    cause = window.cause
+    durations = sample_durations(window.expected_hours, cause, trials, rng)
+
     start_mean = fridge.setpoint_c if start_temp_mean_c is None else start_temp_mean_c
     swing = fridge.powered_swing_c if start_temp_swing_c is None else start_temp_swing_c
 
-    upper = product.target_max_c
-    lower = product.target_min_c
+    # The tighter of the product label and this appliance's own alarm band.
+    limits = effective_limits(fridge, product)
+    upper = limits["upper_c"]
+    lower = limits["lower_c"]
 
     breaches = 0
     freeze_events = 0
@@ -268,7 +561,7 @@ def simulate_storage_interruption(
     for i in range(trials):
         ambient = float(rng.normal(ambient_mean_c, ambient_std_c))
         start = float(rng.uniform(start_mean - swing, start_mean + swing))
-        duration = max(0.0, float(rng.normal(window.expected_hours, window.duration_std_hours)))
+        duration = float(durations[i])
         n_doors = int(rng.poisson(door_openings_lambda)) if door_openings_lambda > 0 else 0
         door_times = sorted(rng.uniform(0.0, duration, size=n_doors)) if n_doors else []
 
@@ -325,11 +618,35 @@ def simulate_storage_interruption(
             "start": window.start_iso,
             "expected_hours": window.expected_hours,
             "source": window.source,
-            "scheduled": window.scheduled,
+            "scheduled": window.is_scheduled,
+            # The duration model actually used, and the duration distribution it
+            # produced. Reported so that changing the cause is VISIBLE: these
+            # move even when the deterministic margin cannot.
+            "cause": {
+                "key": cause.key,
+                "label": cause.label,
+                "duration_shape": cause.duration_shape,
+                "dispersion": cause.dispersion,
+                "cooling_returns": cause.cooling_returns,
+                "guidance": cause.guidance,
+            },
+            "duration_hours_p50": round(float(np.percentile(durations, 50)), 2),
+            "duration_hours_p95": round(float(np.percentile(durations, 95)), 2),
+            "duration_hours_mean": round(float(durations.mean()), 2),
         },
+        # Which numbers the breach was judged against, and where each came
+        # from. "40 minutes of margin" means something different against a
+        # clinical limit than against a thermostat setting.
+        "limits": limits,
         "trials": trials,
         "prob_breach": round(breaches / trials, 4),
         "prob_freeze": round(freeze_events / trials, 4),
+        # Share of trials in which the load NEVER crossed a limit. The
+        # time-to-breach percentiles below are conditional on breaching, and
+        # quoting them without this number overstates them badly at low breach
+        # rates: a 5th-percentile time-to-breach drawn from 2% of trials is a
+        # statement about that 2%, not about the appliance.
+        "no_breach_fraction": round(1.0 - breaches / trials, 4),
         "safe_margin_minutes": None if margin_h is None else round(margin_h * 60.0, 1),
         "p05_minutes_to_breach": (
             round(float(np.percentile(mtb, 5)), 1) if mtb.size else None
@@ -340,6 +657,22 @@ def simulate_storage_interruption(
         "mean_peak_temp_c": round(float(peak_temps.mean()), 2),
         "p95_peak_temp_c": round(float(np.percentile(peak_temps, 95)), 2),
         "mean_vvm_budget_consumed": round(float(budget_used.mean()), 5),
+        # Severity in the tail, reported next to likelihood on purpose.
+        #
+        # Read these two together or you will misread the model. At the same
+        # stated duration, a heavy-tailed cause can have a LOWER breach
+        # probability than a published window and a much WORSE outcome when it
+        # does breach. That is not a defect, it is the arithmetic of a skewed
+        # distribution: half of all faults are restored sooner than the median,
+        # so fewer trials cross the limit at all -- but the ones that do run far
+        # longer and end far hotter. A published four-hour window, by contrast,
+        # lasts four hours essentially every time, so it breaches almost always
+        # and lands in the same place each time.
+        #
+        # Likelihood is `prob_breach`. Severity is these. A triage decision
+        # needs both, which is why neither is offered alone.
+        "p95_vvm_budget_consumed": round(float(np.percentile(budget_used, 95)), 5),
+        "p99_peak_temp_c": round(float(np.percentile(peak_temps, 99)), 2),
         "k_per_hour": round(fridge.k_per_hour, 4),
         "k_fit_r_squared": fridge.fit_r_squared,
     }
@@ -348,6 +681,25 @@ def simulate_storage_interruption(
 # ---------------------------------------------------------------------------
 # Triage across a facility or district
 # ---------------------------------------------------------------------------
+def planning_horizon_minutes(result: dict) -> float:
+    """The duration an operator should plan against, in minutes.
+
+    Not the stated duration. For any unplanned cause the stated duration is a
+    median, so planning against it means being wrong half the time; the 95th
+    percentile of the sampled duration is the number to hold cooling ready for.
+    For a published window the two are within a few minutes of each other, so
+    using p95 throughout costs nothing and removes a special case.
+
+    Falls back to the stated duration for results produced before the duration
+    distribution was reported, so an old stored result still ranks.
+    """
+    window = result.get("window", {}) or {}
+    p95 = window.get("duration_hours_p95")
+    if p95 is None:
+        p95 = window.get("expected_hours", 0.0)
+    return float(p95) * 60.0
+
+
 def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> list[dict]:
     """Rank assessed assets so scarce intervention capacity goes where it counts.
 
@@ -356,6 +708,15 @@ def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> li
     need to know which three fridges to move stock out of, in what order, and how
     long they have. Ranking is by urgency (least remaining margin first), with
     breach probability breaking ties.
+
+    Note what is and is not cause-dependent here, because it is a question the
+    numbers invite. The MARGIN is a property of the appliance, the load
+    temperature and the room -- an appliance holds for as long as it holds,
+    whatever knocked the power out. What the cause changes is the horizon that
+    margin is judged against (`planning_horizon_minutes`), and that is enough to
+    move an asset between actions: 200 minutes of margin is comfortable against
+    a published 90-minute window and inadequate against a compressor failure
+    whose 95th-percentile time-to-intervention is eighteen hours.
     """
     def sort_key(r: dict):
         # Rank on the deterministic central-case margin, not the 5th percentile.
@@ -375,7 +736,7 @@ def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> li
     for rank, r in enumerate(ranked, start=1):
         prob = r.get("prob_breach", 0.0)
         margin = r.get("safe_margin_minutes")
-        window_minutes = float(r.get("window", {}).get("expected_hours", 0.0)) * 60.0
+        window_minutes = planning_horizon_minutes(r)
 
         if margin is None or prob < breach_threshold:
             action = "monitor" if prob > 0 else "no_action"
@@ -389,15 +750,30 @@ def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> li
         else:
             action = "prepare_contingency"
 
+        window = r.get("window", {}) or {}
+        cause = window.get("cause", {}) or {}
         out.append(
             {
                 "rank": rank,
                 "asset_id": r["asset_id"],
                 "prob_breach": prob,
                 "minutes_available": margin,
+                # The horizon the margin was judged against, and where it came
+                # from, so the recommendation can be argued with rather than
+                # merely obeyed.
                 "window_minutes": round(window_minutes),
+                "window_basis": ("p95 of the sampled duration"
+                                 if window.get("duration_hours_p95") is not None
+                                 else "stated duration"),
+                "cause": cause.get("key", window.get("source", "unknown")),
+                "cause_label": cause.get("label"),
+                "cooling_returns": cause.get("cooling_returns"),
                 "recommended_action": action,
                 "product": r.get("product"),
+                # Severity alongside likelihood — see the note in
+                # simulate_storage_interruption's return value.
+                "p95_peak_temp_c": r.get("p95_peak_temp_c"),
+                "p95_vvm_budget_consumed": r.get("p95_vvm_budget_consumed"),
             }
         )
     return out

@@ -1,4 +1,19 @@
-"""`coldproof-build` — fetch the national data layer.
+"""SUPERSEDED — do not edit. See `coldproof_sa/cli.py`.
+
+This module is an earlier copy of the build stages. The console script
+`coldproof-build` is wired to `coldproof_sa.cli:main` (see pyproject.toml
+[project.scripts]), so NOTHING here runs: `cli.py` carries its own copies of
+`build_boundary`, `build_facilities`, `build_roads` and `build_graph`, and they
+are the ones that execute.
+
+Two copies of the same build logic is how a fix lands in the file that is not
+running. This one is kept only so an import of it does not break; the
+`--road-names` stage was added to `cli.py` alone, which is why the two now
+differ. Delete this file once nothing imports it.
+
+Original module docstring follows.
+
+`coldproof-build` — fetch the national data layer.
 
 The network-touching stages, kept OUT of `kedro run` so a pipeline run is
 reproducible and offline by default. Run this once; `kedro run` then reads what
