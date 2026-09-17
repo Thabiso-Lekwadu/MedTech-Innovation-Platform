@@ -821,12 +821,27 @@ def test_graph_check_reports_a_verdict_and_never_a_silent_pass(run_store):
     assert checks["Graceful degradation when the graph is absent"]["status"] == "PASS"
     assert report["tally"]["FAIL"] == 0
 
-    # The graph check is the only one allowed to skip, and only when there is
-    # no graph. With one built the suite must be 0 SKIP — "a SKIP is not a
-    # PASS" cuts both ways, so a lingering skip here would be a regression.
-    expected_skips = 0 if run_store["graph_metrics"]["available"] else 1
-    assert report["tally"]["SKIP"] == expected_skips, (
-        f"expected {expected_skips} SKIP, got {report['tally']['SKIP']}")
+    # Every SKIP must be an ALLOWED skip, named. Counting the total was
+    # brittle: adding `check_forecast_accuracy` — which correctly skips until a
+    # real probe has produced a scored forecast — broke this test while nothing
+    # had regressed. The enduring claim is not "there is exactly one skip", it
+    # is "nothing skips except the checks that genuinely cannot run yet, and
+    # each one says why".
+    ALLOWED_SKIPS = {
+        GRAPH_CHECK_METRIC,                              # no national graph
+        "Forecast error against real observations",      # nothing scored yet
+    }
+    skipped = {name for name, check in checks.items() if check["status"] == "SKIP"}
+    assert skipped <= ALLOWED_SKIPS, (
+        f"unexpected SKIP(s): {sorted(skipped - ALLOWED_SKIPS)}. A SKIP is not "
+        f"a PASS, so a new one has to be justified here deliberately.")
+    if run_store["graph_metrics"]["available"]:
+        assert GRAPH_CHECK_METRIC not in skipped, (
+            "the graph is built, so its check must state a verdict")
+    for name in skipped:
+        assert checks[name]["notes"], (
+            f"{name} skipped without saying why — an unexplained skip reads as "
+            f"a pass to anyone scanning the report")
 
 
 def test_audit_records_no_failures(run_store):

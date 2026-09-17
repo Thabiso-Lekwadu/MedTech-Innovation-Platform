@@ -25,6 +25,7 @@ means for stock, in both directions.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
 import threading
@@ -33,6 +34,10 @@ from pathlib import Path
 from typing import TypedDict
 
 import requests
+
+from datetime import datetime, timezone
+
+from . import saws
 
 logger = logging.getLogger("coldproof_sa.lib.weather")
 
@@ -209,6 +214,18 @@ def credential_status(probe: bool = False) -> dict:
                      "not a single point of failure."),
         },
         "active_provider": ACTIVE_PROVIDER,
+        "saws": saws.credential_status(),
+        "forecast_chain": {
+            "saws_days": SAWS_FORECAST_MAX_DAYS,
+            "openweathermap_days": OWM_FORECAST_MAX_DAYS,
+            "open_meteo_days": FORECAST_MAX_DAYS,
+            "note": ("A forecast is served by the first provider in the chain "
+                     "that covers the requested horizon. OpenWeatherMap's "
+                     "3-hourly points are interpolated to hourly and every "
+                     "filled hour is labelled `openweathermap (interpolated)`; "
+                     "a horizon beyond what it serves falls through to "
+                     "Open-Meteo rather than being truncated."),
+        },
         "open_meteo": {"configured": True, "required": False,
                        "note": "Keyless by design. Always available as the fallback."},
     }
@@ -261,7 +278,20 @@ OPENWEATHERMAP_API_KEY = resolve_owm_api_key()
 WEATHER_KEY_CONFIGURED = bool(OPENWEATHERMAP_API_KEY)
 #: The provider we INTEND to use, decided on key presence alone. Not evidence
 #: that it works — see `served_provider()` for what actually answered.
-ACTIVE_PROVIDER = "openweathermap" if WEATHER_KEY_CONFIGURED else "open-meteo"
+def _active_provider() -> str:
+    """The provider this build would TRY first — not a claim about what served.
+
+    `LAST_SERVED_SOURCE` is the one that answered, and the two differ whenever
+    a configured provider is unreachable or its credentials have expired.
+    Reporting the intended provider as though it had served is the one thing
+    this project cannot do, so both are exposed and the difference is visible.
+    """
+    if saws.is_configured():
+        return saws.PROVIDER_NAME
+    return "openweathermap" if WEATHER_KEY_CONFIGURED else "open-meteo"
+
+
+ACTIVE_PROVIDER = _active_provider()
 
 #: The provider that actually served the most recent reading. Empty until the
 #: first lookup. Set by `get_current_weather`.
@@ -274,6 +304,7 @@ else:
 
 
 # ---------------------------------------------------------------------------
+SAWS_FORECAST_MAX_DAYS = 10
 OPEN_METEO_BASE_URL = "https://api.open-meteo.com/v1/forecast"
 OPENWEATHERMAP_BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
 REQUEST_TIMEOUT_SECONDS = 5.0
@@ -388,8 +419,24 @@ def get_current_weather(lat: float, lon: float) -> WeatherReading:
         if cached and now - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
 
+    # The chain, in order of what the number is worth.
+    #
+    # SAWS first, because it is the national meteorological authority for the
+    # country this system operates in: it runs the observation network the
+    # global models are validated against, and it is strongest exactly where
+    # South Africa is hardest to model — the escarpment, the Karoo's diurnal
+    # range, coastal fog. For a system whose whole output is a function of
+    # ambient, a 3 degC error moves a predicted holdover margin by tens of
+    # minutes.
+    #
+    # Each provider returns None rather than a guess when it cannot answer, so
+    # a fall-through is a real fall-through. The synthetic fallback is last and
+    # labels itself, because a made-up ambient that reads like a measurement is
+    # worse than no ambient at all.
     reading: WeatherReading | None = None
-    if OPENWEATHERMAP_API_KEY:
+    if saws.is_configured():
+        reading = saws.current(lat, lon)
+    if reading is None and OPENWEATHERMAP_API_KEY:
         reading = _fetch_openweathermap(lat, lon)
     if reading is None:
         reading = _fetch_open_meteo(lat, lon)
@@ -423,3 +470,358 @@ def served_provider() -> str:
 def get_weather_profile(coordinates) -> list[WeatherReading]:
     """Sample weather at each (lon, lat). One failure never affects the others."""
     return [get_current_weather(lat, lon) for lon, lat in coordinates]
+
+
+# ---------------------------------------------------------------------------
+# Multi-day forecasting, for planning a trip that has not happened yet
+#
+# Everything above answers "what is the ambient NOW". That is the right question
+# for a fridge being watched and the wrong one for a consignment leaving on
+# Thursday. Choosing a departure day and hour is the cheapest intervention in
+# the whole system — route choice moves peak cargo temperature by a fraction of
+# a degree, departure timing moves it by several — and it can only be made
+# against a forecast.
+#
+# Provider choice is by HORIZON, not by preference.
+#
+# This path used to skip OpenWeatherMap entirely, on the reasoning that
+# Open-Meteo serves 16 days of hourly data with no key while OpenWeatherMap's
+# free tier stops at 5 days / 3-hourly — and that a planner silently degrading
+# to 5 days because of which key happened to be set would be worse than a
+# consistent one. The second half of that is right. The first half threw away
+# a configured, paid-for provider on every request it could have served.
+#
+# So: within 5 days the configured OpenWeatherMap key is used and its 3-hourly
+# points are interpolated to the hourly resolution the planner ranks on, with
+# every filled hour LABELLED as interpolated. Beyond 5 days the request falls
+# through to Open-Meteo rather than being truncated, and the log says why. The
+# horizon is never silently shortened, which was the real concern — and it is
+# addressed by falling through rather than by refusing to use the key.
+#
+# When the network is unreachable the result is a CLIMATOLOGY fallback — a
+# diurnal curve, not a forecast — and it is labelled `climatology` in every row
+# so nothing downstream can mistake it for observed data.
+# ---------------------------------------------------------------------------
+FORECAST_MAX_DAYS = 16
+FORECAST_CACHE_TTL_SECONDS = 1800.0
+_forecast_cache: dict[tuple[float, float, int], tuple[float, list]] = {}
+_forecast_lock = threading.Lock()
+
+
+class HourlyForecast(TypedDict):
+    ts: str
+    temp_c: float
+    rain_mm: float
+    source: str
+
+
+def _climatology_hourly(lat: float, lon: float, days: int,
+                        start: "datetime | None" = None) -> list:
+    """A diurnal curve for when no forecast can be fetched.
+
+    NOT a forecast, and never labelled as one. A sinusoid peaking mid-afternoon,
+    with an amplitude and mean that vary with latitude so the Northern Cape is
+    hotter and swingier than the coast. It exists so that a planning screen
+    still demonstrates the MECHANISM offline; every row carries
+    `source="climatology"` and the caller is expected to say so.
+    """
+    from datetime import datetime, timedelta, timezone as _tz
+
+    start = start or datetime.now(_tz.utc).replace(minute=0, second=0,
+                                                   microsecond=0)
+    # Interior and north-west South Africa run hotter and swing harder than the
+    # coast. Crude, and honest about being crude.
+    inland = max(0.0, min(1.0, (26.0 - abs(lon - 24.0) * 1.2) / 26.0))
+    mean_c = 19.0 + 5.0 * inland + 0.25 * (lat + 29.0)
+    swing_c = 5.5 + 5.0 * inland
+    rows: list = []
+    for hour in range(int(days * 24)):
+        when = start + timedelta(hours=hour)
+        # Peak at 14:00 local-ish, trough at 02:00.
+        phase = (when.hour - 14.0) / 24.0 * 2.0 * math.pi
+        rows.append({"ts": when.isoformat(),
+                     "temp_c": round(mean_c + swing_c * math.cos(phase), 2),
+                     "rain_mm": 0.0, "source": "climatology"})
+    return rows
+
+
+OPENWEATHERMAP_FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
+# What the free tier actually serves: 5 days at 3-hourly steps, 40 entries.
+OWM_FORECAST_MAX_DAYS = 5
+OWM_FORECAST_STEP_HOURS = 3
+
+
+def _fetch_openweathermap_hourly(lat: float, lon: float, days: int) -> list | None:
+    """OpenWeatherMap's 5-day / 3-hourly forecast, interpolated to hourly.
+
+    ## Why interpolate at all, and why say so
+
+    The planner ranks departure SLOTS, and its finest slot is one hour. Handing
+    it 3-hourly points would make two of every three candidate departure hours
+    invisible — the planner would still produce a ranking, and the ranking would
+    silently be over a third of the times an operator can actually leave.
+
+    So the gaps are filled by linear interpolation between real observations,
+    and every interpolated row is marked `openweathermap (interpolated)` rather
+    than being passed off as an observation. A reading between two forecast
+    points is a reasonable estimate of a smooth diurnal curve and is not a
+    forecast for that hour, and the difference belongs in the data rather than
+    in a comment.
+
+    Rain is NOT interpolated. Precipitation is not smooth — a 3-hourly figure
+    of 4 mm says four millimetres fell in that window, not that 1.3 mm falls
+    each hour — so each hour carries its enclosing window's figure and nothing
+    is invented between them.
+    """
+    if not OPENWEATHERMAP_API_KEY:
+        return None
+    try:
+        resp = requests.get(
+            OPENWEATHERMAP_FORECAST_URL,
+            params={"lat": lat, "lon": lon, "appid": OPENWEATHERMAP_API_KEY,
+                    "units": "metric"},
+            timeout=REQUEST_TIMEOUT_SECONDS * 2)
+        if resp.status_code in (401, 403):
+            logger.warning(
+                "[WEATHER] OpenWeatherMap rejected the configured key for the "
+                "forecast endpoint (HTTP %d). Falling through to Open-Meteo. "
+                "A brand-new key can take up to a couple of hours to activate; "
+                "if this persists the key is wrong, revoked, or over quota.",
+                resp.status_code)
+            return None
+        resp.raise_for_status()
+        entries = resp.json().get("list") or []
+    except Exception as exc:
+        logger.warning("[WEATHER] OpenWeatherMap hourly forecast failed for "
+                       "(%.4f, %.4f): %s. Falling through to Open-Meteo.",
+                       lat, lon, exc)
+        return None
+
+    points = []
+    for entry in entries:
+        try:
+            epoch = float(entry["dt"])
+            temp = float(entry["main"]["temp"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        rain = 0.0
+        block = entry.get("rain") or {}
+        if isinstance(block, dict):
+            rain = float(block.get("3h") or block.get("1h") or 0.0)
+        points.append((epoch, temp, rain))
+    if len(points) < 2:
+        logger.warning("[WEATHER] OpenWeatherMap returned %d usable forecast "
+                       "point(s) — not enough to build an hourly series. "
+                       "Falling through to Open-Meteo.", len(points))
+        return None
+
+    points.sort(key=lambda p: p[0])
+    horizon = points[0][0] + min(int(days), OWM_FORECAST_MAX_DAYS) * 86400.0
+    rows: list = []
+    for index in range(len(points) - 1):
+        t0, temp0, rain0 = points[index]
+        t1, temp1, _ = points[index + 1]
+        span = t1 - t0
+        if span <= 0:
+            continue
+        steps = max(1, int(round(span / 3600.0)))
+        for step in range(steps):
+            stamp = t0 + step * 3600.0
+            if stamp > horizon:
+                break
+            fraction = (stamp - t0) / span
+            rows.append({
+                "ts": datetime.fromtimestamp(stamp, tz=timezone.utc).isoformat(),
+                "temp_c": temp0 + (temp1 - temp0) * fraction,
+                # The enclosing window's total, repeated — not divided up.
+                # Precipitation is not a smooth quantity.
+                "rain_mm": rain0,
+                "source": ("openweathermap" if step == 0
+                           else "openweathermap (interpolated)"),
+            })
+    last_epoch, last_temp, last_rain = points[-1]
+    if last_epoch <= horizon:
+        rows.append({
+            "ts": datetime.fromtimestamp(last_epoch, tz=timezone.utc).isoformat(),
+            "temp_c": last_temp, "rain_mm": last_rain,
+            "source": "openweathermap"})
+    return rows or None
+
+
+def _fetch_open_meteo_hourly(lat: float, lon: float, days: int) -> list | None:
+    try:
+        resp = requests.get(
+            OPEN_METEO_BASE_URL,
+            params={"latitude": lat, "longitude": lon,
+                    "hourly": "temperature_2m,precipitation",
+                    "forecast_days": min(int(days), FORECAST_MAX_DAYS),
+                    "timezone": "UTC"},
+            timeout=REQUEST_TIMEOUT_SECONDS * 2)
+        resp.raise_for_status()
+        hourly = resp.json()["hourly"]
+        times = hourly["time"]
+        temps = hourly["temperature_2m"]
+        rains = hourly.get("precipitation") or [0.0] * len(times)
+        rows = []
+        for when, temp, rain in zip(times, temps, rains):
+            if temp is None:
+                continue
+            # Open-Meteo returns naive UTC strings when timezone=UTC.
+            stamp = when if when.endswith("Z") or "+" in when else when + "+00:00"
+            rows.append({"ts": stamp, "temp_c": float(temp),
+                         "rain_mm": float(rain or 0.0), "source": "open-meteo"})
+        return rows or None
+    except Exception as exc:
+        logger.warning("[WEATHER] Hourly forecast failed for (%.4f, %.4f): %s. "
+                       "Falling back to a climatology curve, which is NOT a "
+                       "forecast and is labelled as such.", lat, lon, exc)
+        return None
+
+
+def get_hourly_forecast(lat: float, lon: float, days: int = 7) -> list:
+    """Hourly ambient for the next `days`. Never raises, never returns empty.
+
+    Each row is `{ts, temp_c, rain_mm, source}` and the source is the honest
+    one: `open-meteo` for a real forecast, `climatology` for the offline curve.
+    Callers must surface it — a planning decision made against a sinusoid should
+    not look like one made against a forecast.
+    """
+    days = max(1, min(int(days), FORECAST_MAX_DAYS))
+    key = (round(lat, 2), round(lon, 2), days)
+    now = time.monotonic()
+    with _forecast_lock:
+        cached = _forecast_cache.get(key)
+        if cached and now - cached[0] < FORECAST_CACHE_TTL_SECONDS:
+            return cached[1]
+
+    # The chain, and the one rule that governs it: **a provider is used where
+    # it can actually answer, and a horizon is never silently shortened.**
+    #
+    # Each provider serves a different window. SAWS publishes 10 days,
+    # OpenWeatherMap's free tier 5 (at 3-hourly steps, interpolated to hourly
+    # here), Open-Meteo 16. Asking for 10 days and getting 5 back without being
+    # told would be the worst outcome available: the departure ranking would
+    # still render, over a window a third of the size, looking exactly like a
+    # complete one. So a request that outruns the preferred provider falls
+    # through to one that covers it, and says which in the log and in the row.
+    rows = None
+    if saws.is_configured() and days <= SAWS_FORECAST_MAX_DAYS:
+        rows = saws.hourly(lat, lon, days)
+    if rows is None and OPENWEATHERMAP_API_KEY and days <= OWM_FORECAST_MAX_DAYS:
+        rows = _fetch_openweathermap_hourly(lat, lon, days)
+    if rows is None and days > OWM_FORECAST_MAX_DAYS and OPENWEATHERMAP_API_KEY:
+        logger.info("[WEATHER] A %d-day horizon exceeds the %d days the "
+                    "configured OpenWeatherMap tier serves, so Open-Meteo is "
+                    "used for this request rather than truncating the window.",
+                    days, OWM_FORECAST_MAX_DAYS)
+    if rows is None:
+        rows = _fetch_open_meteo_hourly(lat, lon, days)
+    if rows is None:
+        rows = _climatology_hourly(lat, lon, days)
+
+    with _forecast_lock:
+        _forecast_cache[key] = (now, rows)
+    return rows
+
+
+def forecast_summary(rows: list) -> dict:
+    """Headline figures for a forecast, plus what produced it."""
+    if not rows:
+        return {"source": "none", "hours": 0, "is_forecast": False}
+    temps = [r["temp_c"] for r in rows]
+    sources = sorted({r.get("source", "unknown") for r in rows})
+    # Counted per row, not merely listed. "openweathermap+openweathermap
+    # (interpolated)" tells a reader that both appear; it does not tell them
+    # that two hours in three were filled in, which is the thing worth knowing
+    # before ranking departure slots an hour apart.
+    by_source: dict = {}
+    for row in rows:
+        key = row.get("source", "unknown")
+        by_source[key] = by_source.get(key, 0) + 1
+    observed = sum(n for k, n in by_source.items() if "interpolated" not in k)
+    interpolated = len(rows) - observed
+
+    if "climatology" in sources:
+        note = ("NOT A FORECAST. The network was unreachable, so this is a "
+                "diurnal climatology curve — it demonstrates the mechanism and "
+                "must not be used to plan a real consignment.")
+    elif interpolated:
+        note = ("Hourly series from %s. %d of %d hours are real forecast "
+                "points and %d were filled by linear interpolation between "
+                "them, because this provider publishes at a coarser step than "
+                "the planner ranks at. Interpolated hours are estimates of a "
+                "smooth curve, not forecasts for those hours, and are labelled "
+                "as such in every row."
+                % ("+".join(sorted({k.split(" (")[0] for k in by_source})),
+                   observed, len(rows), interpolated))
+    else:
+        note = "Hourly forecast from %s." % "+".join(sources)
+
+    return {
+        "source": "+".join(sources),
+        "is_forecast": "climatology" not in sources,
+        "hours": len(rows),
+        "days": round(len(rows) / 24.0, 1),
+        "by_source": by_source,
+        "observed_hours": observed,
+        "interpolated_hours": interpolated,
+        "min_temp_c": round(min(temps), 1),
+        "max_temp_c": round(max(temps), 1),
+        "mean_temp_c": round(sum(temps) / len(temps), 1),
+        "total_rain_mm": round(sum(r.get("rain_mm", 0.0) for r in rows), 1),
+        "from": rows[0]["ts"], "to": rows[-1]["ts"],
+        "note": note,
+    }
+
+
+def ambient_lookup_from_forecast(rows: list):
+    """Turn forecast rows into the `ambient_by_hour(dt) -> degC` callable that
+    `routing.compare_departure_windows` expects.
+
+    Interpolates linearly between the two bracketing hours, and clamps outside
+    the horizon to the nearest end rather than extrapolating — a forecast does
+    not know about the day after it stops, and pretending otherwise with a
+    trend line is how a planner confidently recommends a departure it has no
+    information about.
+    """
+    from datetime import datetime, timezone as _tz
+
+    parsed = []
+    for row in rows or []:
+        try:
+            when = datetime.fromisoformat(str(row["ts"]).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=_tz.utc)
+        parsed.append((when.timestamp(), float(row["temp_c"])))
+    parsed.sort()
+
+    if not parsed:
+        def flat(_when):
+            return FALLBACK_TEMP_C
+        return flat
+
+    stamps = [p[0] for p in parsed]
+    temps = [p[1] for p in parsed]
+
+    def lookup(when) -> float:
+        target = when.timestamp() if hasattr(when, "timestamp") else float(when)
+        if target <= stamps[0]:
+            return temps[0]
+        if target >= stamps[-1]:
+            return temps[-1]
+        lo, hi = 0, len(stamps) - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if stamps[mid] <= target:
+                lo = mid
+            else:
+                hi = mid
+        span = stamps[hi] - stamps[lo]
+        if span <= 0:
+            return temps[lo]
+        fraction = (target - stamps[lo]) / span
+        return temps[lo] + (temps[hi] - temps[lo]) * fraction
+
+    return lookup

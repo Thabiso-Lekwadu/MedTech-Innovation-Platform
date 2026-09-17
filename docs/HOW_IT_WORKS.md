@@ -1,0 +1,955 @@
+# ColdProof SA, how it works, and how to use it
+
+**Written for someone who knows nothing about vaccines, refrigeration or
+software.** No prior knowledge is assumed. Technical terms are explained the
+first time they appear, and there is a glossary at the end.
+
+If you read nothing else, read Part 1. It is four pages and it contains the
+whole argument.
+
+---
+
+## Contents
+
+1. [The problem, in plain words](#part-1--the-problem-in-plain-words)
+2. [What this system actually does](#part-2--what-this-system-actually-does)
+3. [The science, without the mathematics](#part-3--the-science-without-the-mathematics)
+4. [The seven screens, one by one](#part-4--the-seven-screens-one-by-one)
+5. [Every number on the screen, explained](#part-5--every-number-on-the-screen-explained)
+6. [How to run it](#part-6--how-to-run-it)
+7. [How the parts fit together](#part-7--how-the-parts-fit-together)
+8. [What is real and what is simulated](#part-8--what-is-real-and-what-is-simulated)
+9. [What this system does NOT do](#part-9--what-this-system-does-not-do)
+10. [Glossary](#part-10--glossary)
+
+---
+
+## Part 1, The problem, in plain words
+
+### Vaccines are fragile in a way that does not look like fragility
+
+A vaccine is a biological product. Most of the ones given to children in South
+Africa have to be kept between **2 °C and 8 °C**, roughly the temperature of a
+domestic fridge, from the factory to the child's arm. That chain of fridges,
+cold boxes and vans is called the **cold chain**.
+
+Two different things can ruin a vaccine, and they are not mirror images of each
+other. Understanding the difference is most of what this system is about.
+
+**Too hot is a budget.** Heat damages a vaccine gradually. An hour at 20 °C does
+a certain amount of harm; a week at 10 °C does a comparable amount. The damage
+accumulates and never reverses, but no single moment destroys the vaccine. You
+can think of it as a fuel tank that only ever empties.
+
+**Too cold is a cliff.** Many vaccines, the hexavalent given at six weeks, the
+pneumococcal vaccine, hepatitis B, contain an aluminium **adjuvant**, a
+substance that makes the immune system respond more strongly. If the vaccine
+freezes even once, that adjuvant clumps together and never re-disperses. The
+vaccine is destroyed. Not weakened: destroyed. Thawing it does not help.
+
+### Why nobody notices
+
+Most vials carry a **vaccine vial monitor**, a small printed square on the
+label that darkens as the vial accumulates heat. It is a genuinely clever,
+cheap, battery-free device, and it works.
+
+**It only responds to heat.** A vial that has been frozen solid and thawed
+looks exactly like a vial that has never left the fridge. The liquid is clear.
+The monitor square is pale. The label is intact. A nurse has no way to know, and
+the vaccine is administered to a child who receives no protection from it.
+
+That is the gap this system was built to close.
+
+### Is freezing actually common?
+
+Yes, and by a wide margin more common than most people expect.
+
+A systematic review published in *Vaccine* in 2007 found that between **14% and
+35%** of refrigerators or transport shipments had exposed vaccine to freezing
+temperatures, and that in studies following vaccine through *every* stage of
+distribution, **75% to 100% of shipments** were exposed to freezing at least
+once.[^matthias]
+
+A follow-up review ten years later found the problem had not improved. Exposure
+to below-recommended temperatures during **storage** was **33% in wealthier
+countries and 37.1% in lower-income countries**; during **shipment** it was 38%
+and 19.3% respectively.[^hanson]
+
+### Is this a real problem in South Africa specifically?
+
+Yes. A study of COVID-19 vaccine wastage across public and private facilities in
+KwaZulu-Natal, the province this system's demonstration is built around, found
+that **cold chain failure accounted for 47% of private-sector Janssen vaccine
+wastage and 38% of public-sector Janssen wastage**. For the Pfizer vaccine it
+was 15% of private-sector wastage and 2% of public-sector wastage.[^manickum]
+
+Those percentages are shares *of wastage*, not of all stock, and they rest on
+modest sample sizes, the study should be read as indicative rather than
+definitive, a point its own published commentary makes.[^comment] But the
+direction is unambiguous: in this province, cold chain failure is one of the
+largest identified causes of vaccine being thrown away.
+
+### What about load shedding?
+
+This is worth being precise about, because the situation has changed and an
+out-of-date claim is easy for anyone to check.
+
+**National load shedding has not been implemented in South Africa since 16 May
+2025.** Eskom reported 441 consecutive days without it as at 31 July 2026.[^eskom441]
+Grid-scale generation shortfall is no longer the main threat to a clinic fridge,
+and any project that still frames itself around load shedding is describing a
+world that has moved on.
+
+What has *not* gone away:
+
+- **Load reduction.** A different practice: Eskom cuts supply to specific
+  overloaded distribution networks, mostly in dense residential areas, to stop
+  transformers being destroyed by illegal connections. It still affects roughly
+  **7% of Eskom's 7.2 million customers**, down from a peak of 23.5%. **KwaZulu-
+  Natal, Gauteng and the Eastern Cape are the only three provinces where it is
+  still in force.**[^eskomLR]
+- **Municipal maintenance and local distribution faults**, which are unplanned
+  and can last far longer than anyone predicts.
+- **The appliance simply failing**, a compressor, a door seal, a thermostat.
+  No amount of grid stability fixes that.
+
+So this system does not model "load shedding". It models **an interruption of
+cooling**, from any cause, and it treats the cause as information about how long
+the interruption is likely to last. That framing survives the grid improving,
+which the load-shedding framing does not.
+
+---
+
+## Part 2, What this system actually does
+
+### The one-sentence version
+
+It watches the fridges that hold vaccines, learns how each individual fridge
+behaves, and tells you **how many minutes you have** before the vaccine inside a
+particular fridge is at risk, before it happens, not after.
+
+### Why "how many minutes" is the hard part
+
+A temperature alarm tells you the fridge is at 9 °C. That is useful and it is
+also too late: the vaccine is already out of specification and the alarm cannot
+tell you what to do.
+
+The question a person standing in a clinic during a power cut actually has is
+different: *"I have one cool box and three fridges. Which one do I empty
+first?"*
+
+Answering that needs a prediction, and a prediction needs to know **how fast
+this particular fridge warms up**. And here is the thing that makes the whole
+product possible:
+
+> **Two fridges in the same room, on the same power supply, in the same power
+> cut, warm up at completely different rates, and nobody currently measures
+> it.**
+
+A well-packed ice-lined refrigerator holds for the better part of a day. An
+identical-looking domestic fridge, half empty with a perished door seal, is out
+of specification in twenty minutes. Same room. Same outage. Opposite advice.
+
+This system measures that difference, per appliance, and keeps measuring it.
+
+### The five things it does
+
+1. **Watches**, collects temperature readings from probes in fridges and cool
+   boxes, and records every one permanently with where it came from.
+2. **Learns**, works out each appliance's individual warming rate from its own
+   history, automatically, without anyone running a test.
+3. **Predicts**, says how long each appliance has, with an honest range around
+   the answer rather than a falsely precise number.
+4. **Ranks**, puts the whole estate in the order you should deal with it.
+5. **Plans**, for vaccines being moved between facilities, works out which day
+   and which hour to send the van, using the weather forecast.
+
+And a sixth thing, which is unusual and which matters for credibility:
+
+6. **Checks itself.** Every prediction it makes is written down *before* the
+   outcome is known, and scored against what actually happened afterwards. The
+   system can therefore tell you how accurate it has been, rather than asking
+   you to take its word for it.
+
+---
+
+## Part 3, The science, without the mathematics
+
+Four ideas. None of them requires mathematics to understand, and each one is
+doing real work.
+
+### Idea 1: Things cool and warm at a rate proportional to the difference
+
+Put a cold drink in a warm room. It warms quickly at first, then more slowly as
+it approaches room temperature. This is **Newton's law of cooling**, and it has
+been understood since 1701.
+
+The rate is captured by a single number, written **k**, in units of "per hour".
+A small `k` means slow warming; a large `k` means fast. In this system:
+
+| Appliance | Typical `k` | What it means |
+|---|---|---|
+| Ice-lined refrigerator, full, sealed | 0.10 – 0.25 | Holds for many hours |
+| Domestic fridge, full, good seal | 0.40 – 0.90 | Holds for a couple of hours |
+| Domestic fridge, near-empty or bad seal | 1.20 – 2.50 | Minutes, not hours |
+| Cool box with the ice used up | 3.00+ | Essentially unprotected |
+
+**`k` is the number this entire product is built on.** It is a property of the
+individual physical appliance, its insulation, how full it is, the state of its
+door seal, and it changes slowly over time as the appliance ages.
+
+### Idea 2: Ice buys time at no temperature cost
+
+Newton's law alone gets one thing badly wrong. An ice-lined refrigerator, or a
+cool box packed with frozen ice packs, does *not* start warming immediately. It
+holds nearly constant temperature while the ice melts, because melting ice
+absorbs a large amount of heat without getting any warmer itself. This is called
+**latent heat**, and the resulting delay is the **holdover time**.
+
+The World Health Organization rates ice-lined refrigerators by holdover time
+precisely because of this. A model using Newton's law alone would underestimate
+how long such a fridge lasts by roughly a factor of ten.
+
+So this system models the holdover first, then the Newtonian warming afterwards.
+And it scales the holdover by how hard the outside temperature is pushing: the
+same cool box that lasts most of a day in a 15 °C store is exhausted in a few
+hours at 40 °C, because ice melts faster when the temperature difference driving
+heat inwards is larger.
+
+> **A correction worth recording.** Until recently the transport side of this
+> system used a flat six-hour holdover at *every* outside temperature. That
+> meant a van whose refrigeration failed on the hottest afternoon of the year
+> was reported as no worse off than one that failed at dawn. It is now scaled by
+> the temperature difference, like the fridge model always was.
+
+### Idea 3: The appliance teaches the system about itself
+
+You could measure `k` by unplugging a fridge with a data logger inside and
+watching it warm up. That is a **holdover test**, and it works.
+
+But nobody has time to do that for every fridge in a district, repeatedly,
+forever. And `k` changes, a door seal perishes over months.
+
+So the system does something better. **Every power cut, every long door-opening,
+every defrost cycle is the appliance measuring its own `k` for free.** Those
+events are already in the temperature record; nobody was collecting them. The
+system finds each warming episode automatically and fits `k` to it.
+
+Two properties make this trustworthy rather than merely clever:
+
+- **It folds evidence in; it does not overwrite.** One warming curve is a noisy
+  look at a quantity that also drifts. A new measurement moves the estimate in
+  proportion to how well the appliance was already known, a technique called a
+  **Kalman filter**. A single odd afternoon cannot throw the estimate.
+- **A rising `k` is itself a product.** An appliance whose fitted `k` climbs
+  over months has a degrading door seal. The system sees that *before* it causes
+  a spoiled batch. That is preventive maintenance hiding inside a monitoring
+  tool.
+
+### Idea 4: Heat damage is chemistry, and chemistry has a known rate law
+
+How much does an hour at 20 °C actually cost a vaccine? Chemical degradation
+speeds up with temperature in a well-characterised way, the **Arrhenius
+relationship**, standard in pharmaceutical stability science.
+
+This lets the system do two useful things:
+
+- **Mean Kinetic Temperature (MKT)**, a single temperature that would have done
+  the same total damage as the whole real temperature history. It is always
+  higher than the plain average, because the hot excursions count for more than
+  their share of the time. MKT is the standard used in pharmaceutical
+  regulation.
+- **Heat budget**, how much of this product's total heat tolerance has been
+  used up, as a percentage. The system is calibrated against the WHO vial
+  monitor categories: **VVM2** means the monitor reaches its discard point after
+  2 days at a constant 37 °C, **VVM30** after 30 days.
+
+That last number explains why a mixed load is difficult. **Oral polio vaccine is
+VVM2. Hepatitis B is VVM30.** The same journey costs the polio vaccine roughly
+fifteen times as much of its budget. A van carrying both is only as safe as the
+polio vaccine in it.
+
+### And the asymmetry, once more
+
+For freezing, there is no budget. There is a threshold, it is crossed in one
+event, and the damage is total. So the system treats the two completely
+differently, and says so wherever it reports them.
+
+**There is no single "spoiling temperature" for a vaccine.** Asking for one is
+like asking at what speed a car runs out of fuel. The 8 °C upper limit is a
+regulatory boundary, not a destruction point.
+
+---
+
+## Part 4, The seven screens, one by one
+
+The dashboard has seven tabs. Here is what each is for, who would use it, and
+what to do on it.
+
+### 1. 🌡️ Cold Chain Monitor, *what is happening now*
+
+**The question it answers:** which appliance should I deal with first?
+
+This is the screen a pharmacist or a cold chain officer leaves open. It updates
+by itself every five seconds without the page flickering or losing your place.
+
+At the top is a banner. If anything needs action it is red and names the single
+appliance to go to first. If nothing does, it says so.
+
+Below that, **the appliances are listed in the order you should deal with
+them**, and the order re-sorts itself as conditions change. Each appliance
+carries a coloured tag:
+
+| Tag | Meaning |
+|---|---|
+| 🛑 **Act now** | Already damaged, or minutes from a limit |
+| ⚠️ **At risk** | Outside a limit, or within about 90 minutes of one |
+| ◐ **Watch** | Not in trouble, but not trustworthy either, a stale feed, no probe, or a qualified verdict |
+| ✔ **Nominal** | In specification, reporting, and modelled |
+
+**Why tiers and not a score.** A weighted score would let a large quantity of
+comfortable stock outrank a small quantity in danger, six thousand doses
+sitting at 5 °C floating above a hundred doses twelve minutes from a limit. The
+ordering is therefore strictly by tier first, then by least time remaining, then
+by most doses. Every appliance shows *why* it sits where it does, so the order
+can be argued with rather than merely obeyed.
+
+You can switch to **order by facility** for a stock-take view.
+
+**An appliance with no probe is not shown as healthy.** It is placed in *Watch*
+and labelled "modelled, not measured", with the exact command to start a feed
+for it. Not being able to see something is a finding, not a clean bill of
+health.
+
+At the bottom are three forms.
+
+**Register or update an appliance** searches the real 1,800-facility list rather
+than accepting typed text, and captures the appliance's own alarm thresholds.
+Re-registering an existing appliance updates it and keeps its reading history.
+
+**Decommission or delete an appliance** is the other half, and it was missing.
+An estate you can only ever add to fills up with units that were sold, scrapped,
+moved to a facility this instance does not cover, or typed in wrong the first
+time, and every one of them keeps a card, keeps a place in the priority
+ranking, and keeps offering its stock to Dispatch. The screen whose whole job is
+to say what to deal with next fills with appliances that do not exist.
+
+Removal is two things, and keeping them apart matters:
+
+- **Decommission** takes the appliance out of the live estate and **destroys
+  nothing**. Every reading, calibration and forecast it ever produced stays, so
+  the custody record of a batch that sat in that fridge is still answerable
+  years later. It is reversible: restoring it replays the stored readings, so
+  its accumulated exposure and heat budget come back with it rather than
+  starting from zero. This is the default, and it is what almost every real
+  removal actually is.
+- **Purge** destroys the record. It is for the mistyped registration with four
+  simulated readings, not for a unit that has been in service. It makes you type
+  the asset id back, it cannot be undone, and it tells you exactly what it
+  destroyed, "288 readings, 1 calibration, 12 scored forecasts" is the sentence
+  that makes you check you meant it.
+
+Underneath, an **Out of service** list shows what has been retired, why, when,
+and how many readings are still held for each, with a Restore button.
+
+There used to be a third form here, **Teach a twin from a holdover test**, and
+it has been removed. It asked an operator to unplug an appliance with a logger
+inside and paste the warming curve in by hand, which was the only way a twin
+learned anything when it was written, and has not been since auto-calibration
+was wired up. Every power cut, long door-open and defrost cycle already in an
+appliance's telemetry is now detected and folded in automatically, with its
+provenance attached. A second, manual path to the same calculation, sitting on
+the busiest screen and asking for a deliberate outage, was not worth its space.
+(`POST /v1/assets/fit` still exists for seeding a twin that has not yet had an
+outage.)
+
+### 2. ⚡ Interruption Simulator, *what would happen if*
+
+**The question it answers:** if cooling stopped now, what happens, and in what
+order should I act?
+
+It runs against **the same appliances the monitor is watching**, same register,
+same learned parameters, same stock.
+
+You choose:
+
+- **How long** the interruption is expected to last.
+- **What caused it**, and this is not a label. The cause determines the *shape*
+  of the duration: a published load-reduction window lasts its stated length
+  almost exactly, while a distribution fault "expected to take about four hours"
+  has a long tail, because a crew has to be dispatched and the fault found. A
+  compressor failure is longer-tailed still, and cooling does not resume when
+  the power does.
+- **Conditions**, a preset such as *Heatwave (40 °C)* or *Busy clinic, door
+  opened often*, which fills in the two controls below it. You can override
+  them; the preset is a starting point, not a hidden adjustment.
+
+Then it runs a **Monte Carlo simulation**: it plays the interruption out
+thousands of times with slightly different durations, room temperatures,
+starting temperatures and door-openings, and counts what fraction of those
+futures ended badly. That is where the probabilities come from.
+
+**One result will look wrong until it is explained, so it is explained on the
+screen.** At the same stated duration, an unplanned fault can be *less likely*
+to breach than a published window, and *much worse* when it does. That is not a
+defect, half of all faults are restored sooner than the median, so fewer runs
+cross the limit at all, but the ones that do run far longer and end far hotter.
+Likelihood and severity are shown side by side for exactly this reason.
+
+### 3. 🧬 Digital Twins, *what the system has learned*
+
+**The question it answers:** does the system actually know this appliance, or is
+it guessing?
+
+A **digital twin** here is a persistent model of one physical appliance: its
+learned `k`, how uncertain that estimate is, its calibration history, and
+whether it is drifting.
+
+The important column is **uncertainty**. An appliance the system has never
+learned anything about returns a wide band and says so. One that has lived
+through several real outages returns a narrow one. A prediction without its
+uncertainty is not a prediction anyone should act on.
+
+The tab also shows **what each appliance has taught itself**, the warming
+episodes found automatically in its own stream, and whether each was accepted or
+rejected (and why). "Why has this fridge not calibrated in six weeks?" is a
+question this record can answer.
+
+**Calibrations from simulated data are marked permanently as such**, and can
+never lengthen a safety margin. Simulated data may tighten a margin, which is
+informative and safe; it may never loosen one.
+
+### 4. 🚚 Dispatch & Routing, *moving vaccine between places*
+
+**The question it answers:** what route, what load, and, most valuably, what
+day and hour?
+
+**It is linked to the monitor.** At the top, any appliance holding stock that
+should be moved appears in priority order with a **Plan a move** button that
+fills in the origin facility, the product and the dose count. No retyping.
+
+**And it is not only an alarm queue.** Beneath that red panel, *Move stock from
+any appliance* offers the whole estate in the same worst-first order. Most real
+vaccine movements have nothing to do with a failing fridge: a depot pushing
+routine stock out to clinics, a campaign that needs doses somewhere, emptying an
+appliance before a service visit, redistributing before expiry. Restricting
+dispatch to alarmed appliances quietly asserted that the only reason to move
+vaccines is that something has gone wrong, and a planned move now costs the same
+two clicks as an emergency one.
+
+**Any facility can be the origin**, not only a depot. That was a real defect
+rather than a preference. Origins were filtered to ids beginning `DEP-` or
+`HOSP-`, so pressing *Plan a move* on a failing **clinic** fridge set an origin
+the picker could not display and silently kept whatever was selected before. The
+screen showed a note saying it had been filled from a fridge in KwaZulu-Natal,
+above a route starting at a depot in the Eastern Cape.
+
+**A consignment can hold several products.** A van does not carry one vaccine.
+Four products in one cool box ride at the same temperature and have completely
+different tolerances. Each is evaluated separately at those shared temperatures,
+and **the consignment's verdict is set by whichever copes least well, named**,
+so you know what is limiting the load. If the selected products do not share one
+storage window, the screen says so.
+
+**The road is now chosen for the vaccine.** It used to be chosen on a cost
+carried over from a fish and seafood cold chain: travel time multiplied by a
+per-road-class **surface roughness** figure. That is right for fish, a rough
+road bruises a carcass, and meaningless for a vaccine, which loses potency to a
+chemical reaction in temperature and time and does not care what the road
+surface is like. The practical effect was a router that quietly preferred
+motorways over the unclassified roads that are often the only mapped access to a
+rural clinic, for a reason that does not exist.
+
+The cost is now the heat the cargo actually accrues: time on each road,
+multiplied by the reaction rate at the temperature the ambient there implies,
+priced against *that product's own* heat budget. OPV reaches its heat endpoint
+about fifteen times faster than a VVM30 product, so the same hot road is worth
+detouring around for one and not the other. An expander under the map says what
+the route was minimised for, against which budget, and how many samples the
+ambient along the corridor was interpolated from.
+
+The honest consequence, stated because it is a real finding: **for a properly
+refrigerated van, the road barely matters.** The unit holds the cargo in
+specification at any realistic South African ambient, so the safest road is the
+fastest road and the cost correctly says so. Road choice starts to matter for a
+passive cooler box, and only after its ice is spent. That is why the next
+section is the one that pays.
+
+**Planning a future trip** is the part worth the most. Route choice moves the
+peak cargo temperature by a fraction of a degree. **Departure timing moves it by
+several.** You choose how many days ahead to consider, how fine the slots
+should be, a working window (a 02:00 departure may be thermally perfect and
+operationally impossible), and a condition, *as forecast*, *hotter than
+forecast*, *refrigeration fails*, *three-hour delay*, *worst case*. The system
+fetches an **hourly weather forecast** for both ends of the route, averages them
+hour by hour, and ranks every candidate departure slot.
+
+There is a **compare every condition** button. If the recommended departure
+changes between conditions, the plan is fragile and the contingency needs
+stating before the van leaves, not after.
+
+The map draws the road the optimiser chose, coloured by the cargo temperature
+predicted at each point, and it carries **nothing on top of itself** but the
+readout for the vehicle and the playback control. **Hover the line** and it tells
+you which road you are on, the cargo temperature predicted there, which side of
+the product's window that falls on, and how far along the route you are.
+
+That hover replaced two permanent panels: a numbered list of every road on the
+route, and a colour key for the temperature scale. Both sat over a national map
+for the whole session answering a question nobody was asking at that moment, in
+the one place where the answer costs you the view. The ordered itinerary, the
+thing you hand to a driver, is still there, in a collapsed panel beneath the
+map, with the percentage of the route that matched a named road.
+
+A route with no road path is drawn dashed and red and labelled an estimate, a
+straight line drawn like a road is how an estimate starts being read as a
+measurement.
+
+**Proof of cold, the custody record.** Under the trip you have just evaluated
+is the feature this project is *about*, and until now it could not be reached
+from the interface at all: it existed as four API endpoints and nothing else.
+
+A consignment gets an append-only chain. Each entry carries the digest of the
+one before it, so altering or removing any historical entry invalidates every
+entry after it. Sealing on arrival signs the chain head with the receiving
+facility's key, which is what makes the record *attributable* as well as
+tamper-evident, and emits a stock-disposition event for the provincial system
+with the evidence hash attached, so "discard" becomes an auditable decision
+rather than a line on a tally sheet.
+
+Two things about it are worth knowing:
+
+- **It survives a restart.** Chains and certificates are stored in the database.
+  Before this they lived in the API process's memory, so a deploy destroyed
+  every custody record the service had produced. Verification recomputes the
+  hashes from the rows *on disk*, not from the copy the process is holding,
+  because a record that verifies only in memory proves that the process did not
+  corrupt it, which is not the question anyone is asking.
+- **The signature is currently worthless, and the screen says so.** Until
+  `COLDPROOF_SIGNING_KEY` is set, records are sealed with a demo key published
+  in this project's source. Anyone with the repository can forge it. That
+  warning sits on the certificate itself rather than in a footnote.
+
+### 5. 🌤️ Weather & Ambient, *the room and the road*
+
+**The question it answers:** what is the outside temperature doing, and does it
+matter here?
+
+Outside temperature is the single biggest driver of how fast an unpowered
+appliance warms. A fridge that loses power at 35 °C has minutes; the same fridge
+at 15 °C has hours.
+
+This tab shows current conditions at a facility, and the ambient profile along a
+route. The **source of every reading is named**, because a fallback value that
+looks like a measurement is worse than no value at all.
+
+The provider chain is **SAWS → OpenWeatherMap → Open-Meteo → labelled
+climatology**, and which one serves a *forecast* is decided by how far ahead you
+asked. Within five days a configured OpenWeatherMap key is used, and its
+3-hourly points are filled out to hourly so the departure planner, which ranks
+slots an hour apart, can see every hour you could actually leave. Each filled
+hour is labelled as interpolated, because it is an estimate of a smooth curve
+rather than a forecast for that hour. Beyond five days the request goes to
+Open-Meteo instead of being cut short: a planner that quietly shrinks its own
+window to a third of what you asked for is worse than one that changes provider
+and tells you.
+
+SAWS, the South African Weather Service, through the AfriGIS gateway, sits at
+the front of the chain because it is the national authority for the country this
+runs in and runs the observation network the global models are validated
+against. It is behind paid tiers, so the client is built and waiting; nothing
+else changes when credentials arrive. It is strongest exactly where South Africa is hardest to model: the
+escarpment, the Karoo's diurnal range, coastal fog. For a system whose whole
+output is a function of ambient, a 3 °C error moves a predicted holdover margin
+by tens of minutes.
+
+Each provider either answers or returns nothing. None of them partially fills a
+reading or substitutes a default for a field it could not find, because an
+invented ambient propagates straight into a holdover margin, a route and a
+disposition, carrying none of the doubt that produced it.
+
+**Severe-weather warnings** appear above the conditions when SAWS is
+configured. They are the one thing here that cannot be computed: a heat-wave
+warning is a meteorologist's judgement about a synoptic situation, not a
+threshold crossed by a temperature series. So when SAWS is not configured this
+panel says the feature is unavailable rather than simulating a warning, a
+fabricated warning would be acted on.
+
+Warnings are split by what they actually change. Extreme Heat, Heat Wave,
+Extreme Cold, High Discomfort and Fire Danger change the *thermal* problem:
+appliances warm faster, cooler boxes hold for less time, departure windows move.
+Flooding, Heavy Rain, Snow, thunderstorms and the rest do not change the thermal
+problem at all, they change whether the van arrives, which the planner models
+as a delay. One undifferentiated "bad weather" badge would over-react to the
+second and under-react to the first.
+
+A live warning also **picks which stress scenario the planner should run**, and
+nothing more. The offsets stay exactly as they were, a warning carries a
+category, not a temperature anomaly, but which case applies is decided by what
+the weather service has issued rather than by someone guessing.
+
+### 6. 🤖 AI Advisory, *the same numbers, in sentences*
+
+**The question it answers:** can I have that as a paragraph I can send to
+someone?
+
+This turns a disposition into readable operational text. The boundary is stated
+on the screen and enforced in code:
+
+> **The deterministic engine makes every decision. The language model only
+> explains a decision already made, from figures it is passed, and never
+> re-derives one.**
+
+If no language model is installed, the system writes the briefing from templates
+instead and is fully functional. This is deliberately a presentation layer, not
+a decision layer.
+
+### 7. 🧪 Validation, *why you should believe any of this*
+
+**The question it answers:** does it work, and how do you know?
+
+Two different kinds of evidence live here.
+
+**Internal consistency**, twenty automated checks that the model behaves as
+claimed: that MKT exceeds the arithmetic mean under excursion, that freeze
+damage is irreversible after recovery, that a decay constant is recovered from a
+noisy trace, that the interruption cause actually changes the model, that a
+tamper-evident record detects a silent edit. Failures and skips are reported,
+never suppressed. **A SKIP is not a PASS**, and the report says so.
+
+**Empirical accuracy**, "Predict, then check". Every few readings the system
+writes down what each appliance will be at +30 minutes and +2 hours, with its
+uncertainty band. When the appliance has lived through that horizon, the real
+reading nearest the target time is matched to the prediction and the error
+recorded. It reports:
+
+- **Mean absolute error**, how far out the prediction is, in degrees.
+- **Bias**, whether predictions run systematically warm or cold. A biased
+  predictor is more dangerous than a noisy one, because the errors do not
+  cancel.
+- **95% interval coverage**, the share of outcomes that landed inside the
+  stated band. **This is the number that validates the uncertainty rather than
+  the estimate.** A well-calibrated 95% band contains the truth about 95% of the
+  time. Far below that and the bands are dishonest; at 100% they are too wide to
+  act on, and the system says so rather than treating it as a good score.
+
+Three defaults there are deliberate: only observations from **real probes**
+count, only **excursion** forecasts count (predicting a working fridge will
+still be 5 °C in half an hour is right almost by default), and coverage is
+always shown next to error.
+
+---
+
+## Part 5, Every number on the screen, explained
+
+| What you see | What it means | What to do about it |
+|---|---|---|
+| **Temperature** | The most recent probe reading | Compare it to the limits beside it |
+| **Limits (2–8 °C)** | The *tighter* of the vaccine's label window and this appliance's own alarm settings, with the source named | If the appliance's own setting is tighter, you will be warned earlier than the label requires, deliberately |
+| **MKT** | Mean Kinetic Temperature: the single steady temperature that would have done the same total damage as the whole history | Higher than the plain average means there have been excursions |
+| **Heat budget used** | Share of this product's WHO vial-monitor heat tolerance consumed. Only ever rises | Approaching 100% means discard |
+| **Minutes to a limit** | How long this appliance has if cooling stops right now | Under 30 minutes: move stock. Under 90: prepare |
+| **Decay constant `k`** | How fast this appliance warms when unpowered, per hour | Higher is worse. Marked *(assumed)* if never measured |
+| **Latent reserve** | Hours of holdover from ice before Newtonian warming begins | Ice-lined fridges 18–24 h; a plain fridge is 0 |
+| **P(breach)** | Fraction of simulated futures in which a limit was crossed | Read together with severity, see below |
+| **Peak p95 / p99** | How hot it got in the worst 5% / 1% of simulated futures | This is the severity half of the answer |
+| **Never breached** | Share of runs that stayed inside limits throughout | Needed to read the worst-case percentiles honestly |
+| **Planning horizon** | The 95th percentile of the sampled duration, not the median | Planning against the median means being wrong half the time |
+| **Uncertainty (±%)** | How well the system knows this appliance's `k` | Wide means it is guessing, and it says so |
+| **Drift** | Whether `k` is rising over time | Rising means a degrading seal, inspect it |
+| **Disposition** | `usable`, `review`, or `discard` | `review` means the instrument cannot support a clean claim, not that the vaccine is bad |
+| **Data feed source** | Whether the reading came from real hardware or a simulator | A simulated feed can never become evidence |
+| **Interval coverage** | Share of past predictions whose real outcome fell inside the stated band | Near 95% is well calibrated |
+
+---
+
+## Part 6, How to run it
+
+You need three things running. Open three terminals in the project folder.
+
+**1. Install** (once)
+
+```powershell
+uv sync --extra app --extra geo
+```
+
+**2. Build the national data layer** (once, the road graph takes about 25
+minutes)
+
+```powershell
+uv run coldproof-build --all
+uv run coldproof-build --road-names
+```
+
+`--road-names` is separate and fast. It reads the road extract you already have
+and does **not** rebuild the graph.
+
+**3. Run the analysis pipeline** (whenever the configuration changes)
+
+```powershell
+uv run kedro run
+```
+
+**4. Start the API**
+
+```powershell
+uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000
+```
+
+**5. Start the dashboard**
+
+```powershell
+uv run streamlit run app/dashboard.py
+```
+
+Open the address Streamlit prints. That is the whole system.
+
+### To see it do something
+
+With no probe attached, start a simulated feed. Every reading it produces is
+tagged `local_sim` and can never be mistaken for evidence:
+
+**To show an outage in a demo**, compressed, one cycle, then it stops:
+
+```powershell
+python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage --cycles 1
+```
+
+Watch the Cold Chain Monitor. The appliance warms, climbs the priority order,
+and eventually the system folds the warming curve into that appliance's twin by
+itself.
+
+**To keep the whole estate reporting for as long as the system is up:**
+
+```powershell
+python -m app.local_probe_feed --all
+```
+
+These are two different modes and the difference is not arbitrary. The demo run
+compresses six simulated hours into four minutes, which is what makes an outage
+watchable, and it is precisely why it cannot be left running: the simulated
+clock is anchored so the newest reading lands at about now, so keep going and
+the timestamps march forward at 90× and are soon hours in the future. That is
+not cosmetic. Warming episodes are ordered by measurement time, so simulated
+data dated ahead of real time sorts as *newer* than the first genuine hardware
+reading, burying the one measurement that turns verification into validation.
+
+`--all` runs at **1× real time with wall-clock timestamps**, so the curve and
+the clock describe the same event indefinitely, feeds every registered appliance
+from one process, staggers them around the cycle so the estate does not warm and
+cool in unison, and survives the backend restarting underneath it. Compression
+and an unbounded run are mutually exclusive; this mode picks the unbounded one.
+
+### To check nothing is broken before a demo
+
+```powershell
+uv run pytest
+uv run python tests/harness/run_dashboard.py .
+```
+
+The second one executes the whole dashboard against a stubbed interface with
+every button pressed. It catches the class of error that otherwise appears when
+somebody clicks a tab in front of an audience.
+
+---
+
+## Part 7, How the parts fit together
+
+```
+   A probe in a fridge  ─┐
+   (ESP32 + sensor)      │
+                         ├──► MQTT bridge ──┐
+   A phone with GPS     ─┘                  │
+   (Traccar)                                ▼
+                                    ┌───────────────┐
+                                    │  FastAPI      │
+                                    │  backend      │
+                                    └───────┬───────┘
+                                            │
+        ┌───────────────────┬───────────────┼───────────────────┐
+        ▼                   ▼               ▼                   ▼
+  ┌───────────┐     ┌──────────────┐  ┌───────────┐     ┌──────────────┐
+  │  SQLite   │     │ Digital twin │  │  Physics  │     │ Road graph   │
+  │  record   │     │  registry    │  │  engines  │     │ 1.6M nodes   │
+  │ (durable) │     │  (learned k) │  │           │     │  + names     │
+  └───────────┘     └──────────────┘  └───────────┘     └──────────────┘
+        │                                   │
+        │  every prediction, and             │
+        │  what actually happened            │
+        ▼                                   ▼
+  ┌──────────────────────────────────────────────────┐
+  │              Streamlit dashboard                 │
+  │   monitor · simulate · twins · dispatch · plan   │
+  └──────────────────────────────────────────────────┘
+```
+
+The important loops:
+
+- **A reading arrives** → stored permanently → the appliance's exposure updates
+  → a warming episode may be detected and folded into its twin → a prediction
+  may be written down → an earlier prediction may become scoreable.
+- **A twin improves** → every margin, probability and recommendation for that
+  appliance is computed from a better `k`, automatically.
+- **The monitor finds stock at risk** → it appears in Dispatch with one click →
+  a route and a departure slot are planned for it. A planned move that nobody is
+  alarmed about starts the same way, from the same ranked list read further down.
+- **An appliance leaves service** → it disappears from the monitor, the ranking
+  and Dispatch on the next refresh, and stays gone across a restart → but every
+  reading it ever produced is still in the record, and it can be put back with
+  its accumulated exposure intact.
+
+### Where everything is kept
+
+Readings, positions, calibrations and predictions live in a single **SQLite**
+file. This choice is deliberate:
+
+- **It works offline.** A clinic in uMkhanyakude is exactly where the network is
+  least reliable and the fridge is most at risk. A database that needs a server
+  to be reachable is the wrong shape.
+- **It has no operational cost.** It is part of Python's standard library:
+  nothing to install, no service, no port, no credentials, no container.
+- **It survives a power cut mid-write** (write-ahead logging), which matters
+  when the event most likely to interrupt it is the very event whose readings
+  you most need.
+- **The volume is nowhere near a limit.** One appliance logging every five
+  minutes is 288 readings a day. A fifty-appliance district pilot is about five
+  million rows a year, which SQLite handles without noticing.
+
+The same schema is plain SQL and runs on PostgreSQL for a provincial or national
+instance, where monthly partitioning becomes worthwhile at around 385 million
+rows a year. One data model, two deployment targets.
+
+---
+
+## Part 8, What is real and what is simulated
+
+This distinction is enforced in code, not by convention, and the system reports
+on itself honestly.
+
+**Genuinely real:**
+
+- **1,831 health facilities** with coordinates, from a public humanitarian data
+  export plus a verified seed set.
+- **The national road network**, 1.6 million nodes, 1.66 million edges, from
+  OpenStreetMap, including road names.
+- **The South African boundary**, used to reject coordinates outside the
+  country.
+- **Live weather**, when a key is configured; the forecast provider needs no key.
+- **Any reading from a physical probe**, tagged `hardware`.
+
+**Simulated, and permanently labelled:**
+
+- Readings from `local_probe_feed`, tagged `local_sim`.
+- Readings from a Wokwi circuit simulation, tagged `wokwi`.
+
+**The rules that keep these apart:**
+
+- Every reading carries its origin, all the way to disk.
+- A twin calibrated only from simulated data is marked `synthetic_only`
+  permanently, and its learned parameter **cannot lengthen a safety margin**.
+- An accuracy figure computed against simulated observations is labelled as
+  such, and the honest default excludes them.
+- `GET /health` reports how many of the stored readings came from a real
+  instrument. One query answers "is any of this real".
+
+---
+
+## Part 9, What this system does NOT do
+
+Stated plainly, because a tool whose limits are unclear gets trusted where it
+should not be.
+
+- **It is not a registered medical device.** It is a TRL 4 prototype.
+- **It does not decide whether to administer a vaccine.** It produces evidence
+  and a recommendation. A qualified person decides.
+- **It cannot detect what its probe cannot measure.** A sensor that cannot read
+  below zero cannot support a "no freeze excursion" claim, and the system
+  downgrades the verdict to `review` rather than passing it.
+- **It does not predict when the power will go off.** It answers what happens
+  *if* it does.
+- **It has not been clinically validated.** The accuracy figures measure
+  agreement between predicted and observed *temperatures*, not clinical
+  outcomes.
+- **Its facility coordinates are approximate** at building level.
+- **The AI layer explains; it does not decide.** Removing it entirely changes no
+  disposition.
+
+---
+
+## Part 10, Glossary
+
+**Adjuvant**, a substance added to a vaccine to strengthen the immune response.
+Aluminium adjuvants are destroyed by freezing.
+
+**Ambient**, the temperature of the surrounding air.
+
+**Arrhenius relationship**, the standard chemistry describing how reaction
+rates speed up with temperature. Used here to convert a temperature history into
+accumulated damage.
+
+**Cold chain**, the unbroken sequence of refrigeration from manufacture to
+administration.
+
+**Decay constant (`k`)**, how fast an appliance warms when it stops cooling,
+per hour. The central per-appliance parameter.
+
+**Digital twin**, a persistent model of one physical appliance that improves as
+that appliance is observed.
+
+**Disposition**, the verdict on a batch: `usable`, `review`, or `discard`.
+
+**EPI**, Expanded Programme on Immunisation, the routine childhood vaccination
+schedule.
+
+**Excursion**, a period outside the allowed temperature range.
+
+**Holdover time**, how long an appliance holds temperature with no power,
+thanks to ice or thermal mass.
+
+**Kalman filter**, a method for combining a new noisy measurement with an
+existing estimate in proportion to how much each is trusted.
+
+**Latent heat**, heat absorbed by melting ice without any temperature rise.
+Why ice-lined fridges last so long.
+
+**MKT (Mean Kinetic Temperature)**, the single steady temperature that would
+cause the same total degradation as a varying real history.
+
+**Monte Carlo simulation**, running a scenario thousands of times with randomly
+varied inputs to see the distribution of outcomes.
+
+**PQS**, the WHO's Performance, Quality and Safety standard for cold chain
+equipment.
+
+**TRL**, Technology Readiness Level. TRL 4 means validated in a laboratory
+environment.
+
+**VVM (Vaccine Vial Monitor)**, the heat-sensitive square on a vial label.
+Responds to heat only; blind to freezing.
+
+---
+
+## References
+
+[^matthias]: Matthias DM, Robertson J, Garrison MM, Newland S, Nelson C.
+"Freezing temperatures in the vaccine cold chain: a systematic literature
+review." *Vaccine* 2007;25(23):3980–3986. doi:10.1016/j.vaccine.2007.02.052
+
+[^hanson]: Hanson CM, George AM, Sawadogo A, Schreiber B. "Is freezing in the
+vaccine cold chain an ongoing issue? A literature review." *Vaccine*
+2017;35(17):2127–2133. doi:10.1016/j.vaccine.2016.09.070
+
+[^manickum]: Manickum VK, Mathibe LJ. "COVID-19 vaccine wastage in private and
+public healthcare facilities in KwaZulu-Natal, South Africa." *International
+Health* 2025;17(2):229–231. doi:10.1093/inthealth/ihae056
+
+[^comment]: Kleebayoon A, Wiwanitkit V. "Comment on 'COVID-19 vaccine wastage in
+private and public healthcare facilities in KwaZulu-Natal, South Africa'."
+*International Health* 2025;17(6):1048. PMID 39887022
+
+[^eskom441]: SAnews (South African Government News Agency), "Eskom reports 441
+days without load shedding", 4 August 2026.
+
+[^eskomLR]: Eskom media statement, 17 July 2026, load reduction affecting
+approximately 7% of the 7.2 million customer base, down from a peak of 23.5%;
+six provinces declared load-reduction-free.

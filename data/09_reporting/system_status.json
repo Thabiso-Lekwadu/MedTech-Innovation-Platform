@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-15T09:24:30.403766+00:00",
+  "generated_at": "2026-09-17T16:36:31.377447+00:00",
   "strict_mode": false,
   "facilities": {
     "total": 1831,
@@ -16,22 +16,28 @@
     "stranded_fraction": 0.00863
   },
   "data_audit": "7 OK | 1 WARN | 0 FAIL",
-  "validation": "16 PASS | 0 WARN | 0 FAIL | 0 SKIP of 16",
+  "validation": "19 PASS | 0 WARN | 0 FAIL | 1 SKIP of 20",
   "routing": {
     "legs_evaluated": 6,
     "estimated_legs": 0,
     "max_peak_temp_spread_c": 2.13
   },
   "storage_risk": {
-    "windows_evaluated": 3,
+    "windows_evaluated": 4,
     "assets_needing_evacuation": [
       "JOZ-FRIDGE-03 (evening_load_reduction)",
+      "SPR-FRIDGE-01 (evening_load_reduction)",
       "JOZ-FRIDGE-03 (municipal_maintenance)",
-      "JOZ-FRIDGE-03 (distribution_fault)"
+      "SPR-FRIDGE-01 (municipal_maintenance)",
+      "JOZ-FRIDGE-03 (distribution_fault)",
+      "SPR-FRIDGE-01 (distribution_fault)",
+      "JOZ-FRIDGE-03 (compressor_failure)",
+      "SPR-FRIDGE-01 (compressor_failure)"
     ]
   },
   "degraded": [
-    "1796 facilities have an approximate (nearest-centroid) province, not a spatial join."
+    "1796 facilities have an approximate (nearest-centroid) province, not a spatial join.",
+    "Validation SKIPPED 1 check(s): Forecast error against real observations. A SKIP is not a PASS."
   ],
   "fully_national": false
 }

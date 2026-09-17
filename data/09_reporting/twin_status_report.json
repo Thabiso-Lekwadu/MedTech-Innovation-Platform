@@ -1,8 +1,9 @@
 {
-  "generated_at": "2026-09-15T09:24:30.342089+00:00",
-  "twins": 4,
+  "generated_at": "2026-09-17T16:36:31.310007+00:00",
+  "twins": 7,
   "by_calibration_status": {
-    "synthetic_only": 4
+    "synthetic_only": 4,
+    "uncalibrated": 3
   },
   "field_calibrated": 0,
   "field_calibrated_fraction": 0.0,
@@ -12,12 +13,15 @@
     "JOZ-ILR-01",
     "JOZ-FRIDGE-02",
     "JOZ-FRIDGE-03",
-    "GIY-FRIDGE-01"
+    "GIY-FRIDGE-01",
+    "MAN-ILR-01",
+    "SPR-FRIDGE-01",
+    "NC-COOLER-01"
   ],
   "last_calibration_run": {
-    "episodes_detected": 6,
-    "accepted": 3,
-    "rejected": 3,
+    "episodes_detected": 98,
+    "accepted": 97,
+    "rejected": 1,
     "source": "field"
   },
   "assets": [
@@ -28,144 +32,179 @@
       "kind": "ice_lined_refrigerator",
       "doses": 600,
       "k": {
-        "value": 0.3272,
-        "ci95_low": 0.30002,
-        "ci95_high": 0.35683,
-        "relative_sd": 0.0452,
-        "observations": 6,
-        "last_updated": "2026-01-05T11:24:33.094964+00:00"
+        "value": 1.14546,
+        "ci95_low": 0.9835,
+        "ci95_high": 1.33409,
+        "relative_sd": 0.0809,
+        "observations": 7,
+        "last_updated": "2026-09-16T18:24:36.759982+00:00"
       },
       "latent_reserve_hours": 20.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 6,
-      "calibrations_rejected": 0,
+      "calibrations_accepted": 7,
+      "calibrations_rejected": 2,
       "drift": {
         "status": "stable",
-        "calibrations": 6,
+        "calibrations": 7,
         "k_early": 0.3184,
-        "k_late": 0.3339,
-        "change_pct": 4.9,
-        "z_score": 1.07,
+        "k_late": 0.5021,
+        "change_pct": 57.7,
+        "z_score": 1.05,
         "detail": "No statistically significant change in k."
       },
       "residuals": {
-        "count": 0,
-        "mean_error_c": 0.0,
-        "mean_abs_error_c": 0.0,
+        "count": 70,
+        "mean_error_c": -0.111,
+        "mean_abs_error_c": 0.148,
         "biased": false,
-        "interpretation": "Too few predictions scored to judge bias."
+        "interpretation": "No systematic bias detected."
       },
       "created_at": "2026-09-14T21:23:45.572027+00:00",
-      "updated_at": "2026-01-05T11:24:33.094964+00:00"
+      "updated_at": "2026-09-16T18:24:36.759982+00:00"
     },
     {
       "asset_id": "JOZ-FRIDGE-02",
       "facility_id": "CLIN-KZN-01",
-      "product": "hexavalent_dtp_hepb_hib_ipv",
+      "product": "pcv13",
       "kind": "domestic_refrigerator",
       "doses": 400,
       "k": {
-        "value": 0.48273,
-        "ci95_low": 0.43846,
-        "ci95_high": 0.53148,
-        "relative_sd": 0.0503,
-        "observations": 6,
-        "last_updated": "2026-01-06T10:11:08.586652+00:00"
+        "value": 1.12701,
+        "ci95_low": 0.94095,
+        "ci95_high": 1.34986,
+        "relative_sd": 0.0964,
+        "observations": 7,
+        "last_updated": "2026-09-16T18:25:18.188439+00:00"
       },
       "latent_reserve_hours": 1.5,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 6,
+      "calibrations_accepted": 7,
       "calibrations_rejected": 0,
       "drift": {
         "status": "stable",
-        "calibrations": 6,
+        "calibrations": 7,
         "k_early": 0.4452,
-        "k_late": 0.4668,
-        "change_pct": 4.9,
-        "z_score": 0.41,
+        "k_late": 0.6173,
+        "change_pct": 38.7,
+        "z_score": 0.97,
         "detail": "No statistically significant change in k."
       },
       "residuals": {
-        "count": 0,
-        "mean_error_c": 0.0,
-        "mean_abs_error_c": 0.0,
+        "count": 70,
+        "mean_error_c": -0.109,
+        "mean_abs_error_c": 0.146,
         "biased": false,
-        "interpretation": "Too few predictions scored to judge bias."
+        "interpretation": "No systematic bias detected."
       },
       "created_at": "2026-09-14T21:23:45.576054+00:00",
-      "updated_at": "2026-01-06T10:11:08.586652+00:00"
+      "updated_at": "2026-09-16T18:25:18.188439+00:00"
     },
     {
       "asset_id": "JOZ-FRIDGE-03",
       "facility_id": "CLIN-KZN-01",
-      "product": "hexavalent_dtp_hepb_hib_ipv",
+      "product": "opv",
       "kind": "domestic_refrigerator",
       "doses": 250,
       "k": {
-        "value": 0.17736,
-        "ci95_low": 0.16439,
-        "ci95_high": 0.19136,
-        "relative_sd": 0.0395,
-        "observations": 15,
-        "last_updated": "2026-09-16T21:27:01.953408+00:00"
+        "value": 1.1891,
+        "ci95_low": 1.11462,
+        "ci95_high": 1.26855,
+        "relative_sd": 0.0336,
+        "observations": 109,
+        "last_updated": "2026-10-24T01:49:16.020073+00:00"
       },
       "latent_reserve_hours": 0.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 15,
-      "calibrations_rejected": 9,
+      "calibrations_accepted": 109,
+      "calibrations_rejected": 31,
       "drift": {
-        "status": "improving",
-        "calibrations": 15,
+        "status": "stable",
+        "calibrations": 109,
         "k_early": 1.2403,
-        "k_late": 0.1709,
-        "change_pct": -86.2,
-        "z_score": -15.77,
-        "detail": "k has fallen 86% (z=-15.8) \u2014 consistent with a repair, a re-seal, or the appliance being kept fuller."
+        "k_late": 1.1952,
+        "change_pct": -3.6,
+        "z_score": -0.58,
+        "detail": "No statistically significant change in k."
       },
       "residuals": {
-        "count": 0,
-        "mean_error_c": 0.0,
-        "mean_abs_error_c": 0.0,
+        "count": 152,
+        "mean_error_c": 0.201,
+        "mean_abs_error_c": 0.421,
         "biased": false,
-        "interpretation": "Too few predictions scored to judge bias."
+        "interpretation": "No systematic bias detected."
       },
       "created_at": "2026-09-14T21:23:45.576054+00:00",
-      "updated_at": "2026-09-16T21:27:01.953408+00:00"
+      "updated_at": "2026-10-24T01:49:16.020073+00:00"
     },
     {
       "asset_id": "GIY-FRIDGE-01",
       "facility_id": "CLIN-LP-01",
-      "product": "measles_rubella",
+      "product": "rotavirus",
       "kind": "domestic_refrigerator",
       "doses": 320,
       "k": {
-        "value": 0.70141,
-        "ci95_low": 0.63767,
-        "ci95_high": 0.77152,
-        "relative_sd": 0.0498,
-        "observations": 6,
-        "last_updated": "2026-01-05T16:06:27.842209+00:00"
+        "value": 1.18128,
+        "ci95_low": 1.01706,
+        "ci95_high": 1.37202,
+        "relative_sd": 0.0794,
+        "observations": 7,
+        "last_updated": "2026-09-16T18:25:35.644664+00:00"
       },
       "latent_reserve_hours": 0.5,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 6,
-      "calibrations_rejected": 0,
+      "calibrations_accepted": 7,
+      "calibrations_rejected": 1,
       "drift": {
         "status": "stable",
-        "calibrations": 6,
+        "calibrations": 7,
         "k_early": 0.6615,
-        "k_late": 0.7009,
-        "change_pct": 6.0,
-        "z_score": 0.46,
+        "k_late": 0.798,
+        "change_pct": 20.6,
+        "z_score": 0.83,
         "detail": "No statistically significant change in k."
+      },
+      "residuals": {
+        "count": 96,
+        "mean_error_c": -0.108,
+        "mean_abs_error_c": 0.138,
+        "biased": false,
+        "interpretation": "No systematic bias detected."
+      },
+      "created_at": "2026-09-14T21:23:45.578069+00:00",
+      "updated_at": "2026-09-16T18:25:35.644664+00:00"
+    },
+    {
+      "asset_id": "MAN-ILR-01",
+      "facility_id": "CLIN-KZN-02",
+      "product": "measles_rubella",
+      "kind": "ice_lined_refrigerator",
+      "doses": 0,
+      "k": {
+        "value": 0.3,
+        "ci95_low": 0.15108,
+        "ci95_high": 0.59573,
+        "relative_sd": 0.4191,
+        "observations": 0,
+        "last_updated": "2026-09-17T16:36:24.283366+00:00"
+      },
+      "latent_reserve_hours": 18.0,
+      "calibration_status": "uncalibrated",
+      "is_field_calibrated": false,
+      "confidence_note": "Parameters are the configured indicative values. No measurement from this appliance has been folded in \u2014 treat every margin as an order-of-magnitude guide.",
+      "calibrations_accepted": 0,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "insufficient_data",
+        "calibrations": 0,
+        "detail": "0 accepted calibration(s); at least 4 are needed before drift can be separated from noise."
       },
       "residuals": {
         "count": 0,
@@ -174,8 +213,78 @@
         "biased": false,
         "interpretation": "Too few predictions scored to judge bias."
       },
-      "created_at": "2026-09-14T21:23:45.578069+00:00",
-      "updated_at": "2026-01-05T16:06:27.842209+00:00"
+      "created_at": "2026-09-17T16:36:24.283366+00:00",
+      "updated_at": "2026-09-17T16:36:24.283366+00:00"
+    },
+    {
+      "asset_id": "SPR-FRIDGE-01",
+      "facility_id": "CLIN-NC-01",
+      "product": "bcg",
+      "kind": "domestic_refrigerator",
+      "doses": 0,
+      "k": {
+        "value": 0.95,
+        "ci95_low": 0.47841,
+        "ci95_high": 1.88647,
+        "relative_sd": 0.4191,
+        "observations": 0,
+        "last_updated": "2026-09-17T16:36:24.284885+00:00"
+      },
+      "latent_reserve_hours": 0.0,
+      "calibration_status": "uncalibrated",
+      "is_field_calibrated": false,
+      "confidence_note": "Parameters are the configured indicative values. No measurement from this appliance has been folded in \u2014 treat every margin as an order-of-magnitude guide.",
+      "calibrations_accepted": 0,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "insufficient_data",
+        "calibrations": 0,
+        "detail": "0 accepted calibration(s); at least 4 are needed before drift can be separated from noise."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-17T16:36:24.284885+00:00",
+      "updated_at": "2026-09-17T16:36:24.284885+00:00"
+    },
+    {
+      "asset_id": "NC-COOLER-01",
+      "facility_id": "DEP-NC-01",
+      "product": "hexavalent_dtp_hepb_hib_ipv",
+      "kind": "cooler_box",
+      "doses": 180,
+      "k": {
+        "value": 2.4,
+        "ci95_low": 1.20861,
+        "ci95_high": 4.76582,
+        "relative_sd": 0.4191,
+        "observations": 0,
+        "last_updated": "2026-09-17T16:36:24.286373+00:00"
+      },
+      "latent_reserve_hours": 6.0,
+      "calibration_status": "uncalibrated",
+      "is_field_calibrated": false,
+      "confidence_note": "Parameters are the configured indicative values. No measurement from this appliance has been folded in \u2014 treat every margin as an order-of-magnitude guide.",
+      "calibrations_accepted": 0,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "insufficient_data",
+        "calibrations": 0,
+        "detail": "0 accepted calibration(s); at least 4 are needed before drift can be separated from noise."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-17T16:36:24.286373+00:00",
+      "updated_at": "2026-09-17T16:36:24.286373+00:00"
     }
   ]
 }

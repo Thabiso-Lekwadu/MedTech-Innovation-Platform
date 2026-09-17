@@ -30,6 +30,18 @@ from coldproof_sa.lib.storage_risk import (                            # noqa: E
 
 NOW = datetime(2026, 9, 16, 14, 0, tzinfo=timezone.utc)
 
+_FAKE_KEY = b"harness-key"
+# The demo-key warning must reach the screen, because a certificate signed with
+# a key published in the source proves nothing and the interface has to say so.
+_KEY_STATUS = {
+    "configured": False, "level": "demonstration",
+    "warning": ("Sealed with the DEMO key published in this project's source. "
+                "Anyone with the repository can forge this signature, so it "
+                "demonstrates the mechanism and proves nothing about this "
+                "consignment. Set COLDPROOF_SIGNING_KEY to a secret held by "
+                "the provincial depot before any certificate is relied on."),
+}
+
 # asset_id, facility, product, k, reserve, alarm band, doses, sensor, readings
 FLEET = [
     ("JOZ-ILR-01", "CLIN-KZN-01", "hexavalent_dtp_hepb_hib_ipv", 0.35, 20.0,
@@ -224,6 +236,14 @@ class FakeBackend:
     # ------------------------------------------------------------------
     def handle(self, method: str, path: str, params: dict, body: dict):
         self.seen.append((method, path))
+        # Retirement is STATEFUL in the fake, because the thing worth testing
+        # is that a decommissioned appliance actually leaves the live estate
+        # and turns up in the out-of-service list. A fake that accepts the
+        # delete and changes nothing would pass while the feature did nothing.
+        if not hasattr(self, "retired"):
+            self.retired = {}
+        if not hasattr(self, "chains"):
+            self.chains, self.certificates = {}, {}
         for pattern in self.missing:
             if pattern in path:
                 raise _Timeout("read timed out (simulated)")
@@ -231,6 +251,157 @@ class FakeBackend:
         return self._route(method, path, params or {}, body or {})
 
     def _route(self, method, path, params, body):
+        # --- custody record ------------------------------------------------
+        #
+        # Backed by the REAL CustodyChain, not a canned payload. The chain's
+        # whole claim is that its hashes are recomputable, so a fake that
+        # returned plausible-looking hex strings would verify nothing about the
+        # screen that displays them.
+        if path == "/v1/consignments" and method == "GET":
+            rows = [{"consignment_id": cid, "product": c.product,
+                     "entries": len(c.entries), "head_hash": c.head_hash,
+                     "sealed": cid in self.certificates, "durable": True,
+                     "origin_id": "DEP-KZN-01", "destination_id": "CLIN-KZN-01",
+                     "doses": 600, "created_at": NOW.isoformat(),
+                     "sealed_at": (self.certificates.get(cid) or {}).get("sealed_at")}
+                    for cid, c in self.chains.items()]
+            return {"count": len(rows), "consignments": rows,
+                    "key_status": _KEY_STATUS}
+
+        if path == "/v1/consignments" and method == "POST":
+            from coldproof_sa.lib.custody_record import CustodyChain, pseudonymise
+            cid = body.get("consignment_id") or "CON-TEST"
+            if cid in self.chains:
+                raise _HTTPError(409)
+            chain = CustodyChain(consignment_id=cid,
+                                 product=body.get("product") or "opv")
+            chain.append("dispatch", {
+                "from_facility": body.get("origin_id"),
+                "to_facility": body.get("destination_id"),
+                "doses": body.get("doses"),
+                "handler": pseudonymise(body.get("handler_ref") or "x", "salt")})
+            self.chains[cid] = chain
+            return {"consignment_id": cid, "entries": len(chain.entries),
+                    "head_hash": chain.head_hash, "durable": True}
+
+        if path.startswith("/v1/consignments/") and path.endswith("/event"):
+            cid = path.split("/")[3]
+            chain = self.chains.get(cid)
+            if chain is None or cid in self.certificates:
+                raise _HTTPError(404 if chain is None else 409)
+            entry = chain.append(params.get("event_type") or "receipt", body or {})
+            return {**entry.as_dict(), "durable": True}
+
+        if path.startswith("/v1/consignments/") and path.endswith("/seal"):
+            from coldproof_sa.lib.custody_record import CustodyChain
+            cid = path.split("/")[3]
+            chain = self.chains.get(cid)
+            if chain is None:
+                raise _HTTPError(404)
+            cert = chain.seal(_FAKE_KEY, facility_id=params.get("facility_id")
+                              or "CLIN-KZN-01")
+            self.certificates[cid] = cert
+            return {"certificate": cert, "durable": True,
+                    "signature_valid": CustodyChain.verify_seal(cert, _FAKE_KEY),
+                    "key_status": _KEY_STATUS,
+                    "epi_stock_event": {"disposition": "usable",
+                                        "evidence_head_hash": cert["head_hash"]}}
+
+        if path.startswith("/v1/consignments/") and path.endswith("/verify"):
+            from coldproof_sa.lib.custody_record import CustodyChain
+            cid = path.split("/")[3]
+            chain = self.chains.get(cid)
+            if chain is None:
+                raise _HTTPError(404)
+            cert = self.certificates.get(cid)
+            verification = chain.verify()
+            return {"chain": verification,
+                    "seal_valid": (CustodyChain.verify_seal(cert, _FAKE_KEY)
+                                   if cert else None),
+                    "from_durable_record": {
+                        "entries_on_disk": len(chain.entries),
+                        "chain": verification, "matches_memory": True,
+                        "seal_valid": (CustodyChain.verify_seal(cert, _FAKE_KEY)
+                                       if cert else None)},
+                    "key_status": _KEY_STATUS}
+
+        if (method == "GET" and path.startswith("/v1/consignments/")
+                and path.count("/") == 3):
+            cid = path.split("/")[3]
+            chain = self.chains.get(cid)
+            if chain is None:
+                raise _HTTPError(404)
+            return {"consignment_id": cid, "product": chain.product,
+                    "verification": chain.verify(),
+                    "entries": [e.as_dict() for e in chain.entries],
+                    "certificate": self.certificates.get(cid),
+                    "durable": True, "key_status": _KEY_STATUS}
+
+        # --- registration lifecycle ---------------------------------------
+        if path == "/v1/assets/decommissioned":
+            out = [dict(v) for v in self.retired.values()]
+            out.sort(key=lambda r: r["decommissioned_at"], reverse=True)
+            return {"count": len(out), "decommissioned": out,
+                    "note": "Retired appliances. Nothing has been deleted."}
+
+        if method == "DELETE" and path.startswith("/v1/assets/"):
+            asset_id = path.split("/")[3]
+            row = next((r for r in FLEET if r[0] == asset_id), None)
+            if row is None or asset_id in self.retired:
+                raise _HTTPError(404)
+            mode = params.get("mode", "decommission")
+            if mode == "purge":
+                if params.get("confirm") != asset_id:
+                    raise _HTTPError(400)
+                FLEET[:] = [r for r in FLEET if r[0] != asset_id]
+                return {"asset_id": asset_id, "mode": "purge",
+                        "reversible": False,
+                        "rows_destroyed": {"reading": 288, "position": 0,
+                                           "calibration": 1, "forecast": 12},
+                        "detail": "%s is gone. 288 reading(s), 0 position(s), "
+                                  "1 calibration(s) and 12 forecast(s) were "
+                                  "destroyed along with it. This cannot be "
+                                  "undone." % asset_id}
+            self.retired[asset_id] = {
+                "asset_id": asset_id, "facility_id": row[1],
+                "facility_name": row[1], "kind": "domestic_refrigerator",
+                "product": row[2], "appliance_model": "",
+                "decommissioned_at": NOW.isoformat(),
+                "reason": params.get("reason"), "readings_kept": 288}
+            return {"asset_id": asset_id, "mode": "decommission",
+                    "reversible": True, "reason": params.get("reason"),
+                    "readings_kept": 288,
+                    "detail": "%s has left the live estate. Its 288 recorded "
+                              "reading(s) are untouched." % asset_id}
+
+        if path.startswith("/v1/assets/") and path.endswith("/restore"):
+            asset_id = path.split("/")[3]
+            entry = self.retired.pop(asset_id, None)
+            if entry is None:
+                raise _HTTPError(404)
+            row = next((r for r in FLEET if r[0] == asset_id), None)
+            snap = _asset_snapshot(row, self.calibrated) if row else {
+                "asset_id": asset_id}
+            snap["restored"] = True
+            snap["readings_replayed"] = 288
+            return snap
+
+        if path == "/v1/weather/warnings":
+            # SAWS is NOT configured in the harness, and that is the state
+            # worth testing: the panel has to say the feature is unavailable
+            # rather than simulating a warning, because a fabricated warning
+            # would be acted on.
+            from coldproof_sa.lib.saws import WARNING_EVENTS, credential_status
+            return {"available": False, "warnings": [], "count": 0,
+                    "provider": "saws",
+                    "credential_status": credential_status(),
+                    "note": ("Severe-weather warnings need SAWS credentials, "
+                             "which are not configured on this instance. "
+                             "Unlike a temperature, a warning cannot be "
+                             "estimated or simulated into existence — so this "
+                             "returns nothing rather than something."),
+                    "events_covered": list(WARNING_EVENTS)}
+
         if path == "/health":
             # Mirrors app.backend.health() exactly. A harness whose payload
             # shape drifts from the real one verifies nothing.
@@ -261,8 +432,154 @@ class FakeBackend:
             return {k: p.as_dict() for k, p in EPI_PRODUCTS.items()}
 
         if path == "/v1/assets":
+            from coldproof_sa.lib.priority import fleet_summary, rank_appliances
+            rows = [_asset_snapshot(r, self.calibrated) for r in FLEET
+                    if r[0] not in self.retired]
+            ranked = rank_appliances(rows)
+            order = {e["asset_id"]: e for e in ranked}
+            for row in rows:
+                row["priority"] = order.get(row["asset_id"])
+            rows.sort(key=lambda r: (r.get("priority") or {}).get("rank", 10**6))
+            return {"count": len(rows), "assets": rows,
+                    "ranked_by": "priority", "summary": fleet_summary(ranked)}
+
+        if path == "/v1/assets/priority":
+            from coldproof_sa.lib.priority import TIERS, fleet_summary, rank_appliances
             rows = [_asset_snapshot(r, self.calibrated) for r in FLEET]
-            return {"count": len(rows), "assets": rows}
+            ranked = rank_appliances(rows)
+            return {"generated_at": NOW.isoformat(),
+                    "summary": fleet_summary(ranked), "ranked": ranked,
+                    "tiers": {str(k): v[1] for k, v in TIERS.items()}}
+
+        if path == "/v1/dispatch/candidates":
+            from coldproof_sa.lib.priority import fleet_summary, rank_appliances
+            rows = [_asset_snapshot(r, self.calibrated) for r in FLEET
+                    if r[0] not in self.retired]
+            ranked = rank_appliances(rows)
+            by_id = {r["asset_id"]: r for r in rows}
+            # `max_tier` is the difference between "what is alarming" and "what
+            # can be moved". The dashboard asks for the whole estate and splits
+            # it on `urgent`, so a fake that always returned tier<=1 would hide
+            # the routine-dispatch path entirely.
+            max_tier = int(params.get("max_tier", 1))
+            limit = int(params.get("limit", 10))
+            out = []
+            for entry in ranked:
+                if entry["tier"] > max_tier:
+                    continue
+                snap = by_id[entry["asset_id"]]
+                out.append({
+                    "asset_id": entry["asset_id"],
+                    "facility_id": snap["facility_id"],
+                    "facility_name": snap["facility_id"],
+                    "tier": entry["tier"],
+                    "tier_key": entry["tier_key"],
+                    "tier_label": entry["tier_label"], "rank": entry["rank"],
+                    "urgent": entry["tier"] <= 1,
+                    "why": entry["headline"], "reasons": entry["reasons"],
+                    "minutes_to_limit": entry["minutes_to_limit"],
+                    "last_temp_c": snap["last_temp_c"],
+                    "consignment": [{"product": snap["product"],
+                                     "doses": snap["doses"]}],
+                    "product_label": (snap.get("product_detail") or {}).get("label"),
+                    "doses": snap["doses"]})
+                if len(out) >= limit:
+                    break
+            urgent = sum(1 for c in out if c["urgent"])
+            return {"generated_at": NOW.isoformat(),
+                    "summary": fleet_summary(ranked), "candidates": out,
+                    "max_tier": max_tier, "urgent_count": urgent,
+                    "note": "ranked worst-first; %d of %d warrant moving on "
+                            "their own" % (urgent, len(out))}
+
+        if path == "/v1/trip/conditions":
+            from coldproof_sa.lib.trip_planner import CONDITIONS
+            _live = {"available": False,
+                     "note": ("Live warnings need SAWS credentials. Without "
+                              "them these scenarios are hypotheticals — useful "
+                              "ones, but chosen by a person rather than by "
+                              "what the weather service has actually issued.")}
+            return {"conditions": [
+                {"key": c.key, "label": c.label,
+                 "ambient_offset_c": c.ambient_offset_c,
+                 "active_cooling": c.active_cooling,
+                 "extra_idle_hours": c.extra_idle_hours,
+                 "description": c.description}
+                for c in CONDITIONS.values()], "live": _live}
+
+        if path == "/v1/weather/forecast":
+            from coldproof_sa.lib.weather_engine import (
+                _climatology_hourly, forecast_summary)
+            days = int(params.get("days", 5))
+            rows = _climatology_hourly(-29.0, 30.0, days)
+            return {"lat": -29.0, "lon": 30.0, "days": days,
+                    "summary": forecast_summary(rows), "hourly": rows}
+
+        if path == "/v1/trip/plan":
+            from coldproof_sa.lib.routing import route_between
+            from coldproof_sa.lib.trip_planner import (
+                condition as trip_condition, normalise_lines, plan_departures,
+                plan_summary)
+            from coldproof_sa.lib.weather_engine import (
+                _climatology_hourly, ambient_lookup_from_forecast,
+                forecast_summary)
+            reg = _registry()
+            origin = reg[body.get("origin_id") or "DEP-KZN-01"]
+            dest = reg[body.get("destination_id") or "CLIN-KZN-01"]
+            lines = normalise_lines(body.get("products"),
+                                    fallback_product=body.get("product")
+                                    or "hexavalent_dtp_hepb_hib_ipv",
+                                    fallback_doses=body.get("doses", 0))
+            leg = route_between(None, origin, dest, None, "time")
+            days = int(body.get("days", 5))
+            rows = _climatology_hourly(origin.lat, origin.lon, days)
+            scenario = trip_condition(body.get("scenario"))
+            slots = plan_departures(
+                leg, lines, ambient_lookup_from_forecast(rows), days=days,
+                slot_hours=float(body.get("slot_hours", 3.0)),
+                idle_hours=body.get("idle_hours", 0.5),
+                active_cooling=body.get("active_cooling", True),
+                scenario=scenario,
+                earliest_hour=body.get("earliest_hour"),
+                latest_hour=body.get("latest_hour"))
+            meta = forecast_summary(rows)
+            coords = [[origin.lon + (dest.lon - origin.lon) * f / 8.0,
+                       origin.lat + (dest.lat - origin.lat) * f / 8.0]
+                      for f in range(9)]
+            return {"leg": leg.as_dict(),
+                    "geometry": {"type": "road", "estimated": False,
+                                 "coordinates": coords, "source_nodes": 4120,
+                                 "roads": [], "point_roads": [],
+                                 "roads_indexed": True},
+                    "origin": {"facility_id": origin.facility_id,
+                               "name": origin.name, "lon": origin.lon,
+                               "lat": origin.lat},
+                    "destination": {"facility_id": dest.facility_id,
+                                    "name": dest.name, "lon": dest.lon,
+                                    "lat": dest.lat},
+                    "lines": [{"product": l.product_key, "label": l.product.label,
+                               "doses": l.resolved_doses(), "vials": l.vials}
+                              for l in lines],
+                    "scenario": {"key": scenario.key, "label": scenario.label,
+                                 "ambient_offset_c": scenario.ambient_offset_c,
+                                 "active_cooling": scenario.active_cooling,
+                                 "extra_idle_hours": scenario.extra_idle_hours,
+                                 "description": scenario.description},
+                    "forecast": meta, "hourly": rows[:days * 24],
+                    "slots": slots, "summary": plan_summary(slots, meta)}
+
+        # GET-only, and deliberately so: `POST /v1/assets/fit` has the same
+        # shape and this matcher swallowed it until the method was checked.
+        if (method == "GET" and path.startswith("/v1/assets/")
+                and path.count("/") == 3 and not path.endswith("/history")):
+            asset_id = path.split("/")[3]
+            row = next((r for r in FLEET if r[0] == asset_id), None)
+            if row is None or asset_id in self.retired:
+                raise _HTTPError(404)
+            from coldproof_sa.lib.priority import rank_appliances
+            snap = _asset_snapshot(row, self.calibrated)
+            snap["priority"] = rank_appliances([snap])[0]
+            return snap
 
         if path.startswith("/v1/assets/") and path.endswith("/history"):
             asset_id = path.split("/")[3]
@@ -429,21 +746,24 @@ class FakeBackend:
             # leg is the straight-line fallback (no graph in the harness), and
             # the geometry is then overwritten with a road-shaped one carrying
             # road names, which is what the dashboard has to render.
-            from coldproof_sa.lib.routing import evaluate_route, route_between
+            from coldproof_sa.lib.routing import route_between
+            from coldproof_sa.lib.trip_planner import (
+                evaluate_consignment, normalise_lines)
             reg = _registry()
             origin = reg[params.get("origin_id") or body.get("origin_id")
                          or "DEP-KZN-01"]
             dest = reg[params.get("destination_id") or body.get("destination_id")
                        or "CLIN-KZN-01"]
-            product = EPI_PRODUCTS[body.get("product")
-                                   or "hexavalent_dtp_hepb_hib_ipv"]
-            leg = route_between(None, origin, dest, None, "spoilage")
-            result = evaluate_route(leg, product,
-                                    ambient_c=body.get("ambient_c") or 27.0,
-                                    idle_hours=body.get("idle_hours", 0.5),
-                                    active_cooling=body.get("active_cooling", True),
-                                    trace_points=60)
-            result["doses"] = body.get("doses", 0)
+            lines = normalise_lines(body.get("products"),
+                                    fallback_product=body.get("product")
+                                    or "hexavalent_dtp_hepb_hib_ipv",
+                                    fallback_doses=body.get("doses", 0))
+            leg = route_between(None, origin, dest, None, "time")
+            result = evaluate_consignment(
+                leg, lines, ambient_c=body.get("ambient_c") or 27.0,
+                idle_hours=body.get("idle_hours", 0.5),
+                active_cooling=body.get("active_cooling", True),
+                trace_points=60)
             coords = [[origin.lon + (dest.lon - origin.lon) * f / 8.0,
                        origin.lat + (dest.lat - origin.lat) * f / 8.0]
                       for f in range(9)]
@@ -466,14 +786,37 @@ class FakeBackend:
             result["destination"] = {"facility_id": dest.facility_id,
                                      "name": dest.name, "lon": dest.lon,
                                      "lat": dest.lat}
+            # Built from the real describer, so the panel that explains WHY a
+            # road was chosen is rendered against the shape the backend
+            # actually returns rather than a hand-written guess.
+            from coldproof_sa.lib.routing import (AmbientField,
+                                                  _cost_model_description)
+            field_ = AmbientField(
+                [(origin.lon, origin.lat, 31.0),
+                 ((origin.lon + dest.lon) / 2, (origin.lat + dest.lat) / 2, 38.0),
+                 (dest.lon, dest.lat, 29.0)], source="harness")
+            limiting = min(
+                (EPI_PRODUCTS[l.product_key] for l in lines
+                 if l.product_key in EPI_PRODUCTS),
+                key=lambda pr: pr.vvm_days_at_37c or 1e9,
+                default=EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"])
+            result["cost_model"] = _cost_model_description(
+                "thermal", limiting, field_, 1.0)
+            result["ambient_field"] = field_.as_dict()
             return result
 
         if path == "/v1/trip/compare-weightings":
-            from coldproof_sa.lib.routing import compare_weightings
+            from coldproof_sa.lib.routing import AmbientField, compare_weightings
             reg = _registry()
             origin = reg[params.get("origin_id") or "DEP-KZN-01"]
             dest = reg[params.get("destination_id") or "CLIN-KZN-01"]
-            return compare_weightings(None, origin, dest, None)
+            product = EPI_PRODUCTS[params.get("product")
+                                   or "hexavalent_dtp_hepb_hib_ipv"]
+            field_ = AmbientField(
+                [(origin.lon, origin.lat, 31.0), (dest.lon, dest.lat, 29.0)],
+                source="harness")
+            return compare_weightings(None, origin, dest, None,
+                                      product=product, ambient=field_)
 
         if path == "/v1/trip/departure-windows":
             # Built from the real compare_departure_windows, for the same reason
@@ -485,7 +828,7 @@ class FakeBackend:
             dest = reg[body.get("destination_id") or "CLIN-KZN-01"]
             product = EPI_PRODUCTS[body.get("product")
                                    or "hexavalent_dtp_hepb_hib_ipv"]
-            leg = route_between(None, origin, dest, None, "spoilage")
+            leg = route_between(None, origin, dest, None, "time")
             # `ambient_by_hour` is a CALLABLE in the real signature — a
             # forecast lookup in production, a closure in tests. A diurnal curve
             # peaking mid-afternoon is what makes departure timing matter.
@@ -618,6 +961,17 @@ class FakeBackend:
                         asset_id=asset, hardware_only=hw, regime=wanted,
                         horizon_hours=0.5)},
                     "pending": db.pending_forecasts(asset),
+                    "expired": db.expired_forecasts(asset),
+                    # Built from the REAL store, so the integrity banner is
+                    # rendered against the shape the backend actually returns.
+                    # The fixture below deliberately plants a future-dated
+                    # reading, because the banner not appearing when the data
+                    # is clean is as important as it appearing when it is not.
+                    "data_integrity": {
+                        "future_dated_readings": db.future_dated_readings(),
+                        "scores_from_future_readings":
+                            db.scores_from_future_dated_readings(),
+                    },
                     "recent": db.scored_forecasts(asset_id=asset, limit=100),
                     "how_this_works": "Predictions are written down first."}
 
@@ -716,10 +1070,12 @@ def install(backend: FakeBackend):
     module.get = lambda url, **kw: _call("GET", url, **kw)
     module.post = lambda url, **kw: _call("POST", url, **kw)
     module.put = lambda url, **kw: _call("PUT", url, **kw)
+    module.delete = lambda url, **kw: _call("DELETE", url, **kw)
 
     class Session:
         get = staticmethod(module.get)
         post = staticmethod(module.post)
+        delete = staticmethod(module.delete)
 
     module.Session = Session
     sys.modules["requests"] = module

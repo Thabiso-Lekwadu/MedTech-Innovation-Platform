@@ -27,13 +27,13 @@ from __future__ import annotations
 
 import logging
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Sequence
 
 import networkx as nx
 
-from .potency import EPI_PRODUCTS, ExposureState, ProductProfile
+from .potency import R_GAS, EPI_PRODUCTS, ExposureState, ProductProfile, c_to_k
 from .road_network import GraphBundle, haversine_km
 
 logger = logging.getLogger("coldproof_sa.lib.routing")
@@ -55,8 +55,275 @@ VAN_IDLE_SLOPE = 0.45
 VAN_K_DRIVE_PER_HOUR = 0.20
 VAN_K_IDLE_PER_HOUR = 0.75
 
-# A passive cooler box (no active cooling) carried for the last mile.
+# --- a passive cooler box (no active cooling) -------------------------------
+# Holdover, RATED AT A REFERENCE AMBIENT, not a flat allowance.
+#
+# This used to be a flat 6 hours at any ambient, and that is wrong in the
+# direction that costs vaccine. A cooler box protects its load by melting ice,
+# and melt rate is proportional to the temperature difference driving heat in:
+# the same box that holds for most of a day in a 15 degC store is exhausted in
+# a few hours at 40 degC. Measured against the old constant, the model gave an
+# identical 6-hour hold at 15 degC and at 45 degC — so a van whose refrigeration
+# failed on the hottest afternoon of the year was reported as no worse off than
+# one that failed at dawn.
+#
+# `storage_risk.FridgeThermalProfile._effective_reserve_hours` already did this
+# correctly for stationary appliances. The two engines now scale their reserve
+# the same way, which is also why the numbers from the two are comparable.
 COOLER_BOX_LATENT_HOURS = 6.0
+# The ambient the rating above is quoted at. WHO PQS rates cold boxes and
+# vaccine carriers at 43 degC, so that is the reference used throughout.
+COOLER_BOX_REFERENCE_AMBIENT_C = 43.0
+# Below some ambient the gradient stops being the limiting factor and the box's
+# own insulation does — extrapolating the ratio without a bound would claim a
+# week of holdover in a cold room. Four times the rated figure is generous and
+# finite.
+COOLER_BOX_MAX_RESERVE_MULTIPLE = 4.0
+# Decay constant once the ice is spent. A cooler box is not a fridge: it has no
+# thermal mass left and a poor R-value compared with an appliance, so it warms
+# fast. The indicative table in `storage_risk.FridgeThermalProfile` puts "cooler
+# box with exhausted ice packs" at 3.0+/hour; the old value here was 0.55, a
+# well-packed domestic fridge, which again understated the warming.
+COOLER_BOX_K_PER_HOUR = 2.4
+
+
+def cooler_box_reserve_hours(ambient_c: float, load_c: float,
+                             rated_hours: float = COOLER_BOX_LATENT_HOURS,
+                             reference_ambient_c: float = COOLER_BOX_REFERENCE_AMBIENT_C) -> float:
+    """Holdover actually available at this ambient, from a rating at 43 degC.
+
+    Scales inversely with the driving gradient, bounded above so a cold room
+    does not produce an absurd figure.
+    """
+    if rated_hours <= 0:
+        return 0.0
+    gradient = max(1.0, float(ambient_c) - float(load_c))
+    reference_gradient = max(1.0, float(reference_ambient_c) - float(load_c))
+    scaled = rated_hours * (reference_gradient / gradient)
+    return min(scaled, rated_hours * COOLER_BOX_MAX_RESERVE_MULTIPLE)
+
+
+# ---------------------------------------------------------------------------
+# What a road costs a vaccine
+#
+# The cost this router minimised was inherited, almost unchanged, from a
+# fish-and-seafood cold chain:
+#
+#     spoilage_cost_edge = travel_time_hr * (0.5 + 0.5 * roughness ** 1.0)
+#
+# `roughness` was a per-road-class constant — 1.0 on a motorway, 2.1 on an
+# unclassified road — described in the original project's own data dictionary
+# as a modelling assumption rather than a fitted value. For fish it is
+# defensible: a bumpy road bruises a carcass, and bruising is how that cargo
+# loses value.
+#
+# **A vaccine does not bruise.** Potency is lost to an Arrhenius reaction whose
+# rate depends on TEMPERATURE and whose damage accumulates with TIME. There is
+# no mechanism by which a rough road surface degrades a vial's antigen, so
+# every route this system chose was being biased by a quantity with no causal
+# link to the outcome it claimed to protect — and the bias was not neutral: it
+# systematically preferred motorways over the unclassified roads that are often
+# the only mapped access to a rural clinic. (Vibration is not entirely
+# irrelevant to vaccines — agitation can aggregate an adjuvanted product — but
+# that is a packing and handling failure with a different mechanism, a
+# different remedy and no representation in this model. Pretending the
+# roughness term stood in for it would be a rationalisation after the fact.)
+#
+# What replaces it is the same physics that produces the disposition:
+#
+#     heat dose on an edge  =  time on the edge  x  Arrhenius rate at the cargo
+#                              temperature that edge's AMBIENT implies
+#
+#     cost(edge)  =  travel_time_hr
+#                    + detour_hours_per_pct_budget
+#                      * 100 * (heat dose / this product's VVM heat budget)
+#
+# Three properties are worth stating, because each one was a defect before:
+#
+#   * **It is the product's own budget.** OPV reaches its heat endpoint about
+#     fifteen times faster than a VVM30 product, so the same hot road is worth
+#     detouring around for one and not the other. A single roughness constant
+#     could not express that, and did not try.
+#   * **The exchange rate is a policy, and it is named.** `detour_hours_per_
+#     pct_budget` says how many extra hours of driving you will accept to save
+#     one percent of the heat budget. An EPI manager can disagree with 1.0 and
+#     change it. Nobody could disagree with `mech_weight = 0.5`, because it did
+#     not mean anything.
+#   * **With nothing accruing, it IS the time-optimal path.** Below the
+#     product's heat-accrual threshold the Arrhenius term is zero and the cost
+#     collapses to travel time. That is the correct behaviour — if no road on
+#     the network is damaging this cargo, take the fastest one — and it also
+#     removes a real hazard in the old formula, where a degenerate all-zero
+#     cost would have let Dijkstra return an arbitrary path.
+#
+# This is computed at QUERY time, not baked into the graph, and that is the
+# other half of the change. Ambient is not a property of a road: it depends on
+# where the road is, what day it is and what hour the van leaves. A cost welded
+# into the graph at build time could never respond to any of that, and the
+# national graph takes about forty minutes to build, so it could not be
+# recomputed either. A callable weight costs a little speed per query and makes
+# the route answer the question that was actually asked.
+# ---------------------------------------------------------------------------
+
+# Hours of extra driving accepted to avoid spending 1% of the product's heat
+# budget. Deliberately a round number: it is a policy position, not a
+# measurement, and it should be read and argued with rather than trusted.
+DEFAULT_DETOUR_HOURS_PER_PCT_BUDGET = 1.0
+
+# Used for a product with no VVM category, so the cost stays on the same scale
+# instead of dividing by nothing. VVM30 is the most common EPI category.
+REFERENCE_VVM_BUDGET_HOURS = 30.0 * 24.0
+
+
+def heat_rate_ratio(temp_c: float, product: ProductProfile) -> float:
+    """Arrhenius damage rate at `temp_c`, relative to the rate at 37 degC.
+
+    The same expression `ExposureState.observe` integrates, exposed so the
+    router can price an edge with the identical physics that later produces the
+    verdict. Below the product's heat-accrual threshold it is exactly zero:
+    stock inside its window is not accruing damage, and a cost function that
+    charged for it anyway would invent a preference between two safe roads.
+    """
+    if temp_c <= product.heat_accrual_threshold_c:
+        return 0.0
+    dh_over_r = product.activation_energy_j_per_mol / R_GAS
+    return math.exp(dh_over_r * (1.0 / c_to_k(37.0) - 1.0 / c_to_k(float(temp_c))))
+
+
+class AmbientField:
+    """Ambient temperature anywhere on the route, interpolated from samples.
+
+    Asking a weather provider for the temperature at each of a national graph's
+    1.6 million edges is not an option, so the field is built from a handful of
+    real samples along the corridor and interpolated between them by inverse
+    distance weighting.
+
+    That is an approximation and it is labelled as one — `as_dict()` reports how
+    many samples it was built from and where they came from, and a field built
+    from a single sample says so, because a single sample is a constant wearing
+    the costume of a field. It is still a considerable improvement on what it
+    replaces, which was one ambient figure averaged across an entire
+    cross-country route and then not used for route choice at all.
+    """
+
+    __slots__ = ("samples", "source", "power", "_cache")
+
+    def __init__(self, samples: Sequence[tuple], source: str = "unknown",
+                 power: float = 2.0) -> None:
+        self.samples = [(float(lon), float(lat), float(t)) for lon, lat, t in samples]
+        self.source = source
+        self.power = float(power)
+        self._cache: dict = {}
+
+    @classmethod
+    def constant(cls, temp_c: float, source: str = "constant") -> "AmbientField":
+        """A single figure for the whole route — what the system used to do."""
+        return cls([(0.0, 0.0, temp_c)], source=source)
+
+    def at(self, lon: float, lat: float) -> float:
+        if len(self.samples) == 1:
+            return self.samples[0][2]
+        # Rounded to ~1 km before caching. Adjacent graph vertices are metres
+        # apart and ambient does not vary at that scale, so this turns millions
+        # of interpolations into thousands without changing any answer.
+        key = (round(lon, 2), round(lat, 2))
+        hit = self._cache.get(key)
+        if hit is not None:
+            return hit
+        num = den = 0.0
+        for s_lon, s_lat, temp in self.samples:
+            d = haversine_km(lon, lat, s_lon, s_lat)
+            if d < 1e-6:
+                num, den = temp, 1.0
+                break
+            w = 1.0 / (d ** self.power)
+            num += w * temp
+            den += w
+        value = num / den if den else self.samples[0][2]
+        self._cache[key] = value
+        return value
+
+    def span(self) -> tuple:
+        temps = [t for _, _, t in self.samples]
+        return (min(temps), max(temps))
+
+    def as_dict(self) -> dict:
+        lo, hi = self.span()
+        return {
+            "samples": len(self.samples),
+            "source": self.source,
+            "min_c": round(lo, 2), "max_c": round(hi, 2),
+            "is_constant": len(self.samples) == 1,
+            "note": ("One sample — this is a single ambient figure applied to "
+                     "the whole route, not a field. Route choice cannot "
+                     "respond to temperature that does not vary."
+                     if len(self.samples) == 1 else
+                     "Inverse-distance interpolation between %d sampled "
+                     "points. Between samples this is an estimate, not a "
+                     "measurement." % len(self.samples)),
+        }
+
+
+def thermal_edge_cost(
+    bundle,
+    product: ProductProfile,
+    ambient: "AmbientField",
+    detour_hours_per_pct_budget: float = DEFAULT_DETOUR_HOURS_PER_PCT_BUDGET,
+    active_cooling: bool = True,
+    journey_hours: float | None = None,
+) -> Callable:
+    """A networkx edge-weight callable pricing each road in potency terms.
+
+    Returned rather than precomputed so the graph is never rebuilt: Dijkstra
+    calls this per edge it relaxes, and the ambient field it closes over is
+    whatever this particular journey faces.
+
+    **The cooler-box correction, and why it is a journey-level scalar.**
+    A passive box holds its setpoint until the ice is gone and only then rides
+    at ambient, so the first hours of a passive trip accrue nothing. Pricing
+    every passive edge at full ambient would make the router detour around heat
+    the cargo never actually meets — on a two-hour run with six hours of ice,
+    all of it.
+
+    The correct answer depends on how far into the journey an edge sits, and
+    Dijkstra cannot express that: a shortest-path weight must be a function of
+    the edge alone, or the algorithm's optimality guarantee does not hold. So
+    the reserve is applied as one journey-level fraction — the share of the
+    expected trip that happens after the ice is spent, estimated from a
+    time-optimal first pass — rather than pretended to be per-edge state. It is
+    an approximation, it is stated as one, and it is a great deal closer than
+    either ignoring the reserve or ignoring the ambient.
+    """
+    budget_hours = ((product.vvm_days_at_37c or 0.0) * 24.0) or REFERENCE_VVM_BUDGET_HOURS
+    price = float(detour_hours_per_pct_budget) * 100.0 / budget_hours
+    nodes = bundle.G_main.nodes
+
+    exposed_fraction = 1.0
+    if not active_cooling and journey_hours and journey_hours > 0:
+        mean_ambient = sum(t for _, _, t in ambient.samples) / len(ambient.samples)
+        reserve = cooler_box_reserve_hours(mean_ambient, VAN_SETPOINT_C)
+        exposed_fraction = max(0.0, journey_hours - reserve) / journey_hours
+    price *= exposed_fraction
+
+    def weight(u, v, data) -> float:
+        tt = float(data.get("travel_time_hr", 0.0) or 0.0)
+        if tt <= 0.0:
+            return 0.0
+        # The midpoint of the edge. A graph vertex is metres from its
+        # neighbour, so either endpoint would do; the midpoint is simply the
+        # least arbitrary of the three.
+        a, b = nodes[u], nodes[v]
+        lon = (a.get("lon", 0.0) + b.get("lon", 0.0)) / 2.0
+        lat = (a.get("lat", 0.0) + b.get("lat", 0.0)) / 2.0
+        ambient_c = ambient.at(lon, lat)
+        # Cargo temperature, not air temperature. A refrigerated van holds its
+        # setpoint until ambient outruns the unit; a passive box does not, and
+        # rides at ambient once its ice is gone. Charging the route for outside
+        # air would price a journey the cargo never takes.
+        cargo_c = _van_equilibrium(ambient_c, True) if active_cooling else ambient_c
+        return tt + price * tt * heat_rate_ratio(cargo_c, product)
+
+    return weight
 
 
 @dataclass
@@ -74,6 +341,10 @@ class RouteLeg:
     estimated: bool
     surface_profile: dict
     note: str = ""
+    # What this route was actually minimised for, in terms a reader can check.
+    # A route is a decision, and a decision whose criterion is not written down
+    # beside it cannot be audited or argued with.
+    cost_model: dict = field(default_factory=dict)
 
     def as_dict(self) -> dict:
         d = {k: v for k, v in self.__dict__.items() if k != "path_nodes"}
@@ -84,23 +355,95 @@ class RouteLeg:
 # ---------------------------------------------------------------------------
 # Path finding
 # ---------------------------------------------------------------------------
+def _cost_model_description(weighting, product, ambient,
+                            detour_hours_per_pct_budget) -> dict:
+    """Say, in the response, what the route was minimised for."""
+    if weighting == "estimated":
+        return {"weighting": "estimated",
+                "explanation": "No path was found, so nothing was optimised. "
+                               "This is a straight line."}
+    if weighting == "time":
+        return {"weighting": "time",
+                "explanation": "Minimises travel time. Nothing is priced for "
+                               "potency."}
+    if weighting == "spoilage":
+        return {"weighting": "spoilage",
+                "deprecated": True,
+                "explanation": "LEGACY. Minimises travel time scaled by a "
+                               "per-road-class surface-roughness constant "
+                               "inherited from a seafood cold chain. Road "
+                               "surface has no causal link to vaccine potency; "
+                               "this is retained only for comparison."}
+    budget_hours = ((product.vvm_days_at_37c or 0.0) * 24.0
+                    or REFERENCE_VVM_BUDGET_HOURS)
+    return {
+        "weighting": "thermal",
+        "product": product.key if hasattr(product, "key") else None,
+        "vvm_class": product.vvm_class,
+        "heat_budget_hours_at_37c": round(budget_hours, 1),
+        "heat_accrual_threshold_c": product.heat_accrual_threshold_c,
+        "detour_hours_per_pct_budget": float(detour_hours_per_pct_budget),
+        "ambient_field": ambient.as_dict() if ambient is not None else None,
+        "explanation": (
+            "Minimises travel time plus the potency lost to the ambient each "
+            "road passes through, priced against THIS product's own heat "
+            "budget (%s, %.0f equivalent hours at 37 degC). The exchange rate "
+            "is %g hour(s) of extra driving per 1%% of that budget saved. "
+            "Below %g degC cargo temperature nothing accrues and the cost is "
+            "travel time alone."
+            % (product.vvm_class, budget_hours,
+               float(detour_hours_per_pct_budget),
+               product.heat_accrual_threshold_c)),
+    }
+
+
 def route_between(
     bundle: GraphBundle | None,
     origin,
     destination,
     snapped: dict | None = None,
-    weighting: str = "spoilage",
+    weighting: str = "thermal",
+    product: ProductProfile | None = None,
+    ambient: "AmbientField | float | None" = None,
+    detour_hours_per_pct_budget: float = DEFAULT_DETOUR_HOURS_PER_PCT_BUDGET,
+    active_cooling: bool = True,
 ) -> RouteLeg:
     """Shortest path between two facilities.
 
-    `weighting` is "spoilage" (thermal + roughness cost) or "time".
+    `weighting`:
+
+      * **"thermal"** (default) — minimise travel time plus the potency this
+        product loses to the ambient each road passes through. See the long
+        note above `RouteLeg` for why this replaced the inherited roughness
+        cost, and why it is computed here rather than baked into the graph.
+      * **"time"** — minimise travel time alone.
+      * **"spoilage"** — the legacy roughness-weighted cost stored on the graph
+        edges. Kept ONLY so an existing graph can still be scored against the
+        old behaviour and the change can be measured rather than asserted. It
+        prices a vaccine by road surface and should not be used for a decision.
+
+    `ambient` may be an `AmbientField`, a bare number (treated as one constant
+    sample, and reported as such), or None. With no ambient and no product
+    there is nothing to price, so "thermal" degrades to "time" and the leg says
+    so rather than inventing a temperature.
 
     Falls back to a **flagged straight-line estimate** when the graph is absent,
     either endpoint is unmapped, or no path exists between components. It never
     raises and never silently pretends an estimate is a road route: `estimated`
     and `method` carry that, and the dashboard surfaces it.
     """
-    weight_key = "spoilage_cost_edge" if weighting == "spoilage" else "travel_time_hr"
+    if isinstance(ambient, (int, float)):
+        ambient = AmbientField.constant(float(ambient), source="single figure")
+
+    cost_note = ""
+    if weighting == "thermal" and (product is None or ambient is None):
+        # Silently falling back to the roughness cost here is how the old
+        # behaviour would survive as a default nobody chose. Fall back to TIME,
+        # and say why on the leg.
+        weighting = "time"
+        cost_note = ("No product or no ambient field was supplied, so this leg "
+                     "was routed on travel time alone. Nothing was priced for "
+                     "potency.")
 
     def fallback(note: str) -> RouteLeg:
         straight = haversine_km(origin.lon, origin.lat, destination.lon, destination.lat)
@@ -111,6 +454,8 @@ def route_between(
             distance_km=round(dist, 2), drive_hours=round(dist / FALLBACK_SPEED_KMH, 3),
             path_nodes=[], method="estimated", weighting=weighting, estimated=True,
             surface_profile={}, note=note,
+            cost_model=_cost_model_description(
+                "estimated", product, ambient, detour_hours_per_pct_budget),
         )
 
     if bundle is None or bundle.G_main.number_of_nodes() == 0:
@@ -127,6 +472,27 @@ def route_between(
     if not o_snap.get("reachable") or not d_snap.get("reachable"):
         return fallback("A facility is more than 25 km from any mapped road "
                         "(likely an OSM coverage gap) — straight-line estimate.")
+
+    if weighting == "thermal":
+        journey_hours = None
+        if not active_cooling:
+            # One cheap time-optimal pass, only to size the journey against the
+            # cooler box's ice reserve. Skipped entirely for an active van,
+            # where there is no reserve to model.
+            try:
+                journey_hours = nx.shortest_path_length(
+                    bundle.G_main, o_snap["node"], d_snap["node"],
+                    weight="travel_time_hr")
+            except (nx.NetworkXNoPath, nx.NodeNotFound):
+                journey_hours = None
+        weight_key = thermal_edge_cost(
+            bundle, product, ambient,
+            detour_hours_per_pct_budget=detour_hours_per_pct_budget,
+            active_cooling=active_cooling, journey_hours=journey_hours)
+    elif weighting == "spoilage":
+        weight_key = "spoilage_cost_edge"
+    else:
+        weight_key = "travel_time_hr"
 
     try:
         path = nx.shortest_path(bundle.G_main, o_snap["node"], d_snap["node"], weight=weight_key)
@@ -150,41 +516,88 @@ def route_between(
     dist_km += approach_km
     hours += approach_km / 40.0  # slow local approach
 
-    return RouteLeg(
+    notes = []
+    if approach_km > 0.5:
+        notes.append("%.1f km of unmapped local approach included." % approach_km)
+    if cost_note:
+        notes.append(cost_note)
+
+    leg = RouteLeg(
         origin_id=origin.facility_id, destination_id=destination.facility_id,
         origin_name=origin.name, destination_name=destination.name,
         distance_km=round(dist_km, 2), drive_hours=round(hours, 3),
         path_nodes=path, method="road", weighting=weighting, estimated=False,
         surface_profile={k: round(v, 2) for k, v in
                          sorted(surface.items(), key=lambda kv: -kv[1])},
-        note=f"{approach_km:.1f} km of unmapped local approach included."
-             if approach_km > 0.5 else "",
+        note=" ".join(notes),
     )
+    leg.cost_model = _cost_model_description(
+        weighting, product, ambient, detour_hours_per_pct_budget)
+    return leg
 
 
-def compare_weightings(bundle, origin, destination, snapped=None) -> dict:
-    """Score the spoilage-optimal path against the time-optimal path.
+def compare_weightings(bundle, origin, destination, snapped=None,
+                       product: ProductProfile | None = None,
+                       ambient: "AmbientField | float | None" = None,
+                       detour_hours_per_pct_budget: float =
+                       DEFAULT_DETOUR_HOURS_PER_PCT_BUDGET,
+                       active_cooling: bool = True) -> dict:
+    """Score the potency-optimal path against the time-optimal path — and
+    against the roughness-weighted path it replaced.
 
     Reports the difference rather than assuming one. The original project's
-    validation measured 0.4% on long-haul South African pairs; this function is
-    how that claim stays honest instead of becoming folklore.
+    validation measured 0.4% for the OLD cost function on long-haul South
+    African pairs, and this function is how that claim stays honest instead of
+    becoming folklore. The legacy line is kept deliberately: a cost function
+    was replaced on a causal argument, and the honest thing is to show what the
+    replacement actually changes on a real pair rather than to assert that it
+    must be better.
     """
-    spoil = route_between(bundle, origin, destination, snapped, "spoilage")
     time_ = route_between(bundle, origin, destination, snapped, "time")
-    same = spoil.path_nodes == time_.path_nodes
-    delta_h = time_.drive_hours - spoil.drive_hours
-    return {
-        "spoilage_optimal": spoil.as_dict(),
+    legacy = route_between(bundle, origin, destination, snapped, "spoilage")
+
+    thermal = None
+    if product is not None and ambient is not None:
+        thermal = route_between(
+            bundle, origin, destination, snapped, "thermal",
+            product=product, ambient=ambient,
+            detour_hours_per_pct_budget=detour_hours_per_pct_budget,
+            active_cooling=active_cooling)
+
+    out = {
         "time_optimal": time_.as_dict(),
-        "same_path": same,
-        "extra_minutes_for_spoilage_route": round(-delta_h * 60.0, 1),
-        "verdict": (
-            "Identical path — on this pair the safest road is also the fastest."
-            if same else
-            f"Different paths. The spoilage-weighted route costs "
-            f"{abs(delta_h) * 60:.0f} extra minutes."
-        ),
+        "legacy_roughness_optimal": legacy.as_dict(),
+        "legacy_same_path": legacy.path_nodes == time_.path_nodes,
+        "legacy_note": (
+            "The roughness weighting is retained for comparison only. It "
+            "prices a vaccine by road surface, which has no causal link to "
+            "potency."),
     }
+    if thermal is None:
+        out["potency_optimal"] = None
+        out["verdict"] = ("No product or ambient field was supplied, so the "
+                          "potency-weighted route was not computed. Only the "
+                          "time-optimal and legacy paths are shown.")
+        return out
+
+    same = thermal.path_nodes == time_.path_nodes
+    delta_h = thermal.drive_hours - time_.drive_hours
+    out.update({
+        "potency_optimal": thermal.as_dict(),
+        "same_path": same,
+        "extra_minutes_for_potency_route": round(delta_h * 60.0, 1),
+        "verdict": (
+            "Identical path — at this ambient the safest road for %s is also "
+            "the fastest. That is a finding, not a failure: on a good trunk "
+            "network it is the usual answer, and it means the decision worth "
+            "making is WHEN to leave, not which road to take."
+            % thermal.cost_model.get("vvm_class", "this product")
+            if same else
+            "Different paths. The potency-weighted route costs %.0f extra "
+            "minutes of driving to avoid hotter road." % (delta_h * 60.0)
+        ),
+    })
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -221,7 +634,9 @@ def evaluate_route(
     peak = temp
     trough = temp
 
-    latent_left = COOLER_BOX_LATENT_HOURS if not active_cooling else 0.0
+    # Ambient-scaled, not flat. See `cooler_box_reserve_hours`.
+    latent_left = (0.0 if active_cooling
+                   else cooler_box_reserve_hours(ambient_c, temp))
 
     drive_hours = max(0.0, leg.drive_hours)
     # A sampled cargo-temperature profile along the leg, for the map and the
@@ -240,7 +655,8 @@ def evaluate_route(
     step_index = 0
     for phase_hours, moving in ((drive_hours, True), (max(0.0, idle_hours), False)):
         eq = _van_equilibrium(ambient_c, moving) if active_cooling else ambient_c
-        k = (VAN_K_DRIVE_PER_HOUR if moving else VAN_K_IDLE_PER_HOUR) if active_cooling else 0.55
+        k = ((VAN_K_DRIVE_PER_HOUR if moving else VAN_K_IDLE_PER_HOUR)
+             if active_cooling else COOLER_BOX_K_PER_HOUR)
         steps = int(phase_hours / dt_hours)
         for _ in range(steps):
             if latent_left > 0.0:

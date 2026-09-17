@@ -15,7 +15,7 @@ Everything runs through [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync                       # core: the pipeline and the domain library
 uv run kedro run              # full run, offline, ~10 seconds
-uv run pytest                 # 152 tests
+uv run pytest                 # 415 tests
 ```
 
 That first run completes **with no network and no downloads**, and tells you
@@ -46,7 +46,7 @@ uv run streamlit run app/dashboard.py            # http://localhost:8501
 uv run python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario freeze
 ```
 
-To check every credential — one real call per provider, no secret printed:
+To check every credential, one real call per provider, no secret printed:
 
 ```bash
 uv run coldproof-build --check-keys
@@ -57,7 +57,7 @@ in [`hardware/README.md`](hardware/README.md). Nothing in this repository ships
 an API key.
 
 Optional local LLM (`uv sync --extra ai`). Without it the advisory layer uses a
-deterministic briefing and the system is fully functional — which is the point.
+deterministic briefing and the system is fully functional, which is the point.
 
 ---
 
@@ -65,7 +65,7 @@ deterministic briefing and the system is fully functional — which is the point
 
 | Document | What it is |
 |---|---|
-| **[`Application_Dossier.md`](Application_Dossier.md)** | The application. **Part 0 lists seven gaps and overclaims — start there.** |
+| **[`Application_Dossier.md`](Application_Dossier.md)** | The application. **Part 0 lists seven gaps and overclaims, start there.** |
 | **[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md)** | Every number the system uses, where it came from, and whether anyone has checked it against reality. **Read §1 and §6.** |
 | **[`Codebase_Audit.md`](Codebase_Audit.md)** | Module-by-module map of the EcoTransit codebase against the Challenge specs. |
 | [`hardware/README.md`](hardware/README.md) | Probe firmware, sensor choice, Traccar setup. |
@@ -80,22 +80,42 @@ conf/base/           parameters.yml, catalog.yml, logging.yml, credentials.yml
 conf/local/          real credentials (git-ignored)
 data/01_raw … 09_reporting
 src/coldproof_sa/
-├── lib/             the domain science — pure Python, no framework
+├── lib/             the domain science, pure Python, no framework
 ├── pipelines/       thin Kedro wrappers over lib/
 ├── hooks.py         stage banners, lineage, credential injection
 ├── pipeline_registry.py
 ├── settings.py
-└── cli.py           `coldproof-build` — the network-touching stages
+└── cli.py           `coldproof-build`, the network-touching stages
+src/coldchain_med/   LEGACY, the pre-Kedro tree. See the note below.
 app/                 FastAPI service, Streamlit dashboard + route map, MQTT bridge,
                      Traccar client, probe feed
 hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
-tests/               152 tests: domain library, digital twin, sensors
-                     & telematics, pipeline contracts
+tests/               415 tests: domain library, digital twin, sensors
+                     & telematics, durable store, registration lifecycle,
+                     route cost model, custody persistence, weather
+                     providers, pipeline contracts, dashboard harness
 ```
 
 **`lib/` holds no Kedro import.** The science stays runnable in a notebook, a
 test, or the FastAPI service without dragging a pipeline runtime along. The
 pipelines are wrappers; if a node is doing arithmetic, it is in the wrong place.
+
+**`src/coldchain_med/` is the older copy, and it has drifted, stated here rather
+than left to be discovered.** Ten modules exist in both trees. `custody_record`
+is byte-identical; the other nine are not, and the gap is not cosmetic:
+`storage_risk` is 403 lines against 779, `weather_engine` 243 against 623,
+`potency` 369 against 597. For seven of them the new tree is a strict superset,
+so nothing has been lost. Two have genuinely diverging APIs: `sa_boundary` was
+rewritten (`use_boundary` / `classify_point` replaced `SA_OUTER_RING` /
+`load_boundary`), and `facilities` lost `load_boundary` with it.
+
+**Everything that runs at request time uses `coldproof_sa.lib`**, the FastAPI
+service, the dashboard, every pipeline. The legacy tree is reached by exactly two
+things: `scripts/build_national_data.py`, which is run by hand to build the
+national extract, and `tests/test_models.py`. Merging them is a real piece of
+work (the two boundary APIs have to be reconciled and the build script
+re-pointed), it is not a refactor to do the week before a deadline, and it is
+recorded here as the outstanding structural debt rather than quietly carried.
 
 ### Pipelines
 
@@ -105,7 +125,7 @@ pipelines are wrappers; if a node is doing arithmetic, it is in the wrong place.
 | `road_network` | SA boundary, national OSM extract, routable graph, facility snap, graph metrics |
 | `data_audit` | Quality gates on the registry and the graph, with published thresholds |
 | `digital_twin` | Per-appliance self-calibrating models: ingest telemetry, fold in every warming episode, report drift |
-| `storage_risk` | Asset register, interruption Monte-Carlo, triage order — using each twin's learned constants |
+| `storage_risk` | Asset register, interruption Monte-Carlo, triage order, using each twin's learned constants |
 | `routing` | OD legs scored for potency, departure-window ranking |
 | `reporting` | Validation suite, system status |
 
@@ -127,14 +147,13 @@ Each appliance has a persistent model of itself that gets better the longer it i
 installed. Three properties make it a twin rather than a model of a fridge:
 
 **Persistent identity.** `data/06_models/asset_twins.json` carries every
-appliance's parameters, its uncertainty, and every calibration it has ever had —
-accepted and rejected, with reasons, so *"why has this fridge not calibrated in
+appliance's parameters, its uncertainty, and every calibration it has ever had, accepted and rejected, with reasons, so *"why has this fridge not calibrated in
 six weeks"* is answerable.
 
 **Continuous calibration from ordinary operation.** No holdover test, no
 technician, no scheduled downtime. `detect_warming_episodes` finds the natural
-experiments already in the telemetry — every power cut, every long door-open,
-every defrost is a free measurement of that appliance's decay constant — and
+experiments already in the telemetry, every power cut, every long door-open,
+every defrost is a free measurement of that appliance's decay constant, and
 folds each one in as a **scalar Kalman update on log k**, treating the true
 constant as a slowly-drifting random walk:
 
@@ -149,7 +168,7 @@ Two things follow that a refit cannot give you. Uncertainty is first-class, so a
 new appliance's margin is visibly a guess and a well-measured one's is worth
 acting on. And genuine drift separates from noise: `Q` states how fast a fridge
 can plausibly change on its own, so a rise larger than `Q` explains is a physical
-change — a perishing door seal, lost thermal mass, a failing compressor — and
+change, a perishing door seal, lost thermal mass, a failing compressor, and
 `drift_report` names it, months before it costs a batch.
 
 **Confrontation with reality.** The twin predicts, the next reading arrives, and
@@ -175,27 +194,116 @@ than only in theory, and each one caught a real failure:
 
 ## What the routing does, and what it is worth
 
-It does pick a road, and it picks it on a spoilage-weighted cost:
+It does pick a road, and since this revision it picks it on a cost that has
+something to do with vaccines.
+
+### The cost function was wrong, and this is what it was
+
+The router minimised a cost inherited almost unchanged from EcoTransit NC, a
+**fish and seafood** cold chain:
+
+```
+spoilage_cost_edge = travel_time_hr × (0.5 + 0.5 × roughness)
+```
+
+`roughness` was a per-road-class constant, 1.0 on a motorway, 2.1 on an
+unclassified road, and the project's own data dictionary correctly describes it
+as a modelling assumption rather than a fitted value. For fish it is defensible:
+a rough road bruises a carcass, and bruising is how that cargo loses value.
+
+**A vaccine does not bruise.** Potency is lost to an Arrhenius reaction whose
+rate depends on temperature and whose damage accumulates with time. There is no
+mechanism by which road surface degrades a vial's antigen, so every national
+route was being biased by a quantity with no causal link to the outcome the
+system claims to protect, and the bias was not neutral. It systematically
+preferred motorways over the unclassified roads that are frequently the only
+mapped access to a rural clinic.
+
+(Vibration is not entirely irrelevant to vaccines: agitation can aggregate an
+adjuvanted product. But that is a packing and handling failure, with a different
+mechanism, a different remedy and no representation anywhere in this model.
+Claiming the roughness term stood in for it would be a rationalisation after the
+fact.)
+
+### What replaces it
+
+The same physics that produces the disposition:
+
+```
+heat dose on an edge = time on the edge × Arrhenius rate at the cargo
+                       temperature that edge's AMBIENT implies
+
+cost(edge) = travel_time_hr
+             + detour_hours_per_pct_budget × 100 × (heat dose ÷ this
+               product's VVM heat budget)
+```
+
+Four properties, each of which was a defect before:
+
+- **It is the product's own budget.** OPV is VVM2, 48 equivalent hours at
+  37 °C, against 720 for a VVM30 product. The same hot road is worth detouring
+  around for one and not the other, and a single roughness constant could not
+  express that and did not try.
+- **The exchange rate is a policy, and it is named.** `detour_hours_per_pct_budget`
+  says how many extra hours of driving you accept to save one percent of the
+  heat budget. Default 1.0. An EPI manager can disagree with that and change it.
+  Nobody could disagree with `mech_weight = 0.5`, because it did not mean
+  anything.
+- **With nothing accruing, it *is* the time-optimal path.** Below the product's
+  heat-accrual threshold the Arrhenius term is exactly zero and the cost
+  collapses to travel time. If no road is damaging this cargo, take the fastest
+  one.
+- **It is computed at query time, not baked into the graph.** Ambient is not a
+  property of a road: it depends on where the road is, what day it is and what
+  hour the van leaves. The national graph takes ~40 minutes to build, so a cost
+  welded in at build time could never respond to any of that. A callable weight
+  costs a little speed per query and answers the question that was asked.
+
+### And the honest result it produces
+
+For an **actively refrigerated van**, the thermal term is zero on every road at
+every realistic South African ambient, the unit holds the cargo in
+specification until roughly 55 °C outside, so the cost correctly collapses to
+travel time and route choice cannot affect potency. That is a mechanism for the
+project's own measurement that spoilage-weighted and time-optimal routes are
+almost always the same road, which until now was an unexplained coincidence.
+
+Route choice starts to matter for a **passive cooler box**, and only after its
+ice reserve is spent. On a twelve-hour run through a 44 °C inland corridor with
+a 20 °C coastal alternative, OPV takes the cooler road at a cost of 96 extra
+minutes and BCG does not, same road, same ambient, different heat budget.
+`/v1/trip/compare-weightings` returns all three paths (potency, time, and the
+legacy roughness cost) so the replacement is measured on real pairs rather than
+asserted.
+
+The old cost is still computed and stored on the graph edges, purely so that
+comparison works on an existing 668 MB graph without a rebuild. Nothing routes
+on it by default, and `weight`, the cost networkx uses when a caller names
+none, is travel time now, because an unnamed default must be the neutral choice
+rather than a silent opinion about road surface.
+
+The rest of what the routing does:
 
 1. A graph is built from OpenStreetMap freight-relevant classes (motorway →
    unclassified; farm tracks excluded, because a refrigerated van does not use
    one).
 2. Each facility snaps to its nearest road node within 25 km. Further than that
    is reported as an OSM coverage gap, not guessed at.
-3. Dijkstra runs on a cost that is travel time **plus** a thermal/roughness
-   penalty, so the chosen road is the one that minimises predicted potency loss
-   rather than minutes.
+3. Dijkstra runs on the potency cost above, so the chosen road is the one that
+   minimises predicted potency loss rather than minutes, and is the fastest
+   road whenever no road on the network is damaging this cargo.
 4. Cargo temperature is integrated along that leg and returned as a potency
    verdict: arrival temperature, peak, VVM budget consumed, usable / review /
    discard.
 
 **And here is the part worth stating plainly, because the project's own
-validation says it:** on long-haul South African pairs the spoilage-optimal path
-and the time-optimal path are usually *the same road*, and the gain is **0.4%**
-against a 5% target. The trunk network is good enough that the safest road is
-normally the fastest one. `/v1/trip/compare-weightings` exists so that claim
-keeps being tested rather than repeated, and it reports the difference whatever
-it turns out to be.
+validation says it:** on long-haul South African pairs the potency-optimal path
+and the time-optimal path are usually *the same road*. The old measurement put
+the gain at **0.4%** against a 5% target; the new cost function explains why,
+which the old one could not, for an actively cooled load the thermal term is
+zero on every road, so the two costs are the same cost.
+`/v1/trip/compare-weightings` exists so that claim keeps being tested rather
+than repeated, and it reports the difference whatever it turns out to be.
 
 So route selection is a working feature, not the differentiator. The two
 decisions that do pay:
@@ -207,18 +315,108 @@ decisions that do pay:
   digital twin.
 
 The dashboard draws the chosen road on an OpenStreetMap basemap, coloured by the
-cargo temperature predicted at each point, with the vehicle running along it —
-from the same integration that produced the disposition, so the picture and the
+cargo temperature predicted at each point, with the vehicle running along it, from the same integration that produced the disposition, so the picture and the
 verdict cannot disagree. A leg with no road path is drawn dashed and red with a
 banner saying it is an estimate, because a straight line rendered like a route is
 how an estimate starts being read as a measurement.
+
+The map carries **no permanent overlays**. It used to pin a numbered itinerary of
+every road on the route over one corner and a colour key over another, both for
+the whole session. Each was answering a question nobody was asking at that
+moment, in the one place on the screen where the answer costs you the map. The
+road an operator wants is the one under the cursor, so hovering the line gives
+its name, the predicted cargo temperature there, which side of the product window
+that falls on, and how far along the route it is. The ordered itinerary, the
+thing you hand to a driver, is still there, in a collapsed panel beneath the map.
+
+### Raising a trip from an appliance
+
+Dispatch is not an alarm queue. The red panel is fed by the monitor's act-now and
+at-risk tiers and pre-fills the whole screen from one click, facility, product
+and dose count carried across, so nobody retypes a failing fridge's contents into
+another tab. Beneath it, **the same ranking read all the way down** lets a move be
+raised from *any* registered appliance, because most real vaccine movements have
+nothing to do with a failing unit: routine distribution from a depot, campaign
+supply, emptying an appliance before a service visit, redistributing before
+expiry. `GET /v1/dispatch/candidates?max_tier=3` is the whole estate; the default
+`max_tier=1` is the urgent subset. Same order, same explanations, two depths.
+
+The origin picker offers **every facility in the registry**, not only depots.
+That was a real defect rather than a preference: origins were filtered to ids
+beginning `DEP-` or `HOSP-`, so pressing *Plan a move* on a failing clinic fridge
+set an origin the picker could not display and silently kept whatever was
+selected before, a banner saying the screen had been filled from a fridge in
+KwaZulu-Natal, above a route starting at a depot in the Eastern Cape.
+
+---
+
+## Weather: SAWS first, and warnings that cannot be faked
+
+The provider chain is **SAWS → OpenWeatherMap → Open-Meteo → labelled
+climatology**, and every reading names the provider that *actually served it*
+rather than the one this build would have preferred. Those differ whenever a
+configured provider is unreachable or its credentials have expired, and
+reporting the intended one as though it had answered is the single thing this
+project cannot do.
+
+**Which provider serves a forecast is decided by HORIZON, not preference.**
+Within 5 days a configured OpenWeatherMap key is used, and its 3-hourly points
+are interpolated to the hourly resolution the departure planner ranks at, with
+every filled hour labelled `openweathermap (interpolated)`, because an
+interpolated hour is an estimate of a smooth curve and not a forecast for that
+hour. Rain is *not* interpolated: 6 mm in a three-hour window does not mean 2 mm
+an hour, so each hour carries its enclosing window's figure and nothing is
+invented between them. Beyond 5 days the request falls through to Open-Meteo
+rather than being truncated, a planner that silently shortens its own window to
+a third of what was asked for is worse than one that changes provider and says
+so.
+
+SAWS (the South African Weather Service, reached through the AfriGIS gateway on
+OAuth2 client credentials) goes first for three reasons:
+
+- **Accuracy where it is hardest.** Global reanalysis is good over open terrain
+  and weak exactly where South Africa is difficult, the escarpment, the Karoo's
+  diurnal range, coastal fog lines. SAWS runs the observation network those
+  models are validated against. For a system whose whole output is a function of
+  ambient, a 3 °C error moves a predicted holdover margin by tens of minutes.
+- **Warnings are not derivable.** A heat-wave warning is a meteorologist's
+  judgement about a synoptic situation, not a threshold crossed by a temperature
+  series. Fourteen event types are published, from Extreme Heat to Sand Dust
+  Storms, and no forecast feed can be made to yield them.
+- **Provenance.** A disposition that contributed to discarding vaccine should be
+  traceable to the national authority's data, not to whichever free API
+  answered.
+
+Warnings are split by **what they actually change**. Extreme Heat, Heat Wave,
+Extreme Cold, High Discomfort and Fire Danger change the thermal problem, appliances warm faster, cooler boxes hold for less time, departure windows move.
+Flooding, Heavy Rain, Snow and the rest do not change the thermal problem at
+all; they change whether the van arrives, which the planner already models as a
+delay. One undifferentiated "severe weather" signal would either over-react to
+the second or under-react to the first.
+
+A live warning **chooses which stress scenario to run**, and nothing more. The
+offsets are unchanged, they are still this system's own hypotheticals, because
+a warning carries a category and not a temperature anomaly, but *which* case
+applies is now decided by what the weather service has issued rather than by
+someone guessing. `/v1/trip/conditions?facility_id=…` says which scenario the
+live warnings imply and why.
+
+**Status.** SAWS is behind paid tiers, so the client is built and parked until
+there is budget for it, the chain runs on OpenWeatherMap today and switches the
+moment credentials appear, with no other change. The OAuth2 flow, the token
+cache and the request headers are written against AfriGIS's published
+documentation and are complete. The **response
+adapters are not yet verified against real payloads**, the field shapes are
+behind credentials that have been requested and not granted, so every adapter
+fails closed: a payload it cannot read is discarded and the next provider is
+used, and `saws.ADAPTERS_VERIFIED` reports `False` through the credentials
+endpoint until that check has been done against a live response.
 
 ---
 
 ## The instrument decides what a verdict may claim
 
-A DHT11 operates from **0 to +50 °C**. It cannot report a negative temperature —
-not inaccurately, *at all*. Freezing destroys aluminium-adjuvanted vaccines
+A DHT11 operates from **0 to +50 °C**. It cannot report a negative temperature, not inaccurately, *at all*. Freezing destroys aluminium-adjuvanted vaccines
 irreversibly and a vaccine vial monitor shows nothing, so a DHT11 is blind to
 precisely the failure this system exists to catch: a batch frozen at −3 °C for
 four hours produces a log that looks like a clean run.
@@ -227,12 +425,12 @@ four hours produces a log that looks like a clean run.
 carries its sensor model, and **a probe that cannot read below zero is not
 permitted to support a "no freeze excursion" claim.** A clean run on a
 freeze-sensitive product measured by a freeze-blind probe comes back as `review`
-with reason `freeze_detection_unavailable` — *unverified*, not passed.
+with reason `freeze_detection_unavailable`, *unverified*, not passed.
 Qualification only ever holds a verdict back; it can never upgrade one.
 
 | Part | Range | Accuracy | Verdict |
 |---|---|---|---|
-| DHT11 | 0…50 °C | ±2 °C | Unusable — blind to freezing, and ±2 °C cannot police 8 °C either |
+| DHT11 | 0…50 °C | ±2 °C | Unusable, blind to freezing, and ±2 °C cannot police 8 °C either |
 | DHT22 / AM2302 | **−40…80 °C** | ±0.5 °C | Covers freezing. Meets PQS with no drift margin; verify before certifying |
 | **TMP117** | −55…150 °C | **±0.1 °C** | **The right part.** I²C, a few hundred rand |
 | SHT4x | −40…125 °C | ±0.2 °C | Good second choice, keeps humidity |
@@ -251,12 +449,12 @@ Wiring and firmware are in [`hardware/README.md`](hardware/README.md).
 
 ---
 
-## Live vehicles — Traccar
+## Live vehicles, Traccar
 
 A dot on a map is not an answer. `POST /v1/fleet/progress` projects a fix onto
 the planned polyline and returns progress along the plan, deviation from it, an
 ETA from **observed** speed, and the gap between the cargo temperature the plan
-predicted for this point and what the probe reports — available hours before
+predicted for this point and what the probe reports, available hours before
 arrival rather than at the door.
 
 Two ways in, alternatives rather than a primary and a fallback:
@@ -271,7 +469,7 @@ Details that are easy to get wrong and are handled: OsmAnd speed arrives in
 **knots** (treating them as km/h overstates every speed by 85% and makes a late
 consignment look on time); an **unmapped device is never attached to a vehicle**,
 because a position on the wrong consignment looks like an answer; and a vehicle
-more than 2 km off route is **flagged, not snapped onto the plan** — a silently
+more than 2 km off route is **flagged, not snapped onto the plan**, a silently
 snapped marker reports smooth progress while the van drives somewhere else.
 
 ---
@@ -283,7 +481,7 @@ uv run coldproof-build --check-keys        # one real call per provider
 ```
 
 Nothing in this repository contains a key, and `.env.example` is empty by
-design. A key is reported as `…6789 (32 chars)` — enough to tell two apart, not
+design. A key is reported as `…6789 (32 chars)`, enough to tell two apart, not
 enough to use one.
 
 | Credential | Required? | Without it |
@@ -291,11 +489,11 @@ enough to use one.
 | OpenWeatherMap | No | Open-Meteo, keyless, works normally |
 | MQTT broker | Only for the bridge | The bridge refuses public test brokers anyway |
 | Traccar | Only for the *polling* mode | A phone posting direct needs nothing |
-| `COLDPROOF_SIGNING_KEY` | **Yes, before anyone relies on a record** | Custody records are sealed with the demo key that ships in the source — anyone can forge a seal, and the credential check says so |
+| `COLDPROOF_SIGNING_KEY` | **Yes, before anyone relies on a record** | Custody records are sealed with the demo key that ships in the source, anyone can forge a seal, and the credential check says so |
 
 A key placed in `conf/local/credentials.yml` now works for the **API as well as
 the pipeline**. It previously worked only for `kedro run`, because the Kedro
-hook that injects it never runs in the FastAPI service — so a correctly-placed
+hook that injects it never runs in the FastAPI service, so a correctly-placed
 key was silently ignored and the system fell back to Open-Meteo without telling
 anyone.
 
@@ -309,7 +507,7 @@ predecessor ended up clipping to one province in three separate places because
 the bbox was written down three times; here it is written once.
 
 **A degraded run says so.** No road graph means every route is returned as a
-flagged straight-line estimate with its reason attached — never as a road route.
+flagged straight-line estimate with its reason attached, never as a road route.
 `graph_metrics.available` and `system_status.degraded` carry it, the API reports
 it, and the dashboard shows it. Set `runtime.strict: true` to turn every
 degradation into a hard failure instead.
@@ -318,8 +516,8 @@ degradation into a hard failure instead.
 separately and states, for each check, what it does *not* demonstrate.
 
 **Simulated data can never pass as real.** Every reading carries `probe_origin`,
-and the API labels it — `GENUINE HARDWARE PROBE`, `SIMULATED FALLBACK FEED`,
-`SIMULATED DEVICE (Wokwi) — not physical hardware`. For a system informing a
+and the API labels it, `GENUINE HARDWARE PROBE`, `SIMULATED FALLBACK FEED`,
+`SIMULATED DEVICE (Wokwi), not physical hardware`. For a system informing a
 discard decision that is a safety property, not housekeeping. It is enforced
 downstream too: a twin fed nothing but simulated telemetry reports
 `calibration_status: synthetic_only` and `is_field_calibrated: false`
@@ -341,7 +539,7 @@ evidence, editing `k_per_hour` in configuration cannot overwrite it.
 
 **Uncertainty travels with every number.** A margin is reported with the interval
 its parameter implies, and the conservative margin uses the fast end of that
-interval — being told you have less time than you do costs a cooler box, being
+interval, being told you have less time than you do costs a cooler box, being
 told you have more costs a batch of vaccine.
 
 **The boundary is the real one.** `lib/data/sa_boundary.json` is the OSM national
@@ -353,6 +551,58 @@ compensate readmitted Gaborone. A point on Marion Island is now correctly *in
 South Africa* and correctly *not routable*, and `classify_point` says both rather
 than conflating them.
 
+**An appliance can leave the estate, and leaving destroys nothing.** The
+register could create and update and never remove, so the estate only ever grew:
+units that had been sold, scrapped, moved out of coverage or typed in wrong kept
+a card, kept a place in the priority ranking and kept offering stock to the
+dispatch panel, until the screen whose job is to say what to deal with next was
+mostly appliances that do not exist. Removal is two verbs, deliberately.
+`DELETE /v1/assets/{id}` **decommissions** by default: the appliance leaves the
+live estate at once and every reading, position, calibration and forecast it ever
+produced stays, so the custody record of a batch that sat in that fridge is still
+answerable years later. It is reversible with `POST /v1/assets/{id}/restore`,
+which replays the stored readings through `observe` so the accumulated exposure
+and heat budget come back too, a restored appliance that forgot what it had
+already spent would silently re-certify stock. `?mode=purge` destroys the record,
+exists for the mistyped registration rather than for a unit that has been in
+service, requires `confirm=<asset_id>`, cannot be undone, and reports the row
+counts it destroyed. A purge still leaves an `appliance_purged` event behind,
+because a destroyed record and one that never existed must not look identical.
+
+**The store is the register, not a copy of it.** Startup used to seed `STATE`
+from `conf/base/parameters.yml` alone and never read the appliance table back,
+which quietly broke both ends of the lifecycle: an appliance registered through
+the dashboard was written to the database and vanished on the next restart, and a
+deleted one would have come back. Configuration is now the base layer, the store
+is overlaid on top of it, and anything the store marks decommissioned is not
+loaded at all.
+
+**The custody record is a record, or it is nothing.** Chains and certificates
+live in the durable store and are rehydrated on start. Before this they were two
+dictionaries in the API process, so a deploy, or a crash between sealing a
+consignment and showing the certificate to an auditor, destroyed every custody
+record the service had produced, silently. "Tamper-evident" is not a meaningful
+property of a record that does not survive the afternoon. Verification
+recomputes every digest from **the rows on disk**, not from the copy the process
+is holding, so a record altered in the database reports itself broken rather
+than being trusted because it came out of our own table. A chain that fails
+verification is loaded and shown as broken, never discarded: a record that fails
+verification is itself evidence. And every certificate carries its key status, until `COLDPROOF_SIGNING_KEY` is set, the seal uses a demo key published in this
+source, anyone can forge it, and the interface says so on the certificate rather
+than in a footnote.
+
+**A weather provider fails closed.** Ambient is the input every downstream
+number depends on, so a provider that returns a plausible figure when it could
+not actually answer does more damage than one that is switched off, the
+invention propagates into a holdover margin, a route and a disposition carrying
+none of the doubt that produced it. Each provider in the chain (SAWS →
+OpenWeatherMap → Open-Meteo → labelled climatology) returns a reading or returns
+nothing; none of them partially fills one or substitutes a default for a field
+it could not find. Warnings are stronger still: a warning cannot be estimated
+into existence, so with no SAWS credentials the endpoint returns an empty list
+and says the feature is unavailable rather than simulating one that would then
+be acted on.
+
 **The network is opt-in.** `kedro run` makes no network calls. Downloads live in
 `coldproof-build`, so a pipeline run is reproducible and a test suite that
 reaches the internet fails loudly (`conftest.py` blocks it).
@@ -361,8 +611,12 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing here:** 152 tests — 63 on the domain library, 39 on the
-digital twin, 28 on sensor capability and telematics, and 22 contract tests that execute every pipeline node in
+**Tested and passing here:** 415 tests: 91 on the domain library, 57 on the
+legacy model tree, 44 on the digital twin, 31 on planning, 30 on sensor
+capability and telematics, 22 on the durable store, 18 on road-name matching,
+23 on the weather providers, 15 on forecast scoring, 9 on vehicle tracking, 12 on the route cost model, 10 on the
+registration lifecycle, 7 on custody persistence, 6 on the dashboard render
+harness, and 40 contract tests that execute every pipeline node in
 dependency order against the real `parameters.yml` and check each output actually
 serialises as its catalog entry declares. That last check is what catches the
 tuple-keys-in-JSON class of bug, which otherwise only surfaces at save time after
@@ -371,14 +625,13 @@ the expensive stages have run.
 Also verified end to end, in a separate process each time: the twin registry
 **accumulates** across runs (6 → 12 observations over two runs rather than being
 reset), and a probe reading posted to the API is written to the telemetry file,
-picked up by the next `calibrate` run, and folded into that appliance's twin —
-promoting it from `synthetic_only` to `field_calibrated` with the true `k` inside
+picked up by the next `calibrate` run, and folded into that appliance's twin, promoting it from `synthetic_only` to `field_calibrated` with the true `k` inside
 the reported interval.
 
 **Not executed here:** `kedro run` itself, FastAPI and Streamlit. PyPI was
 unreachable from the environment this was authored in, so those three could not
 be installed. Everything is byte-compiled and every cross-module import is
-resolved statically, and the contract tests run the node functions directly — but
+resolved statically, and the contract tests run the node functions directly, but
 run `uv run kedro run` and `uv run pytest` locally before relying on it.
 
 The test suite runs with or without Kedro installed: `tests/conftest.py` installs
@@ -394,19 +647,19 @@ investigation, no regulatory review, no deployment in a healthcare facility.
 
 **Simulated, and labelled as such:** every thermal constant is indicative, not
 measured from a clinic appliance. The twins in this repository have calibrated
-themselves 24 times over — entirely from synthesised telemetry, which is why they
+themselves 24 times over, entirely from synthesised telemetry, which is why they
 all report `synthetic_only`. Departure-window ambient is a synthetic diurnal
 curve, not a forecast feed. Probe scenarios are synthetic.
 
 **Missing, and decisive:** field calibration. The machinery to consume it is
-built, tested and closed-loop — but every twin in this repository reports
+built, tested and closed-loop, but every twin in this repository reports
 `calibration_status: synthetic_only` and `is_field_calibrated: false`, because
 no reading has ever come from a physical appliance. One real fridge holdover
-test — unplug an appliance with a logger inside, POST the curve to
-`/v1/assets/fit`, and watch the twin move — is worth more than any other
+test, unplug an appliance with a logger inside, POST the curve to
+`/v1/assets/fit`, and watch the twin move, is worth more than any other
 evidence available before the deadline.
 
 **Security:** the predecessor repository's `files/.env.example` contained what
 appears to be a live OpenWeatherMap key. Anything committed to a repository must
-be treated as disclosed — **rotate it.** No key ships here, and the MQTT bridge
+be treated as disclosed, **rotate it.** No key ships here, and the MQTT bridge
 refuses public test brokers by default.

@@ -383,6 +383,152 @@ def check_route_fallback_is_flagged() -> Check:
 
 
 # ---------------------------------------------------------------------------
+def check_interruption_causes_are_not_cosmetic() -> Check:
+    """A regression guard for a defect a user found by using the product.
+
+    The interruption cause used to reach the physics only through a boolean, so
+    "load reduction" and "municipal maintenance" produced bit-identical output,
+    as did "distribution fault" and "equipment failure". Changing the cause
+    appeared to do nothing, and the reasonable conclusion was that the
+    simulation was not recalculating. It was; there was nothing to recalculate.
+    """
+    from .storage_risk import INTERRUPTION_CAUSES
+
+    fridge = FridgeThermalProfile(asset_id="VAL-01", k_per_hour=0.55,
+                                  latent_reserve_hours=1.5)
+    product = EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"]
+    signatures, p95 = {}, {}
+    for key in INTERRUPTION_CAUSES:
+        result = simulate_storage_interruption(
+            fridge=fridge,
+            window=InterruptionWindow("2026-01-01T00:00:00+02:00",
+                                      expected_hours=4.0, source=key),
+            product=product, ambient_mean_c=27.0, trials=1200, seed=42)
+        signatures[key] = (result["prob_breach"], result["p95_peak_temp_c"])
+        p95[key] = result["window"]["duration_hours_p95"]
+
+    distinct = len(set(signatures.values()))
+    ordered = sorted(p95, key=p95.get)
+    expected = ["load_reduction", "municipal_planned", "distribution_fault",
+                "equipment_failure"]
+    ok = distinct == len(INTERRUPTION_CAUSES) and ordered == expected
+    return Check(
+        "Storage risk", "Interruption cause changes the duration model",
+        "%d distinct results from %d causes; p95 duration %s"
+        % (distinct, len(INTERRUPTION_CAUSES),
+           " < ".join("%s %.1fh" % (k, p95[k]) for k in ordered)),
+        "one distinct result per cause, tails ordered planned < unplanned",
+        PASS if ok else FAIL,
+        "The cause selects the shape and dispersion of the duration "
+        "distribution. Identical results across causes means the selector is "
+        "decorative.")
+
+
+def check_appliance_thresholds_govern() -> Check:
+    """An appliance commissioned tighter than the label must warn earlier, and
+    one commissioned wider must NOT be able to loosen a clinical limit."""
+    from .storage_risk import effective_limits
+
+    product = EPI_PRODUCTS["pcv13"]                       # 2-8 degC label
+    tighter = effective_limits(
+        FridgeThermalProfile(asset_id="T", k_per_hour=0.5, alarm_min_c=3.0,
+                             alarm_max_c=7.0), product)
+    wider = effective_limits(
+        FridgeThermalProfile(asset_id="W", k_per_hour=0.5, alarm_min_c=0.0,
+                             alarm_max_c=12.0), product)
+    ok = ((tighter["upper_c"], tighter["upper_source"]) == (7.0, "appliance alarm")
+          and (wider["upper_c"], wider["upper_source"]) == (8.0, "product label"))
+    return Check(
+        "Storage risk", "Tighter of product label and appliance alarm governs",
+        "tight unit breaches at %.1f degC (%s); wide unit at %.1f degC (%s)"
+        % (tighter["upper_c"], tighter["upper_source"],
+           wider["upper_c"], wider["upper_source"]),
+        "tighter bound wins in both directions",
+        PASS if ok else FAIL,
+        "A site may warn itself earlier than the label requires. It may not "
+        "relax a clinical limit by setting a thermostat wide.")
+
+
+def check_sensor_capability_gates_the_verdict() -> Check:
+    """A clean run measured by an instrument that cannot see the failure mode is
+    UNVERIFIED, not passed."""
+    from .potency import ExposureState
+    from .sensors import assess_sensor, qualify_verdict
+
+    product = EPI_PRODUCTS["hexavalent_dtp_hepb_hib_ipv"]
+    state = ExposureState(product=product)
+    state.observe_series([5.0] * 48, interval_hours=1.0)
+    clean = state.verdict()
+
+    blind = qualify_verdict(clean, assess_sensor("dht11", product, "hardware"))
+    covered = qualify_verdict(clean, assess_sensor("dht22", product, "hardware"))
+    ok = (clean["status"] == "usable"
+          and blind["status"] == "review"
+          and blind["downgraded_by_sensor"] is True
+          and covered["status"] == "usable")
+    return Check(
+        "Potency model", "Instrument capability qualifies the verdict",
+        "unqualified=%s, freeze-blind probe=%s, freeze-capable probe=%s"
+        % (clean["status"], blind["status"], covered["status"]),
+        "blind probe downgrades to review; capable probe does not",
+        PASS if ok else FAIL,
+        "Qualification only ever holds a verdict back; it can never upgrade "
+        "one. The DHT22 reads to -40 degC and is capable; the DHT11 is not.")
+
+
+def check_forecast_accuracy() -> Check:
+    """The only check here that is EMPIRICAL rather than internal.
+
+    Everything else in this suite establishes that the model is
+    self-consistent. This one asks whether its predictions actually matched what
+    the appliances did, using the forecasts the system wrote down before the
+    outcome was known. It reports SKIP — never PASS — when nothing has been
+    scored yet, because "unmeasured" and "accurate" must not look alike.
+    """
+    try:
+        from .store import store
+
+        db = store()
+        db.score_due_forecasts()
+        metrics = db.forecast_metrics(hardware_only=True, regime="excursion")
+    except Exception as exc:
+        return Check(
+            "Predictive accuracy", "Forecast error against real observations",
+            "store unavailable: %s" % exc, "MAE reported with coverage", SKIP,
+            "The durable store could not be read, so accuracy is unmeasured.")
+
+    if not metrics["n"]:
+        return Check(
+            "Predictive accuracy", "Forecast error against real observations",
+            "no forecast scored against a physical probe yet",
+            "MAE reported with 95% interval coverage", SKIP,
+            "The system records every prediction and scores it once the "
+            "appliance has lived through the horizon. Nothing has been scored "
+            "from real hardware yet, so predictive accuracy is UNMEASURED — "
+            "which is not the same as good. Run a probe for longer than one "
+            "forecast horizon. SKIP is not PASS.")
+
+    coverage = metrics["interval_coverage"]
+    # A small sample cannot PASS. Being right about twelve predictions is not
+    # evidence, and a green tick against n=12 would be the kind of claim this
+    # suite exists to prevent.
+    if metrics["n"] < 30:
+        status = WARN
+    elif metrics["mae_c"] is not None and metrics["mae_c"] <= 2.0 and (
+            coverage is None or 0.80 <= coverage <= 0.995):
+        status = PASS
+    else:
+        status = FAIL
+    return Check(
+        "Predictive accuracy", "Forecast error against real observations",
+        "MAE %.2f degC, bias %+.2f degC, 95%% coverage %s, n=%d"
+        % (metrics["mae_c"], metrics["bias_c"],
+           "n/a" if coverage is None else "%.1f%%" % (coverage * 100),
+           metrics["n"]),
+        "MAE <= 2.0 degC and coverage in 80-99.5%, n >= 30",
+        status, metrics["note"])
+
+
 ALL_CHECKS = [
     check_mkt_isothermal,
     check_mkt_exceeds_mean,
@@ -399,6 +545,10 @@ ALL_CHECKS = [
     check_boundary_excludes_enclaves,
     check_departure_window_sensitivity,
     check_route_fallback_is_flagged,
+    check_interruption_causes_are_not_cosmetic,
+    check_appliance_thresholds_govern,
+    check_sensor_capability_gates_the_verdict,
+    check_forecast_accuracy,
 ]
 
 

@@ -54,6 +54,9 @@ class _Widget:
         return _Ctx("%s.container" % self._name, self._answers)
 
     def expander(self, label="", **kw):
+        # The label is page content — it is often the only text describing what
+        # is inside — so it is recorded, not just used to name the context.
+        self._record("expander", label)
         return _Ctx("%s.expander[%s]" % (self._name, label), self._answers)
 
     def form(self, key=None, **kw):

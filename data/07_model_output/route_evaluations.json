@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-15T09:24:28.605329+00:00",
+  "generated_at": "2026-09-17T16:36:24.087434+00:00",
   "product": "hexavalent_dtp_hepb_hib_ipv",
   "weighting": "spoilage",
   "ambient_source": "configured",
@@ -12,24 +12,29 @@
         "destination_id": "CLIN-KZN-01",
         "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
         "destination_name": "Jozini Clinic (uMkhanyakude)",
-        "distance_km": 261.19,
+        "distance_km": 260.98,
         "drive_hours": 2.522,
         "method": "road",
         "weighting": "spoilage",
         "estimated": false,
         "surface_profile": {
-          "trunk": 170.66,
-          "motorway": 59.55,
-          "secondary": 16.53,
-          "motorway_link": 5.63,
-          "trunk_link": 5.6,
-          "tertiary": 1.52,
-          "primary": 0.62,
-          "unclassified": 0.27,
+          "trunk": 170.36,
+          "motorway": 59.39,
+          "secondary": 16.57,
+          "motorway_link": 5.67,
+          "trunk_link": 5.61,
+          "tertiary": 1.64,
+          "primary": 0.64,
+          "unclassified": 0.3,
           "secondary_link": 0.01,
           "tertiary_link": 0.01
         },
         "note": "0.8 km of unmapped local approach included.",
+        "cost_model": {
+          "weighting": "spoilage",
+          "deprecated": true,
+          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+        },
         "hop_count": 2516
       },
       "ambient_c": 27.0,
@@ -62,60 +67,70 @@
       "detail": "MKT 5.13 degC over 3.0 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
-        "spoilage_optimal": {
-          "origin_id": "DEP-KZN-01",
-          "destination_id": "CLIN-KZN-01",
-          "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
-          "destination_name": "Jozini Clinic (uMkhanyakude)",
-          "distance_km": 261.19,
-          "drive_hours": 2.522,
-          "method": "road",
-          "weighting": "spoilage",
-          "estimated": false,
-          "surface_profile": {
-            "trunk": 170.66,
-            "motorway": 59.55,
-            "secondary": 16.53,
-            "motorway_link": 5.63,
-            "trunk_link": 5.6,
-            "tertiary": 1.52,
-            "primary": 0.62,
-            "unclassified": 0.27,
-            "secondary_link": 0.01,
-            "tertiary_link": 0.01
-          },
-          "note": "0.8 km of unmapped local approach included.",
-          "hop_count": 2516
-        },
         "time_optimal": {
           "origin_id": "DEP-KZN-01",
           "destination_id": "CLIN-KZN-01",
           "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
           "destination_name": "Jozini Clinic (uMkhanyakude)",
-          "distance_km": 241.44,
+          "distance_km": 241.32,
           "drive_hours": 2.495,
           "method": "road",
           "weighting": "time",
           "estimated": false,
           "surface_profile": {
-            "trunk": 148.0,
-            "motorway": 38.48,
-            "secondary": 19.61,
-            "tertiary": 13.5,
+            "trunk": 147.87,
+            "motorway": 38.37,
+            "secondary": 19.65,
+            "tertiary": 13.52,
             "primary": 7.56,
-            "trunk_link": 4.94,
-            "unclassified": 4.87,
-            "motorway_link": 3.5,
+            "trunk_link": 4.96,
+            "unclassified": 4.9,
+            "motorway_link": 3.49,
             "primary_link": 0.15,
-            "tertiary_link": 0.02,
+            "tertiary_link": 0.03,
             "secondary_link": 0.02
           },
           "note": "0.8 km of unmapped local approach included.",
+          "cost_model": {
+            "weighting": "time",
+            "explanation": "Minimises travel time. Nothing is priced for potency."
+          },
           "hop_count": 2674
         },
-        "same_path": false,
-        "extra_minutes_for_spoilage_route": 1.6,
-        "verdict": "Different paths. The spoilage-weighted route costs 2 extra minutes."
+        "legacy_roughness_optimal": {
+          "origin_id": "DEP-KZN-01",
+          "destination_id": "CLIN-KZN-01",
+          "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
+          "destination_name": "Jozini Clinic (uMkhanyakude)",
+          "distance_km": 260.98,
+          "drive_hours": 2.522,
+          "method": "road",
+          "weighting": "spoilage",
+          "estimated": false,
+          "surface_profile": {
+            "trunk": 170.36,
+            "motorway": 59.39,
+            "secondary": 16.57,
+            "motorway_link": 5.67,
+            "trunk_link": 5.61,
+            "tertiary": 1.64,
+            "primary": 0.64,
+            "unclassified": 0.3,
+            "secondary_link": 0.01,
+            "tertiary_link": 0.01
+          },
+          "note": "0.8 km of unmapped local approach included.",
+          "cost_model": {
+            "weighting": "spoilage",
+            "deprecated": true,
+            "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          },
+          "hop_count": 2516
+        },
+        "legacy_same_path": false,
+        "legacy_note": "The roughness weighting is retained for comparison only. It prices a vaccine by road surface, which has no causal link to potency.",
+        "potency_optimal": null,
+        "verdict": "No product or ambient field was supplied, so the potency-weighted route was not computed. Only the time-optimal and legacy paths are shown."
       }
     },
     {
@@ -125,24 +140,29 @@
         "destination_id": "CLIN-KZN-02",
         "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
         "destination_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
-        "distance_km": 309.95,
-        "drive_hours": 3.127,
+        "distance_km": 308.99,
+        "drive_hours": 3.124,
         "method": "road",
         "weighting": "spoilage",
         "estimated": false,
         "surface_profile": {
-          "trunk": 121.93,
-          "primary": 108.67,
-          "motorway": 59.55,
-          "motorway_link": 5.63,
-          "secondary": 5.32,
-          "trunk_link": 5.13,
-          "tertiary": 1.71,
-          "unclassified": 1.2,
+          "trunk": 121.63,
+          "primary": 107.41,
+          "motorway": 59.39,
+          "motorway_link": 5.67,
+          "secondary": 5.36,
+          "trunk_link": 5.14,
+          "tertiary": 1.83,
+          "unclassified": 1.76,
           "secondary_link": 0.01,
           "tertiary_link": 0.01
         },
         "note": "0.8 km of unmapped local approach included.",
+        "cost_model": {
+          "weighting": "spoilage",
+          "deprecated": true,
+          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+        },
         "hop_count": 3005
       },
       "ambient_c": 27.0,
@@ -175,60 +195,70 @@
       "detail": "MKT 5.11 degC over 3.6 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
-        "spoilage_optimal": {
-          "origin_id": "DEP-KZN-01",
-          "destination_id": "CLIN-KZN-02",
-          "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
-          "destination_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
-          "distance_km": 309.95,
-          "drive_hours": 3.127,
-          "method": "road",
-          "weighting": "spoilage",
-          "estimated": false,
-          "surface_profile": {
-            "trunk": 121.93,
-            "primary": 108.67,
-            "motorway": 59.55,
-            "motorway_link": 5.63,
-            "secondary": 5.32,
-            "trunk_link": 5.13,
-            "tertiary": 1.71,
-            "unclassified": 1.2,
-            "secondary_link": 0.01,
-            "tertiary_link": 0.01
-          },
-          "note": "0.8 km of unmapped local approach included.",
-          "hop_count": 3005
-        },
         "time_optimal": {
           "origin_id": "DEP-KZN-01",
           "destination_id": "CLIN-KZN-02",
           "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
           "destination_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
-          "distance_km": 279.81,
-          "drive_hours": 3.073,
+          "distance_km": 279.06,
+          "drive_hours": 3.071,
           "method": "road",
           "weighting": "time",
           "estimated": false,
           "surface_profile": {
-            "primary": 99.31,
-            "trunk": 93.47,
-            "motorway": 38.48,
-            "tertiary": 21.11,
-            "unclassified": 10.51,
-            "secondary": 8.4,
-            "trunk_link": 4.04,
-            "motorway_link": 3.5,
+            "primary": 98.24,
+            "trunk": 93.35,
+            "motorway": 38.37,
+            "tertiary": 21.13,
+            "unclassified": 10.98,
+            "secondary": 8.44,
+            "trunk_link": 4.07,
+            "motorway_link": 3.49,
             "primary_link": 0.15,
-            "tertiary_link": 0.02,
+            "tertiary_link": 0.03,
             "secondary_link": 0.02
           },
           "note": "0.8 km of unmapped local approach included.",
+          "cost_model": {
+            "weighting": "time",
+            "explanation": "Minimises travel time. Nothing is priced for potency."
+          },
           "hop_count": 3189
         },
-        "same_path": false,
-        "extra_minutes_for_spoilage_route": 3.2,
-        "verdict": "Different paths. The spoilage-weighted route costs 3 extra minutes."
+        "legacy_roughness_optimal": {
+          "origin_id": "DEP-KZN-01",
+          "destination_id": "CLIN-KZN-02",
+          "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
+          "destination_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
+          "distance_km": 308.99,
+          "drive_hours": 3.124,
+          "method": "road",
+          "weighting": "spoilage",
+          "estimated": false,
+          "surface_profile": {
+            "trunk": 121.63,
+            "primary": 107.41,
+            "motorway": 59.39,
+            "motorway_link": 5.67,
+            "secondary": 5.36,
+            "trunk_link": 5.14,
+            "tertiary": 1.83,
+            "unclassified": 1.76,
+            "secondary_link": 0.01,
+            "tertiary_link": 0.01
+          },
+          "note": "0.8 km of unmapped local approach included.",
+          "cost_model": {
+            "weighting": "spoilage",
+            "deprecated": true,
+            "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          },
+          "hop_count": 3005
+        },
+        "legacy_same_path": false,
+        "legacy_note": "The roughness weighting is retained for comparison only. It prices a vaccine by road surface, which has no causal link to potency.",
+        "potency_optimal": null,
+        "verdict": "No product or ambient field was supplied, so the potency-weighted route was not computed. Only the time-optimal and legacy paths are shown."
       }
     },
     {
@@ -238,24 +268,29 @@
         "destination_id": "CLIN-LP-01",
         "origin_name": "Limpopo Provincial Depot (Polokwane)",
         "destination_name": "Giyani Health Centre",
-        "distance_km": 151.54,
-        "drive_hours": 1.362,
+        "distance_km": 151.36,
+        "drive_hours": 1.361,
         "method": "road",
         "weighting": "spoilage",
         "estimated": false,
         "surface_profile": {
           "secondary": 78.85,
-          "trunk": 60.42,
+          "trunk": 60.17,
           "motorway": 5.42,
           "primary": 3.17,
           "tertiary": 2.59,
           "motorway_link": 0.46,
-          "unclassified": 0.19,
+          "unclassified": 0.26,
           "trunk_link": 0.12,
           "primary_link": 0.06,
           "secondary_link": 0.01
         },
         "note": "",
+        "cost_model": {
+          "weighting": "spoilage",
+          "deprecated": true,
+          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+        },
         "hop_count": 996
       },
       "ambient_c": 27.0,
@@ -288,59 +323,69 @@
       "detail": "MKT 5.21 degC over 1.9 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
-        "spoilage_optimal": {
-          "origin_id": "DEP-LP-01",
-          "destination_id": "CLIN-LP-01",
-          "origin_name": "Limpopo Provincial Depot (Polokwane)",
-          "destination_name": "Giyani Health Centre",
-          "distance_km": 151.54,
-          "drive_hours": 1.362,
-          "method": "road",
-          "weighting": "spoilage",
-          "estimated": false,
-          "surface_profile": {
-            "secondary": 78.85,
-            "trunk": 60.42,
-            "motorway": 5.42,
-            "primary": 3.17,
-            "tertiary": 2.59,
-            "motorway_link": 0.46,
-            "unclassified": 0.19,
-            "trunk_link": 0.12,
-            "primary_link": 0.06,
-            "secondary_link": 0.01
-          },
-          "note": "",
-          "hop_count": 996
-        },
         "time_optimal": {
           "origin_id": "DEP-LP-01",
           "destination_id": "CLIN-LP-01",
           "origin_name": "Limpopo Provincial Depot (Polokwane)",
           "destination_name": "Giyani Health Centre",
-          "distance_km": 151.44,
+          "distance_km": 151.26,
           "drive_hours": 1.361,
           "method": "road",
           "weighting": "time",
           "estimated": false,
           "surface_profile": {
             "secondary": 78.85,
-            "trunk": 60.35,
+            "trunk": 60.1,
             "motorway": 5.42,
             "primary": 3.17,
             "tertiary": 2.59,
             "motorway_link": 0.46,
-            "unclassified": 0.25,
+            "unclassified": 0.32,
             "primary_link": 0.06,
             "trunk_link": 0.03,
             "secondary_link": 0.01
           },
           "note": "",
+          "cost_model": {
+            "weighting": "time",
+            "explanation": "Minimises travel time. Nothing is priced for potency."
+          },
           "hop_count": 995
         },
-        "same_path": false,
-        "extra_minutes_for_spoilage_route": 0.1,
-        "verdict": "Different paths. The spoilage-weighted route costs 0 extra minutes."
+        "legacy_roughness_optimal": {
+          "origin_id": "DEP-LP-01",
+          "destination_id": "CLIN-LP-01",
+          "origin_name": "Limpopo Provincial Depot (Polokwane)",
+          "destination_name": "Giyani Health Centre",
+          "distance_km": 151.36,
+          "drive_hours": 1.361,
+          "method": "road",
+          "weighting": "spoilage",
+          "estimated": false,
+          "surface_profile": {
+            "secondary": 78.85,
+            "trunk": 60.17,
+            "motorway": 5.42,
+            "primary": 3.17,
+            "tertiary": 2.59,
+            "motorway_link": 0.46,
+            "unclassified": 0.26,
+            "trunk_link": 0.12,
+            "primary_link": 0.06,
+            "secondary_link": 0.01
+          },
+          "note": "",
+          "cost_model": {
+            "weighting": "spoilage",
+            "deprecated": true,
+            "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          },
+          "hop_count": 996
+        },
+        "legacy_same_path": false,
+        "legacy_note": "The roughness weighting is retained for comparison only. It prices a vaccine by road surface, which has no causal link to potency.",
+        "potency_optimal": null,
+        "verdict": "No product or ambient field was supplied, so the potency-weighted route was not computed. Only the time-optimal and legacy paths are shown."
       }
     },
     {
@@ -350,17 +395,22 @@
         "destination_id": "CLIN-EC-01",
         "origin_name": "Eastern Cape Provincial Depot (Mthatha)",
         "destination_name": "Lusikisiki Village Clinic",
-        "distance_km": 56.94,
+        "distance_km": 56.93,
         "drive_hours": 0.642,
         "method": "road",
         "weighting": "spoilage",
         "estimated": false,
         "surface_profile": {
-          "primary": 55.71,
-          "tertiary": 0.57,
+          "primary": 55.66,
+          "tertiary": 0.6,
           "primary_link": 0.31
         },
         "note": "",
+        "cost_model": {
+          "weighting": "spoilage",
+          "deprecated": true,
+          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+        },
         "hop_count": 973
       },
       "ambient_c": 27.0,
@@ -393,45 +443,55 @@
       "detail": "MKT 5.35 degC over 1.1 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
-        "spoilage_optimal": {
-          "origin_id": "DEP-EC-01",
-          "destination_id": "CLIN-EC-01",
-          "origin_name": "Eastern Cape Provincial Depot (Mthatha)",
-          "destination_name": "Lusikisiki Village Clinic",
-          "distance_km": 56.94,
-          "drive_hours": 0.642,
-          "method": "road",
-          "weighting": "spoilage",
-          "estimated": false,
-          "surface_profile": {
-            "primary": 55.71,
-            "tertiary": 0.57,
-            "primary_link": 0.31
-          },
-          "note": "",
-          "hop_count": 973
-        },
         "time_optimal": {
           "origin_id": "DEP-EC-01",
           "destination_id": "CLIN-EC-01",
           "origin_name": "Eastern Cape Provincial Depot (Mthatha)",
           "destination_name": "Lusikisiki Village Clinic",
-          "distance_km": 56.72,
+          "distance_km": 56.71,
           "drive_hours": 0.641,
           "method": "road",
           "weighting": "time",
           "estimated": false,
           "surface_profile": {
-            "primary": 55.16,
-            "tertiary": 0.91,
+            "primary": 55.11,
+            "tertiary": 0.94,
             "primary_link": 0.29
           },
           "note": "",
+          "cost_model": {
+            "weighting": "time",
+            "explanation": "Minimises travel time. Nothing is priced for potency."
+          },
           "hop_count": 972
         },
-        "same_path": false,
-        "extra_minutes_for_spoilage_route": 0.1,
-        "verdict": "Different paths. The spoilage-weighted route costs 0 extra minutes."
+        "legacy_roughness_optimal": {
+          "origin_id": "DEP-EC-01",
+          "destination_id": "CLIN-EC-01",
+          "origin_name": "Eastern Cape Provincial Depot (Mthatha)",
+          "destination_name": "Lusikisiki Village Clinic",
+          "distance_km": 56.93,
+          "drive_hours": 0.642,
+          "method": "road",
+          "weighting": "spoilage",
+          "estimated": false,
+          "surface_profile": {
+            "primary": 55.66,
+            "tertiary": 0.6,
+            "primary_link": 0.31
+          },
+          "note": "",
+          "cost_model": {
+            "weighting": "spoilage",
+            "deprecated": true,
+            "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          },
+          "hop_count": 973
+        },
+        "legacy_same_path": false,
+        "legacy_note": "The roughness weighting is retained for comparison only. It prices a vaccine by road surface, which has no causal link to potency.",
+        "potency_optimal": null,
+        "verdict": "No product or ambient field was supplied, so the potency-weighted route was not computed. Only the time-optimal and legacy paths are shown."
       }
     },
     {
@@ -441,19 +501,24 @@
         "destination_id": "CLIN-NC-01",
         "origin_name": "Northern Cape Provincial Depot (Kimberley)",
         "destination_name": "Springbok Clinic (Namakwa)",
-        "distance_km": 664.64,
-        "drive_hours": 6.319,
+        "distance_km": 664.43,
+        "drive_hours": 6.318,
         "method": "road",
         "weighting": "spoilage",
         "estimated": false,
         "surface_profile": {
-          "trunk": 658.3,
-          "unclassified": 5.64,
+          "trunk": 657.94,
+          "unclassified": 5.76,
           "secondary": 0.42,
           "trunk_link": 0.06,
-          "tertiary": 0.02
+          "tertiary": 0.05
         },
         "note": "",
+        "cost_model": {
+          "weighting": "spoilage",
+          "deprecated": true,
+          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+        },
         "hop_count": 3530
       },
       "ambient_c": 27.0,
@@ -486,49 +551,59 @@
       "detail": "MKT 5.06 degC over 6.8 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
-        "spoilage_optimal": {
-          "origin_id": "DEP-NC-01",
-          "destination_id": "CLIN-NC-01",
-          "origin_name": "Northern Cape Provincial Depot (Kimberley)",
-          "destination_name": "Springbok Clinic (Namakwa)",
-          "distance_km": 664.64,
-          "drive_hours": 6.319,
-          "method": "road",
-          "weighting": "spoilage",
-          "estimated": false,
-          "surface_profile": {
-            "trunk": 658.3,
-            "unclassified": 5.64,
-            "secondary": 0.42,
-            "trunk_link": 0.06,
-            "tertiary": 0.02
-          },
-          "note": "",
-          "hop_count": 3530
-        },
         "time_optimal": {
           "origin_id": "DEP-NC-01",
           "destination_id": "CLIN-NC-01",
           "origin_name": "Northern Cape Provincial Depot (Kimberley)",
           "destination_name": "Springbok Clinic (Namakwa)",
-          "distance_km": 634.95,
+          "distance_km": 634.69,
           "drive_hours": 6.289,
           "method": "road",
           "weighting": "time",
           "estimated": false,
           "surface_profile": {
-            "trunk": 604.36,
-            "unclassified": 26.75,
-            "tertiary": 3.2,
+            "trunk": 603.99,
+            "unclassified": 26.97,
+            "tertiary": 3.07,
             "secondary": 0.42,
             "trunk_link": 0.04
           },
           "note": "",
+          "cost_model": {
+            "weighting": "time",
+            "explanation": "Minimises travel time. Nothing is priced for potency."
+          },
           "hop_count": 3840
         },
-        "same_path": false,
-        "extra_minutes_for_spoilage_route": 1.8,
-        "verdict": "Different paths. The spoilage-weighted route costs 2 extra minutes."
+        "legacy_roughness_optimal": {
+          "origin_id": "DEP-NC-01",
+          "destination_id": "CLIN-NC-01",
+          "origin_name": "Northern Cape Provincial Depot (Kimberley)",
+          "destination_name": "Springbok Clinic (Namakwa)",
+          "distance_km": 664.43,
+          "drive_hours": 6.318,
+          "method": "road",
+          "weighting": "spoilage",
+          "estimated": false,
+          "surface_profile": {
+            "trunk": 657.94,
+            "unclassified": 5.76,
+            "secondary": 0.42,
+            "trunk_link": 0.06,
+            "tertiary": 0.05
+          },
+          "note": "",
+          "cost_model": {
+            "weighting": "spoilage",
+            "deprecated": true,
+            "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          },
+          "hop_count": 3530
+        },
+        "legacy_same_path": false,
+        "legacy_note": "The roughness weighting is retained for comparison only. It prices a vaccine by road surface, which has no causal link to potency.",
+        "potency_optimal": null,
+        "verdict": "No product or ambient field was supplied, so the potency-weighted route was not computed. Only the time-optimal and legacy paths are shown."
       }
     },
     {
@@ -538,23 +613,28 @@
         "destination_id": "CLIN-WC-01",
         "origin_name": "Western Cape Medical Depot (Cape Medical Depot, Milnerton)",
         "destination_name": "Beaufort West Clinic (Central Karoo)",
-        "distance_km": 356.12,
+        "distance_km": 355.92,
         "drive_hours": 3.157,
         "method": "road",
         "weighting": "spoilage",
         "estimated": false,
         "surface_profile": {
-          "trunk": 318.65,
-          "motorway": 30.57,
-          "motorway_link": 4.32,
+          "trunk": 318.4,
+          "motorway": 30.48,
+          "motorway_link": 4.29,
           "secondary": 0.95,
-          "trunk_link": 0.76,
-          "tertiary": 0.41,
+          "trunk_link": 0.82,
+          "tertiary": 0.44,
+          "unclassified": 0.19,
           "primary": 0.18,
-          "unclassified": 0.12,
           "primary_link": 0.02
         },
         "note": "",
+        "cost_model": {
+          "weighting": "spoilage",
+          "deprecated": true,
+          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+        },
         "hop_count": 2309
       },
       "ambient_c": 27.0,
@@ -587,57 +667,67 @@
       "detail": "MKT 5.11 degC over 3.6 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
-        "spoilage_optimal": {
-          "origin_id": "DEP-WC-01",
-          "destination_id": "CLIN-WC-01",
-          "origin_name": "Western Cape Medical Depot (Cape Medical Depot, Milnerton)",
-          "destination_name": "Beaufort West Clinic (Central Karoo)",
-          "distance_km": 356.12,
-          "drive_hours": 3.157,
-          "method": "road",
-          "weighting": "spoilage",
-          "estimated": false,
-          "surface_profile": {
-            "trunk": 318.65,
-            "motorway": 30.57,
-            "motorway_link": 4.32,
-            "secondary": 0.95,
-            "trunk_link": 0.76,
-            "tertiary": 0.41,
-            "primary": 0.18,
-            "unclassified": 0.12,
-            "primary_link": 0.02
-          },
-          "note": "",
-          "hop_count": 2309
-        },
         "time_optimal": {
           "origin_id": "DEP-WC-01",
           "destination_id": "CLIN-WC-01",
           "origin_name": "Western Cape Medical Depot (Cape Medical Depot, Milnerton)",
           "destination_name": "Beaufort West Clinic (Central Karoo)",
-          "distance_km": 355.41,
+          "distance_km": 355.21,
           "drive_hours": 3.156,
           "method": "road",
           "weighting": "time",
           "estimated": false,
           "surface_profile": {
-            "trunk": 318.41,
-            "motorway": 29.66,
-            "motorway_link": 3.97,
-            "tertiary": 1.01,
+            "trunk": 318.16,
+            "motorway": 29.57,
+            "motorway_link": 3.95,
+            "tertiary": 1.04,
             "secondary": 0.98,
-            "trunk_link": 0.77,
-            "unclassified": 0.26,
+            "trunk_link": 0.83,
+            "unclassified": 0.34,
             "primary": 0.18,
             "primary_link": 0.02
           },
           "note": "",
+          "cost_model": {
+            "weighting": "time",
+            "explanation": "Minimises travel time. Nothing is priced for potency."
+          },
           "hop_count": 2312
         },
-        "same_path": false,
-        "extra_minutes_for_spoilage_route": 0.1,
-        "verdict": "Different paths. The spoilage-weighted route costs 0 extra minutes."
+        "legacy_roughness_optimal": {
+          "origin_id": "DEP-WC-01",
+          "destination_id": "CLIN-WC-01",
+          "origin_name": "Western Cape Medical Depot (Cape Medical Depot, Milnerton)",
+          "destination_name": "Beaufort West Clinic (Central Karoo)",
+          "distance_km": 355.92,
+          "drive_hours": 3.157,
+          "method": "road",
+          "weighting": "spoilage",
+          "estimated": false,
+          "surface_profile": {
+            "trunk": 318.4,
+            "motorway": 30.48,
+            "motorway_link": 4.29,
+            "secondary": 0.95,
+            "trunk_link": 0.82,
+            "tertiary": 0.44,
+            "unclassified": 0.19,
+            "primary": 0.18,
+            "primary_link": 0.02
+          },
+          "note": "",
+          "cost_model": {
+            "weighting": "spoilage",
+            "deprecated": true,
+            "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          },
+          "hop_count": 2309
+        },
+        "legacy_same_path": false,
+        "legacy_note": "The roughness weighting is retained for comparison only. It prices a vaccine by road surface, which has no causal link to potency.",
+        "potency_optimal": null,
+        "verdict": "No product or ambient field was supplied, so the potency-weighted route was not computed. Only the time-optimal and legacy paths are shown."
       }
     }
   ]

@@ -71,6 +71,21 @@ DEFAULT_SPEED_KMH: dict[str, float] = {
 # Relative surface-roughness multiplier per class. A documented modelling
 # assumption, NOT a fitted value — carried over from the original project's
 # DATA_DICTIONARY, which states this explicitly and is right to.
+#
+# DEPRECATED FOR ROUTE CHOICE. This was the heart of the edge cost the router
+# minimised, and for a seafood cold chain that is defensible: a rough road
+# bruises a carcass. A vaccine does not bruise. Potency is lost to an Arrhenius
+# reaction in temperature and time, and road surface has no causal link to it,
+# so weighting routes by this quantity biased every national route — away from
+# the unclassified roads that are frequently the only mapped access to a rural
+# clinic — in service of a mechanism that does not exist for this cargo.
+#
+# `routing.thermal_edge_cost` replaced it. Both the value and the
+# `spoilage_cost_edge` attribute below are still written, for two reasons: an
+# existing 668 MB national graph must keep loading without a 40-minute rebuild,
+# and `routing.compare_weightings` scores the new cost against the old one on
+# real pairs so the change is measured rather than asserted. Nothing chooses a
+# route on it by default any more.
 ROUGHNESS_BY_FCLASS: dict[str, float] = {
     "motorway": 1.0, "motorway_link": 1.0,
     "trunk": 1.05, "trunk_link": 1.1,
@@ -450,11 +465,24 @@ def build_graph(
                     tt = length_km / speed
                     spoil = tt * (thermal_weight + mech_weight * (roughness ** roughness_exponent))
                     existing = G.get_edge_data(prev_cell, c)
-                    if existing is None or spoil < existing.get("spoilage_cost_edge", float("inf")):
+                    # Parallel ways between the same pair of vertices are
+                    # resolved by TRAVEL TIME now, not by the roughness cost.
+                    # Keeping the old tie-break would have let a quantity with
+                    # no bearing on vaccine potency decide which of two roads
+                    # even entered the graph — a bias the router downstream
+                    # could then never see or undo.
+                    if existing is None or tt < existing.get("travel_time_hr", float("inf")):
                         G.add_edge(prev_cell, c, length_km=length_km, travel_time_hr=tt,
                                    travel_time=tt, roughness=roughness, maxspeed=speed,
                                    speed_source=speed_source, fclass=fclass,
-                                   spoilage_cost_edge=spoil, weight=spoil)
+                                   # `weight` is the graph's DEFAULT edge cost,
+                                   # and networkx uses it whenever a caller
+                                   # does not name one. It is travel time now:
+                                   # an unnamed default must be the neutral
+                                   # choice, not a silent opinion about road
+                                   # surface. The roughness cost stays under
+                                   # its own key for `compare_weightings`.
+                                   spoilage_cost_edge=spoil, weight=tt)
                         added += 1
             prev_cell, prev_pt = c, (lon, lat)
 

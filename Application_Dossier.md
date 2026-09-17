@@ -32,20 +32,34 @@ Fix these first; everything after Part 0 assumes they are fixed.
 
 ### (a) The load-shedding framing is out of date — this is the big one
 
-Your problem statement is built on scheduled load shedding. **South Africa passed
-300 consecutive days without load shedding at midnight on 12 March 2026**, and
-Eskom's Summer Outlook projects none. By the 25 September closing date that streak
-is well past 500 days. A South African health-sector judging panel lives here. An
-application whose central risk driver is load shedding will read as written in
-2023, and the credibility hit lands before anyone looks at your engine.
+Your problem statement is built on scheduled load shedding. **National load
+shedding has not been implemented in South Africa since 16 May 2025**, and Eskom
+reported **441 consecutive days without it as at 31 July 2026**. By the 25
+September closing date that streak is close to 500 days. A South African
+health-sector judging panel lives here. An application whose central risk driver
+is load shedding will read as written in 2023, and the credibility hit lands
+before anyone looks at your engine.
+
+> **Do not "correct" this in the other direction.** It is tempting to soften the
+> claim to "load shedding is reduced but still happening". That is contradicted
+> by Eskom, gov.za and SAnews independently, and a judge who checks will find
+> the project disagreeing with the government's own published statements. The
+> streak is real. The honest reframe is *load reduction*, which is a different
+> thing and is still in force.
 
 This is fixable and the fix makes the application *better*, because the honest
-version is more precise:
+version is more precise **and lands in exactly the province the demonstration is
+set in**:
 
-- **Load reduction is not load shedding, and it is still running.** Eskom continues
-  targeted feeder throttling in high-risk areas because of illegal connections and
-  meter tampering — typically 05:00–09:00 and 17:00–22:00 on weekdays. It is
-  scheduled, predictable, and therefore exactly what a predictive engine consumes.
+- **Load reduction is not load shedding, and it is still running.** Eskom
+  continues targeted throttling of overloaded distribution networks because of
+  illegal connections and meter tampering. As at 17 July 2026 it affected
+  **approximately 7% of Eskom's 7.2 million customers, down from a peak of
+  23.5%**, and **KwaZulu-Natal, Gauteng and the Eastern Cape are the only three
+  provinces where it remains in force** — six provinces have been declared
+  load-reduction-free. Jozini Clinic, the facility this demonstration is built
+  around, is in KwaZulu-Natal. That is a far stronger and more current argument
+  than load shedding, and it is geographically on point.
 - **Unplanned distribution faults and planned municipal maintenance** are now the
   dominant interruption modes at rural facilities, and they are *not* in any
   national schedule.
@@ -75,11 +89,28 @@ verifiable numbers are *stronger*. Use these instead (full citations in Part 4):
 
 | Instead of | Use |
 |---|---|
-| "12% of facilities had a cold chain break (2019 NDoH audit)" | **35.3% of vaccine transport shipments and 21.9% of storage devices in developing countries have been exposed to freezing temperatures**; in studies covering entire distribution chains, **75–100% of shipments were exposed to freezing at least once** (Matthias et al., *Vaccine*, 2007) |
+| "12% of facilities had a cold chain break (2019 NDoH audit)" | **Between 14% and 35% of refrigerators or transport shipments have exposed vaccine to freezing temperatures; in studies covering entire distribution chains, 75–100% of shipments were exposed at least once** (Matthias et al., *Vaccine*, 2007) |
+| — | **The problem has not improved in the decade since.** Exposure to below-recommended temperatures during storage was **33% in higher-income and 37.1% in lower-income countries**, and during shipment **38% and 19.3%** (Hanson et al., *Vaccine*, 2017 — the formal update to Matthias) |
+| — | **In KwaZulu-Natal specifically: cold chain failure accounted for 47% of private-sector and 38% of public-sector Janssen vaccine wastage, and 15% of private-sector Pfizer wastage** (Manickum & Mathibe, *International Health*, 2025) |
 | — | **270,991 zero-dose children in South Africa in 2024, 24.0% of the target population**; measles 1st dose coverage **75.5%**; only **18 districts and 4 provinces** reached the 80% target (NDoH, 2025) |
 
+The KwaZulu-Natal figures are the ones to lead with: same province as the
+demonstration, peer-reviewed, and about cold chain failure specifically rather
+than about temperature exposure in general.
+
+**Two cautions on that source, so nobody is caught out.** First, the paper's own
+*aggregate* wastage percentages ("about 2% and 1%") do not reconcile with its
+denominators — 7,210 / 709,605 is 1.02%, not 2%. Cite the cold-chain
+*proportions of wastage* above, which do reconcile, and never the headline
+aggregate. Second, the sample is modest (Pfizer data from 84 of 275 public
+facilities; the 47% figure rests on 72 vials from nine private facilities) and a
+published correspondence letter makes the self-report-bias point. Present it as
+indicative, give the denominators, and pre-empt the challenge rather than
+waiting for it.
+
 If you do have the source for the 12% figure, cite it precisely — document title,
-year, page. If you cannot produce it on demand, cut it.
+year, page. If you cannot produce it on demand, cut it. **It has been removed
+from the codebase.**
 
 ### (c) Your own validation report says the routing differentiator does not work
 
@@ -149,11 +180,25 @@ spotted by this specific panel.**
 > simulator. See `Codebase_Audit.md`, Correction 2, and confirm what is actually
 > on your desk before writing anything about hardware.
 
-The DHT22 is a humidity sensor with a temperature side-channel. Its temperature
-accuracy is ±0.5 °C at best and typically ±1 °C, and it degrades below 0 °C —
-precisely where your freeze detection has to work. The entire vaccine storage
-window is **six degrees wide**. A ±1 °C sensor consumes a third of it in
-measurement uncertainty alone, and cannot credibly resolve a −0.5 °C freeze point.
+> **CORRECTION, and it runs the other way.** An earlier version of this dossier
+> — and the codebase with it — stated that a DHT22 operates from 0 to +50 °C and
+> is therefore blind to freezing. **That is the DHT11's range.** The
+> [AM2302/DHT22 datasheet](https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf)
+> specifies **−40 to +80 °C, ±0.5 °C, 0.1 °C resolution**. A DHT22 *can*
+> represent a sub-zero reading and *can* evidence a freeze excursion. The two
+> parts look similar and are sold interchangeably, which is how the error
+> survived; it mattered because it wrongly downgraded every DHT22-fed appliance
+> to `review` and because the firmware printed a warning teaching the operator
+> to distrust exactly the readings the product exists to catch. Fixed, with a
+> regression test pinning the datasheet numbers.
+
+The remaining case for upgrading is narrower but still real. The DHT22 is a
+polymer humidity sensor with a temperature side-channel, not a metrology part.
+Its ±0.5 °C sits **exactly on** the WHO PQS E006 bar with nothing in hand for
+ageing, it has no traceable calibration path, and the entire vaccine storage
+window is only **six degrees wide**. That is the honest argument: not "it cannot
+see freezing", which is false, but "it clears the bar with zero margin and
+cannot be calibrated against a reference".
 
 Look at who is convening this Challenge: UCT MedTech, the **Western Cape Medical
 Devices Cluster**, **SAMED**, **MDMSA**, SALDA. There are working device engineers
@@ -399,14 +444,18 @@ won or lost.
   `unknown` rather than assumed real.
 
 **The instrument limit, stated plainly:**
-- The probe currently fitted is a DHT22, whose operating range is 0–50 °C. It
-  **cannot measure below 0 °C**, so it cannot detect the freeze excursion that
-  is this system's central differentiator. This is not glossed: the capability
-  registry bars that probe from supporting a "no freeze excursion" claim, and a
-  clean run on a freeze-sensitive product is returned as `review` /
+- The probe currently fitted is a DHT22, rated **−40 to +80 °C at ±0.5 °C**. It
+  *can* measure below zero and therefore *can* evidence the freeze excursion
+  that is this system's central differentiator. (An earlier revision recorded it
+  as a 0–50 °C part — that is the DHT11's range, and the error is corrected
+  above.) What it cannot do is clear the WHO PQS ±0.5 °C bar with any margin, or
+  be calibrated against a traceable reference. The capability registry models
+  this explicitly: a probe that genuinely cannot read below zero — a DHT11, or
+  any unrecognised part — is barred from supporting a "no freeze excursion"
+  claim, and a clean run on a freeze-sensitive product is returned as `review` /
   `freeze_detection_unavailable` rather than `usable`. Fitting a TMP117
-  (−55…150 °C, ±0.1 °C) closes it, and the same firmware then reports a covered
-  instrument.
+  (−55…150 °C, ±0.1 °C) buys accuracy margin and traceability, not a capability
+  the current part lacks.
 
 **What does not exist:**
 - No clinical investigation. No deployment in a healthcare facility. No regulatory
@@ -634,8 +683,11 @@ meter tampering. *(Eskom / South African Government media statement, 13 March 20
 weekdays. *(Secondary source; verify against Eskom directly before citing.)*
 
 ❌ **"12% of public health facilities had at least one cold chain break in the
-preceding 12 months (2019 NDoH cold chain audit)."** Could not be verified. See
-Part 0.1(b). Do not use without a precise citation.
+preceding 12 months (2019 NDoH cold chain audit)."** Could not be verified, and
+is now **deleted**. Worth recording that it never appeared in the codebase at
+all — only here, as a criticism of a claim in the earlier application text. See
+Part 0.1(b) for the three verifiable citations that replace it, of which the
+KwaZulu-Natal wastage study is both the strongest and the most on-point.
 
 ⚠️ **Number of public health facilities in South Africa (~3,500 PHC clinics plus
 ~400 public hospitals).** Widely quoted but I did not confirm it against a primary
@@ -1005,7 +1057,14 @@ new capability would have cost.
 | 8 | Reviewed for accuracy, completeness, clarity | **Every ⚠️ in Part 4 resolved; the ❌ removed** |
 
 **Final accuracy sweep before you submit:**
-- [ ] The 12% cold-chain audit figure is cited precisely or deleted
+- [x] The 12% cold-chain audit figure is deleted. It never appeared in the
+      codebase — only in this dossier, as a criticism of it — and the
+      replacement citations (Matthias 2007, Hanson 2017, Manickum & Mathibe
+      2025) are stronger and verifiable
+- [ ] The load-shedding framing is replaced by **load reduction**, with the
+      KwaZulu-Natal detail. Do NOT soften it to "load shedding is still
+      happening" — that contradicts Eskom, gov.za and SAnews
+- [ ] The DHT22 is described as a **−40 to +80 °C** part, not 0–50 °C
 - [ ] No claim of clinical validation, deployment, or regulatory approval anywhere
 - [ ] Gavi appears only under regional expansion, never as a South African funder
 - [ ] Every simulated result is labelled as simulated
@@ -1024,6 +1083,12 @@ new capability would have cost.
 - [Expanded Programme on Immunisation in South Africa — NDoH, African Vaccination Week webinar, 29 April 2025](https://knowledgehub.health.gov.za/system/files/2025-05/AVW%20Webinar_29%20April%202025.pdf)
 - [Matthias DM et al. "Freezing temperatures in the vaccine cold chain: A systematic literature review." Vaccine. 2007;25(22):3980–3986](https://pubmed.ncbi.nlm.nih.gov/17382434/)
 - [Eskom marks 300 days without loadshedding — South African Government, 13 March 2026](https://www.gov.za/news/media-statements/eskom-marks-300-days-without-loadshedding-13-mar-2026)
+- [Eskom reports 441 days without load shedding — SAnews, 4 August 2026](https://www.sanews.gov.za/south-africa/eskom-reports-441-days-without-load-shedding) — the current figure; supersedes the 300-day statement above
+- [Eskom media statement on load reduction, 17 July 2026](https://www.eskom.co.za/eskom-maintains-stronger-system-performance-with-eaf-at-65-46-up-6-52-year-on-year-and-load-reduction-lowered-and-impacting-7-of-customers-with-the-sixth-province-declared-load-reduction-free-bene/) — load reduction at ~7% of 7.2m customers, down from 23.5%; KwaZulu-Natal, Gauteng and Eastern Cape the only provinces still affected
+- [Hanson CM et al. "Is freezing in the vaccine cold chain an ongoing issue? A literature review." Vaccine. 2017;35(17):2127–2133](https://www.sciencedirect.com/science/article/pii/S0264410X16309471) — the formal 2017 update to Matthias 2007; storage exposure 33% / 37.1%, shipment 38% / 19.3%
+- [Manickum VK, Mathibe LJ. "COVID-19 vaccine wastage in private and public healthcare facilities in KwaZulu-Natal, South Africa." International Health. 2025;17(2):229–231](https://academic.oup.com/inthealth/article/17/2/229/7761305) — cold chain failure as 47% / 38% of Janssen wastage and 15% of private Pfizer wastage in KZN. **Cite the cold-chain proportions, never the paper's aggregate 2%/1%, which does not reconcile with its own denominators.**
+- [Kleebayoon A, Wiwanitkit V. Comment on the above. International Health. 2025;17(6):1048](https://academic.oup.com/inthealth/article/17/6/1048/7993308) — a one-page correspondence letter raising self-report bias. It disputes no figure; mention it to pre-empt the challenge rather than waiting for it
+- [AM2302 / DHT22 datasheet (SparkFun mirror)](https://cdn.sparkfun.com/assets/f/7/d/9/c/DHT22.pdf) — **−40 to +80 °C, ±0.5 °C, 0.1 °C resolution.** The part is NOT a 0–50 °C device; that is the DHT11
 - [Load Reduction Schedule 2026 — EnergyBee](https://energybee.co.za/news/load-reduction-schedule-south-africa-2026) *(secondary; verify)*
 - [Draft Health Technology Assessment Methods Guide v1.2, NDoH, June 2021](https://health.gov.za/wp-content/uploads/2021/07/DRAFT_HTA-Methods-Guide_v1.2_14Jun21-1.pdf)
 - [Institutionalizing Health Technology Assessment in South Africa — An Opportunity in National Health Insurance](https://www.tandfonline.com/doi/full/10.1080/23288604.2024.2327098)

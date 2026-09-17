@@ -156,6 +156,22 @@ class PositionTrack:
                 "fixes": [p.as_dict() for p in self.fixes[-limit:]]}
 
 
+# A fix older than this is history, not a live position. Long enough to ride
+# out a phone buffering through a dead spot, short enough that a van whose
+# tracker died is noticed within the same delivery.
+LIVE_FIX_MAX_AGE_S = 15 * 60
+
+
+def _humanise_age(seconds: float) -> str:
+    if seconds < 90:
+        return "%.0f seconds" % seconds
+    if seconds < 5400:
+        return "%.0f minutes" % (seconds / 60.0)
+    if seconds < 172800:
+        return "%.1f hours" % (seconds / 3600.0)
+    return "%.1f days" % (seconds / 86400.0)
+
+
 def locate_on_route(lon: float, lat: float, route: list) -> dict | None:
     """Where this fix sits on a planned polyline.
 
@@ -209,11 +225,42 @@ def progress_report(track: PositionTrack, route: list, trace: list | None = None
                 "reason": "No planned route to measure progress against."}
 
     speed = track.observed_speed_kmh() or latest.speed_kmh
+
+    # How old is this fix, and is it a live position at all?
+    #
+    # The panel used to report a nineteen-hour-old fix beside a label reading
+    # "live". A stale position is not a lesser version of a live one: a van's
+    # location nineteen hours ago tells a dispatcher nothing about where it is
+    # now, and presenting it as current invites exactly the wrong conclusion.
+    age_seconds = None
+    stamp = latest.measured_epoch or latest.received_epoch
+    if stamp:
+        age_seconds = max(0.0, time.time() - float(stamp))
+    fresh = age_seconds is not None and age_seconds <= LIVE_FIX_MAX_AGE_S
+
     eta_hours = None
-    if speed and speed > 1.0:
+    eta_basis = None
+    if not located["on_route"]:
+        # No ETA for a diverted vehicle, and this is the important one.
+        #
+        # The old code fell back to `planned_hours * (1 - fraction)`, so a van
+        # 428 km from the route, stationary, with no observed speed, was
+        # reported as arriving in 2.1 hours — the plan's own remaining time,
+        # for a plan the same response was simultaneously declaring void. An
+        # ETA is a claim about arrival. Deriving one from a route the vehicle
+        # is demonstrably not on is not a degraded estimate, it is a number
+        # with no referent.
+        eta_basis = "none: the vehicle is not on this route"
+    elif speed and speed > 1.0:
         eta_hours = round(located["remaining_km"] / speed, 2)
+        eta_basis = "observed speed from the track"
+    elif not fresh:
+        eta_basis = ("none: the last fix is too old to say where the vehicle is "
+                     "now")
     elif planned_hours:
         eta_hours = round(planned_hours * (1.0 - located["fraction"]), 2)
+        eta_basis = ("the plan's remaining drive time; the vehicle has not "
+                     "moved far enough to observe a speed")
 
     report = {
         "available": True,
@@ -222,9 +269,21 @@ def progress_report(track: PositionTrack, route: list, trace: list | None = None
         **located,
         "observed_speed_kmh": speed,
         "eta_hours": eta_hours,
+        "eta_basis": eta_basis,
+        "fix_age_seconds": None if age_seconds is None else round(age_seconds, 1),
+        "fix_is_live": fresh,
         "fix_count": len(track.fixes),
         "track_distance_km": round(track.distance_travelled_km(), 2),
     }
+
+    if not fresh and age_seconds is not None:
+        report["staleness_alert"] = (
+            "The last fix from this vehicle is %s old. Nothing below describes "
+            "where it is now — it describes where it was. A phone that has lost "
+            "signal, run out of battery or been closed stops reporting without "
+            "saying so, which is why the age is stated rather than the position "
+            "being drawn as current."
+            % _humanise_age(age_seconds))
 
     if not located["on_route"]:
         report["alert"] = (

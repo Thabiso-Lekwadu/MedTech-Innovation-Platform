@@ -1,28 +1,78 @@
 {
-  "generated_at": "2026-09-15T09:24:28.882615+00:00",
+  "generated_at": "2026-09-17T16:36:24.717586+00:00",
   "telemetry_available": true,
   "telemetry_source": "field",
   "ambient_c": 28.0,
-  "episodes_detected": 6,
-  "calibrations_accepted": 3,
-  "calibrations_rejected": 3,
+  "episodes_detected": 98,
+  "calibrations_accepted": 97,
+  "calibrations_rejected": 1,
   "by_asset": {
-    "JOZ-FRIDGE-03": {
-      "readings": 718,
+    "GIY-FRIDGE-01": {
+      "readings": 746,
       "sources": [
         "local_sim"
       ],
-      "episodes_detected": 6,
-      "accepted": 3,
-      "rejected": 3,
-      "rejection_reasons": [
-        "fit quality R^2=0.895 below 0.9",
-        "fit quality R^2=0.866 below 0.9",
-        "fit quality R^2=0.799 below 0.9"
-      ],
-      "k_after": 0.17736,
-      "k_relative_sd": 0.0395,
+      "episodes_detected": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 1.18128,
+      "k_relative_sd": 0.0794,
       "calibration_status": "synthetic_only"
+    },
+    "JOZ-FRIDGE-02": {
+      "readings": 745,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 1.12701,
+      "k_relative_sd": 0.0964,
+      "calibration_status": "synthetic_only"
+    },
+    "JOZ-FRIDGE-03": {
+      "readings": 12000,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 95,
+      "accepted": 94,
+      "rejected": 1,
+      "rejection_reasons": [
+        "fit quality R^2=0.131 below 0.9"
+      ],
+      "k_after": 1.1891,
+      "k_relative_sd": 0.0336,
+      "calibration_status": "synthetic_only"
+    },
+    "JOZ-ILR-01": {
+      "readings": 746,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 1.14546,
+      "k_relative_sd": 0.0809,
+      "calibration_status": "synthetic_only"
+    },
+    "NEW-FRIDGE-01": {
+      "readings": 747,
+      "sources": [
+        "local_sim"
+      ],
+      "episodes_detected": 0,
+      "accepted": 0,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": null,
+      "k_relative_sd": null,
+      "calibration_status": null
     }
   }
 }

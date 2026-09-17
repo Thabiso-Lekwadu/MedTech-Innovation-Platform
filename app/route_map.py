@@ -16,9 +16,16 @@ Two honesty rules are enforced in the drawing itself:
     grey-red, and carries a banner saying so. A straight line rendered in the
     same style as a routed path is exactly how an estimate starts being read as
     a measurement.
-  * The **temperature legend is the product's own window**, not a generic
-    gradient, so "blue" means in-specification for *this* product rather than
-    merely cold.
+  * The **colour scale is the product's own window**, not a generic gradient,
+    so green means in-specification for *this* product rather than merely
+    cold. The scale is never explained by a floating key: the HUD and the
+    hover readout both say, in words, which side of the window the cargo is
+    on, and a legend that decodes something already stated in plain language
+    is decoration sitting on top of the map.
+
+The map carries **no permanent overlays** beyond the HUD and the playback
+control. Road names arrive on hover, where the question is actually asked, and
+the ordered itinerary lives beneath the map where it can be read and copied.
 
 No Python map dependency is required (no folium, no pydeck, no API key): this
 builds a self-contained Leaflet page and hands it to `st.components.v1.html`.
@@ -115,12 +122,6 @@ _PAGE = """
          font-size:12px;box-shadow:0 1px 6px rgba(0,0,0,.14);color:#111;}
   #hud {top:10px;left:56px;min-width:190px;}
   #hud b {font-size:17px;}
-  #legend {bottom:14px;left:10px;}
-  #legend .bar {height:9px;width:190px;border-radius:5px;margin:4px 0 3px;
-     background:linear-gradient(90deg,#2563eb 0%,#1a7f5a 32%,#1a7f5a 52%,
-                                #d97706 72%,#b3261e 100%);}
-  #legend .ends {display:flex;justify-content:space-between;font-size:10.5px;
-                 color:#4b5563;}
   #banner {top:10px;right:10px;max-width:290px;background:rgba(179,38,30,.94);
            color:#fff;border-color:transparent;line-height:1.35;}
   #ctrl {bottom:14px;right:10px;display:flex;gap:6px;align-items:center;}
@@ -128,23 +129,14 @@ _PAGE = """
      border:1px solid rgba(0,0,0,.18);background:#fff;padding:4px 10px;}
   #ctrl button:hover {background:#f3f4f6;}
   #ctrl input {width:92px;}
-  #roads {top:10px;left:56px;max-width:250px;display:none;}
-  #roads .hd {font-weight:600;margin-bottom:3px;}
-  #roads ol {margin:0;padding-left:17px;}
-  #roads li {margin:1px 0;line-height:1.3;}
-  #roads .km {color:#4b5563;}
-  #roads .miss {color:#6b7280;font-size:11px;line-height:1.35;}
+  #note {bottom:14px;left:10px;max-width:250px;color:#4b5563;font-size:11px;
+         line-height:1.35;display:none;}
   .road-tip {font:12px system-ui,-apple-system,Segoe UI,sans-serif;}
 </style>
 <div id="wrap">
   <div id="map"></div>
   <div class="chip" id="hud"></div>
-  <div class="chip" id="legend">
-    <div style="font-weight:600">Cargo temperature</div>
-    <div class="bar"></div>
-    <div class="ends"><span id="lgLo"></span><span id="lgHi"></span></div>
-  </div>
-  <div class="chip" id="roads"></div>
+  <div class="chip" id="note"></div>
   <div class="chip" id="ctrl">
     <button id="play">▶ Run the trip</button>
     <input id="scrub" type="range" min="0" max="1000" value="0" step="1"/>
@@ -247,7 +239,19 @@ if (D.pointRoads && D.pointRoads.length) {
     const t = tempAt(frac);
     let html = '<b>' + road + '</b>';
     if (t !== null && t !== undefined) {
-      html += '<br>predicted cargo ' + t.toFixed(1) + ' °C';
+      // The verdict travels with the number. With no legend on the map, a
+      // bare "9.4 °C" would leave the reader to remember this product's
+      // window; saying which side of it we are on does not.
+      const verdict = t < D.targetMin ? 'below the window — freeze risk'
+                    : t <= D.targetMax ? 'in specification'
+                    : 'above the window — accruing heat damage';
+      html += '<br>predicted cargo <b style="color:' + colourFor(t) + '">' +
+              t.toFixed(1) + ' °C</b>' +
+              '<br><span style="color:' + colourFor(t) + '">' + verdict +
+              '</span>' +
+              '<br><span style="color:#6b7280">window ' +
+              D.targetMin.toFixed(0) + '–' + D.targetMax.toFixed(0) +
+              ' °C</span>';
     }
     html += '<br><span style="color:#6b7280">' +
             (cum[Math.min(i, cum.length - 1)] / 1000).toFixed(0) +
@@ -258,28 +262,35 @@ if (D.pointRoads && D.pointRoads.length) {
   hit.on('mouseout', function () { if (map.hasLayer(tip)) map.removeLayer(tip); });
 }
 
-// --- the route, as roads ---------------------------------------------------
-const roadsBox = document.getElementById('roads');
-if (D.roads && D.roads.length) {
-  const items = D.roads
-    .filter(function (r) { return r.distance_km >= 0.5; })
-    .map(function (r) {
-      return '<li>' + r.label +
-             ' <span class="km">' + r.distance_km.toFixed(0) + ' km</span></li>';
-    }).join('');
-  roadsBox.innerHTML = '<div class="hd">Roads on this route</div><ol>' +
-                       items + '</ol>';
-  roadsBox.style.display = 'block';
-} else if (!D.roadsIndexed && !D.estimated) {
-  roadsBox.innerHTML = '<div class="hd">Road names not indexed</div>' +
-    '<div class="miss">' + (D.roadsNote ||
-    'Build the index with: uv run coldproof-build --road-names') + '</div>';
-  roadsBox.style.display = 'block';
-}
-// The itinerary occupies the HUD's corner, so move the HUD clear of it.
-if (roadsBox.style.display === 'block') {
-  document.getElementById('hud').style.top =
-    (roadsBox.offsetHeight + 18) + 'px';
+// --- what the map does NOT put on top of itself ----------------------------
+//
+// There used to be two permanent chips here: a numbered itinerary of every
+// road on the route, and a colour key for the temperature scale. Both were
+// removed, and the reason is the same for each — they were answering a
+// question nobody was asking at that moment, in the one place on the screen
+// where the answer costs you the map.
+//
+// The itinerary covered the north-west quadrant of a national route for the
+// whole session, whether or not anyone wanted to read thirty road names. The
+// road you actually care about is the one under the cursor, and hovering the
+// line gives you that: its name, the predicted cargo temperature there, and
+// how far along you are. That is a better answer than the list AND it costs
+// nothing when you are not asking for it. The full ordered itinerary is still
+// available beneath the map for handing to a driver.
+//
+// The legend was a colour ramp against the product window. The HUD already
+// says the same thing in words as the vehicle moves — "in specification",
+// "ABOVE the product window — accruing heat damage" — and the hover readout
+// gives the number outright. A key that decodes something already stated in
+// plain language is decoration.
+//
+// The one note that survives is the honest failure case: if road names are not
+// indexed the map cannot silently pretend otherwise.
+const noteBox = document.getElementById('note');
+if (!D.roadsIndexed && !D.estimated && !(D.roads && D.roads.length)) {
+  noteBox.innerHTML = '<b>Road names not indexed</b><br>' + (D.roadsNote ||
+    'Build the index with: uv run coldproof-build --road-names');
+  noteBox.style.display = 'block';
 }
 
 L.marker([D.origin.lat, D.origin.lon]).addTo(map)
@@ -313,8 +324,6 @@ map.fitBounds(L.latLngBounds(D.coords).pad(0.12));
 
 // --- HUD -------------------------------------------------------------------
 const hud = document.getElementById('hud');
-document.getElementById('lgLo').textContent = '< ' + D.targetMin.toFixed(0) + ' °C freeze';
-document.getElementById('lgHi').textContent = '> ' + D.targetMax.toFixed(0) + ' °C heat';
 if (D.estimated) {
   const b = document.createElement('div');
   b.className = 'chip'; b.id = 'banner';

@@ -1,174 +1,484 @@
 {
-  "generated_at": "2026-09-15T09:24:28.917628+00:00",
+  "generated_at": "2026-09-17T16:36:24.975430+00:00",
   "trials": 1500,
   "seed": 42,
   "ambient_source": "configured",
   "field_calibrated_results": 0,
-  "total_results": 12,
+  "total_results": 28,
   "by_window": {
     "evening_load_reduction": [
       {
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.0027,
+        "prob_breach": 0.0007,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 2097.9,
-        "p05_minutes_to_breach": 35.7,
-        "median_minutes_to_breach": 66.0,
-        "mean_peak_temp_c": 5.36,
+        "no_breach_fraction": 0.9993,
+        "safe_margin_minutes": 2080.4,
+        "p05_minutes_to_breach": 78.0,
+        "median_minutes_to_breach": 78.0,
+        "mean_peak_temp_c": 5.34,
         "p95_peak_temp_c": 6.57,
         "mean_vvm_budget_consumed": 0.0,
-        "k_per_hour": 0.35,
-        "k_fit_r_squared": 0.98474,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.27,
+        "k_per_hour": 1.1455,
+        "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 600,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.3,
-            0.3568
+            0.9835,
+            1.3341
           ],
-          "k_uncertainty_pct": 4.5,
-          "calibrations": 6,
+          "k_uncertainty_pct": 8.1,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.3272/h). That is slower than this appliance's configured k=0.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.3272,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.35
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1455,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1455
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
-        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "product": "pcv13",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 3.0,
+          "upper_c": 7.0,
+          "lower_source": "appliance alarm",
+          "upper_source": "appliance alarm",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            3.0,
+            7.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.0027,
+        "prob_breach": 0.0267,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 171.4,
-        "p05_minutes_to_breach": 35.7,
+        "no_breach_fraction": 0.9733,
+        "safe_margin_minutes": 160.5,
+        "p05_minutes_to_breach": 29.8,
         "median_minutes_to_breach": 66.0,
-        "mean_peak_temp_c": 5.37,
-        "p95_peak_temp_c": 6.57,
+        "mean_peak_temp_c": 5.36,
+        "p95_peak_temp_c": 6.59,
         "mean_vvm_budget_consumed": 0.0,
-        "k_per_hour": 0.55,
-        "k_fit_r_squared": 0.99634,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.29,
+        "k_per_hour": 1.127,
+        "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.4385,
-            0.5315
+            0.941,
+            1.3499
           ],
-          "k_uncertainty_pct": 5.0,
-          "calibrations": 6,
+          "k_uncertainty_pct": 9.6,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.4827/h). That is slower than this appliance's configured k=0.55/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.4827,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.55
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.127,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.127
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
-        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "product": "opv",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
         "prob_breach": 1.0,
         "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
         "safe_margin_minutes": 6.5,
         "p05_minutes_to_breach": 6.0,
         "median_minutes_to_breach": 9.0,
-        "mean_peak_temp_c": 24.12,
-        "p95_peak_temp_c": 28.14,
-        "mean_vvm_budget_consumed": 0.00127,
+        "mean_peak_temp_c": 24.11,
+        "p95_peak_temp_c": 27.92,
+        "mean_vvm_budget_consumed": 0.0044,
+        "p95_vvm_budget_consumed": 0.00701,
+        "p99_peak_temp_c": 29.43,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 0.99811,
+        "k_fit_r_squared": 1.0,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
-        "doses": 250,
+        "doses": 0,
         "ambient_c": 27.0,
         "calibration": {
           "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.1644,
-            0.1914
+            1.1146,
+            1.2686
           ],
-          "k_uncertainty_pct": 4.0,
-          "calibrations": 15,
-          "drift": "improving",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.1774/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.1774,
+          "k_uncertainty_pct": 3.4,
+          "calibrations": 109,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1891,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
       },
       {
-        "asset_id": "GIY-FRIDGE-01",
+        "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.9687,
+        "prob_breach": 0.0007,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 62.8,
+        "no_breach_fraction": 0.9993,
+        "safe_margin_minutes": 1894.8,
+        "p05_minutes_to_breach": 78.0,
+        "median_minutes_to_breach": 78.0,
+        "mean_peak_temp_c": 5.34,
+        "p95_peak_temp_c": 6.57,
+        "mean_vvm_budget_consumed": 0.0,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.27,
+        "k_per_hour": 0.3,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-KZN-02",
+        "facility_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.3,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "rotavirus",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.9727,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0273,
+        "safe_margin_minutes": 59.3,
         "p05_minutes_to_breach": 42.0,
-        "median_minutes_to_breach": 63.0,
-        "mean_peak_temp_c": 13.99,
-        "p95_peak_temp_c": 18.78,
-        "mean_vvm_budget_consumed": 0.0001,
-        "k_per_hour": 0.8,
-        "k_fit_r_squared": 0.97006,
+        "median_minutes_to_breach": 60.0,
+        "mean_peak_temp_c": 16.45,
+        "p95_peak_temp_c": 22.25,
+        "mean_vvm_budget_consumed": 0.00013,
+        "p95_vvm_budget_consumed": 0.00032,
+        "p99_peak_temp_c": 24.8,
+        "k_per_hour": 1.1813,
+        "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.6377,
-            0.7715
+            1.0171,
+            1.372
           ],
-          "k_uncertainty_pct": 5.0,
-          "calibrations": 6,
+          "k_uncertainty_pct": 7.9,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.7014/h). That is slower than this appliance's configured k=0.8/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.7014,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.8
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1813,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1813
+        }
+      },
+      {
+        "asset_id": "SPR-FRIDGE-01",
+        "product": "bcg",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
+        "safe_margin_minutes": 9.3,
+        "p05_minutes_to_breach": 9.0,
+        "median_minutes_to_breach": 12.0,
+        "mean_peak_temp_c": 21.73,
+        "p95_peak_temp_c": 25.37,
+        "mean_vvm_budget_consumed": 0.00021,
+        "p95_vvm_budget_consumed": 0.00034,
+        "p99_peak_temp_c": 26.66,
+        "k_per_hour": 0.95,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-NC-01",
+        "facility_name": "Springbok Clinic (Namakwa)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.95,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "NC-COOLER-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 1.5,
+          "source": "load_reduction",
+          "scheduled": true,
+          "cause": {
+            "key": "load_reduction",
+            "label": "Eskom load reduction (published window)",
+            "duration_shape": "normal",
+            "dispersion": 0.2,
+            "cooling_returns": true,
+            "guidance": "Published in advance and adhered to closely, so the duration is near its stated length. Pre-cool and pre-freeze packs before the window opens -- the whole risk is known hours ahead and is the cheapest of all of these to plan around."
+          },
+          "duration_hours_p50": 1.5,
+          "duration_hours_p95": 1.82,
+          "duration_hours_mean": 1.5
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.0,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 1.0,
+        "safe_margin_minutes": 615.2,
+        "p05_minutes_to_breach": null,
+        "median_minutes_to_breach": null,
+        "mean_peak_temp_c": 4.34,
+        "p95_peak_temp_c": 5.57,
+        "mean_vvm_budget_consumed": 0.0,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 6.27,
+        "k_per_hour": 2.4,
+        "k_fit_r_squared": null,
+        "facility_id": "DEP-NC-01",
+        "facility_name": "Northern Cape Provincial Depot (Kimberley)",
+        "doses": 180,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 2.4,
+          "conservative_bound_applied": false
         }
       }
     ],
@@ -177,164 +487,474 @@
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.0027,
+        "prob_breach": 0.0013,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 2097.9,
-        "p05_minutes_to_breach": 88.7,
-        "median_minutes_to_breach": 168.0,
-        "mean_peak_temp_c": 5.37,
-        "p95_peak_temp_c": 6.57,
+        "no_breach_fraction": 0.9987,
+        "safe_margin_minutes": 2080.4,
+        "p05_minutes_to_breach": 231.1,
+        "median_minutes_to_breach": 259.5,
+        "mean_peak_temp_c": 5.35,
+        "p95_peak_temp_c": 6.58,
         "mean_vvm_budget_consumed": 0.0,
-        "k_per_hour": 0.35,
-        "k_fit_r_squared": 0.98474,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.27,
+        "k_per_hour": 1.1455,
+        "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 600,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.3,
-            0.3568
+            0.9835,
+            1.3341
           ],
-          "k_uncertainty_pct": 4.5,
-          "calibrations": 6,
+          "k_uncertainty_pct": 8.1,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.3272/h). That is slower than this appliance's configured k=0.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.3272,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.35
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1455,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1455
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
-        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "product": "pcv13",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 3.0,
+          "upper_c": 7.0,
+          "lower_source": "appliance alarm",
+          "upper_source": "appliance alarm",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            3.0,
+            7.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.9667,
+        "prob_breach": 0.8993,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 171.4,
-        "p05_minutes_to_breach": 135.0,
-        "median_minutes_to_breach": 168.0,
-        "mean_peak_temp_c": 16.88,
-        "p95_peak_temp_c": 23.04,
-        "mean_vvm_budget_consumed": 0.00062,
-        "k_per_hour": 0.55,
-        "k_fit_r_squared": 0.99634,
+        "no_breach_fraction": 0.1007,
+        "safe_margin_minutes": 160.5,
+        "p05_minutes_to_breach": 129.0,
+        "median_minutes_to_breach": 159.0,
+        "mean_peak_temp_c": 20.34,
+        "p95_peak_temp_c": 29.35,
+        "mean_vvm_budget_consumed": 0.00041,
+        "p95_vvm_budget_consumed": 0.00143,
+        "p99_peak_temp_c": 31.2,
+        "k_per_hour": 1.127,
+        "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.4385,
-            0.5315
+            0.941,
+            1.3499
           ],
-          "k_uncertainty_pct": 5.0,
-          "calibrations": 6,
+          "k_uncertainty_pct": 9.6,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.4827/h). That is slower than this appliance's configured k=0.55/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.4827,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.55
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.127,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.127
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
-        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "product": "opv",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
         "prob_breach": 1.0,
         "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
         "safe_margin_minutes": 6.5,
         "p05_minutes_to_breach": 6.0,
         "median_minutes_to_breach": 9.0,
-        "mean_peak_temp_c": 27.04,
-        "p95_peak_temp_c": 31.35,
-        "mean_vvm_budget_consumed": 0.00615,
+        "mean_peak_temp_c": 26.99,
+        "p95_peak_temp_c": 31.09,
+        "mean_vvm_budget_consumed": 0.0228,
+        "p95_vvm_budget_consumed": 0.04436,
+        "p99_peak_temp_c": 32.77,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 0.99811,
+        "k_fit_r_squared": 1.0,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
-        "doses": 250,
+        "doses": 0,
         "ambient_c": 27.0,
         "calibration": {
           "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.1644,
-            0.1914
+            1.1146,
+            1.2686
           ],
-          "k_uncertainty_pct": 4.0,
-          "calibrations": 15,
-          "drift": "improving",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.1774/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.1774,
+          "k_uncertainty_pct": 3.4,
+          "calibrations": 109,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1891,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
       },
       {
-        "asset_id": "GIY-FRIDGE-01",
+        "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
-          "scheduled": true
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.0013,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.9987,
+        "safe_margin_minutes": 1894.8,
+        "p05_minutes_to_breach": 231.1,
+        "median_minutes_to_breach": 259.5,
+        "mean_peak_temp_c": 5.35,
+        "p95_peak_temp_c": 6.58,
+        "mean_vvm_budget_consumed": 0.0,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.27,
+        "k_per_hour": 0.3,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-KZN-02",
+        "facility_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.3,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "rotavirus",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
         "prob_breach": 1.0,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 62.8,
-        "p05_minutes_to_breach": 51.0,
-        "median_minutes_to_breach": 66.0,
-        "mean_peak_temp_c": 25.21,
-        "p95_peak_temp_c": 29.57,
-        "mean_vvm_budget_consumed": 0.00159,
-        "k_per_hour": 0.8,
-        "k_fit_r_squared": 0.97006,
+        "no_breach_fraction": 0.0,
+        "safe_margin_minutes": 59.3,
+        "p05_minutes_to_breach": 48.0,
+        "median_minutes_to_breach": 60.0,
+        "mean_peak_temp_c": 26.15,
+        "p95_peak_temp_c": 30.6,
+        "mean_vvm_budget_consumed": 0.00225,
+        "p95_vvm_budget_consumed": 0.00499,
+        "p99_peak_temp_c": 32.24,
+        "k_per_hour": 1.1813,
+        "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.6377,
-            0.7715
+            1.0171,
+            1.372
           ],
-          "k_uncertainty_pct": 5.0,
-          "calibrations": 6,
+          "k_uncertainty_pct": 7.9,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.7014/h). That is slower than this appliance's configured k=0.8/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.7014,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.8
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1813,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1813
+        }
+      },
+      {
+        "asset_id": "SPR-FRIDGE-01",
+        "product": "bcg",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
+        "safe_margin_minutes": 9.3,
+        "p05_minutes_to_breach": 9.0,
+        "median_minutes_to_breach": 12.0,
+        "mean_peak_temp_c": 26.46,
+        "p95_peak_temp_c": 30.62,
+        "mean_vvm_budget_consumed": 0.00131,
+        "p95_vvm_budget_consumed": 0.00262,
+        "p99_peak_temp_c": 32.25,
+        "k_per_hour": 0.95,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-NC-01",
+        "facility_name": "Springbok Clinic (Namakwa)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.95,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "NC-COOLER-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 4.0,
+          "source": "municipal_planned",
+          "scheduled": true,
+          "cause": {
+            "key": "municipal_planned",
+            "label": "Planned municipal maintenance",
+            "duration_shape": "lognormal",
+            "dispersion": 0.3,
+            "cooling_returns": true,
+            "guidance": "Notified in advance but routinely overruns, so the stated duration is a median rather than a bound. Plan for the 95th percentile shown, not the expectation."
+          },
+          "duration_hours_p50": 4.0,
+          "duration_hours_p95": 6.5,
+          "duration_hours_mean": 4.16
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.0013,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.9987,
+        "safe_margin_minutes": 615.2,
+        "p05_minutes_to_breach": 503.4,
+        "median_minutes_to_breach": 525.0,
+        "mean_peak_temp_c": 4.38,
+        "p95_peak_temp_c": 5.58,
+        "mean_vvm_budget_consumed": 0.0,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 6.29,
+        "k_per_hour": 2.4,
+        "k_fit_r_squared": null,
+        "facility_id": "DEP-NC-01",
+        "facility_name": "Northern Cape Provincial Depot (Kimberley)",
+        "doses": 180,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 2.4,
+          "conservative_bound_applied": false
         }
       }
     ],
@@ -343,164 +963,950 @@
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
-          "scheduled": false
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.0027,
+        "prob_breach": 0.002,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 2097.9,
-        "p05_minutes_to_breach": 43.3,
-        "median_minutes_to_breach": 177.0,
-        "mean_peak_temp_c": 5.37,
-        "p95_peak_temp_c": 6.57,
+        "no_breach_fraction": 0.998,
+        "safe_margin_minutes": 2080.4,
+        "p05_minutes_to_breach": 295.8,
+        "median_minutes_to_breach": 366.0,
+        "mean_peak_temp_c": 5.36,
+        "p95_peak_temp_c": 6.58,
         "mean_vvm_budget_consumed": 0.0,
-        "k_per_hour": 0.35,
-        "k_fit_r_squared": 0.98474,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.28,
+        "k_per_hour": 1.1455,
+        "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 600,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.3,
-            0.3568
+            0.9835,
+            1.3341
           ],
-          "k_uncertainty_pct": 4.5,
-          "calibrations": 6,
+          "k_uncertainty_pct": 8.1,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.3272/h). That is slower than this appliance's configured k=0.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.3272,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.35
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1455,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1455
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
-        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "product": "pcv13",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
-          "scheduled": false
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 3.0,
+          "upper_c": 7.0,
+          "lower_source": "appliance alarm",
+          "upper_source": "appliance alarm",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            3.0,
+            7.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.838,
+        "prob_breach": 0.7347,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 171.4,
-        "p05_minutes_to_breach": 135.0,
-        "median_minutes_to_breach": 168.0,
-        "mean_peak_temp_c": 16.27,
-        "p95_peak_temp_c": 25.07,
-        "mean_vvm_budget_consumed": 0.00086,
-        "k_per_hour": 0.55,
-        "k_fit_r_squared": 0.99634,
+        "no_breach_fraction": 0.2653,
+        "safe_margin_minutes": 160.5,
+        "p05_minutes_to_breach": 129.0,
+        "median_minutes_to_breach": 159.0,
+        "mean_peak_temp_c": 18.56,
+        "p95_peak_temp_c": 29.91,
+        "mean_vvm_budget_consumed": 0.00089,
+        "p95_vvm_budget_consumed": 0.00405,
+        "p99_peak_temp_c": 31.77,
+        "k_per_hour": 1.127,
+        "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
         "ambient_c": 27.0,
         "calibration": {
-          "parameter_source": "digital_twin_conservative_bound",
+          "parameter_source": "digital_twin",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.4385,
-            0.5315
+            0.941,
+            1.3499
           ],
-          "k_uncertainty_pct": 5.0,
-          "calibrations": 6,
+          "k_uncertainty_pct": 9.6,
+          "calibrations": 7,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.4827/h). That is slower than this appliance's configured k=0.55/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.4827,
-          "conservative_bound_applied": true,
-          "k_used_per_hour": 0.55
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.127,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.127
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
-        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "product": "opv",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
-          "scheduled": false
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
         "prob_breach": 1.0,
         "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
         "safe_margin_minutes": 6.5,
         "p05_minutes_to_breach": 6.0,
         "median_minutes_to_breach": 9.0,
-        "mean_peak_temp_c": 26.83,
-        "p95_peak_temp_c": 31.27,
-        "mean_vvm_budget_consumed": 0.00623,
+        "mean_peak_temp_c": 26.51,
+        "p95_peak_temp_c": 30.9,
+        "mean_vvm_budget_consumed": 0.02846,
+        "p95_vvm_budget_consumed": 0.0811,
+        "p99_peak_temp_c": 32.8,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 0.99811,
+        "k_fit_r_squared": 1.0,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
-        "doses": 250,
+        "doses": 0,
         "ambient_c": 27.0,
         "calibration": {
           "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.1644,
-            0.1914
+            1.1146,
+            1.2686
           ],
-          "k_uncertainty_pct": 4.0,
-          "calibrations": 15,
-          "drift": "improving",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.1774/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.1774,
+          "k_uncertainty_pct": 3.4,
+          "calibrations": 109,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1891,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
       },
       {
-        "asset_id": "GIY-FRIDGE-01",
+        "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-15T09:24:28.917628+00:00",
+          "start": "2026-09-17T16:36:24.975430+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
-          "scheduled": false
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
         },
         "trials": 1500,
-        "prob_breach": 0.994,
+        "prob_breach": 0.002,
         "prob_freeze": 0.0,
-        "safe_margin_minutes": 62.8,
-        "p05_minutes_to_breach": 51.0,
-        "median_minutes_to_breach": 66.0,
-        "mean_peak_temp_c": 24.46,
-        "p95_peak_temp_c": 29.8,
-        "mean_vvm_budget_consumed": 0.00169,
-        "k_per_hour": 0.8,
-        "k_fit_r_squared": 0.97006,
+        "no_breach_fraction": 0.998,
+        "safe_margin_minutes": 1894.8,
+        "p05_minutes_to_breach": 295.8,
+        "median_minutes_to_breach": 366.0,
+        "mean_peak_temp_c": 5.36,
+        "p95_peak_temp_c": 6.58,
+        "mean_vvm_budget_consumed": 0.0,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 7.28,
+        "k_per_hour": 0.3,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-KZN-02",
+        "facility_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.3,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "rotavirus",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.98,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.02,
+        "safe_margin_minutes": 59.3,
+        "p05_minutes_to_breach": 48.0,
+        "median_minutes_to_breach": 60.0,
+        "mean_peak_temp_c": 24.61,
+        "p95_peak_temp_c": 30.66,
+        "mean_vvm_budget_consumed": 0.00313,
+        "p95_vvm_budget_consumed": 0.01034,
+        "p99_peak_temp_c": 32.14,
+        "k_per_hour": 1.1813,
+        "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.0171,
+            1.372
+          ],
+          "k_uncertainty_pct": 7.9,
+          "calibrations": 7,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1813,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1813
+        }
+      },
+      {
+        "asset_id": "SPR-FRIDGE-01",
+        "product": "bcg",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
+        "safe_margin_minutes": 9.3,
+        "p05_minutes_to_breach": 9.0,
+        "median_minutes_to_breach": 12.0,
+        "mean_peak_temp_c": 25.74,
+        "p95_peak_temp_c": 30.63,
+        "mean_vvm_budget_consumed": 0.00171,
+        "p95_vvm_budget_consumed": 0.00511,
+        "p99_peak_temp_c": 32.11,
+        "k_per_hour": 0.95,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-NC-01",
+        "facility_name": "Springbok Clinic (Namakwa)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.95,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "NC-COOLER-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 4.0,
+          "source": "distribution_fault",
+          "scheduled": false,
+          "cause": {
+            "key": "distribution_fault",
+            "label": "Unplanned distribution fault",
+            "duration_shape": "lognormal",
+            "dispersion": 0.65,
+            "cooling_returns": true,
+            "guidance": "No warning, and restoration depends on fault-finding and crew availability, so the duration is strongly right-skewed. This is where most residual cold-chain risk now sits, and it is the case that justifies holding backup cooling ready rather than sourcing it on the day."
+          },
+          "duration_hours_p50": 4.01,
+          "duration_hours_p95": 11.44,
+          "duration_hours_mean": 4.86
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.0773,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.9227,
+        "safe_margin_minutes": 615.2,
+        "p05_minutes_to_breach": 496.5,
+        "median_minutes_to_breach": 591.0,
+        "mean_peak_temp_c": 6.03,
+        "p95_peak_temp_c": 26.01,
+        "mean_vvm_budget_consumed": 0.00059,
+        "p95_vvm_budget_consumed": 0.00267,
+        "p99_peak_temp_c": 30.41,
+        "k_per_hour": 2.4,
+        "k_fit_r_squared": null,
+        "facility_id": "DEP-NC-01",
+        "facility_name": "Northern Cape Provincial Depot (Kimberley)",
+        "doses": 180,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 2.4,
+          "conservative_bound_applied": false
+        }
+      }
+    ],
+    "compressor_failure": [
+      {
+        "asset_id": "JOZ-ILR-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.032,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.968,
+        "safe_margin_minutes": 2080.4,
+        "p05_minutes_to_breach": 1604.6,
+        "median_minutes_to_breach": 1983.0,
+        "mean_peak_temp_c": 5.98,
+        "p95_peak_temp_c": 7.1,
+        "mean_vvm_budget_consumed": 0.00116,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 28.76,
+        "k_per_hour": 1.1455,
+        "k_fit_r_squared": 0.99686,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 600,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.9835,
+            1.3341
+          ],
+          "k_uncertainty_pct": 8.1,
+          "calibrations": 7,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1455,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1455
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-02",
+        "product": "pcv13",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 3.0,
+          "upper_c": 7.0,
+          "lower_source": "appliance alarm",
+          "upper_source": "appliance alarm",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            3.0,
+            7.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.7993,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.2007,
+        "safe_margin_minutes": 160.5,
+        "p05_minutes_to_breach": 132.0,
+        "median_minutes_to_breach": 159.0,
+        "mean_peak_temp_c": 21.16,
+        "p95_peak_temp_c": 30.68,
+        "mean_vvm_budget_consumed": 0.00296,
+        "p95_vvm_budget_consumed": 0.01307,
+        "p99_peak_temp_c": 32.26,
+        "k_per_hour": 1.127,
+        "k_fit_r_squared": 0.98154,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 400,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            0.941,
+            1.3499
+          ],
+          "k_uncertainty_pct": 9.6,
+          "calibrations": 7,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.127,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.127
+        }
+      },
+      {
+        "asset_id": "JOZ-FRIDGE-03",
+        "product": "opv",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 1.0,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0,
+        "safe_margin_minutes": 6.5,
+        "p05_minutes_to_breach": 6.0,
+        "median_minutes_to_breach": 9.0,
+        "mean_peak_temp_c": 26.56,
+        "p95_peak_temp_c": 31.08,
+        "mean_vvm_budget_consumed": 0.06099,
+        "p95_vvm_budget_consumed": 0.21397,
+        "p99_peak_temp_c": 32.97,
+        "k_per_hour": 1.35,
+        "k_fit_r_squared": 1.0,
+        "facility_id": "CLIN-KZN-01",
+        "facility_name": "Jozini Clinic (uMkhanyakude)",
+        "doses": 0,
         "ambient_c": 27.0,
         "calibration": {
           "parameter_source": "digital_twin_conservative_bound",
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.6377,
-            0.7715
+            1.1146,
+            1.2686
           ],
-          "k_uncertainty_pct": 5.0,
-          "calibrations": 6,
+          "k_uncertainty_pct": 3.4,
+          "calibrations": 109,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=0.7014/h). That is slower than this appliance's configured k=0.8/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 0.7014,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1891,
           "conservative_bound_applied": true,
-          "k_used_per_hour": 0.8
+          "k_used_per_hour": 1.35
+        }
+      },
+      {
+        "asset_id": "MAN-ILR-01",
+        "product": "measles_rubella",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.0433,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.9567,
+        "safe_margin_minutes": 1894.8,
+        "p05_minutes_to_breach": 1458.6,
+        "median_minutes_to_breach": 1815.0,
+        "mean_peak_temp_c": 6.09,
+        "p95_peak_temp_c": 7.29,
+        "mean_vvm_budget_consumed": 0.00058,
+        "p95_vvm_budget_consumed": 0.0,
+        "p99_peak_temp_c": 27.77,
+        "k_per_hour": 0.3,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-KZN-02",
+        "facility_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.3,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "GIY-FRIDGE-01",
+        "product": "rotavirus",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.966,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.034,
+        "safe_margin_minutes": 59.3,
+        "p05_minutes_to_breach": 51.0,
+        "median_minutes_to_breach": 60.0,
+        "mean_peak_temp_c": 25.0,
+        "p95_peak_temp_c": 30.94,
+        "mean_vvm_budget_consumed": 0.00775,
+        "p95_vvm_budget_consumed": 0.02964,
+        "p99_peak_temp_c": 32.78,
+        "k_per_hour": 1.1813,
+        "k_fit_r_squared": 0.99996,
+        "facility_id": "CLIN-LP-01",
+        "facility_name": "Giyani Health Centre",
+        "doses": 320,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "digital_twin",
+          "calibration_status": "synthetic_only",
+          "field_calibrated": false,
+          "k_ci95": [
+            1.0171,
+            1.372
+          ],
+          "k_uncertainty_pct": 7.9,
+          "calibrations": 7,
+          "drift": "stable",
+          "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
+          "k_learned_per_hour": 1.1813,
+          "conservative_bound_applied": false,
+          "k_used_per_hour": 1.1813
+        }
+      },
+      {
+        "asset_id": "SPR-FRIDGE-01",
+        "product": "bcg",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.9993,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.0007,
+        "safe_margin_minutes": 9.3,
+        "p05_minutes_to_breach": 9.0,
+        "median_minutes_to_breach": 12.0,
+        "mean_peak_temp_c": 25.99,
+        "p95_peak_temp_c": 30.94,
+        "mean_vvm_budget_consumed": 0.00387,
+        "p95_vvm_budget_consumed": 0.01408,
+        "p99_peak_temp_c": 32.72,
+        "k_per_hour": 0.95,
+        "k_fit_r_squared": null,
+        "facility_id": "CLIN-NC-01",
+        "facility_name": "Springbok Clinic (Namakwa)",
+        "doses": 0,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 0.95,
+          "conservative_bound_applied": false
+        }
+      },
+      {
+        "asset_id": "NC-COOLER-01",
+        "product": "hexavalent_dtp_hepb_hib_ipv",
+        "window": {
+          "start": "2026-09-17T16:36:24.975430+00:00",
+          "expected_hours": 6.0,
+          "source": "equipment_failure",
+          "scheduled": false,
+          "cause": {
+            "key": "equipment_failure",
+            "label": "Appliance / compressor failure",
+            "duration_shape": "lognormal",
+            "dispersion": 0.95,
+            "cooling_returns": false,
+            "guidance": "The appliance itself has failed, so cooling does NOT resume when grid power does. The duration here is time-to-intervention -- a technician, or a decision to move the stock -- and it is the longest-tailed of the four. Evacuating stock is usually the correct first action rather than the fallback, because waiting has no upside."
+          },
+          "duration_hours_p50": 6.02,
+          "duration_hours_p95": 27.88,
+          "duration_hours_mean": 9.17
+        },
+        "limits": {
+          "lower_c": 2.0,
+          "upper_c": 8.0,
+          "lower_source": "product label",
+          "upper_source": "product label",
+          "product_window_c": [
+            2.0,
+            8.0
+          ],
+          "appliance_alarm_band_c": [
+            2.0,
+            8.0
+          ]
+        },
+        "trials": 1500,
+        "prob_breach": 0.2767,
+        "prob_freeze": 0.0,
+        "no_breach_fraction": 0.7233,
+        "safe_margin_minutes": 615.2,
+        "p05_minutes_to_breach": 503.1,
+        "median_minutes_to_breach": 603.0,
+        "mean_peak_temp_c": 10.5,
+        "p95_peak_temp_c": 29.62,
+        "mean_vvm_budget_consumed": 0.00637,
+        "p95_vvm_budget_consumed": 0.04143,
+        "p99_peak_temp_c": 31.59,
+        "k_per_hour": 2.4,
+        "k_fit_r_squared": null,
+        "facility_id": "DEP-NC-01",
+        "facility_name": "Northern Cape Provincial Depot (Kimberley)",
+        "doses": 180,
+        "ambient_c": 27.0,
+        "calibration": {
+          "parameter_source": "configured",
+          "calibration_status": "uncalibrated",
+          "field_calibrated": false,
+          "k_ci95": null,
+          "k_uncertainty_pct": null,
+          "calibrations": 0,
+          "drift": "insufficient_data",
+          "confidence_note": "Using the indicative value from parameters.yml. This appliance has taught the system nothing yet \u2014 treat the margin as an order-of-magnitude guide.",
+          "k_learned_per_hour": null,
+          "k_used_per_hour": 2.4,
+          "conservative_bound_applied": false
         }
       }
     ]

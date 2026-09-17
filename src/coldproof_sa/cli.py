@@ -214,7 +214,31 @@ def check_keys() -> int:
     print("\nOpen-Meteo  (keyless fallback)")
     print(f"  [{'OK  ' if meteo.get('ok') else 'FAIL'}]    {meteo.get('detail', '')}")
 
-    print(f"\nActive weather provider: {status['active_provider']}")
+    saws = status.get("saws") or {}
+    print("\nSAWS / AfriGIS  (OPTIONAL — the national weather service)")
+    if saws.get("configured"):
+        print(f"  api key   : {saws.get('fingerprint')}")
+        print(f"  found in  : {saws.get('source')}")
+        if not saws.get("adapters_verified"):
+            print("  [WARN]    Configured, but the response adapters have NOT been")
+            print("            checked against a real payload. Anything this build")
+            print("            cannot read is discarded and the next provider is")
+            print("            used — nothing is guessed. Verify them and set")
+            print("            saws.ADAPTERS_VERIFIED = True.")
+    else:
+        print("  not configured. The chain falls through to OpenWeatherMap and")
+        print("  Open-Meteo. Severe-weather WARNINGS are unavailable without it,")
+        print("  and are not simulated — a fabricated warning would be acted on.")
+
+    chain = status.get("forecast_chain") or {}
+    print(f"\nActive weather provider : {status['active_provider']}")
+    print("Forecast horizons       : SAWS %s d · OpenWeatherMap %s d · "
+          "Open-Meteo %s d"
+          % (chain.get("saws_days", "?"), chain.get("openweathermap_days", "?"),
+             chain.get("open_meteo_days", "?")))
+    print("                          A request beyond a provider's horizon "
+          "falls through\n                          rather than being "
+          "truncated.")
 
     print("\nMQTT broker  (only for the bridge)")
     host = os.environ.get("COLDPROOF_MQTT_HOST")
@@ -246,6 +270,372 @@ def check_keys() -> int:
     return 0
 
 
+def keygen(facility_id: str | None = None) -> int:
+    """`coldproof-build --keygen` — make a real custody-record signing key.
+
+    ## What this key is, and what it is not
+
+    It is the HMAC-SHA256 secret that signs the head of a consignment's custody
+    chain. The hash chain on its own proves that a record has not been
+    ALTERED; the signature is what makes it ATTRIBUTABLE — it says *this
+    facility* closed *this* chain, and nobody else could have produced that
+    signature without the key.
+
+    Which is why the key must be held by the **provincial depot, not by the
+    reporting clinic**. If the clinic that writes the record also holds the key
+    that signs it, the clinic can rewrite history and re-sign it, and the
+    signature proves nothing about anyone. The whole trust model is that the
+    signer and the record-writer are different parties.
+
+    Until one is set, the system seals with a demo key published in this
+    project's source. Anyone with the repository can forge that signature, so
+    every certificate issued without a real key says so on its face.
+
+    32 bytes from `secrets.token_urlsafe` — cryptographically random, safe in
+    an environment variable, and longer than HMAC-SHA256's block requires.
+    """
+    import secrets
+
+    key = secrets.token_urlsafe(32)
+    label = facility_id or "your facility"
+    print("\n" + "=" * 70)
+    print("CUSTODY-RECORD SIGNING KEY")
+    print("=" * 70)
+    print("\nGenerated for: %s\n" % label)
+    print("  COLDPROOF_SIGNING_KEY=%s\n" % key)
+    print("What to do with it")
+    print("-" * 70)
+    print("  1. Put that line in your .env file (git-ignored), or export it")
+    print("     before starting the backend:")
+    print("")
+    print("       PowerShell : $env:COLDPROOF_SIGNING_KEY=\"<the value above>\"")
+    print("       bash       : export COLDPROOF_SIGNING_KEY='<the value above>'")
+    print("")
+    print("  2. Restart the backend. `--check-keys` will then report the key as")
+    print("     set, and every certificate sealed afterwards drops the")
+    print("     'demonstration' warning and is signed for real.")
+    print("")
+    print("  3. Hold it at the PROVINCIAL DEPOT, one key per facility — never")
+    print("     on the clinic machine that writes the records. A clinic that")
+    print("     holds its own signing key can rewrite history and re-sign it,")
+    print("     and the signature then proves nothing about anybody.")
+    print("")
+    print("  4. Certificates already sealed under the old key stay verifiable")
+    print("     ONLY under the old key. Rotating invalidates nothing that was")
+    print("     signed before it — it just means you need the key that signed a")
+    print("     record in order to check that record. Keep retired keys.")
+    print("")
+    print("This value is printed once and stored nowhere. Copy it now.")
+    print("=" * 70)
+    return 0
+
+
+def inspect_db(limit: int = 10, table: str | None = None) -> int:
+    """`coldproof-build --db` — look inside the durable record.
+
+    The database is one SQLite file (`data/coldproof.sqlite3` by default, or
+    wherever `COLDPROOF_DB` points). Everything that flows is in it: readings,
+    GPS fixes, calibrations, every forecast and what actually happened, the
+    appliance register, and the custody chains with their certificates.
+
+    This prints the shape and a sample rather than dumping it, because the
+    reading table runs to five figures within a day of a live feed. For
+    arbitrary queries, open the file with any SQLite client — it is plain SQL
+    with no extensions, deliberately, so the same schema runs on PostgreSQL for
+    a provincial instance.
+    """
+    import os
+
+    from coldproof_sa.lib.store import store
+
+    db = store()
+    summary = db.summary()
+    print("\n" + "=" * 70)
+    print("DURABLE RECORD")
+    print("=" * 70)
+    print("\nFile        : %s" % summary["path"])
+    print("Schema      : v%d" % summary["schema_version"])
+    print("Journal     : %s" % summary["journal_mode"])
+    size = summary.get("bytes_on_disk")
+    if size:
+        print("On disk     : %.1f MB  (includes the -wal sidecar)"
+              % (size / 1e6))
+    print("\nRows")
+    print("-" * 70)
+    for name, count in summary["rows"].items():
+        print("  %-16s %s" % (name, format(count, ",")))
+    retired = summary.get("appliances_decommissioned", 0)
+    if retired:
+        print("  %-16s %d of the appliances above have left service"
+              % ("(retired)", retired))
+    if summary.get("data_integrity_warning"):
+        print("\n" + "!" * 70)
+        print("DATA INTEGRITY")
+        print("!" * 70)
+        print("\n" + summary["data_integrity_warning"] + "\n")
+
+    origins = summary.get("reading_origins") or {}
+    if origins:
+        print("\nReading provenance  (a simulated feed can never be mistaken")
+        print("                     for hardware — this is how you check)")
+        for origin, count in sorted(origins.items(), key=lambda kv: -kv[1]):
+            print("  %-16s %s" % (origin, format(count, ",")))
+    pending = summary.get("forecasts_pending")
+    if pending is not None:
+        print("\nForecasts awaiting their outcome: %s" % format(pending, ","))
+
+    tables = ([table] if table else
+              ["appliance", "consignment", "custody_entry", "certificate"])
+    for name in tables:
+        try:
+            rows = list(db.conn.execute(
+                "SELECT * FROM %s LIMIT ?" % name, (int(limit),)))
+        except Exception as exc:
+            print("\n%s: %s" % (name, exc))
+            continue
+        print("\n" + "-" * 70)
+        print("%s  (first %d)" % (name.upper(), limit))
+        print("-" * 70)
+        if not rows:
+            print("  empty")
+            continue
+        for row in rows:
+            record = dict(row)
+            # Long opaque values are truncated: a certificate's `document`
+            # column is the whole signed JSON and would bury the rest.
+            parts = []
+            for key, value in record.items():
+                text = "—" if value is None else str(value)
+                if len(text) > 44:
+                    text = text[:41] + "..."
+                parts.append("%s=%s" % (key, text))
+            print("  " + "  ".join(parts[:8]))
+
+    print("\n" + "=" * 70)
+    print("Query it directly with any SQLite client:")
+    print("")
+    print("  sqlite3 %s" % summary["path"])
+    print("  .tables")
+    print("  .schema reading")
+    print("  SELECT asset_id, COUNT(*), MIN(measured_at), MAX(measured_at)")
+    print("    FROM reading GROUP BY asset_id;")
+    print("")
+    print("Or from the running service, which needs no client at all:")
+    print("  GET /v1/store                       the same summary as above")
+    print("  GET /v1/assets/{id}/history         one appliance's readings")
+    print("  GET /v1/consignments                the custody chains")
+    print("  GET /v1/validation/forecasts        predictions vs what happened")
+    print("=" * 70)
+    return 0
+
+
+# The questions people actually ask the database, as named reports.
+#
+# "Do I need to write SQL to look at my own data?" is a fair question and the
+# answer should be no. These cover what an operator or an evaluator actually
+# wants to know; the raw tables and a SQLite client remain available for
+# anything else, and `--db --table X` samples any table by name.
+DB_REPORTS = {
+    "appliances": "The estate: every appliance, where it is, and how much it has recorded.",
+    "readings": "Reading counts per appliance, with the first and last timestamp.",
+    "provenance": "How many readings came from hardware and how many from simulation.",
+    "excursions": "Readings outside 2 to 8 degC, per appliance.",
+    "consignments": "Custody chains: entries, whether sealed, and by whom.",
+    "certificates": "Issued certificates with their signatures.",
+    "accuracy": "Forecasts scored against what actually happened.",
+    "retired": "Appliances that have left service, and what is still held on them.",
+    "events": "The audit log: registrations, retirements, purges.",
+}
+
+_REPORT_SQL = {
+    "appliances": """
+        SELECT a.asset_id, a.facility_id, a.product_key AS product,
+               a.doses,
+               (SELECT COUNT(*) FROM reading r WHERE r.asset_id = a.asset_id)
+                   AS readings,
+               CASE WHEN a.decommissioned_at IS NULL THEN 'in service'
+                    ELSE 'retired' END AS status
+        FROM appliance a ORDER BY a.facility_id, a.asset_id
+    """,
+    "readings": """
+        SELECT asset_id, COUNT(*) AS readings,
+               MIN(measured_at) AS first_reading,
+               MAX(measured_at) AS last_reading,
+               ROUND(MIN(temp_c), 2) AS min_c,
+               ROUND(MAX(temp_c), 2) AS max_c,
+               ROUND(AVG(temp_c), 2) AS mean_c
+        FROM reading GROUP BY asset_id ORDER BY readings DESC
+    """,
+    "provenance": """
+        SELECT probe_origin, COUNT(*) AS readings,
+               COUNT(DISTINCT asset_id) AS appliances,
+               MIN(measured_at) AS first_reading,
+               MAX(measured_at) AS last_reading
+        FROM reading GROUP BY probe_origin ORDER BY readings DESC
+    """,
+    "excursions": """
+        SELECT asset_id,
+               SUM(CASE WHEN temp_c > 8.0 THEN 1 ELSE 0 END) AS above_8c,
+               SUM(CASE WHEN temp_c < 2.0 THEN 1 ELSE 0 END) AS below_2c,
+               COUNT(*) AS total_readings,
+               ROUND(MAX(temp_c), 2) AS peak_c,
+               ROUND(MIN(temp_c), 2) AS lowest_c
+        FROM reading GROUP BY asset_id
+        HAVING above_8c > 0 OR below_2c > 0
+        ORDER BY above_8c + below_2c DESC
+    """,
+    "consignments": """
+        SELECT c.consignment_id, c.product_key AS product, c.origin_id,
+               c.destination_id, c.doses,
+               (SELECT COUNT(*) FROM custody_entry e
+                 WHERE e.consignment_id = c.consignment_id) AS entries,
+               COALESCE((SELECT 'sealed' FROM certificate t
+                          WHERE t.consignment_id = c.consignment_id),
+                        'open') AS state
+        FROM consignment c ORDER BY c.created_at DESC
+    """,
+    "certificates": """
+        SELECT consignment_id, facility_id, sealed_at, entry_count,
+               algorithm, SUBSTR(signature, 1, 24) || '...' AS signature
+        FROM certificate ORDER BY sealed_at DESC
+    """,
+    "accuracy": """
+        SELECT asset_id, COUNT(*) AS scored,
+               ROUND(AVG(ABS(error_c)), 3) AS mean_abs_error_c,
+               ROUND(AVG(error_c), 3) AS bias_c,
+               ROUND(100.0 * AVG(inside_interval), 1) AS interval_coverage_pct
+        FROM forecast WHERE scored_at IS NOT NULL
+        GROUP BY asset_id ORDER BY scored DESC
+    """,
+    "retired": """
+        SELECT asset_id, facility_id, decommissioned_at,
+               decommission_reason AS reason,
+               (SELECT COUNT(*) FROM reading r WHERE r.asset_id = appliance.asset_id)
+                   AS readings_kept
+        FROM appliance WHERE decommissioned_at IS NOT NULL
+        ORDER BY decommissioned_at DESC
+    """,
+    "events": """
+        SELECT occurred_at, kind, asset_id,
+               SUBSTR(COALESCE(detail, ''), 1, 60) AS detail
+        FROM event ORDER BY id DESC
+    """,
+}
+
+_REPORT_NOTES = {
+    "provenance": ("This is the table that matters most for an evaluator. A "
+                   "simulated feed can never be mistaken for hardware, and this "
+                   "is where you check: `local_sim` and `simulated` are "
+                   "synthetic, `hardware` and `field` are real."),
+    "accuracy": ("Interval coverage is the number to read sceptically. A "
+                 "well-calibrated 95% interval contains the truth about 95% of "
+                 "the time. 60% means the bands are dishonest; 100% means they "
+                 "are uselessly wide."),
+    "excursions": ("Counts of readings outside the generic 2 to 8 degC window. "
+                   "The appliance's own commissioned alarm band may be tighter, "
+                   "and the verdict engine uses the tighter of the two."),
+    "certificates": ("A signature here is only worth something if "
+                     "COLDPROOF_SIGNING_KEY was set when it was sealed. "
+                     "Otherwise it was signed with the demo key in the source "
+                     "and anyone can forge it."),
+}
+
+
+def _print_table(rows: list, title: str, note: str = "") -> None:
+    print("\n" + "=" * 78)
+    print(title.upper())
+    print("=" * 78)
+    if note:
+        print("\n" + note + "\n")
+    if not rows:
+        print("  (nothing recorded yet)")
+        return
+    columns = list(rows[0].keys())
+    widths = {c: max(len(c), max(len(_cell(r[c])) for r in rows))
+              for c in columns}
+    widths = {c: min(w, 34) for c, w in widths.items()}
+    header = "  ".join(c.replace("_", " ")[:widths[c]].ljust(widths[c])
+                       for c in columns)
+    print(header)
+    print("-" * len(header))
+    for row in rows:
+        print("  ".join(_cell(row[c])[:widths[c]].ljust(widths[c])
+                        for c in columns))
+    print("\n%d row(s)." % len(rows))
+
+
+def _cell(value) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, float):
+        return "%g" % value
+    return str(value)
+
+
+def purge_future_readings() -> int:
+    """`coldproof-build --purge-future-readings` — remove time-travelled rows.
+
+    A measurement cannot have happened in the future. Rows that claim otherwise
+    come from a device with a wrong clock, or from the compressed demonstration
+    feed left running until its simulated clock outran real time.
+
+    They are not inert. Forecast scoring matches a prediction to the reading
+    nearest its target time, so a reading stamped at a moment it did not happen
+    satisfies that match and scores the prediction against a temperature the
+    appliance never had. The accuracy figures that result are meaningless, and
+    nothing downstream can tell.
+    """
+    from coldproof_sa.lib.store import store
+
+    db = store()
+    found = db.future_dated_readings()
+    print("\n" + "=" * 74)
+    print("FUTURE-DATED READINGS")
+    print("=" * 74)
+    if not found["count"]:
+        print("\nNone. Nothing to do.")
+        return 0
+
+    tainted = db.scores_from_future_dated_readings()
+    print("\n  readings dated ahead of now : %s" % format(found["count"], ","))
+    print("  across appliances           : %s" % found.get("appliances"))
+    print("  earliest / furthest         : %s\n                                %s"
+          % (found.get("earliest"), found.get("furthest")))
+    print("  forecast scores built on them: %s" % format(tainted, ","))
+    print("\nThese are being removed, and any forecast scored against one is")
+    print("reset to unscored so it stops contributing to the accuracy figures.")
+    print("The prediction itself is kept: if a real reading ever lands near its")
+    print("target it will be scored properly.\n")
+
+    removed = db.purge_future_readings()
+    print("  removed %s reading(s), reset %s score(s)."
+          % (format(removed["readings"], ","), format(removed["scores_reset"], ",")))
+    print("\nRe-check with: uv run coldproof-build --report provenance")
+    print("=" * 74)
+    return 0
+
+
+def db_report(name: str, limit: int = 50) -> int:
+    """`coldproof-build --report <name>` — a plain answer, no SQL."""
+    from coldproof_sa.lib.store import store
+
+    if name not in _REPORT_SQL:
+        print("Unknown report %r. Available:\n" % name)
+        for key, description in DB_REPORTS.items():
+            print("  %-14s %s" % (key, description))
+        return 2
+
+    db = store()
+    sql = _REPORT_SQL[name].strip() + " LIMIT %d" % int(limit)
+    try:
+        rows = [dict(r) for r in db.conn.execute(sql)]
+    except Exception as exc:
+        print("Could not run the %s report: %s" % (name, exc))
+        return 1
+    _print_table(rows, DB_REPORTS[name], _REPORT_NOTES.get(name, ""))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="coldproof-build",
@@ -265,10 +655,54 @@ def main(argv: list[str] | None = None) -> int:
                         help="Report every credential this system can use: whether "
                              "it is configured, where it was found, and whether it "
                              "actually works. No secret is printed.")
+    parser.add_argument("--keygen", action="store_true",
+                        help="Generate a real custody-record signing key and "
+                             "explain where to put it. Until one is set, "
+                             "certificates are sealed with the demo key that "
+                             "ships in this source and anyone can forge them.")
+    parser.add_argument("--facility", default=None,
+                        help="With --keygen, label the key for this facility.")
+    parser.add_argument("--db", action="store_true",
+                        help="Show what is in the durable record: table counts, "
+                             "reading provenance, and a sample of the appliance "
+                             "register and custody chains.")
+    parser.add_argument("--table", default=None,
+                        help="With --db, sample this table instead of the "
+                             "default set.")
+    parser.add_argument("--limit", type=int, default=10,
+                        help="With --db or --report, rows returned.")
+    parser.add_argument("--purge-future-readings", action="store_true",
+                        help="Delete readings dated after now, and reset any "
+                             "forecast score built on one. A measurement cannot "
+                             "have happened in the future, and these corrupt "
+                             "the accuracy figures silently.")
+    parser.add_argument("--report", default=None,
+                        help="Answer a question about the data without writing "
+                             "SQL. One of: " + ", ".join(DB_REPORTS) +
+                             ". Use --report list to see what each one shows.")
     args = parser.parse_args(argv)
+
+    if args.purge_future_readings:
+        return purge_future_readings()
+
+    if args.report:
+        if args.report in ("list", "help"):
+            print("\nReports (uv run coldproof-build --report <name>)\n")
+            for key, description in DB_REPORTS.items():
+                print("  %-14s %s" % (key, description))
+            print("\nAnything else: --db --table <table>, or open "
+                  "data/coldproof.sqlite3 in any SQLite client.\n")
+            return 0
+        return db_report(args.report,
+                         limit=max(args.limit, 50) if args.limit == 10
+                         else args.limit)
 
     if args.check_keys:
         return check_keys()
+    if args.keygen:
+        return keygen(args.facility)
+    if args.db:
+        return inspect_db(limit=args.limit, table=args.table)
 
     if not any((args.all, args.boundary, args.facilities, args.roads,
                 args.graph, args.road_names)):

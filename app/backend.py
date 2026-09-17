@@ -46,11 +46,31 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from coldproof_sa.lib import ai_advisor, weather_engine
-from coldproof_sa.lib.custody_record import CustodyChain, pseudonymise, to_epi_stock_event
-from coldproof_sa.lib.digital_twin import FIELD_SOURCES, TwinRegistry, detect_warming_episodes
+from coldproof_sa.lib import ai_advisor, saws, weather_engine
+from coldproof_sa.lib.custody_record import (
+    CustodyChain,
+    CustodyEntry,
+    pseudonymise,
+    to_epi_stock_event,
+)
+from coldproof_sa.lib.digital_twin import (
+    FIELD_SOURCES,
+    AssetTwin,
+    TwinRegistry,
+    detect_warming_episodes,
+)
 from coldproof_sa.lib.facilities import FacilityRegistry, province_of
 from coldproof_sa.lib.potency import EPI_PRODUCTS, ExposureState, ProductProfile
+from coldproof_sa.lib.priority import TIERS, fleet_summary, rank_appliances
+from coldproof_sa.lib.trip_planner import (
+    CONDITIONS,
+    condition as trip_condition,
+    condition_for_warnings,
+    evaluate_consignment,
+    normalise_lines,
+    plan_departures,
+    plan_summary,
+)
 from coldproof_sa.lib.road_names import index as road_name_index
 from coldproof_sa.lib.store import store
 from coldproof_sa.lib.sensors import (
@@ -68,6 +88,7 @@ from coldproof_sa.lib.telematics import (
     progress_report,
 )
 from coldproof_sa.lib.routing import (
+    AmbientField,
     compare_departure_windows,
     compare_weightings,
     evaluate_route,
@@ -190,6 +211,12 @@ def _db():
 # facility, held by the PROVINCIAL DEPOT — never by the reporting clinic, which
 # is what makes the record attributable rather than merely hashed.
 _DEMO_KEY = os.environ.get("COLDPROOF_SIGNING_KEY", "").encode() or b"coldproof-demo-key-not-for-production"
+
+# How far ahead of the server's clock a device's own timestamp may be before the
+# reading is refused. Generous enough for real drift on a cheap microcontroller
+# with no real-time clock, far tighter than the hours a runaway simulated clock
+# produces.
+MAX_CLOCK_SKEW_AHEAD_S = 15 * 60
 _PSEUDONYM_SALT = os.environ.get("COLDPROOF_SALT", "coldproof-demo-salt")
 
 app = FastAPI(
@@ -953,6 +980,8 @@ def _open_store_and_rehydrate() -> None:
                 accuracy_m=row["accuracy_m"], battery_pct=row["battery_pct"]))
         track.fixes.sort(key=lambda f: f.measured_epoch or f.received_epoch)
 
+    _rehydrate_custody(db)
+
     summary = db.summary()
     logger.info("Durable store %s: %d reading(s), %d position(s), %d "
                 "forecast(s). Rehydrated %d reading(s) into memory.",
@@ -963,6 +992,65 @@ def _open_store_and_rehydrate() -> None:
         logger.info("Reading provenance on disk: %s",
                     ", ".join("%s=%d" % kv
                               for kv in summary["reading_origins"].items()))
+
+
+def _rehydrate_custody(db) -> None:
+    """Bring the custody chains and their certificates back into memory.
+
+    Before this, `CHAINS` and `CERTIFICATES` were two module-level dictionaries
+    and nothing else. A restart — a deploy, a laptop lid, a crash between
+    sealing a consignment and showing the certificate to an auditor — destroyed
+    every custody record the service had ever produced, silently. For the one
+    feature in this system whose entire purpose is to be evidence, that is not
+    a persistence gap, it is the feature not existing.
+
+    The entries are rebuilt as `CustodyEntry` objects from the stored rows, so
+    `verify()` walks what was ACTUALLY on disk and recomputes each digest
+    against it. A chain that was tampered with in the database reports itself
+    broken on the next start rather than being trusted because it came from our
+    own table.
+    """
+    restored = sealed = broken = 0
+    try:
+        rows = db.consignments()
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("Could not read stored consignments (%s).", exc)
+        return
+
+    for row in rows:
+        consignment_id = row["consignment_id"]
+        try:
+            chain = CustodyChain(consignment_id=consignment_id,
+                                 product=row["product_key"],
+                                 schema_version=row["schema_version"] or "1.0")
+            for entry in db.custody_entries(consignment_id):
+                chain.entries.append(CustodyEntry(
+                    seq=int(entry["seq"]),
+                    timestamp_iso=entry["timestamp_iso"],
+                    event_type=entry["event_type"],
+                    payload=entry["payload"],
+                    prev_hash=entry["prev_hash"],
+                    entry_hash=entry["entry_hash"]))
+            CHAINS[consignment_id] = chain
+            restored += 1
+            if not chain.verify().get("valid"):
+                broken += 1
+                logger.error("[CUSTODY] The stored chain for %s does not "
+                             "verify. It is loaded and reported as broken, not "
+                             "discarded — a record that fails verification is "
+                             "itself evidence.", consignment_id)
+            certificate = db.certificate(consignment_id)
+            if certificate:
+                CERTIFICATES[consignment_id] = certificate
+                sealed += 1
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("Could not rehydrate consignment %s (%s).",
+                           consignment_id, exc)
+
+    if restored:
+        logger.info("Rehydrated %d custody chain(s), %d sealed%s.",
+                    restored, sealed,
+                    "" if not broken else ", %d FAILING VERIFICATION" % broken)
 
 
 def _parse_iso_epoch(value: str | None) -> float | None:
@@ -1003,7 +1091,7 @@ def _load_asset_register() -> None:
             logger.warning("Could not read %s (%s).", ASSET_REGISTER_PATH, exc)
 
     if not entries:
-        logger.info("No asset register at %s — seeding the three demo appliances. "
+        logger.info("No asset register at %s — seeding the demo appliances. "
                     "Run `uv run kedro run --pipeline storage_risk` to generate it.",
                     ASSET_REGISTER_PATH)
         # Kept in step with `assets.register` in conf/base/parameters.yml.
@@ -1050,6 +1138,67 @@ def _load_asset_register() -> None:
              "appliance_model": "Passive cooler box, conditioned ice packs"},
         ]
 
+    # ------------------------------------------------------------------
+    # The store has the last word.
+    #
+    # The register above is CONFIGURATION — what the pipeline resolved, or the
+    # demo estate. Everything an operator has since done through the API lives
+    # in the database: appliances they registered, corrections they made, and
+    # units they retired. Loading only the configuration meant two silent
+    # failures that made the register screen a lie.
+    #
+    #   * An appliance registered through the dashboard VANISHED on restart.
+    #     It was written to the store, and nothing ever read it back.
+    #   * A deleted appliance would have COME BACK on restart, which would make
+    #     the delete button below a decoration rather than an action.
+    #
+    # So: start from configuration, overlay what the store knows, and drop
+    # anything the store says has been decommissioned.
+    # ------------------------------------------------------------------
+    stored: list[dict] = []
+    retired: set[str] = set()
+    try:
+        for row in _db().appliances(include_decommissioned=True):
+            if row.get("decommissioned_at"):
+                retired.add(row["asset_id"])
+                continue
+            stored.append({
+                "asset_id": row["asset_id"],
+                "facility_id": row["facility_id"],
+                "kind": row["kind"] or "fridge",
+                "product": row["product_key"],
+                "k_per_hour": row["k_per_hour"],
+                "latent_reserve_hours": row["latent_reserve_hours"],
+                "setpoint_c": row["setpoint_c"],
+                "alarm_min_c": row["alarm_min_c"],
+                "alarm_max_c": row["alarm_max_c"],
+                "appliance_model": row["appliance_model"] or "",
+                "sensor": row["sensor_key"],
+                "doses": row["doses"],
+                # A stored dose count that was DERIVED from a vial count is
+                # already in doses; re-deriving it from `vials` here would
+                # multiply it by the presentation a second time.
+                "vials": row["vials"] if row["doses"] is None else None,
+            })
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("Could not read the appliance table (%s) — falling back "
+                       "to the configured register alone.", exc)
+
+    merged: dict[str, dict] = {}
+    for entry in entries:
+        if entry.get("asset_id"):
+            merged[entry["asset_id"]] = entry
+    for entry in stored:
+        base = dict(merged.get(entry["asset_id"], {}))
+        base.update({k: v for k, v in entry.items() if v is not None})
+        merged[entry["asset_id"]] = base
+    for asset_id in retired:
+        merged.pop(asset_id, None)
+    if retired:
+        logger.info("%d appliance(s) are decommissioned and were not loaded: %s",
+                    len(retired), ", ".join(sorted(retired)))
+    entries = list(merged.values())
+
     for entry in entries:
         product = entry.get("product", "hexavalent_dtp_hepb_hib_ipv")
         if product not in EPI_PRODUCTS:
@@ -1078,7 +1227,7 @@ def _load_asset_register() -> None:
             state.doses = EPI_PRODUCTS[product].doses_from_vials(entry["vials"])
             state.doses_are_estimated = True
         else:
-            state.doses = int(entry.get("doses", 0))
+            state.doses = int(entry.get("doses") or 0)
         # The probe configuration EXPECTS. A node that reports a different model
         # overrides this and the mismatch is logged — someone changed the
         # hardware, which is worth knowing about.
@@ -1193,14 +1342,44 @@ class InterruptionIn(BaseModel):
     seed: int = 42
 
 
+class ConsignmentLineIn(BaseModel):
+    product: str
+    doses: int = Field(0, ge=0, le=10_000_000)
+    vials: int | None = Field(None, ge=0, le=1_000_000)
+
+
 class TripIn(BaseModel):
     origin_id: str
     destination_id: str
+    # A van does not carry one product. Give `products` for a mixed load; the
+    # single `product`/`doses` pair is kept so older callers keep working, and
+    # is folded into a one-line consignment.
+    products: list[ConsignmentLineIn] | None = None
     product: str = "hexavalent_dtp_hepb_hib_ipv"
     ambient_c: float | None = None
     idle_hours: float = Field(0.5, ge=0.0, le=24.0)
     active_cooling: bool = True
     doses: int = 0
+
+
+class TripPlanIn(BaseModel):
+    """Plan a consignment that has not left yet."""
+
+    origin_id: str
+    destination_id: str
+    products: list[ConsignmentLineIn] | None = None
+    product: str = "hexavalent_dtp_hepb_hib_ipv"
+    doses: int = 0
+    days: int = Field(5, ge=1, le=16)
+    slot_hours: float = Field(3.0, ge=1.0, le=12.0)
+    idle_hours: float = Field(0.5, ge=0.0, le=24.0)
+    active_cooling: bool = True
+    # One of trip_planner.CONDITIONS.
+    scenario: str = "as_forecast"
+    # Confine departures to a working window. A 02:00 slot may be thermally
+    # ideal and operationally impossible.
+    earliest_hour: int | None = Field(None, ge=0, le=23)
+    latest_hour: int | None = Field(None, ge=0, le=23)
 
 
 class WindowsIn(BaseModel):
@@ -1383,18 +1562,136 @@ def geo_validate(lon: float, lat: float):
 # ---------------------------------------------------------------------------
 # Assets and telemetry
 # ---------------------------------------------------------------------------
+def _augment(snap: dict, st: "AssetState") -> dict:
+    """Everything a snapshot needs that requires the twin or the room.
+
+    `AssetState.snapshot()` is kept free of lookups so it stays cheap and pure;
+    this is where the twin's calibrated parameters and the live ambient enter.
+    """
+    profile = _profile_for(st)
+    snap["calibration"] = _twin_provenance(st.asset_id)
+    snap["k_per_hour_in_use"] = round(profile.k_per_hour, 5)
+
+    # "How long does this appliance have if cooling stops NOW." The single most
+    # decision-relevant number on the page, and the one the monitor previously
+    # could not show because it had no ambient to compute against.
+    ambient = _ambient_cached(st.facility_id)
+    snap["ambient_c"] = round(float(ambient), 2)
+    limits = snap.get("limits") or {}
+    upper = limits.get("upper_c", EPI_PRODUCTS[st.product_key].target_max_c)
+    start = st.last_temp_c if st.last_temp_c is not None else profile.setpoint_c
+    snap["minutes_to_limit_basis"] = (
+        "live probe reading" if st.last_temp_c is not None else
+        "setpoint — no probe reading, so this is what the appliance SHOULD be "
+        "holding rather than what it is")
+    try:
+        hours = profile.time_to_threshold_hours(start, ambient, upper)
+    except Exception:                                            # pragma: no cover
+        hours = None
+    # None means the room is cooler than the limit and it never breaches — the
+    # best outcome, and it must not be rendered as "0 minutes left".
+    snap["minutes_to_limit"] = None if hours is None else round(hours * 60.0, 1)
+    return snap
+
+
 @app.get("/v1/assets")
 def assets():
     with _lock:
-        rows = []
-        for st in STATE.values():
-            snap = st.snapshot()
-            # What the appliance itself has demonstrated, alongside what
-            # configuration merely asserts about it.
-            snap["calibration"] = _twin_provenance(st.asset_id)
-            snap["k_per_hour_in_use"] = round(_profile_for(st).k_per_hour, 5)
-            rows.append(snap)
-        return {"count": len(rows), "assets": rows}
+        rows = [_augment(st.snapshot(), st) for st in STATE.values()]
+    ranked = rank_appliances(rows)
+    order = {entry["asset_id"]: entry for entry in ranked}
+    for row in rows:
+        row["priority"] = order.get(row["asset_id"])
+    # Returned already ordered. A client that ignores the ordering still gets
+    # `priority` on each row, but the default must be the useful one: a list
+    # sorted by register order is fine with three appliances and useless with
+    # thirty.
+    rows.sort(key=lambda r: (r.get("priority") or {}).get("rank", 10**6))
+    return {"count": len(rows), "assets": rows,
+            "ranked_by": "priority", "summary": fleet_summary(ranked)}
+
+
+@app.get("/v1/assets/priority")
+def assets_priority():
+    """The order to deal with appliances in, and why each one sits where it does.
+
+    Lexicographic over action tiers rather than a weighted score — see
+    `lib/priority.py`. Every entry carries its reasons so the ranking can be
+    argued with rather than merely obeyed.
+    """
+    with _lock:
+        rows = [_augment(st.snapshot(), st) for st in STATE.values()]
+    ranked = rank_appliances(rows)
+    return {"generated_at": datetime.now(timezone.utc).isoformat(),
+            "summary": fleet_summary(ranked), "ranked": ranked,
+            "tiers": {str(k): label for k, (_key, label) in TIERS.items()}}
+
+
+def _restore_twin(state: "AssetState") -> tuple[Any, str]:
+    """Put back the twin archived when this appliance was decommissioned.
+
+    Returns `(twin, source)` where source is "archive" or "prior". Falling back
+    to the prior is not an error — an appliance retired before twins were
+    archived, or one that never had a twin, has nothing to restore — but the
+    caller says which happened rather than letting a freshly-invented twin pass
+    for a recovered one.
+    """
+    archived = None
+    try:
+        rows = _db().events(kind="twin_archived", asset_id=state.asset_id,
+                            limit=1)
+        if rows:
+            archived = json.loads(rows[0]["detail"]) if rows[0]["detail"] else None
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("[TWIN] Could not read the twin archive for %s (%s).",
+                       state.asset_id, exc)
+
+    if archived:
+        try:
+            twin = AssetTwin.from_dict(archived)
+            twins().twins[state.asset_id] = twin
+            # Metadata follows the CURRENT registration — the appliance may
+            # have been re-registered at a different facility or dose count
+            # while it was out of service — but the learned parameters are the
+            # archived ones, which is the whole point.
+            return _twin_for(state), "archive"
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("[TWIN] Archived twin for %s could not be read "
+                           "(%s); falling back to the prior.",
+                           state.asset_id, exc)
+    return _twin_for(state), "prior"
+
+
+def _twin_for(state: "AssetState") -> Any:
+    """The appliance's twin, created from its registration if it has none.
+
+    A twin used to come into existence in exactly two places: the
+    `digital_twin` Kedro pipeline, and lazily inside `/v1/assets/fit` when
+    somebody pasted a holdover curve in by hand. An appliance registered
+    through the dashboard therefore had **no twin at all**, and the
+    consequences were larger than a missing row on one tab:
+
+      * it never appeared in the Digital Twins tab;
+      * `_auto_calibrate` found no twin and returned early, so the
+        self-calibration loop — the thing that makes this a twin rather than a
+        configured constant — never ran for it;
+      * `_record_forecasts` did the same, so it never wrote a prediction and
+        never reached the predict-then-check validation metrics at all.
+
+    Three headline features silently did nothing for every appliance an
+    operator created. A twin is created on registration now, on the PRIOR and
+    honestly marked uncalibrated: an appliance the system has learned nothing
+    about must say so, which is different from not existing.
+    """
+    return twins().upsert_from_asset_record({
+        "asset_id": state.asset_id,
+        "facility_id": state.facility_id,
+        "kind": state.kind,
+        "product": state.product_key,
+        "k_per_hour": state.profile.k_per_hour,
+        "setpoint_c": state.profile.setpoint_c,
+        "latent_reserve_hours": state.profile.latent_reserve_hours,
+        "doses": state.doses})
 
 
 @app.post("/v1/assets")
@@ -1466,7 +1763,14 @@ def upsert_asset(body: AssetIn):
             st.vials = None
             st.doses_are_estimated = False
 
+        # The twin follows the registration. `upsert_from_asset_record` adds a
+        # new one and updates a known one's METADATA without resetting what it
+        # has learned, so correcting a dose count cannot discard an
+        # appliance's accumulated calibration.
+        twin = _twin_for(st)
         snapshot = st.snapshot()
+
+    _persist_twins()
 
     try:
         _db().upsert_appliance({
@@ -1487,7 +1791,42 @@ def upsert_asset(body: AssetIn):
     snapshot["readings_preserved"] = len(st.history)
     snapshot["facility_name"] = facility.name
     snapshot["compatibility"] = appliance_compatibility(profile, product)
+    snapshot["twin"] = {
+        "created": created,
+        "calibration_status": twin.calibration_status,
+        "is_field_calibrated": twin.is_field_calibrated,
+        "k_per_hour": twin.k.value,
+        "note": twin.confidence_note()}
     return snapshot
+
+
+@app.get("/v1/assets/decommissioned")
+def decommissioned_assets():
+    """Appliances that have left service, with what is still held on them."""
+    try:
+        rows = [r for r in _db().appliances(include_decommissioned=True)
+                if r.get("decommissioned_at")]
+        counts = _db().reading_counts()
+    except Exception as exc:                                     # pragma: no cover
+        raise HTTPException(503, f"The durable store is unavailable ({exc}).")
+    out = []
+    for row in rows:
+        facility = registry().get(row["facility_id"] or "")
+        out.append({
+            "asset_id": row["asset_id"],
+            "facility_id": row["facility_id"],
+            "facility_name": facility.name if facility else None,
+            "kind": row["kind"], "product": row["product_key"],
+            "appliance_model": row["appliance_model"],
+            "decommissioned_at": row["decommissioned_at"],
+            "reason": row["decommission_reason"],
+            "readings_kept": counts.get(row["asset_id"], 0)})
+    out.sort(key=lambda r: r["decommissioned_at"] or "", reverse=True)
+    return {"count": len(out), "decommissioned": out,
+            "note": ("Retired appliances. Nothing recorded for them has been "
+                     "deleted — they are simply out of the live estate, the "
+                     "ranking and the dispatch panel. Restore any of them, or "
+                     "purge one permanently.")}
 
 
 @app.get("/v1/assets/{asset_id}")
@@ -1495,7 +1834,9 @@ def asset(asset_id: str):
     st = STATE.get(asset_id)
     if st is None:
         raise HTTPException(404, f"Unknown asset '{asset_id}'")
-    return st.snapshot()
+    snap = _augment(st.snapshot(), st)
+    snap["priority"] = rank_appliances([snap])[0]
+    return snap
 
 
 @app.get("/v1/assets/{asset_id}/history")
@@ -1506,6 +1847,278 @@ def asset_history(asset_id: str, limit: int = Query(500, ge=1, le=5000)):
     return {"asset_id": asset_id, "readings": st.history[-limit:]}
 
 
+def _forget_asset_in_memory(asset_id: str, archive_twin: bool = True) -> dict:
+    """Detach an appliance from every in-process structure that holds it.
+
+    Deleting the database row is the easy half. A long-running server also
+    holds the appliance in `STATE`, its twin in the registry, its GPS track in
+    `TRACKS`, and five auto-calibration dictionaries keyed by asset id. Missing
+    any one of them leaves a ghost: an appliance that no longer exists but
+    still ranks, still forecasts, and still appears on the dispatch panel until
+    the next restart. Each removal is counted and reported.
+    """
+    removed = {"state": False, "twin": False, "track": False,
+               "autocalibration": False, "device_map": []}
+    with _lock:
+        removed["state"] = STATE.pop(asset_id, None) is not None
+    registry_ = twins()
+    detached_twin = registry_.twins.pop(asset_id, None)
+    if detached_twin is not None:
+        removed["twin"] = True
+        # The twin leaves the live registry, but what it LEARNED is archived,
+        # not discarded. A decommission that destroys nothing cannot quietly
+        # throw away the one thing about this appliance that was measured
+        # rather than configured — a restored unit would come back on the
+        # configured prior, reporting itself uncalibrated, having forgotten
+        # every warming episode it had ever been through.
+        removed["calibrations_accepted"] = len(detached_twin.accepted_calibrations)
+        removed["twin_archived"] = False
+        if archive_twin:
+            # Not archived on a PURGE: archiving there would leave the
+            # appliance's learned parameters sitting in the event log after the
+            # operator asked for the record to be destroyed.
+            try:
+                _db().record_event("twin_archived", detached_twin.as_dict(),
+                                   asset_id=asset_id)
+                removed["twin_archived"] = True
+            except Exception as exc:                             # pragma: no cover
+                logger.error("[TWIN] Could not archive the twin for %s (%s). "
+                             "Its learned calibration will not survive a "
+                             "restore.", asset_id, exc)
+        _persist_twins()
+    removed["track"] = TRACKS.pop(asset_id, None) is not None
+    for mapping in (_autocal_since_scan, _autocal_last_scan_at,
+                    _autocal_folded, _autocal_log, _autocal_open):
+        if mapping.pop(asset_id, None) is not None:
+            removed["autocalibration"] = True
+    # A phone still pointed at a deleted appliance would re-create it as an
+    # unmapped track on its next fix, so the mapping goes too.
+    for device_id in [k for k, v in DEVICE_MAP.items() if v == asset_id]:
+        DEVICE_MAP.pop(device_id, None)
+        removed["device_map"].append(device_id)
+    return removed
+
+
+@app.delete("/v1/assets/{asset_id}")
+def delete_asset(asset_id: str,
+                 mode: str = Query("decommission",
+                                   pattern="^(decommission|purge)$"),
+                 reason: str | None = None,
+                 confirm: str | None = None):
+    """Take an appliance out of service — or destroy its record entirely.
+
+    Two verbs, because they are two different acts and collapsing them is how
+    an evidential system loses evidence by accident.
+
+    **decommission** (the default) is what almost every removal actually is.
+    The unit was scrapped, sold, moved out of this instance's coverage, or is
+    simply no longer to be watched. It leaves the live estate immediately: no
+    card on the monitor, no place in the priority ranking, no candidacy for
+    dispatch. Every reading, calibration and forecast it ever produced stays in
+    the database. The custody record of a batch that sat in that fridge is
+    still answerable years later, which is the whole claim this system makes,
+    and it can be reversed with `POST /v1/assets/{asset_id}/restore`.
+
+    **purge** destroys the record. It exists so a mistyped registration with
+    four simulated readings does not haunt the estate forever, and it is
+    deliberately awkward: it must be asked for by name, it must carry
+    `confirm=<asset_id>`, it cannot be undone, and it reports the row counts it
+    destroyed rather than a bare success — "removed 4,312 readings and 118
+    scored forecasts" is the sentence that makes an operator check they meant
+    it.
+
+    An appliance that is in memory but has no database row (the seeded demo
+    estate on a fresh instance) is still removable: the in-memory half is the
+    part the screen reads from.
+    """
+    known_in_memory = asset_id in STATE
+    stored = None
+    try:
+        stored = _db().appliance(asset_id)
+    except Exception as exc:                                     # pragma: no cover
+        logger.error("[STORE] Could not look up %s (%s).", asset_id, exc)
+    if not known_in_memory and stored is None:
+        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+
+    if mode == "purge":
+        if confirm != asset_id:
+            raise HTTPException(
+                400,
+                "Purging destroys every reading, position, calibration and "
+                f"forecast recorded for '{asset_id}' and cannot be undone. "
+                f"Repeat the asset id as `confirm={asset_id}` to proceed, or "
+                "use mode=decommission to retire it while keeping the record.")
+        readings_held = len(STATE[asset_id].history) if known_in_memory else 0
+        detached = _forget_asset_in_memory(asset_id, archive_twin=False)
+        destroyed = {}
+        try:
+            destroyed = _db().purge_appliance(asset_id)
+        except Exception as exc:                                 # pragma: no cover
+            logger.error("[STORE] Could not purge %s (%s).", asset_id, exc)
+            raise HTTPException(
+                500, f"'{asset_id}' was removed from the running service but "
+                     f"its stored rows could not be deleted ({exc}). It will "
+                     "come back on restart. Retry the purge.")
+        logger.warning("[REGISTER] PURGED %s — %s", asset_id, destroyed)
+        return {
+            "asset_id": asset_id, "mode": "purge", "reversible": False,
+            "detached": detached, "rows_destroyed": destroyed,
+            "readings_held_in_memory": readings_held,
+            "detail": ("%s is gone. %d reading(s), %d position(s), %d "
+                       "calibration(s) and %d forecast(s) were destroyed along "
+                       "with it. This cannot be undone."
+                       % (asset_id, destroyed.get("reading", 0),
+                          destroyed.get("position", 0),
+                          destroyed.get("calibration", 0),
+                          destroyed.get("forecast", 0)))}
+
+    # --- decommission ---------------------------------------------------
+    if stored is None:
+        # Seeded but never written to the store. Write it first, so the
+        # retirement has something to be recorded against and the appliance
+        # does not simply re-seed itself on the next restart.
+        st = STATE.get(asset_id)
+        if st is not None:
+            try:
+                _db().upsert_appliance({
+                    "asset_id": asset_id, "facility_id": st.facility_id,
+                    "kind": st.kind, "product_key": st.product_key,
+                    "k_per_hour": st.profile.k_per_hour,
+                    "latent_reserve_hours": st.profile.latent_reserve_hours,
+                    "setpoint_c": st.profile.setpoint_c,
+                    "alarm_min_c": st.profile.alarm_min_c,
+                    "alarm_max_c": st.profile.alarm_max_c,
+                    "appliance_model": st.profile.appliance_model,
+                    "sensor_key": st.sensor_key, "doses": st.doses,
+                    "vials": st.vials,
+                    "doses_are_estimated": st.doses_are_estimated})
+            except Exception as exc:                             # pragma: no cover
+                logger.error("[STORE] Could not record %s before retiring it "
+                             "(%s).", asset_id, exc)
+
+    readings_kept = 0
+    try:
+        readings_kept = _db().reading_counts().get(asset_id, 0)
+    except Exception:                                            # pragma: no cover
+        pass
+    detached = _forget_asset_in_memory(asset_id)
+    try:
+        _db().decommission_appliance(asset_id, reason)
+    except Exception as exc:                                     # pragma: no cover
+        logger.error("[STORE] Could not mark %s decommissioned (%s).",
+                     asset_id, exc)
+        raise HTTPException(
+            500, f"'{asset_id}' was removed from the running service but the "
+                 f"retirement could not be recorded ({exc}). It will come back "
+                 "on restart.")
+    logger.info("[REGISTER] Decommissioned %s (%s). %d reading(s) kept.",
+                asset_id, reason or "no reason given", readings_kept)
+    return {
+        "asset_id": asset_id, "mode": "decommission", "reversible": True,
+        "reason": reason, "detached": detached,
+        "readings_kept": readings_kept,
+        "detail": ("%s has left the live estate. Its %d recorded reading(s) "
+                   "and everything derived from them are untouched, so the "
+                   "custody record for stock that sat in it is still "
+                   "answerable. Restore it with POST /v1/assets/%s/restore."
+                   % (asset_id, readings_kept, asset_id))}
+
+
+@app.post("/v1/assets/{asset_id}/restore")
+def restore_asset(asset_id: str):
+    """Put a decommissioned appliance back into service, history intact.
+
+    Possible only because decommissioning destroyed nothing. The appliance is
+    rebuilt from its stored registration and its readings are replayed through
+    `observe`, so the exposure state, the mean kinetic temperature and the heat
+    budget come back as they were rather than starting from zero — a restored
+    appliance that forgot its accumulated exposure would silently re-certify
+    stock that had already spent it.
+    """
+    if asset_id in STATE:
+        raise HTTPException(400, f"'{asset_id}' is already in service.")
+    try:
+        db = _db()
+        row = db.appliance(asset_id)
+    except Exception as exc:                                     # pragma: no cover
+        raise HTTPException(503, f"The durable store is unavailable ({exc}).")
+    if row is None:
+        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    if not row.get("decommissioned_at"):
+        raise HTTPException(400, f"'{asset_id}' is not decommissioned.")
+
+    product_key = row["product_key"] or "hexavalent_dtp_hepb_hib_ipv"
+    if product_key not in EPI_PRODUCTS:
+        raise HTTPException(
+            400, f"'{asset_id}' was registered against product "
+                 f"'{product_key}', which this build does not know.")
+
+    db.restore_appliance(asset_id)
+    state = AssetState(
+        asset_id=asset_id,
+        facility_id=row["facility_id"] or "UNASSIGNED",
+        kind=row["kind"] or "fridge",
+        product_key=product_key,
+        profile=FridgeThermalProfile(
+            asset_id=asset_id,
+            k_per_hour=float(row["k_per_hour"] or 0.8),
+            setpoint_c=float(row["setpoint_c"] if row["setpoint_c"] is not None
+                             else 5.0),
+            latent_reserve_hours=float(row["latent_reserve_hours"] or 0.0),
+            alarm_min_c=row["alarm_min_c"], alarm_max_c=row["alarm_max_c"],
+            appliance_model=row["appliance_model"] or ""))
+    state.sensor_key = row["sensor_key"]
+    state.doses = int(row["doses"] or 0)
+    state.vials = row["vials"]
+    state.doses_are_estimated = bool(row["doses_are_estimated"])
+
+    replayed = 0
+    try:
+        rows = db.readings_for(asset_id, limit=REHYDRATE_READINGS)
+    except Exception:                                            # pragma: no cover
+        rows = []
+    previous_epoch = None
+    for reading in rows:
+        measured = _parse_iso_epoch(reading["measured_at"])
+        elapsed_h = 0.0
+        if previous_epoch is not None and measured is not None:
+            elapsed_h = min(max((measured - previous_epoch) / 3600.0, 0.0), 1.0)
+        previous_epoch = measured if measured is not None else previous_epoch
+        state.observe(reading["temp_c"], elapsed_h, reading["probe_origin"],
+                      reading["humidity_pct"], measured_epoch=measured,
+                      sensor_key=reading["sensor"])
+        replayed += 1
+    # Replayed readings are history, not a live feed.
+    state.last_reading_ts = None
+
+    with _lock:
+        STATE[asset_id] = state
+        # Decommissioning removed the twin from the live registry and archived
+        # what it had learned. Restoring puts that back, so the appliance
+        # returns with its measured decay constant rather than on the
+        # configured prior — otherwise a retirement and a restore would quietly
+        # erase every warming episode it had ever been calibrated on.
+        twin, twin_source = _restore_twin(state)
+    _persist_twins()
+
+    logger.info("[REGISTER] Restored %s with %d replayed reading(s) (twin: %s).",
+                asset_id, replayed, twin_source)
+    snapshot = _augment(state.snapshot(), state)
+    snapshot["restored"] = True
+    snapshot["readings_replayed"] = replayed
+    snapshot["twin"] = {
+        "source": twin_source,
+        "calibration_status": twin.calibration_status,
+        "is_field_calibrated": twin.is_field_calibrated,
+        "calibrations_accepted": len(twin.accepted_calibrations),
+        "note": (twin.confidence_note() if twin_source == "archive" else
+                 "No archived twin was found, so this one was created on the "
+                 "registered prior and reports itself uncalibrated. The "
+                 "appliance's readings are all still here, so it can relearn "
+                 "from them.")}
+    return snapshot
+
+
 @app.post("/v1/telemetry/incoming")
 def telemetry_incoming(body: TelemetryIn):
     """Ingest one probe reading. The MQTT bridge posts here.
@@ -1513,6 +2126,46 @@ def telemetry_incoming(body: TelemetryIn):
     Ground-truth override: this reading *is* the temperature for
     SENSOR_STALE_SECONDS. The thermal model does not argue with a live sensor.
     """
+    # A measurement cannot have happened in the future.
+    #
+    # This is not a theoretical guard. The compressed demonstration feed stamps
+    # readings with a SIMULATED clock running at up to 90x real time, and an
+    # unbounded run of it marches those stamps forward until they are hours,
+    # then weeks, ahead of now. A live instance accumulated 11,549 such
+    # readings, the furthest dated five weeks out.
+    #
+    # The damage is not cosmetic, and it is not confined to the row itself:
+    #
+    #   * Forecast scoring matches a prediction to the reading nearest its
+    #     target time, within a tolerance. A reading stamped at that target but
+    #     physically produced hours earlier, at a completely different point in
+    #     a simulated outage, satisfies the match and scores the prediction
+    #     against a temperature the appliance never had at that moment. The
+    #     accuracy figures that result are not noisy, they are meaningless, and
+    #     nothing downstream can tell.
+    #   * Warming episodes are ordered by measurement time, so a future-dated
+    #     simulated reading sorts as NEWER than the first genuine hardware
+    #     reading, burying the one measurement that turns verification into
+    #     validation.
+    #
+    # So it is refused at the door, with the reason, rather than stored and
+    # left to corrupt a number somebody will later quote. A modest tolerance is
+    # allowed because device clocks genuinely drift.
+    if body.timestamp is not None:
+        skew = float(body.timestamp) - time.time()
+        if skew > MAX_CLOCK_SKEW_AHEAD_S:
+            raise HTTPException(
+                422,
+                "This reading is dated %.1f hours in the future, which is more "
+                "than the %.0f minutes of clock drift a device is allowed. A "
+                "measurement cannot have happened yet, so it is refused rather "
+                "than stored: a future-dated reading is matched to forecasts it "
+                "has nothing to do with and sorts ahead of real hardware "
+                "readings. Check the sending device's clock. If this came from "
+                "the demonstration feed, use `--live` rather than an unbounded "
+                "compressed run."
+                % (skew / 3600.0, MAX_CLOCK_SKEW_AHEAD_S / 60.0))
+
     with _lock:
         st = STATE.get(body.asset_id)
         if st is None:
@@ -1975,6 +2628,20 @@ def validation_forecasts(asset_id: str | None = None,
                                           regime=wanted, horizon_hours=h)
             for h in FORECAST_HORIZONS_H},
         "pending": db.pending_forecasts(asset_id),
+        # Split out from `pending`, which used to count every unscored forecast
+        # and report the lot as "awaiting their horizon". A prediction whose
+        # target came and went with no reading near it is not waiting for
+        # anything: it can never be scored, and the reason is that the appliance
+        # was not reporting when it came due. That is a coverage finding and it
+        # belongs on the screen, not hidden inside a queue length.
+        "expired": db.expired_forecasts(asset_id),
+        # Whether anything in this database makes the figures above unsafe to
+        # quote. Reported beside the metrics rather than in a log, because the
+        # metrics are what somebody will screenshot.
+        "data_integrity": {
+            "future_dated_readings": db.future_dated_readings(),
+            "scores_from_future_readings": db.scores_from_future_dated_readings(),
+        },
         "recent": db.scored_forecasts(asset_id=asset_id, limit=limit),
         "how_this_works": (
             "Every few readings the system writes down what each appliance is "
@@ -2040,6 +2707,81 @@ def _ambient_cached(facility_id: str) -> float:
 # ---------------------------------------------------------------------------
 # Trip / routing
 # ---------------------------------------------------------------------------
+ROUTE_AMBIENT_SAMPLES = 5
+_ambient_field_cache: dict = {}
+AMBIENT_FIELD_TTL_S = 900.0
+
+
+def _ambient_field(origin, destination,
+                   samples: int = ROUTE_AMBIENT_SAMPLES) -> Any:
+    """Ambient along this corridor, as a field rather than one number.
+
+    The router now prices a road by the potency lost to the ambient it passes
+    through, which is only a route-choosing criterion if ambient actually
+    VARIES along the route. Averaging the two endpoints — what every caller did
+    before — produces one constant, and a constant cannot prefer one road over
+    another.
+
+    So the corridor is sampled at a handful of points and interpolated between
+    them. Five samples across 600 km is coarse, and `AmbientField.as_dict()`
+    says so; it is nonetheless the difference between a cost function that can
+    distinguish a hot inland route from a cool coastal one and one that
+    provably cannot. If the weather provider is unreachable the samples fall
+    back to the same labelled climatology every other path uses, and the field
+    reports where its numbers came from.
+    """
+    key = (origin.facility_id, destination.facility_id, samples)
+    hit = _ambient_field_cache.get(key)
+    now = time.time()
+    if hit and now - hit[0] < AMBIENT_FIELD_TTL_S:
+        return hit[1]
+
+    points = []
+    for i in range(samples):
+        f = i / max(1, samples - 1)
+        points.append((origin.lon + (destination.lon - origin.lon) * f,
+                       origin.lat + (destination.lat - origin.lat) * f))
+    try:
+        readings = weather_engine.get_weather_profile(points)
+        rows = [(lon, lat, float(r["temp_c"]))
+                for (lon, lat), r in zip(points, readings)]
+        sources = {r.get("source", "unknown") for r in readings}
+        source = "+".join(sorted(sources))
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("[ROUTE] Could not sample ambient along the corridor "
+                       "(%s). Falling back to the endpoint average.", exc)
+        rows, source = [], "unavailable"
+
+    if not rows:
+        mean = (_ambient_cached(origin.facility_id)
+                + _ambient_cached(destination.facility_id)) / 2.0
+        field_ = AmbientField.constant(mean, source="endpoint average")
+    else:
+        field_ = AmbientField(rows, source=source)
+    _ambient_field_cache[key] = (now, field_)
+    return field_
+
+
+def _limiting_product(lines) -> Any:
+    """The product a route should be optimised for: the least tolerant in the load.
+
+    A consignment's verdict is already set by whichever product copes least
+    well. The ROUTE has to be chosen the same way, or a van could be sent along
+    a road picked for the hexavalent while the OPV riding beside it — fifteen
+    times less heat-tolerant — pays for the choice.
+    """
+    best = None
+    for line in lines:
+        product = EPI_PRODUCTS.get(getattr(line, "product_key", None)
+                                   or getattr(line, "product", None))
+        if product is None:
+            continue
+        budget = (product.vvm_days_at_37c or 1e9)
+        if best is None or budget < best[0]:
+            best = (budget, product)
+    return best[1] if best else None
+
+
 @app.post("/v1/trip/evaluate")
 def trip_evaluate(body: TripIn):
     reg = registry()
@@ -2049,18 +2791,40 @@ def trip_evaluate(body: TripIn):
     if body.product not in EPI_PRODUCTS:
         raise HTTPException(400, f"Unknown product '{body.product}'")
 
-    leg = route_between(bundle(), origin, dest, _snapped, "spoilage")
+    lines = normalise_lines(
+        [line.model_dump() for line in (body.products or [])],
+        fallback_product=body.product, fallback_doses=body.doses)
+
+    # Route choice happens BEFORE the evaluation now, and is made for the
+    # product that copes least well with heat — the same product whose verdict
+    # will govern the load. Choosing the road for one product and reporting the
+    # verdict of another is how a van ends up on a road picked for the
+    # hexavalent while the OPV beside it pays for it.
+    field_ = (AmbientField.constant(float(body.ambient_c),
+                                    source="supplied by the caller")
+              if body.ambient_c is not None
+              else _ambient_field(origin, dest))
+    leg = route_between(bundle(), origin, dest, _snapped, "thermal",
+                        product=_limiting_product(lines), ambient=field_,
+                        active_cooling=body.active_cooling)
+
     ambient = body.ambient_c
     if ambient is None:
-        ambient = (_ambient_for_facility(body.origin_id)
-                   + _ambient_for_facility(body.destination_id)) / 2.0
+        # The evaluation still integrates against a single mean ambient: the
+        # cargo model walks a time axis, not a map. The field's mean over the
+        # corridor is that number, so the figure the verdict uses and the field
+        # the route was chosen on are the same data.
+        lo, hi = field_.span()
+        ambient = (lo + hi) / 2.0
 
-    result = evaluate_route(leg, EPI_PRODUCTS[body.product], ambient_c=ambient,
-                            idle_hours=body.idle_hours,
-                            active_cooling=body.active_cooling,
-                            trace_points=90)
-    result["doses"] = body.doses
+    result = evaluate_consignment(
+        leg, lines, ambient_c=ambient, idle_hours=body.idle_hours,
+        active_cooling=body.active_cooling, trace_points=90)
     result["geometry"] = _leg_geometry(leg, origin, dest)
+    # What the road was chosen for, returned beside the verdict. A route is a
+    # decision; a decision whose criterion is not stated cannot be checked.
+    result["cost_model"] = leg.cost_model
+    result["ambient_field"] = field_.as_dict()
     result["origin"] = {"facility_id": origin.facility_id, "name": origin.name,
                         "lon": origin.lon, "lat": origin.lat}
     result["destination"] = {"facility_id": dest.facility_id, "name": dest.name,
@@ -2153,18 +2917,362 @@ def _thin(coords: list[list[float]], limit: int) -> list[list[float]]:
     return thinned
 
 
-@app.get("/v1/trip/compare-weightings")
-def trip_compare(origin_id: str, destination_id: str):
-    """Spoilage-optimal vs time-optimal path, reported honestly.
+@app.get("/v1/trip/conditions")
+def trip_conditions(facility_id: str | None = None):
+    """The what-if scenarios a plan can be run under.
 
-    The original project's validation measured a 0.4% gain against a 5% target.
-    This endpoint exists so that claim keeps being checked rather than repeated.
+    Each one is an explicit set of overrides rather than a hidden fudge factor,
+    and every planned result carries the condition it was computed under so two
+    scenarios can never be compared by accident.
+
+    With a `facility_id` and SAWS configured, the response also says which
+    scenario the LIVE warnings for that area imply. That turns "what if it were
+    much hotter than forecast" — a hypothetical with a number somebody chose —
+    into "the national weather service has issued an Extreme Heat warning here,
+    so run the heatwave case". The scenario's numbers are unchanged and still
+    this system's own stress cases; what the warning decides is which case to
+    run, and the response says so rather than implying the offsets came from
+    the warning.
+    """
+    payload = {"conditions": [
+        {"key": c.key, "label": c.label,
+         "ambient_offset_c": c.ambient_offset_c,
+         "active_cooling": c.active_cooling,
+         "extra_idle_hours": c.extra_idle_hours,
+         "description": c.description}
+        for c in CONDITIONS.values()]}
+
+    if not saws.is_configured():
+        payload["live"] = {
+            "available": False,
+            "note": ("Live warnings need SAWS credentials. Without them these "
+                     "scenarios are hypotheticals — useful ones, but chosen by "
+                     "a person rather than by what the weather service has "
+                     "actually issued."),
+        }
+        return payload
+
+    lat = lon = None
+    if facility_id:
+        facility = registry().get(facility_id)
+        if facility is not None:
+            lat, lon = facility.lat, facility.lon
+    rows = saws.warnings(lat=lat, lon=lon)
+    if rows is None:
+        payload["live"] = {"available": False,
+                           "note": "SAWS is configured but returned nothing "
+                                   "this build could read."}
+        return payload
+
+    picked = condition_for_warnings(rows)
+    payload["live"] = {
+        "available": True,
+        "facility_id": facility_id,
+        "warnings": rows,
+        "recommended_key": picked["condition"].key,
+        "recommended_label": picked["condition"].label,
+        "driven_by": picked["driven_by"],
+        "reason": picked["reason"],
+    }
+    return payload
+
+
+@app.get("/v1/weather/warnings")
+def weather_warnings(facility_id: str | None = None,
+                     since: str | None = None,
+                     start: str | None = None,
+                     end: str | None = None):
+    """Severe-weather warnings issued by SAWS, split by what they affect.
+
+    A warning is not a temperature threshold crossed by a series — it is a
+    meteorologist's judgement about a synoptic situation, and there is no way
+    to derive one from a forecast feed. That is why this endpoint exists rather
+    than being computed: it turns the simulator's "what if it were much hotter
+    than forecast" into "SAWS has issued an Extreme Heat warning for this
+    district, valid from 06:00 tomorrow".
+
+    The split matters because the two kinds produce different actions. An
+    Extreme Heat warning changes the THERMAL problem — appliances warm faster,
+    cooler-box reserves shrink, departure windows move. A Flooding warning does
+    not change the thermal problem at all; it changes whether the van arrives.
+    One undifferentiated "bad weather" signal would either over-react to the
+    second or under-react to the first.
+
+    Returns an empty list with `available: false` when SAWS is not configured.
+    Nothing is synthesised: there is no honest way to invent a warning, and a
+    fabricated one would be acted on.
+    """
+    status = saws.credential_status()
+    if not status["configured"]:
+        return {
+            "available": False, "warnings": [], "count": 0,
+            "provider": saws.PROVIDER_NAME,
+            "credential_status": status,
+            "note": ("Severe-weather warnings need SAWS credentials, which are "
+                     "not configured on this instance. Unlike a temperature, a "
+                     "warning cannot be estimated or simulated into existence "
+                     "— so this returns nothing rather than something. Set "
+                     "SAWS_CLIENT_ID, SAWS_CLIENT_SECRET and SAWS_API_KEY."),
+            "events_covered": list(saws.WARNING_EVENTS),
+        }
+
+    lat = lon = None
+    if facility_id:
+        facility = registry().get(facility_id)
+        if facility is None:
+            raise HTTPException(404, f"Unknown facility '{facility_id}'")
+        lat, lon = facility.lat, facility.lon
+
+    if (start and not end) or (end and not start):
+        raise HTTPException(
+            400, "A history request needs both `start` and `end`. Omit both "
+                 "for the current feed.")
+    if start and end:
+        try:
+            span = (datetime.fromisoformat(end.replace("Z", "+00:00"))
+                    - datetime.fromisoformat(start.replace("Z", "+00:00")))
+        except ValueError:
+            raise HTTPException(400, "`start` and `end` must be ISO-8601.")
+        if span.days > saws.WARNINGS_HISTORY_MAX_DAYS:
+            raise HTTPException(
+                400, "The warnings history serves at most %d days at a time; "
+                     "this request spans %d. Split it into windows."
+                     % (saws.WARNINGS_HISTORY_MAX_DAYS, span.days))
+
+    rows = saws.warnings(lat=lat, lon=lon, since=since, start=start, end=end)
+    if rows is None:
+        return {"available": False, "warnings": [], "count": 0,
+                "provider": saws.PROVIDER_NAME,
+                "credential_status": status,
+                "note": ("SAWS is configured but did not return a payload this "
+                         "build could read. Nothing is reported rather than "
+                         "guessed. The service log carries the reason.")}
+
+    thermal = [w for w in rows if w.get("affects_cold_chain")]
+    transit = [w for w in rows if w.get("affects_transit")]
+    unrecognised = [w["event"] for w in rows if not w.get("recognised_event")]
+    return {
+        "available": True, "count": len(rows), "warnings": rows,
+        "provider": saws.PROVIDER_NAME,
+        "affecting_cold_chain": thermal,
+        "affecting_transit": transit,
+        # Kept and named rather than dropped: hiding a warning this build does
+        # not recognise is the opposite of what a warning is for.
+        "unrecognised_events": sorted(set(unrecognised)),
+        "credential_status": status,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/v1/weather/forecast")
+def weather_forecast(facility_id: str | None = None,
+                     lat: float | None = None, lon: float | None = None,
+                     days: int = Query(5, ge=1, le=16)):
+    """Hourly ambient forecast for planning, with its provenance.
+
+    Served by Open-Meteo regardless of whether an OpenWeatherMap key is
+    configured — see the note in `weather_engine`: Open-Meteo gives 16 days of
+    hourly data with no key, OpenWeatherMap's free tier stops at 5 days. When
+    the network is unreachable the rows are a diurnal CLIMATOLOGY curve, which
+    is not a forecast, and `summary.is_forecast` says so.
+    """
+    if facility_id:
+        facility = registry().get(facility_id)
+        if facility is None:
+            raise HTTPException(404, f"Unknown facility '{facility_id}'")
+        lat, lon = facility.lat, facility.lon
+    if lat is None or lon is None:
+        raise HTTPException(400, "Provide facility_id, or lat and lon.")
+    rows = weather_engine.get_hourly_forecast(lat, lon, days=days)
+    return {"lat": lat, "lon": lon, "days": days,
+            "summary": weather_engine.forecast_summary(rows), "hourly": rows}
+
+
+def _route_forecast(origin, destination, days: int):
+    """One ambient curve for the whole leg.
+
+    Forecasts are fetched at BOTH ends and averaged hour by hour. A 380 km leg
+    can span a coastal origin and an interior destination differing by ten
+    degrees, and planning the whole drive against the depot's weather is how a
+    van leaves into conditions nobody looked up.
+    """
+    a = weather_engine.get_hourly_forecast(origin.lat, origin.lon, days=days)
+    b = weather_engine.get_hourly_forecast(destination.lat, destination.lon,
+                                           days=days)
+    by_time = {row["ts"]: row for row in b}
+    merged = []
+    for row in a:
+        other = by_time.get(row["ts"])
+        if other is None:
+            merged.append(row)
+            continue
+        merged.append({
+            "ts": row["ts"],
+            "temp_c": round((row["temp_c"] + other["temp_c"]) / 2.0, 2),
+            "rain_mm": max(row.get("rain_mm", 0.0), other.get("rain_mm", 0.0)),
+            "source": row.get("source", "unknown"),
+        })
+    return merged
+
+
+@app.post("/v1/trip/plan")
+def trip_plan(body: TripPlanIn):
+    """Rank departure slots across the coming days, for a trip not yet taken.
+
+    The cheapest intervention in this system. Route choice moves peak cargo
+    temperature by a fraction of a degree; departure timing moves it by
+    several — and that choice is made days ahead, against a forecast, which is
+    what this answers and the live-ambient path could not.
+    """
+    reg = registry()
+    origin, destination = reg.get(body.origin_id), reg.get(body.destination_id)
+    if origin is None or destination is None:
+        raise HTTPException(404, "Unknown origin or destination facility id.")
+
+    lines = normalise_lines(
+        [line.model_dump() for line in (body.products or [])],
+        fallback_product=body.product, fallback_doses=body.doses)
+    for line in lines:
+        if line.product_key not in EPI_PRODUCTS:
+            raise HTTPException(400, f"Unknown product '{line.product_key}'")
+
+    leg = route_between(bundle(), origin, destination, _snapped, "thermal",
+                        product=_limiting_product(lines),
+                        ambient=_ambient_field(origin, destination),
+                        active_cooling=body.active_cooling)
+    rows = _route_forecast(origin, destination, body.days)
+    lookup = weather_engine.ambient_lookup_from_forecast(rows)
+    scenario = trip_condition(body.scenario)
+
+    slots = plan_departures(
+        leg, lines, lookup, days=body.days, slot_hours=body.slot_hours,
+        idle_hours=body.idle_hours, active_cooling=body.active_cooling,
+        scenario=scenario, earliest_hour=body.earliest_hour,
+        latest_hour=body.latest_hour)
+
+    forecast_meta = weather_engine.forecast_summary(rows)
+    return {
+        "leg": leg.as_dict(),
+        "geometry": _leg_geometry(leg, origin, destination),
+        "origin": {"facility_id": origin.facility_id, "name": origin.name,
+                   "lon": origin.lon, "lat": origin.lat},
+        "destination": {"facility_id": destination.facility_id,
+                        "name": destination.name, "lon": destination.lon,
+                        "lat": destination.lat},
+        "lines": [{"product": line.product_key,
+                   "label": line.product.label,
+                   "doses": line.resolved_doses(),
+                   "vials": line.vials} for line in lines],
+        "scenario": {"key": scenario.key, "label": scenario.label,
+                     "ambient_offset_c": scenario.ambient_offset_c,
+                     "active_cooling": scenario.active_cooling,
+                     "extra_idle_hours": scenario.extra_idle_hours,
+                     "description": scenario.description},
+        "forecast": forecast_meta,
+        "hourly": rows[:body.days * 24],
+        "slots": slots,
+        "summary": plan_summary(slots, forecast_meta),
+    }
+
+
+@app.get("/v1/dispatch/candidates")
+def dispatch_candidates(limit: int = Query(10, ge=1, le=500),
+                        max_tier: int = Query(1, ge=0, le=3)):
+    """Stock that could be moved, ranked, with everything a trip needs.
+
+    The link between watching and acting. The monitor knows which appliances are
+    in trouble and what is in them; the routing engine knows how to get a van
+    there. Without this they were two screens with no connection, and an
+    operator who had just been told to evacuate JOZ-FRIDGE-03 had to retype its
+    facility, its product and its dose count into another tab.
+
+    `max_tier` is why this is not merely an alarm list. It defaulted to 1 —
+    act-now and at-risk — and nothing else could be dispatched from here at
+    all, which quietly asserted something false: that the only reason to move
+    vaccines is that a fridge is failing. Most real movements are nothing of
+    the sort. A depot pushes stock out to clinics on a routine schedule; a
+    campaign needs doses where there are none; a unit is about to be serviced
+    and has to be emptied first; stock is redistributed before it reaches its
+    expiry. None of those appliances is in trouble, and every one of them needs
+    a van.
+
+    So the tier now sets the *order*, not the *eligibility*:
+
+      * `max_tier=1` (default) — only what warrants moving on its own. This is
+        the red panel, and it stays exactly as urgent as it was.
+      * `max_tier=3` — the whole estate, still ranked worst-first, for a
+        planned move an operator chose to make.
+
+    The two are the same ranking read to different depths, so an appliance
+    never changes its explanation depending on which list you found it in.
+    """
+    with _lock:
+        rows = [_augment(st.snapshot(), st) for st in STATE.values()]
+    ranked = rank_appliances(rows)
+    by_id = {row["asset_id"]: row for row in rows}
+
+    candidates = []
+    for entry in ranked:
+        if entry["tier"] > max_tier:
+            continue
+        snap = by_id.get(entry["asset_id"], {})
+        facility = registry().get(snap.get("facility_id") or "")
+        candidates.append({
+            "asset_id": entry["asset_id"],
+            "facility_id": snap.get("facility_id"),
+            "facility_name": facility.name if facility else None,
+            "tier": entry["tier"],
+            "tier_key": entry["tier_key"], "tier_label": entry["tier_label"],
+            "urgent": entry["tier"] <= 1,
+            "rank": entry["rank"],
+            "why": entry["headline"], "reasons": entry["reasons"],
+            "minutes_to_limit": entry["minutes_to_limit"],
+            "last_temp_c": snap.get("last_temp_c"),
+            # Pre-formed so the dispatch screen can be filled in one click.
+            "consignment": [{"product": snap.get("product"),
+                             "doses": snap.get("doses") or 0}],
+            "product_label": (snap.get("product_detail") or {}).get("label"),
+            "doses": snap.get("doses") or 0,
+        })
+        if len(candidates) >= limit:
+            break
+
+    urgent = sum(1 for c in candidates if c["urgent"])
+    return {"generated_at": datetime.now(timezone.utc).isoformat(),
+            "summary": fleet_summary(ranked),
+            "max_tier": max_tier,
+            "urgent_count": urgent,
+            "candidates": candidates,
+            "note": ("Appliances up to the '%s' tier, in priority order, with "
+                     "their facility and contents attached so a trip can be "
+                     "raised from one without retyping anything. %d of the %d "
+                     "returned warrant moving on their own; the rest are "
+                     "offered because a planned move does not require an "
+                     "appliance to be in trouble."
+                     % (TIERS.get(max_tier, (None, str(max_tier)))[1],
+                        urgent, len(candidates)))}
+
+
+@app.get("/v1/trip/compare-weightings")
+def trip_compare(origin_id: str, destination_id: str,
+                 product: str = "hexavalent_dtp_hepb_hib_ipv"):
+    """Potency-optimal vs time-optimal vs the legacy roughness cost.
+
+    The original project's validation measured a 0.4% gain for the ROUGHNESS
+    weighting against a 5% target. That cost function has been replaced, and
+    this endpoint is how the replacement gets checked on a real pair instead of
+    being asserted: all three paths are returned, so the roughness weighting's
+    poor showing and the thermal weighting's are both visible.
     """
     reg = registry()
     o, d = reg.get(origin_id), reg.get(destination_id)
     if o is None or d is None:
         raise HTTPException(404, "Unknown facility id.")
-    return compare_weightings(bundle(), o, d, _snapped)
+    if product not in EPI_PRODUCTS:
+        raise HTTPException(400, f"Unknown product '{product}'")
+    return compare_weightings(bundle(), o, d, _snapped,
+                              product=EPI_PRODUCTS[product],
+                              ambient=_ambient_field(o, d))
 
 
 @app.post("/v1/trip/departure-windows")
@@ -2174,7 +3282,9 @@ def trip_windows(body: WindowsIn):
     o, d = reg.get(body.origin_id), reg.get(body.destination_id)
     if o is None or d is None:
         raise HTTPException(404, "Unknown facility id.")
-    leg = route_between(bundle(), o, d, _snapped, "spoilage")
+    leg = route_between(bundle(), o, d, _snapped, "thermal",
+                        product=EPI_PRODUCTS[body.product],
+                        ambient=_ambient_field(o, d))
 
     forecast = _forecast_lookup(o.lat, o.lon)
     rows = compare_departure_windows(
@@ -2588,15 +3698,62 @@ def fleet_progress(body: ProgressIn):
         track, plan["geometry"]["coordinates"], trace=plan.get("trace"),
         planned_hours=plan["leg"]["drive_hours"], observed_temp_c=observed)
 
+    # WHICH plan this vehicle is being measured against.
+    #
+    # This panel compares the vehicle you picked with the origin and
+    # destination currently selected on this tab. There is no binding between a
+    # vehicle and a trip, so choosing a phone that is nowhere near the route you
+    # happen to have selected will always report a diversion — correctly, and
+    # confusingly, because nothing on screen said which route the comparison
+    # was against. Now it does.
     report["plan"] = {
         "origin": plan["origin"], "destination": plan["destination"],
+        "route_label": "%s to %s" % (plan["leg"]["origin_name"],
+                                     plan["leg"]["destination_name"]),
         "distance_km": plan["leg"]["distance_km"],
         "drive_hours": plan["leg"]["drive_hours"],
         "estimated_leg": plan["leg"]["estimated"],
         "arrival_temp_c": plan["arrival_temp_c"],
         "peak_temp_c": plan["peak_temp_c"],
         "disposition": plan["disposition"],
+        "note": ("Progress is measured against the origin and destination "
+                 "selected on this tab, not against a trip assigned to this "
+                 "vehicle. Nothing links a phone to a consignment yet, so "
+                 "check this is the journey the vehicle is actually making "
+                 "before reading a diversion as a diversion."),
     }
+
+    # Two distances describe this leg, and they are not the same measurement.
+    #
+    #   * `road_distance_km` sums the graph's own edge lengths, plus the
+    #     unmapped hop from each facility to its nearest road node.
+    #   * `geometry_length_km` is the length of the polyline actually DRAWN,
+    #     which is decimated to bound the payload and therefore cuts corners.
+    #
+    # Everything positional — how far along, what fraction, how far remaining —
+    # is computed against the drawn line, because that is the line the fix was
+    # projected onto. Showing the road figure beside those numbers, as this
+    # panel did, put two distances on one screen with no way to tell which any
+    # percentage referred to. They are both reported now, and a material
+    # divergence is called out rather than left for someone to notice.
+    road_km = float(plan["leg"]["distance_km"] or 0.0)
+    drawn_km = float(report.get("route_length_km") or 0.0)
+    report["distances"] = {
+        "road_distance_km": round(road_km, 2),
+        "geometry_length_km": round(drawn_km, 2),
+        "progress_measured_against": "geometry_length_km",
+    }
+    if road_km > 0 and drawn_km > 0:
+        divergence = abs(road_km - drawn_km) / road_km
+        report["distances"]["divergence_pct"] = round(divergence * 100, 1)
+        if divergence > 0.05:
+            report["distances"]["warning"] = (
+                "The drawn route is %.0f km and the road distance is %.0f km, a "
+                "%.0f%% difference. Progress percentages below are against the "
+                "drawn line. A gap this size means the decimation that bounds "
+                "the map payload is losing real curvature, so treat the "
+                "positional figures as approximate."
+                % (drawn_km, road_km, divergence * 100))
     report["geometry"] = plan["geometry"]
     report["trace"] = plan.get("trace")
     if plan["leg"]["estimated"]:
@@ -2726,6 +3883,54 @@ def weather_route(origin_id: str, destination_id: str, samples: int = Query(4, g
 # ---------------------------------------------------------------------------
 # Custody record
 # ---------------------------------------------------------------------------
+# Consignments whose entries have actually reached the database. A chain that
+# is only in memory is not a custody record, and the API says which it is
+# rather than letting an operator assume.
+_CUSTODY_PERSISTED: set = set()
+
+
+def _persist_chain(chain, entry, origin_id: str | None = None,
+                   destination_id: str | None = None,
+                   doses: int | None = None) -> bool:
+    """Write one appended entry through to the durable record."""
+    try:
+        db = _db()
+        db.upsert_consignment(chain.consignment_id, chain.product,
+                              chain.schema_version, origin_id, destination_id,
+                              doses)
+        db.append_custody_entry(chain.consignment_id, entry.as_dict())
+        _CUSTODY_PERSISTED.add(chain.consignment_id)
+        return True
+    except Exception as exc:                                     # pragma: no cover
+        _CUSTODY_PERSISTED.discard(chain.consignment_id)
+        logger.error("[CUSTODY] Could not persist entry %d of %s (%s). This "
+                     "entry exists only in this process.",
+                     entry.seq, chain.consignment_id, exc)
+        return False
+
+
+def _signing_key_status() -> dict:
+    """Whether this certificate is worth anything, stated on the certificate.
+
+    Custody records are sealed with a demo key that ships in the source until
+    `COLDPROOF_SIGNING_KEY` is set. Anyone reading this repository can forge a
+    seal, which makes the signature a demonstration of the mechanism rather
+    than evidence. That belongs next to every certificate the system issues,
+    not in a footnote on a status page.
+    """
+    configured = bool(os.environ.get("COLDPROOF_SIGNING_KEY"))
+    return {
+        "configured": configured,
+        "level": "production" if configured else "demonstration",
+        "warning": None if configured else (
+            "Sealed with the DEMO key published in this project's source. "
+            "Anyone with the repository can forge this signature, so it "
+            "demonstrates the mechanism and proves nothing about this "
+            "consignment. Set COLDPROOF_SIGNING_KEY to a secret held by the "
+            "provincial depot before any certificate is relied on."),
+    }
+
+
 @app.post("/v1/consignments")
 def create_consignment(body: ConsignmentIn):
     reg = registry()
@@ -2735,24 +3940,53 @@ def create_consignment(body: ConsignmentIn):
     if body.product not in EPI_PRODUCTS:
         raise HTTPException(400, f"Unknown product '{body.product}'")
 
+    if body.consignment_id in CHAINS:
+        raise HTTPException(
+            409, f"Consignment '{body.consignment_id}' already exists. A "
+                 "custody chain is append-only; add an event to it rather than "
+                 "starting it again.")
+
     chain = CustodyChain(consignment_id=body.consignment_id, product=body.product)
-    chain.append("dispatch", {
+    entry = chain.append("dispatch", {
         "from_facility": o.facility_id, "from_name": o.name,
         "to_facility": d.facility_id, "to_name": d.name,
         "doses": body.doses,
         "handler": pseudonymise(body.handler_ref, _PSEUDONYM_SALT),
     })
     CHAINS[body.consignment_id] = chain
+    _persist_chain(chain, entry, origin_id=o.facility_id,
+                   destination_id=d.facility_id, doses=body.doses)
     return {"consignment_id": body.consignment_id, "entries": len(chain.entries),
-            "head_hash": chain.head_hash}
+            "head_hash": chain.head_hash,
+            "durable": body.consignment_id in _CUSTODY_PERSISTED}
 
 
 @app.get("/v1/consignments")
 def list_consignments():
-    return {"consignments": [
-        {"consignment_id": cid, "product": c.product, "entries": len(c.entries),
-         "head_hash": c.head_hash, "sealed": cid in CERTIFICATES}
-        for cid, c in CHAINS.items()]}
+    stored = {}
+    try:
+        stored = {r["consignment_id"]: r for r in _db().consignments()}
+    except Exception:                                            # pragma: no cover
+        pass
+    rows = []
+    for cid, c in CHAINS.items():
+        record = stored.get(cid, {})
+        rows.append({
+            "consignment_id": cid, "product": c.product,
+            "entries": len(c.entries), "head_hash": c.head_hash,
+            "sealed": cid in CERTIFICATES,
+            "origin_id": record.get("origin_id"),
+            "destination_id": record.get("destination_id"),
+            "doses": record.get("doses"),
+            "created_at": record.get("created_at"),
+            "sealed_at": record.get("sealed_at"),
+            # A chain held only in this process is not a custody record. Say
+            # which it is rather than letting the list imply durability.
+            "durable": cid in stored,
+        })
+    rows.sort(key=lambda r: r.get("created_at") or "", reverse=True)
+    return {"count": len(rows), "consignments": rows,
+            "key_status": _signing_key_status()}
 
 
 @app.get("/v1/consignments/{consignment_id}")
@@ -2763,7 +3997,9 @@ def get_consignment(consignment_id: str):
     return {"consignment_id": consignment_id, "product": chain.product,
             "verification": chain.verify(),
             "entries": [e.as_dict() for e in chain.entries],
-            "certificate": CERTIFICATES.get(consignment_id)}
+            "certificate": CERTIFICATES.get(consignment_id),
+            "durable": consignment_id in _CUSTODY_PERSISTED,
+            "key_status": _signing_key_status()}
 
 
 @app.post("/v1/consignments/{consignment_id}/event")
@@ -2774,7 +4010,9 @@ def append_event(consignment_id: str, event_type: str, payload: dict):
     if consignment_id in CERTIFICATES:
         raise HTTPException(409, "This consignment is sealed; its chain is closed.")
     entry = chain.append(event_type, payload)
-    return entry.as_dict()
+    _persist_chain(chain, entry)
+    return {**entry.as_dict(),
+            "durable": consignment_id in _CUSTODY_PERSISTED}
 
 
 @app.post("/v1/consignments/{consignment_id}/seal")
@@ -2789,11 +4027,25 @@ def seal_consignment(consignment_id: str, facility_id: str, asset_id: str | None
         exposure = STATE[asset_id].exposure.as_dict()
         chain.append("storage_summary", exposure)
 
+    if exposure is not None:
+        _persist_chain(chain, chain.entries[-1])
+
     cert = chain.seal(_DEMO_KEY, facility_id=facility_id)
     CERTIFICATES[consignment_id] = cert
+    durable = True
+    try:
+        _db().record_certificate(cert)
+    except Exception as exc:                                     # pragma: no cover
+        durable = False
+        logger.error("[CUSTODY] Sealed %s but could not store the certificate "
+                     "(%s). It exists only in this process.",
+                     consignment_id, exc)
+
     stock_event = to_epi_stock_event(cert, exposure or {"verdict": {}})
     return {"certificate": cert, "epi_stock_event": stock_event,
-            "signature_valid": CustodyChain.verify_seal(cert, _DEMO_KEY)}
+            "signature_valid": CustodyChain.verify_seal(cert, _DEMO_KEY),
+            "durable": durable,
+            "key_status": _signing_key_status()}
 
 
 @app.get("/v1/consignments/{consignment_id}/verify")
@@ -2802,8 +4054,37 @@ def verify_consignment(consignment_id: str):
     cert = CERTIFICATES.get(consignment_id)
     if chain is None:
         raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
+    # Verified against what is ON DISK, not against the copy this process has
+    # been holding. A record that verifies only in memory demonstrates that the
+    # process did not corrupt it, which is not the question anyone is asking.
+    stored_verification = None
+    try:
+        db = _db()
+        rows = db.custody_entries(consignment_id)
+        if rows:
+            replay = CustodyChain(consignment_id=consignment_id,
+                                  product=chain.product,
+                                  schema_version=chain.schema_version)
+            for row in rows:
+                replay.entries.append(CustodyEntry(
+                    seq=int(row["seq"]), timestamp_iso=row["timestamp_iso"],
+                    event_type=row["event_type"], payload=row["payload"],
+                    prev_hash=row["prev_hash"], entry_hash=row["entry_hash"]))
+            stored_cert = db.certificate(consignment_id)
+            stored_verification = {
+                "entries_on_disk": len(rows),
+                "chain": replay.verify(),
+                "matches_memory": replay.head_hash == chain.head_hash,
+                "seal_valid": (CustodyChain.verify_seal(stored_cert, _DEMO_KEY)
+                               if stored_cert else None),
+            }
+    except Exception as exc:                                     # pragma: no cover
+        stored_verification = {"error": str(exc)}
+
     return {"chain": chain.verify(),
-            "seal_valid": CustodyChain.verify_seal(cert, _DEMO_KEY) if cert else None}
+            "seal_valid": CustodyChain.verify_seal(cert, _DEMO_KEY) if cert else None,
+            "from_durable_record": stored_verification,
+            "key_status": _signing_key_status()}
 
 
 # ---------------------------------------------------------------------------

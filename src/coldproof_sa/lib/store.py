@@ -101,7 +101,7 @@ from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger("coldproof.store")
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 3
 
 # How close a real reading has to be to a forecast's target time to count as the
 # observation of that forecast. A five-minute logger will rarely land exactly on
@@ -165,7 +165,14 @@ _DDL = [
         vials                 INTEGER,
         doses_are_estimated   INTEGER NOT NULL DEFAULT 0,
         created_at            TEXT NOT NULL,
-        updated_at            TEXT NOT NULL
+        updated_at            TEXT NOT NULL,
+        -- Retirement, schema v2. An appliance that leaves service does not
+        -- leave the record: `decommissioned_at` takes it out of the live
+        -- estate, the ranking and the dispatch panel while every reading,
+        -- calibration and forecast it ever produced stays exactly where it is.
+        -- Destroying that evidence is a separate, explicit act (`purge`).
+        decommissioned_at     TEXT,
+        decommission_reason   TEXT
     )
     """,
     """
@@ -256,6 +263,72 @@ _DDL = [
     )
     """,
     "CREATE INDEX IF NOT EXISTS event_time ON event (occurred_at)",
+    # --- custody record, schema v3 -------------------------------------
+    #
+    # This is the part of the system that is supposed to be evidence, and it
+    # was the only part that lived nowhere. Chains and certificates were held
+    # in two module-level dictionaries in the API process, so a restart — a
+    # deploy, a laptop lid, a crash between sealing a consignment and showing
+    # the certificate to an auditor — silently destroyed every custody record
+    # the service had ever produced. "Tamper-evident" is not a meaningful
+    # property of a record that does not survive the afternoon.
+    #
+    # The entries are stored as rows rather than as one JSON blob per chain
+    # because the chain's whole claim is per-entry: `verify()` walks the
+    # entries recomputing each digest, and it has to walk what was actually
+    # stored. A blob would be verified by rehydrating exactly what was written
+    # and proving nothing about it.
+    """
+    CREATE TABLE IF NOT EXISTS consignment (
+        consignment_id  TEXT PRIMARY KEY,
+        product_key     TEXT NOT NULL,
+        schema_version  TEXT NOT NULL,
+        origin_id       TEXT,
+        destination_id  TEXT,
+        doses           INTEGER,
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS custody_entry (
+        consignment_id  TEXT NOT NULL,
+        seq             INTEGER NOT NULL,
+        timestamp_iso   TEXT NOT NULL,
+        event_type      TEXT NOT NULL,
+        payload         TEXT NOT NULL,
+        prev_hash       TEXT NOT NULL,
+        entry_hash      TEXT NOT NULL,
+        -- The chain is append-only, so a replayed append must not be able to
+        -- write a second row at a sequence that already exists.
+        PRIMARY KEY (consignment_id, seq)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS custody_entry_chain ON custody_entry (consignment_id, seq)",
+    """
+    CREATE TABLE IF NOT EXISTS certificate (
+        consignment_id  TEXT PRIMARY KEY,
+        facility_id     TEXT NOT NULL,
+        sealed_at       TEXT NOT NULL,
+        head_hash       TEXT NOT NULL,
+        entry_count     INTEGER NOT NULL,
+        algorithm       TEXT NOT NULL,
+        signature       TEXT NOT NULL,
+        -- The certificate as issued, byte for byte. The signature covers a
+        -- canonical serialisation of specific fields, so re-deriving the
+        -- document from the columns above and verifying THAT would be
+        -- verifying a reconstruction. What was handed over is what is checked.
+        document        TEXT NOT NULL
+    )
+    """,
+]
+
+# Additive migrations for databases created under an earlier schema version.
+# Each is applied on every open and ignored when the column is already there,
+# so upgrading is a matter of starting the service against the existing file.
+_COLUMN_MIGRATIONS = [
+    "ALTER TABLE appliance ADD COLUMN decommissioned_at TEXT",
+    "ALTER TABLE appliance ADD COLUMN decommission_reason TEXT",
 ]
 
 
@@ -338,6 +411,16 @@ class ColdProofStore:
             try:
                 for statement in _DDL:
                     conn.execute(statement)
+                # Columns added after v1. `CREATE TABLE IF NOT EXISTS` is a
+                # no-op on a database that already has the table, so a new
+                # column has to be added explicitly or an existing file keeps
+                # the old shape and every query against the new column fails.
+                for statement in _COLUMN_MIGRATIONS:
+                    try:
+                        conn.execute(statement)
+                    except sqlite3.OperationalError as exc:
+                        if "duplicate column" not in str(exc).lower():
+                            raise
                 row = conn.execute(
                     "SELECT MAX(version) AS v FROM schema_version").fetchone()
                 current = (row["v"] if row and row["v"] is not None else 0)
@@ -412,9 +495,114 @@ class ColdProofStore:
                 "created_at": now, "updated_at": now,
             })
 
-    def appliances(self) -> list[dict]:
+    def appliances(self, include_decommissioned: bool = False) -> list[dict]:
+        """The registered estate. Retired units are excluded by default.
+
+        `include_decommissioned=True` is for the audit view and for anything
+        that has to explain a historical reading — the appliance a 2024 freeze
+        excursion belongs to still has to be nameable in 2027, long after the
+        unit itself went to the scrapyard.
+        """
+        where = "" if include_decommissioned else " WHERE decommissioned_at IS NULL"
         return [dict(r) for r in self.conn.execute(
-            "SELECT * FROM appliance ORDER BY facility_id, asset_id")]
+            "SELECT * FROM appliance%s ORDER BY facility_id, asset_id" % where)]
+
+    def appliance(self, asset_id: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM appliance WHERE asset_id = ?", (asset_id,)).fetchone()
+        return dict(row) if row else None
+
+    # -- retirement ----------------------------------------------------
+    #
+    # Two verbs, and the difference between them is the whole argument.
+    #
+    # `decommission` is what almost every real removal is: the unit was sold,
+    # scrapped, moved to a facility this instance does not cover, or registered
+    # by mistake after it had already recorded readings. It leaves the live
+    # estate at once — no card, no ranking, no dispatch candidacy — and every
+    # row it ever wrote stays. The custody record of a batch that sat in that
+    # fridge is still answerable, which is the entire claim this system makes.
+    #
+    # `purge` destroys the evidence. It exists because a typo registration with
+    # three simulated readings should not haunt the estate forever, and because
+    # a system with no way to remove anything grows a graveyard that nobody
+    # trusts. It is irreversible, it is never the default, and it reports what
+    # it destroyed so the act itself is legible.
+
+    def decommission_appliance(self, asset_id: str,
+                               reason: str | None = None) -> bool:
+        """Retire an appliance, keeping every row attached to it.
+
+        Returns False when there is no such appliance. Re-decommissioning an
+        already-retired unit refreshes the reason and keeps the original date:
+        the moment it left service is a fact, not something a second click
+        should move.
+        """
+        now = _now_iso()
+        cursor = self.conn.execute(
+            "UPDATE appliance SET decommissioned_at = COALESCE(decommissioned_at, ?), "
+            "decommission_reason = ?, updated_at = ? WHERE asset_id = ?",
+            (now, reason, now, asset_id))
+        if cursor.rowcount:
+            self.record_event("appliance_decommissioned",
+                              {"reason": reason}, asset_id=asset_id)
+        return bool(cursor.rowcount)
+
+    def restore_appliance(self, asset_id: str) -> bool:
+        """Undo a decommission. Possible precisely because nothing was destroyed."""
+        now = _now_iso()
+        cursor = self.conn.execute(
+            "UPDATE appliance SET decommissioned_at = NULL, "
+            "decommission_reason = NULL, updated_at = ? "
+            "WHERE asset_id = ? AND decommissioned_at IS NOT NULL",
+            (now, asset_id))
+        if cursor.rowcount:
+            self.record_event("appliance_restored", None, asset_id=asset_id)
+        return bool(cursor.rowcount)
+
+    def purge_appliance(self, asset_id: str) -> dict:
+        """Destroy an appliance and everything recorded about it.
+
+        Irreversible. Returns the row counts removed per table, so the caller
+        can tell the operator exactly what was destroyed rather than reporting
+        a bare success — "deleted 4,312 readings and 118 scored forecasts" is
+        the sentence that makes someone check they meant it.
+        """
+        removed: dict[str, int] = {}
+        # Resolved BEFORE the lock is taken: the `conn` property locks too, and
+        # `threading.Lock` is not reentrant, so touching it from inside the
+        # block deadlocks the calling thread outright.
+        conn = self.conn
+        with self._lock:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for table in ("reading", "position", "calibration", "forecast"):
+                    cursor = conn.execute(
+                        "DELETE FROM %s WHERE asset_id = ?" % table, (asset_id,))
+                    removed[table] = cursor.rowcount or 0
+                cursor = conn.execute(
+                    "DELETE FROM appliance WHERE asset_id = ?", (asset_id,))
+                removed["appliance"] = cursor.rowcount or 0
+                # An archived twin carries this appliance's learned decay
+                # constant and its whole calibration history. That is part of
+                # the record the operator asked to destroy, so it goes with it.
+                cursor = conn.execute(
+                    "DELETE FROM event WHERE asset_id = ? AND kind = ?",
+                    (asset_id, "twin_archived"))
+                removed["archived_twin"] = cursor.rowcount or 0
+                # The event row deliberately OUTLIVES the purge. Something has
+                # to say that a purge happened, or a destroyed record and one
+                # that never existed look identical from the outside.
+                conn.execute(
+                    "INSERT INTO event (asset_id, occurred_at, kind, detail) "
+                    "VALUES (?, ?, ?, ?)",
+                    (asset_id, _now_iso(), "appliance_purged",
+                     json.dumps(removed)))
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        return removed
 
     # -- readings ------------------------------------------------------
     def record_reading(self, asset_id: str, measured_at: str, temp_c: float,
@@ -544,6 +732,28 @@ class ColdProofStore:
             " ORDER BY occurred_at DESC LIMIT ?", (asset_id, limit))]
 
     # -- events --------------------------------------------------------
+    def events(self, kind: str | None = None, asset_id: str | None = None,
+               limit: int = 100) -> list[dict]:
+        """Recorded events, newest first.
+
+        The event log started as a write-only audit trail. It is now also read
+        back: a decommissioned appliance's twin is archived here, so restoring
+        it has to be able to find what that appliance had learned rather than
+        rebuilding it from the configured prior and calling the result
+        recovered.
+        """
+        clauses, params = [], []
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        if asset_id is not None:
+            clauses.append("asset_id = ?")
+            params.append(asset_id)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.append(int(limit))
+        return [dict(r) for r in self.conn.execute(
+            "SELECT * FROM event%s ORDER BY id DESC LIMIT ?" % where, params)]
+
     def record_event(self, kind: str, detail: Any = None,
                      asset_id: str | None = None) -> None:
         self.conn.execute(
@@ -552,6 +762,101 @@ class ColdProofStore:
             (asset_id, _now_iso(), kind,
              detail if isinstance(detail, str) or detail is None
              else json.dumps(detail, default=str)))
+
+    # -- custody record -------------------------------------------------
+    def upsert_consignment(self, consignment_id: str, product_key: str,
+                           schema_version: str = "1.0",
+                           origin_id: str | None = None,
+                           destination_id: str | None = None,
+                           doses: int | None = None) -> None:
+        now = _now_iso()
+        self.conn.execute(
+            """
+            INSERT INTO consignment (consignment_id, product_key,
+                schema_version, origin_id, destination_id, doses,
+                created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (consignment_id) DO UPDATE SET
+                origin_id = COALESCE(excluded.origin_id, consignment.origin_id),
+                destination_id = COALESCE(excluded.destination_id,
+                                          consignment.destination_id),
+                doses = COALESCE(excluded.doses, consignment.doses),
+                updated_at = excluded.updated_at
+            """,
+            (consignment_id, product_key, schema_version, origin_id,
+             destination_id, doses, now, now))
+
+    def append_custody_entry(self, consignment_id: str, entry: dict) -> None:
+        """Persist one chain entry.
+
+        `INSERT OR IGNORE` on (consignment_id, seq): the chain is append-only,
+        so a retried append must not be able to write a second row at a
+        sequence that already exists. Silently ignoring a duplicate is right
+        here and would be wrong almost anywhere else — the hash chain itself is
+        what detects a genuine conflict, because a different entry at the same
+        sequence produces a different digest and `verify()` reports the break.
+        """
+        self.conn.execute(
+            "INSERT OR IGNORE INTO custody_entry (consignment_id, seq, "
+            "timestamp_iso, event_type, payload, prev_hash, entry_hash) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (consignment_id, int(entry["seq"]), entry["timestamp_iso"],
+             entry["event_type"], json.dumps(entry["payload"], default=str),
+             entry["prev_hash"], entry["entry_hash"]))
+
+    def custody_entries(self, consignment_id: str) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM custody_entry WHERE consignment_id = ? ORDER BY seq",
+            (consignment_id,))
+        out = []
+        for row in rows:
+            record = dict(row)
+            try:
+                record["payload"] = json.loads(record["payload"])
+            except (TypeError, ValueError):
+                record["payload"] = {}
+            out.append(record)
+        return out
+
+    def record_certificate(self, certificate: dict) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO certificate (consignment_id, facility_id, "
+            "sealed_at, head_hash, entry_count, algorithm, signature, document)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (certificate["consignment_id"], certificate["facility_id"],
+             certificate["sealed_at"], certificate["head_hash"],
+             int(certificate["entry_count"]), certificate["algorithm"],
+             certificate["signature"],
+             json.dumps(certificate, default=str, sort_keys=True)))
+
+    def certificate(self, consignment_id: str) -> dict | None:
+        """The certificate exactly as issued.
+
+        Returned from the stored `document`, not rebuilt from the columns: the
+        signature covers a canonical serialisation of specific fields, so a
+        reconstruction that verified would only prove the reconstruction was
+        self-consistent. The columns exist for querying; the document is the
+        evidence.
+        """
+        row = self.conn.execute(
+            "SELECT document FROM certificate WHERE consignment_id = ?",
+            (consignment_id,)).fetchone()
+        if row is None:
+            return None
+        try:
+            return json.loads(row["document"])
+        except (TypeError, ValueError):                          # pragma: no cover
+            return None
+
+    def consignments(self, limit: int = 500) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT c.*, "
+            "  (SELECT COUNT(*) FROM custody_entry e "
+            "    WHERE e.consignment_id = c.consignment_id) AS entry_count, "
+            "  (SELECT cert.sealed_at FROM certificate cert "
+            "    WHERE cert.consignment_id = c.consignment_id) AS sealed_at "
+            "FROM consignment c ORDER BY c.created_at DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
 
     # -- forecasts, and scoring them -----------------------------------
     def record_forecast(self, asset_id: str, horizon_hours: float,
@@ -737,13 +1042,157 @@ class ColdProofStore:
             "SELECT * FROM forecast WHERE scored_at IS NOT NULL" + clause
             + " ORDER BY target_at DESC LIMIT ?", params)]
 
+    def future_dated_readings(self) -> dict:
+        """Readings stamped after the moment they were stored.
+
+        A measurement cannot have happened in the future, so every row this
+        finds is a clock problem: a device with a wrong time, or the compressed
+        demonstration feed left running until its simulated clock outran real
+        time.
+
+        It is worth counting rather than ignoring, because these rows do not
+        merely sit there. A forecast is scored against the reading nearest its
+        target time, so a reading stamped at a target it has nothing to do with
+        satisfies the match and scores a prediction against a temperature the
+        appliance never had at that moment. The accuracy figures that come out
+        are not noisy, they are meaningless, and no downstream consumer can
+        tell the difference.
+        """
+        now = datetime.now(timezone.utc).isoformat()
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n, MIN(measured_at) AS earliest,"
+            " MAX(measured_at) AS furthest,"
+            " COUNT(DISTINCT asset_id) AS appliances"
+            " FROM reading WHERE measured_at > ?", (now,)).fetchone()
+        out = dict(row) if row else {"n": 0}
+        out["count"] = int(out.pop("n", 0) or 0)
+        if out["count"]:
+            out["note"] = (
+                "%d reading(s) are dated in the future, the furthest at %s. "
+                "These corrupt forecast scoring: a prediction is matched to the "
+                "reading nearest its target time, and a reading stamped at a "
+                "moment it did not happen will satisfy that match. Any accuracy "
+                "figure computed while these are present is unreliable. Remove "
+                "them with `coldproof-build --purge-future-readings`."
+                % (out["count"], out.get("furthest")))
+        else:
+            out["note"] = "No reading is dated in the future."
+        return out
+
+    def scores_from_future_dated_readings(self) -> int:
+        """Forecasts already scored against a reading that had not happened yet."""
+        now = datetime.now(timezone.utc).isoformat()
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM forecast"
+            " WHERE scored_at IS NOT NULL AND observed_at > ?", (now,)).fetchone()
+        return int(row["n"]) if row else 0
+
+    def purge_future_readings(self, unscore_affected: bool = True) -> dict:
+        """Delete future-dated readings and undo the scores built on them.
+
+        Deleting the readings alone would leave the damage behind: a forecast
+        already scored against one keeps its error, its coverage flag and its
+        `scored_at`, and would go on contributing to the published accuracy
+        figures with its evidence gone. So the affected scores are reset to
+        unscored, which puts those predictions back in the queue to be matched
+        against a real reading if one ever arrives, and removes them from the
+        metrics until then.
+        """
+        conn = self.conn
+        now = datetime.now(timezone.utc).isoformat()
+        removed = {"readings": 0, "scores_reset": 0}
+        with self._lock:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if unscore_affected:
+                    cursor = conn.execute(
+                        "UPDATE forecast SET observed_c = NULL, observed_at = NULL,"
+                        " observed_origin = NULL, error_c = NULL,"
+                        " inside_interval = NULL, scored_at = NULL"
+                        " WHERE scored_at IS NOT NULL AND observed_at > ?", (now,))
+                    removed["scores_reset"] = cursor.rowcount or 0
+                cursor = conn.execute(
+                    "DELETE FROM reading WHERE measured_at > ?", (now,))
+                removed["readings"] = cursor.rowcount or 0
+                conn.execute(
+                    "INSERT INTO event (asset_id, occurred_at, kind, detail)"
+                    " VALUES (NULL, ?, ?, ?)",
+                    (_now_iso(), "future_readings_purged", json.dumps(removed)))
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        return removed
+
     def pending_forecasts(self, asset_id: str | None = None) -> int:
+        """Forecasts still waiting for their horizon to arrive.
+
+        Deliberately NOT every unscored forecast. This counted `scored_at IS
+        NULL`, which lumps two different things together and reports both as
+        "awaiting their horizon": predictions whose moment has not yet come,
+        and predictions whose moment came and went with no reading near it.
+
+        The second group is a finding, not a queue. A forecast expires unscored
+        when the appliance stopped reporting around its target time, which is
+        exactly the circumstance somebody should know about, and describing it
+        as pending buries it in a number that only ever goes up.
+        """
         clause = " AND asset_id = ?" if asset_id else ""
-        params = [] if not asset_id else [asset_id]
+        params: list = [datetime.now(timezone.utc).isoformat()]
+        if asset_id:
+            params.append(asset_id)
         row = self.conn.execute(
             "SELECT COUNT(*) AS n FROM forecast WHERE scored_at IS NULL"
-            + clause, params).fetchone()
+            " AND target_at > ?" + clause, params).fetchone()
         return int(row["n"]) if row else 0
+
+    def expired_forecasts(self, asset_id: str | None = None,
+                          tolerance_minutes: float =
+                          DEFAULT_MATCH_TOLERANCE_MINUTES) -> dict:
+        """Predictions whose horizon passed with no reading close enough to score.
+
+        A forecast is matched to the reading nearest its target time, within a
+        tolerance. When nothing lands inside that window the forecast stays
+        unscored for good, and the reason is almost always that the appliance
+        was not reporting: a probe that lost power, a node that lost its
+        network, a feed somebody stopped.
+
+        That makes this count a coverage measure rather than an error. A system
+        that quietly discards the predictions it could not check would report
+        accuracy over the subset of occasions when everything was working,
+        which flatters it precisely when the estate is least healthy.
+
+        A grace period is allowed past the target, because a reading can arrive
+        late and still be scored on the next pass.
+        """
+        cutoff = (datetime.now(timezone.utc)
+                  - timedelta(minutes=float(tolerance_minutes) * 2)).isoformat()
+        clause = " AND asset_id = ?" if asset_id else ""
+        params: list = [cutoff]
+        if asset_id:
+            params.append(asset_id)
+        rows = self.conn.execute(
+            "SELECT asset_id, horizon_hours, COUNT(*) AS n,"
+            " MIN(target_at) AS oldest, MAX(target_at) AS newest"
+            " FROM forecast WHERE scored_at IS NULL AND target_at <= ?"
+            + clause + " GROUP BY asset_id, horizon_hours"
+            " ORDER BY n DESC", params)
+        by_asset = [dict(r) for r in rows]
+        total = sum(r["n"] for r in by_asset)
+        return {
+            "count": total,
+            "by_asset": by_asset,
+            "note": ("%d prediction(s) reached their target time with no "
+                     "reading within %.1f minutes of it, so they can never be "
+                     "scored. This is a gap in the RECORD, not an error in the "
+                     "model: it means the appliance was not reporting when the "
+                     "prediction came due. Scoring only the occasions when "
+                     "everything was working would flatter the accuracy figures "
+                     "exactly when the estate was least healthy."
+                     % (total, tolerance_minutes)) if total else
+                    "Every prediction whose horizon has passed was matched to a "
+                    "reading and scored.",
+        }
 
     # -- exports -------------------------------------------------------
     def export_telemetry_json(self, path: str | os.PathLike,
@@ -805,7 +1254,8 @@ class ColdProofStore:
     def summary(self) -> dict:
         counts = {}
         for table in ("appliance", "reading", "position", "calibration",
-                      "forecast", "event"):
+                      "forecast", "event", "consignment", "custody_entry",
+                      "certificate"):
             row = self.conn.execute(
                 "SELECT COUNT(*) AS n FROM %s" % table).fetchone()
             counts[table] = int(row["n"]) if row else 0
@@ -819,9 +1269,19 @@ class ColdProofStore:
                 sidecar = self.path.with_name(self.path.name + suffix)
                 if sidecar.exists():
                     size += sidecar.stat().st_size
+        retired = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM appliance "
+            "WHERE decommissioned_at IS NOT NULL").fetchone()
+        future = self.future_dated_readings()
         return {
             "path": str(self.path), "schema_version": SCHEMA_VERSION,
             "rows": counts, "bytes_on_disk": size,
+            "future_dated_readings": future["count"],
+            "data_integrity_warning": (future["note"] if future["count"] else None),
+            # Reported separately from the appliance count, because "12
+            # appliances" meaning nine in service and three scrapped is the
+            # kind of quiet ambiguity that makes an estate figure useless.
+            "appliances_decommissioned": int(retired["n"]) if retired else 0,
             "reading_origins": self.origin_counts(),
             "forecasts_pending": self.pending_forecasts(),
             "journal_mode": "wal" if not self._memory else "memory",

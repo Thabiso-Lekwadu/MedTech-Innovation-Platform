@@ -137,6 +137,34 @@ def api_post(path: str, body: dict | None = None, silent: bool = False, **params
         return None
 
 
+def api_delete(path: str, silent: bool = False, **params):
+    """DELETE, returning `(payload, error_text)`.
+
+    Unlike the other two helpers this hands the error text back rather than
+    only painting it, because a refused delete is something the caller has to
+    react to — a purge without its confirmation, for instance, comes back as a
+    400 whose body is the instruction for how to proceed, and swallowing it
+    would leave a button that silently does nothing.
+    """
+    try:
+        r = requests.delete(f"{BACKEND}{path}", params=params,
+                            timeout=_timeout_for(path))
+        if r.status_code >= 400:
+            try:
+                detail = r.json().get("detail", r.text[:300])
+            except ValueError:
+                detail = r.text[:300]
+            if not silent:
+                st.error("%s: %s" % (r.status_code, detail))
+            return None, str(detail)
+        return r.json(), None
+    except requests.RequestException as exc:
+        message = _explain_request_failure(path, exc)
+        if not silent:
+            st.error(message)
+        return None, message
+
+
 def api_get_sticky(path: str, cache_key: str, **params):
     """Fetch, but keep the last good payload when a poll misses.
 
@@ -466,7 +494,28 @@ def _reading_chart(asset: dict) -> None:
                 "--cycles 1" % asset_id, language="powershell")
 
 
+TIER_STYLE = {
+    "act_now": ("🛑", "bad", "Act now"),
+    "at_risk": ("⚠️", "warn", "At risk"),
+    "watch": ("◐", "muted", "Watch"),
+    "nominal": ("✔", "ok", "Nominal"),
+}
+
+
 def _asset_card(asset: dict) -> None:
+    priority = asset.get("priority") or {}
+    tier_key = priority.get("tier_key")
+    if tier_key in TIER_STYLE:
+        icon, colour_key, label = TIER_STYLE[tier_key]
+        colour = PALETTE[colour_key]
+        st.markdown(
+            "<span class='cp-tag' style='background:%s22;color:%s;"
+            "border:1px solid %s55'>%s %s &nbsp;·&nbsp; #%s</span> "
+            "<span style='color:%s;font-size:.82rem'>%s</span>"
+            % (colour, colour, colour, icon, label, priority.get("rank", "?"),
+               PALETTE["muted"], priority.get("headline", "")),
+            unsafe_allow_html=True)
+
     head = st.columns([3, 1.4, 1.4, 1.4, 2.4])
 
     doses_note = "%s doses" % format(asset.get("doses") or 0, ",")
@@ -535,8 +584,13 @@ def _asset_card(asset: dict) -> None:
 
     detail = st.columns([1, 1, 1, 1])
     detail[0].caption(k_note)
-    detail[1].caption("latent reserve **%.1f h** · limits **%g–%g °C**"
-                      % (asset["latent_reserve_hours"], lo, hi))
+    minutes = asset.get("minutes_to_limit")
+    if minutes is None:
+        margin_text = "**holds** — the room is cooler than its limit"
+    else:
+        margin_text = "**%.0f min** to a limit if cooling stops now" % minutes
+    detail[1].caption("latent reserve **%.1f h** · limits **%g–%g °C**  \n%s"
+                      % (asset["latent_reserve_hours"], lo, hi, margin_text))
     detail[2].caption("min **%s** °C · max **%s** °C"
                       % (exposure.get("min_temp_c", "—"),
                          exposure.get("max_temp_c", "—")))
@@ -619,15 +673,41 @@ def _monitor_body():
 
     rows = assets["assets"]
     reporting = [r for r in rows if r["last_temp_c"] is not None]
+    summary = assets.get("summary") or {}
+
+    # The order to act in, first. A list sorted by register order is fine with
+    # three appliances and useless with thirty: the one that matters is
+    # somewhere in the middle of the page looking exactly like the rest. The
+    # backend ranks by action tier (see lib/priority.py) and re-ranks on every
+    # poll, so this reorders itself as conditions change.
+    if summary.get("act_now") or summary.get("at_risk"):
+        st.error("**%s**  \n%s"
+                 % (summary.get("headline", ""),
+                    (summary.get("first_action") or {}).get("why", "")),
+                 icon="🚨")
+    elif summary:
+        st.success(summary.get("headline", "Nothing needs attention."),
+                   icon="✅")
+
     cols = st.columns(5)
     cols[0].metric("Appliances", len(rows))
     cols[1].metric("Reporting", "%d/%d" % (len(reporting), len(rows)),
                    help="Appliances that have delivered at least one reading. "
                         "The rest are registered and modelled but have no probe "
                         "fitted — their live KPIs read “—”, which is correct.")
-    cols[2].metric("In specification", sum(1 for r in reporting if r["in_spec"]))
-    cols[3].metric("Needing review",
-                   sum(1 for r in rows if r["disposition"] == "review"))
+    cols[2].metric("Act now", summary.get("act_now", 0),
+                   delta=None if not summary.get("at_risk")
+                   else "%d more at risk" % summary["at_risk"],
+                   delta_color="inverse",
+                   help="Already damaged, or minutes from a limit. Ranked "
+                        "lexicographically by action tier, then by least "
+                        "remaining time, then by most doses — never by a "
+                        "weighted score, so the order can always be explained.")
+    cols[3].metric("Doses exposed",
+                   format(summary.get("doses_at_risk", 0), ","),
+                   help="Doses held by appliances in the act-now and at-risk "
+                        "tiers. Stock sitting comfortably is not counted, "
+                        "however much of it there is.")
     cols[4].metric("For discard",
                    sum(1 for r in rows if r["disposition"] == "discard"))
 
@@ -640,27 +720,40 @@ def _monitor_body():
             "</span>" % (PALETTE["muted"], len(rows) - len(reporting), len(rows)),
             unsafe_allow_html=True)
 
+    order = st.radio(
+        "Order by", ["Priority", "Facility"], horizontal=True,
+        key="monitor_order",
+        help="Priority is the order to deal with them in, and it re-sorts "
+             "itself on every refresh as conditions change. Facility groups "
+             "them by site, which is how a stock-take reads.")
+
     st.divider()
 
-    # Grouped by facility. A flat list of seven appliances across four provinces
-    # reads as one undifferentiated estate; the facility is the unit a district
-    # pharmacist actually acts on.
-    by_facility: dict[str, list[dict]] = {}
-    for row in rows:
-        by_facility.setdefault(row["facility_id"], []).append(row)
-
-    for facility_id, group in by_facility.items():
-        total_doses = sum(r.get("doses") or 0 for r in group)
-        st.markdown(
-            "#### %s<span style='color:%s;font-size:.8rem;font-weight:400'> "
-            "&nbsp;%d appliance%s · %s doses</span>"
-            % (facility_id, PALETTE["muted"], len(group),
-               "s" if len(group) != 1 else "", format(total_doses, ",")),
-            unsafe_allow_html=True)
-        for row in group:
+    if order == "Priority":
+        for row in rows:                       # already ranked by the backend
             with st.container():
                 _asset_card(row)
                 st.divider()
+    else:
+        # Grouped by facility. A flat list of seven appliances across four
+        # provinces reads as one undifferentiated estate; the facility is the
+        # unit a district pharmacist takes a stock-take against.
+        by_facility: dict[str, list[dict]] = {}
+        for row in rows:
+            by_facility.setdefault(row["facility_id"], []).append(row)
+
+        for facility_id, group in by_facility.items():
+            total_doses = sum(r.get("doses") or 0 for r in group)
+            st.markdown(
+                "#### %s<span style='color:%s;font-size:.8rem;font-weight:400'> "
+                "&nbsp;%d appliance%s · %s doses</span>"
+                % (facility_id, PALETTE["muted"], len(group),
+                   "s" if len(group) != 1 else "", format(total_doses, ",")),
+                unsafe_allow_html=True)
+            for row in group:
+                with st.container():
+                    _asset_card(row)
+                    st.divider()
 
 
 if _FRAGMENT is not None and LIVE_REFRESH_SECONDS > 0:
@@ -803,76 +896,162 @@ def _register_form() -> None:
                     _facility_search.clear()
 
 
-def _holdover_form() -> None:
-    with st.expander("Teach a twin from a deliberate holdover test (optional)"):
-        st.info(
-            "**You do not have to do this.** Every warming episode in an "
-            "appliance's own telemetry — each power cut, long door-open and "
-            "defrost cycle — is detected and folded into that appliance's twin "
-            "automatically, with the episode's own provenance attached. See "
-            "*what each appliance has taught itself* on the Digital Twins tab."
-            "\n\nThis form is for a **deliberate** test: unplug the appliance "
-            "with a logger inside and paste the warming curve. It is the "
-            "fastest way to calibrate a unit that has not happened to have an "
-            "outage yet.", icon="🤖")
-        st.caption(
-            "Either way the curve is folded in as **evidence**, not installed "
-            "as the truth — one curve is a noisy look at a quantity that also "
-            "drifts, so it moves the estimate in proportion to how well the "
-            "twin already knew the appliance.")
+def _decommission_form() -> None:
+    """Take an appliance out of service — the other half of registering one.
 
+    The register screen could create and it could update, and there was no way
+    to remove anything at all. That is not a small omission: an estate you can
+    only ever add to fills up with units that were sold, scrapped, moved to a
+    facility this instance does not cover, or typed in wrong the first time.
+    Every one of them keeps a card, keeps a place in the priority ranking, and
+    keeps offering its stock to the dispatch panel — so the screen that is
+    supposed to tell an operator what to deal with next slowly fills with
+    appliances that do not exist.
+
+    Two verbs, because they are two different acts:
+
+      * **Decommission** — the unit leaves the live estate and every reading,
+        calibration and forecast it ever produced stays exactly where it is.
+        This is what almost every removal actually is, it is reversible, and it
+        is the default. The custody record of a batch that sat in that fridge
+        is still answerable years after the fridge itself is gone.
+      * **Purge** — the record is destroyed. For the mistyped registration with
+        four simulated readings, not for a unit that has been in service. It
+        cannot be undone, so it asks for the asset id to be typed back and it
+        reports the row counts it destroyed rather than a bare success.
+    """
+    with st.expander("Decommission or delete an appliance"):
         assets = api_get("/v1/assets", silent=True) or {}
-        ids = [a["asset_id"] for a in assets.get("assets", [])]
-        col_a, col_b, col_c = st.columns(3)
-        if ids:
-            asset_id = col_a.selectbox("Appliance", ids, key="fit_asset")
+        rows = assets.get("assets") or []
+        if not rows:
+            st.caption("No appliances in service.")
         else:
-            asset_id = col_a.text_input("Appliance", "JOZ-FRIDGE-02",
-                                        key="fit_asset_text")
-        interval = col_b.number_input("Sample interval (hours)", 0.001, 2.0,
-                                      1 / 12, 0.001, format="%.4f",
-                                      key="fit_interval")
-        ambient = col_c.number_input("Room ambient during the test (°C)", 5.0,
-                                     50.0, 28.0, 0.5, key="fit_ambient")
-        source = st.selectbox(
-            "Where did this curve come from?",
-            ["field", "hardware", "holdover_test", "local_sim"],
-            key="fit_source",
-            help="Only real sources count as field evidence. A twin fed nothing "
-                 "but simulated curves stays marked `synthetic_only` "
-                 "permanently, and its numbers can never lengthen a margin.")
-        raw = st.text_area(
-            "Temperatures, comma or newline separated",
-            "4.0, 6.2, 8.1, 9.8, 11.3, 12.6, 13.8, 14.8, 15.7, 16.5, 17.2, 17.8",
-            key="fit_temps")
+            labels = {
+                "%s  ·  %s  ·  %s doses"
+                % (r["asset_id"], r.get("facility_id") or "—",
+                   format(r.get("doses") or 0, ",")): r["asset_id"]
+                for r in rows}
+            picked_label = st.selectbox("Appliance", list(labels),
+                                        key="decom_asset")
+            asset_id = labels[picked_label]
+            detail = api_get("/v1/assets/%s" % asset_id, silent=True) or {}
+            held = int(detail.get("reading_count") or 0)
 
-        if st.button("Fold into the twin", key="fit_submit"):
-            try:
-                temps = [float(x) for x in raw.replace("\n", ",").split(",")
-                         if x.strip()]
-            except ValueError:
-                st.error("Could not parse those numbers.")
-                temps = []
-            if len(temps) < 4:
-                st.error("At least four readings are needed to fit a curve.")
+            st.caption(
+                "**%s** — %s at %s. %s doses on the books.%s"
+                % (asset_id,
+                   (detail.get("product_detail") or {}).get(
+                       "label", detail.get("product", "—")),
+                   detail.get("facility_id", "—"),
+                   format(detail.get("doses") or 0, ","),
+                   "" if not held
+                   else " %s reading(s) held." % format(held, ",")))
+
+            mode = st.radio(
+                "What should happen to its record?",
+                ["Decommission — keep every reading",
+                 "Purge — destroy the record permanently"],
+                key="decom_mode",
+                help="Decommissioning takes the appliance out of the live "
+                     "estate, the priority ranking and the dispatch panel "
+                     "while leaving its evidence intact, and can be undone. "
+                     "Purging cannot.")
+            purging = mode.startswith("Purge")
+
+            if purging:
+                st.error(
+                    "**This destroys the record.** Every reading, GPS fix, "
+                    "calibration and scored forecast recorded for **%s** is "
+                    "deleted and cannot be recovered. If the unit was ever in "
+                    "real service, decommission it instead — the custody "
+                    "record for stock that sat in it is the thing this system "
+                    "exists to be able to produce." % asset_id, icon="🔥")
+                typed = st.text_input(
+                    "Type the asset id to confirm", "", key="decom_confirm",
+                    placeholder=asset_id)
+                go = st.button("Purge permanently", type="primary",
+                               key="decom_purge",
+                               disabled=typed.strip() != asset_id)
+                if typed and typed.strip() != asset_id:
+                    st.caption("The id does not match yet.")
+                if go:
+                    out, err = api_delete("/v1/assets/%s" % asset_id,
+                                          mode="purge", confirm=asset_id)
+                    if out:
+                        st.warning(out["detail"], icon="🔥")
+                        st.session_state.pop("decom_confirm", None)
+                        _facility_search.clear()
+                    elif err:
+                        st.error(err)
             else:
-                out = api_post("/v1/assets/fit",
-                               {"asset_id": asset_id, "temps_c": temps,
-                                "interval_hours": interval,
-                                "ambient_c": ambient, "source": source})
-                if out:
-                    m = st.columns(4)
-                    m[0].metric("Measured this curve",
-                                "%.3f /h" % out["measured_k_per_hour"])
-                    m[1].metric("Twin's estimate", "%.3f /h" % out["k_per_hour"],
-                                delta="%+.3f" % (out["k_per_hour"]
-                                                 - out["previous_k_per_hour"]))
-                    m[2].metric("Uncertainty",
-                                "±%.1f%%" % out["k_uncertainty_pct"])
-                    m[3].metric("R²", "%.4f" % out["r_squared"])
-                    st.caption(out["confidence_note"])
-                    st.info(out["interpretation"])
+                reason = st.text_input(
+                    "Reason (recorded against the retirement)", "",
+                    key="decom_reason",
+                    placeholder="e.g. compressor failed, unit removed from site")
+                if st.button("Decommission", type="primary", key="decom_go"):
+                    out, err = api_delete("/v1/assets/%s" % asset_id,
+                                          mode="decommission",
+                                          reason=reason or None)
+                    if out:
+                        st.success(out["detail"], icon="📦")
+                        _facility_search.clear()
+                    elif err:
+                        st.error(err)
 
+        # --- what has left service ---------------------------------------
+        retired = api_get("/v1/assets/decommissioned", silent=True) or {}
+        gone = retired.get("decommissioned") or []
+        if gone:
+            st.divider()
+            st.markdown("**Out of service** — %d appliance(s)" % len(gone))
+            st.caption("Nothing recorded for these has been deleted. They are "
+                       "simply not part of the live estate, so they do not "
+                       "rank, do not alarm and do not appear on the dispatch "
+                       "panel. Any of them can be put back with its history "
+                       "intact.")
+            for entry in gone:
+                row = st.columns([3.4, 1.6, 1.2])
+                row[0].markdown(
+                    "**%s** · %s  \n<span style='color:%s;font-size:.82rem'>"
+                    "retired %s — %s</span>"
+                    % (entry["asset_id"],
+                       entry.get("facility_name") or entry.get("facility_id")
+                       or "—",
+                       PALETTE["muted"],
+                       (entry.get("decommissioned_at") or "")[:16].replace("T", " "),
+                       entry.get("reason") or "no reason recorded"),
+                    unsafe_allow_html=True)
+                row[1].caption("%s reading(s) kept"
+                               % format(entry.get("readings_kept") or 0, ","))
+                if row[2].button("Restore", key="restore_%s" % entry["asset_id"]):
+                    out = api_post("/v1/assets/%s/restore" % entry["asset_id"])
+                    if out:
+                        st.success(
+                            "**%s** is back in service with %d reading(s) "
+                            "replayed — its accumulated exposure and heat "
+                            "budget came back with it, so nothing it had "
+                            "already spent is forgotten."
+                            % (out["asset_id"], out.get("readings_replayed", 0)))
+                        st.rerun()
+
+
+# The "Teach a twin from a deliberate holdover test" form used to live here.
+#
+# It asked an operator to unplug an appliance with a logger inside and paste the
+# warming curve in by hand. That was the ONLY way a twin learned anything when
+# the form was written — and it has not been since auto-calibration was wired
+# up. Every power cut, long door-open and defrost cycle already in an
+# appliance's own telemetry is detected and folded in automatically, with the
+# episode's provenance attached, and the Digital Twins tab shows what each
+# appliance has taught itself.
+#
+# So the form was a second, manual path to a thing the system now does by
+# itself, sitting on the busiest screen, asking for a deliberate outage. The
+# endpoint it posted to, `POST /v1/assets/fit`, is NOT removed: automatic
+# calibration folds episodes through the same Kalman update, the API is a
+# legitimate way to seed a twin for an appliance that has not happened to have
+# an outage yet, and the test harness exercises it. What went is the invitation
+# to do it by hand.
 
 with tabs[0]:
     st.title("Cold Chain Monitor")
@@ -881,7 +1060,7 @@ with tabs[0]:
                "mistaken for hardware.")
     _monitor_panel()
     _register_form()
-    _holdover_form()
+    _decommission_form()
 
 
 # ===========================================================================
@@ -1340,6 +1519,203 @@ with tabs[2]:
                             "whether the result counts as field evidence.")
             st.divider()
 
+def _proof_of_cold(trip: dict, origin_id: str, dest_id: str,
+                   lines: list, product_labels: dict) -> None:
+    """The certificate, where the trip it certifies actually is.
+
+    The custody record is this project's central claim — a tamper-evident,
+    attributable proof that a consignment stayed cold — and until now it could
+    not be reached from the interface at all. It existed as four API endpoints
+    and nothing else: no way to raise a consignment, append an event, seal one
+    on arrival or verify a certificate without a terminal and a JSON body. A
+    demonstration of the system could not show the feature the system is
+    about.
+
+    It belongs here rather than on a tab of its own because a certificate is
+    not a standalone document. It certifies *this* trip, with *this*
+    consignment's accumulated exposure and *this* disposition, and every one of
+    those is on screen directly above. A separate tab would mean retyping the
+    facilities, the product and the doses — exactly the disconnect the dispatch
+    pre-fill was built to remove.
+    """
+    st.divider()
+    st.subheader("Proof of cold — the custody record")
+
+    key_status = None
+    existing = api_get("/v1/consignments", silent=True) or {}
+    key_status = existing.get("key_status") or {}
+    if key_status.get("warning"):
+        st.warning("**%s** %s" % (key_status.get("level", "demonstration").upper(),
+                                  key_status["warning"]), icon="🔓")
+
+    st.caption(
+        "An append-only hash chain per consignment: each entry carries the "
+        "digest of the one before it, so altering or removing any historical "
+        "entry invalidates every entry after it. Sealing signs the chain head "
+        "under a facility key, which is what makes the record *attributable* "
+        "as well as tamper-evident. Chains and certificates are stored in the "
+        "durable record and survive a restart — before that they lived in "
+        "process memory, which meant a deploy destroyed every custody record "
+        "the service had produced.")
+
+    raised = st.session_state.get("consignment_id")
+    chain = api_get("/v1/consignments/%s" % raised, silent=True) if raised else None
+
+    if not chain:
+        default_id = "CON-%s-%s" % (datetime.now().strftime("%Y%m%d"),
+                                    str(abs(hash((origin_id, dest_id)))) [:4])
+        c1, c2 = st.columns([2, 2])
+        consignment_id = c1.text_input(
+            "Consignment ID", default_id, key="custody_new_id",
+            help="Your own reference for this shipment. It is the key the "
+                 "chain and the certificate are stored under.")
+        handler = c2.text_input(
+            "Handler reference", "", key="custody_handler",
+            placeholder="staff number or initials",
+            help="Stored as a salted one-way hash, never as a name — POPIA "
+                 "data minimisation. A leaked record cannot be re-identified "
+                 "without this facility's own salt.")
+        total_doses = sum(int(line.get("doses") or 0) for line in lines)
+        product_key = (lines[0].get("product") if lines else None)
+        st.caption("Raises a chain for **%s doses of %s**, %s → %s, opening it "
+                   "with a dispatch entry."
+                   % (format(total_doses, ","),
+                      product_labels.get(product_key, product_key or "—"),
+                      origin_id, dest_id))
+        if st.button("Raise a consignment", key="custody_create",
+                     type="primary"):
+            out = api_post("/v1/consignments", {
+                "consignment_id": consignment_id,
+                "origin_id": origin_id, "destination_id": dest_id,
+                "product": product_key, "doses": total_doses,
+                "handler_ref": handler or "unspecified"})
+            if out:
+                # Re-read and carry on down the page rather than rerunning.
+                # A full-page rerun repaints every tab, and this panel has the
+                # chain it needs the moment the call returns — there is nothing
+                # upstream of here that the new consignment changes.
+                st.session_state["consignment_id"] = out["consignment_id"]
+                chain = api_get("/v1/consignments/%s" % out["consignment_id"],
+                                silent=True)
+        if not chain:
+            return
+
+    # --- an open or sealed chain ----------------------------------------
+    certificate = chain.get("certificate")
+    verification = chain.get("verification") or {}
+    head = st.columns([2.4, 1.2, 1.2, 1.2])
+    head[0].markdown("**%s** · %s" % (chain["consignment_id"],
+                                      product_labels.get(chain.get("product"),
+                                                         chain.get("product", "—"))))
+    head[1].metric("Entries", verification.get("entries", len(chain.get("entries") or [])))
+    head[2].metric("Chain", "valid" if verification.get("valid") else "BROKEN")
+    head[3].metric("Durable", "yes" if chain.get("durable") else "in memory only",
+                   help="Whether these entries have reached the database. A "
+                        "chain held only in this process is not a custody "
+                        "record.")
+    if not verification.get("valid"):
+        st.error("**This chain does not verify.** Broken at entry %s (%s). It "
+                 "is shown rather than hidden: a record that fails "
+                 "verification is itself evidence."
+                 % (verification.get("broken_at_seq"),
+                    verification.get("reason")), icon="🚨")
+
+    entries = chain.get("entries") or []
+    if entries:
+        st.dataframe(pd.DataFrame([{
+            "#": e["seq"],
+            "When": e["timestamp_iso"][:19].replace("T", " "),
+            "Event": e["event_type"],
+            "Entry hash": e["entry_hash"][:16] + "…",
+            "Links to": e["prev_hash"][:16] + "…",
+        } for e in entries]), use_container_width=True, hide_index=True)
+
+    if certificate is None:
+        a1, a2 = st.columns([2, 2])
+        event_type = a1.selectbox(
+            "Add an event", ["leg_summary", "receipt", "excursion",
+                             "intervention", "disposition"],
+            key="custody_event_type")
+        note = a2.text_input("Note", "", key="custody_event_note",
+                             placeholder="what happened")
+        b1, b2, b3 = st.columns([1.4, 1.4, 2])
+        if b1.button("Append", key="custody_append"):
+            payload = {"note": note} if note else {}
+            if event_type == "leg_summary" and trip:
+                # The leg the operator is looking at, not a blank form. The
+                # numbers that justify a disposition belong IN the record.
+                leg = trip.get("leg") or {}
+                payload.update({
+                    "distance_km": leg.get("distance_km"),
+                    "drive_hours": leg.get("drive_hours"),
+                    "arrival_temp_c": trip.get("arrival_temp_c"),
+                    "peak_temp_c": trip.get("peak_temp_c"),
+                    "disposition": trip.get("disposition"),
+                    "limiting_product": trip.get("limiting_product"),
+                })
+            out = api_post("/v1/consignments/%s/event" % chain["consignment_id"],
+                           payload, event_type=event_type)
+            if out:
+                chain = api_get("/v1/consignments/%s" % chain["consignment_id"],
+                                silent=True) or chain
+                entries = chain.get("entries") or []
+        seal_facility = b3.text_input(
+            "Seal at facility", dest_id, key="custody_seal_facility",
+            help="The facility taking receipt. Its key signs the chain head.")
+        if b2.button("Seal on arrival", key="custody_seal", type="primary"):
+            out = api_post("/v1/consignments/%s/seal" % chain["consignment_id"],
+                           None, facility_id=seal_facility)
+            if out:
+                certificate = out["certificate"]
+        if certificate is None:
+            st.caption("Sealing closes the chain: no further entries can be "
+                       "appended, the head is signed, and an EPI "
+                       "stock-disposition event is emitted alongside the "
+                       "certificate.")
+
+    if certificate is not None:
+        st.success("**Sealed** at %s on %s — %d entries, signed %s."
+                   % (certificate["facility_id"],
+                      certificate["sealed_at"][:19].replace("T", " "),
+                      certificate["entry_count"], certificate["algorithm"]),
+                   icon="🔒")
+        st.code("head hash  %s\nsignature  %s"
+                % (certificate["head_hash"], certificate["signature"]),
+                language="text")
+        v1, v2 = st.columns([1.3, 3])
+        if v1.button("Verify", key="custody_verify"):
+            st.session_state["custody_verification"] = api_get(
+                "/v1/consignments/%s/verify" % chain["consignment_id"])
+        proof = st.session_state.get("custody_verification")
+        if proof:
+            disk = proof.get("from_durable_record") or {}
+            v2.markdown(
+                "Chain in memory **%s** · seal **%s** · on disk: %s entries, "
+                "chain **%s**, seal **%s**, matches memory **%s**"
+                % ("valid" if (proof.get("chain") or {}).get("valid") else "BROKEN",
+                   "valid" if proof.get("seal_valid") else "INVALID",
+                   disk.get("entries_on_disk", "—"),
+                   "valid" if (disk.get("chain") or {}).get("valid") else "BROKEN",
+                   "valid" if disk.get("seal_valid") else "INVALID",
+                   "yes" if disk.get("matches_memory") else "NO"))
+            st.caption(
+                "Verification recomputes every digest from the rows **on "
+                "disk**, not from the copy this process is holding. A record "
+                "that verifies only in memory demonstrates that the process "
+                "did not corrupt it, which is not the question anyone is "
+                "asking.")
+        st.download_button(
+            "Download the certificate (JSON)",
+            data=json.dumps(certificate, indent=2, sort_keys=True),
+            file_name="%s-certificate.json" % chain["consignment_id"],
+            mime="application/json", key="custody_download")
+
+    if st.button("Start a different consignment", key="custody_clear"):
+        for stale in ("consignment_id", "custody_verification"):
+            st.session_state.pop(stale, None)
+        st.rerun()
+
+
 # ===========================================================================
 # 4. DISPATCH & ROUTING
 # ===========================================================================
@@ -1352,29 +1728,276 @@ with tabs[3]:
     if not facs:
         st.stop()
 
-    options = {f"{f['name']}  ·  {f['facility_id']}": f["facility_id"]
-               for f in facs["facilities"]}
-    depots = {k: v for k, v in options.items() if v.startswith(("DEP-", "HOSP-"))} or options
-
-    r1, r2, r3 = st.columns([2, 2, 1])
-    o_label = r1.selectbox("Origin (depot)", list(depots), key="origin_depot")
-    d_label = r2.selectbox("Destination (drop point)", list(options),
-                           index=min(len(options) - 1, 24), key="destination_drop_point")
     prods = api_get("/v1/products", silent=True) or {}
-    product = r3.selectbox("Product", list(prods) or ["hexavalent_dtp_hepb_hib_ipv"], key="product")
-    origin_id, dest_id = depots[o_label], options[d_label]
+    product_keys = list(prods) or ["hexavalent_dtp_hepb_hib_ipv"]
+    product_labels = {k: (prods.get(k) or {}).get("label", k) for k in product_keys}
+
+    # ---------------------------------------------------------------------
+    # Any facility can be an origin.
+    #
+    # The origin list used to be filtered to ids beginning DEP- or HOSP-, on
+    # the assumption that stock only ever flows outward from a depot. That is
+    # wrong about the case this screen exists for. When a clinic fridge fails,
+    # the move that saves the doses starts AT THE CLINIC — and the clinic was
+    # not in the list, so "Plan a move" from JOZ-FRIDGE-03 set an origin the
+    # picker could not show and silently left it on whatever was selected
+    # before. The operator saw a note saying the screen had been pre-filled
+    # from a failing fridge in KwaZulu-Natal, above a route from a depot in the
+    # Eastern Cape. Every facility is offered now; depots and hospitals are
+    # merely listed first, because they are still the common starting point.
+    # ---------------------------------------------------------------------
+    def _facility_label(facility: dict) -> str:
+        return "%s  ·  %s" % (facility["name"], facility["facility_id"])
+
+    all_facilities = list(facs["facilities"])
+    hubs = [f for f in all_facilities
+            if str(f["facility_id"]).startswith(("DEP-", "HOSP-"))]
+    spokes = [f for f in all_facilities
+              if not str(f["facility_id"]).startswith(("DEP-", "HOSP-"))]
+    origin_options = {_facility_label(f): f["facility_id"] for f in hubs + spokes}
+    options = {_facility_label(f): f["facility_id"] for f in all_facilities}
+    label_for_facility = {f["facility_id"]: _facility_label(f)
+                          for f in all_facilities}
+
+    def _raise_move(candidate: dict) -> None:
+        """Carry an appliance's facility, product and dose count onto this screen.
+
+        Writing the WIDGET keys, not just private ones, is the whole trick and
+        the reason the old version did not work. Streamlit restores a keyed
+        widget from `st.session_state` and IGNORES the `index=` or `default=`
+        the script passes, so computing a default index from a pre-filled
+        facility had no effect from the second render onward — the pickers kept
+        whatever the operator had last chosen while the banner claimed they had
+        been filled in. Setting the keys and rerunning makes the screen arrive
+        genuinely pre-filled.
+        """
+        st.session_state["dispatch_from"] = candidate["facility_id"]
+        st.session_state["dispatch_lines"] = candidate["consignment"]
+        st.session_state["dispatch_note"] = (
+            "Pre-filled from **%s** at %s — %s"
+            % (candidate["asset_id"],
+               candidate.get("facility_name") or candidate["facility_id"],
+               candidate.get("why") or ""))
+        label = label_for_facility.get(candidate["facility_id"])
+        if label:
+            st.session_state["origin_depot"] = label
+        chosen = [product_labels[line["product"]]
+                  for line in candidate.get("consignment") or []
+                  if line.get("product") in product_labels]
+        if chosen:
+            st.session_state["dispatch_products"] = chosen
+        for line in candidate.get("consignment") or []:
+            if line.get("product") in product_labels:
+                st.session_state["dispatch_doses_%s" % line["product"]] = \
+                    int(line.get("doses") or 0)
+        # A verdict computed for a different load must not survive the change
+        # of load. Leaving it on screen is how a dispatcher reads yesterday's
+        # "release" against today's consignment.
+        st.session_state.pop("trip", None)
+        st.session_state.pop("plan", None)
+        st.rerun()
+
+    # ---------------------------------------------------------------------
+    # Stock that CAN be moved — the link between watching and acting.
+    #
+    # Before this, the monitor knew which appliances were in trouble and what
+    # was in them, the routing engine knew how to get a van there, and the two
+    # screens had no connection at all: an operator who had just been told to
+    # evacuate JOZ-FRIDGE-03 retyped its facility, product and dose count into
+    # another tab. One click now carries all of it across.
+    #
+    # One ranked list, read to two depths. The red panel is the act-now and
+    # at-risk tiers — stock that warrants moving on its own. The picker beneath
+    # it is the whole estate, in the same order, because most real vaccine
+    # movements have nothing to do with a failing appliance: a depot pushing
+    # routine stock out to clinics, a campaign that needs doses somewhere,
+    # emptying a unit before it is serviced, redistributing before expiry.
+    # Restricting dispatch to alarmed appliances quietly asserted that the only
+    # reason to move vaccines is that something has gone wrong.
+    # ---------------------------------------------------------------------
+    roster = api_get("/v1/dispatch/candidates", silent=True, limit=200,
+                     max_tier=3)
+    entries = (roster or {}).get("candidates") or []
+    pending = [c for c in entries if c.get("urgent")]
+
+    if pending:
+        st.error(
+            "**%d appliance(s) hold stock that should be moved.** In priority "
+            "order, from the Cold Chain Monitor." % len(pending), icon="🚨")
+        for candidate in pending[:8]:
+            row = st.columns([3.2, 1.3, 1.3, 1.4])
+            row[0].markdown(
+                "**%s** · %s  \n<span style='color:%s;font-size:.82rem'>%s</span>"
+                % (candidate["asset_id"],
+                   candidate.get("facility_name") or candidate["facility_id"],
+                   PALETTE["muted"], (candidate.get("why") or "")[:150]),
+                unsafe_allow_html=True)
+            row[1].metric("Doses", format(candidate["doses"], ","))
+            minutes = candidate.get("minutes_to_limit")
+            row[2].metric("Margin",
+                          "—" if minutes is None else "%.0f min" % minutes)
+            if row[3].button("Plan a move",
+                             key="dispatch_%s" % candidate["asset_id"]):
+                _raise_move(candidate)
+    elif entries:
+        st.success("No appliance currently holds stock that warrants moving on "
+                   "its own. This panel fills itself from the monitor's "
+                   "priority ranking, so it is empty because nothing is wrong, "
+                   "not because nothing is watched. A planned move can still "
+                   "be raised from any appliance below.", icon="✅")
+
+    routine = [c for c in entries if not c.get("urgent")]
+    if entries:
+        with st.expander("Move stock from any appliance — %d registered, %d "
+                         "not currently at risk" % (len(entries), len(routine))):
+            st.caption(
+                "The same ranking, read all the way down. An appliance does "
+                "not have to be in trouble to have its stock moved: routine "
+                "distribution, campaign supply, emptying a unit before a "
+                "service visit and redistributing before expiry are all moves "
+                "nobody is alarmed about. Picking one fills in its facility, "
+                "product and dose count exactly as the red panel does, so a "
+                "planned move costs the same two clicks as an emergency one.")
+            chooser = {
+                "%s%s  ·  %s  ·  %s doses  ·  %s"
+                % ("🚨 " if c.get("urgent") else "",
+                   c["asset_id"],
+                   c.get("facility_name") or c.get("facility_id") or "—",
+                   format(c.get("doses") or 0, ","),
+                   c.get("tier_label") or ""): c
+                for c in entries}
+            picked_label = st.selectbox(
+                "Appliance", list(chooser), key="dispatch_any_asset",
+                help="Ordered worst-first, the same order the monitor uses. "
+                     "The 🚨 ones are also in the red panel above.")
+            picked = chooser[picked_label]
+            note_cols = st.columns([3, 1.4])
+            note_cols[0].caption(
+                "**%s** · %s · %s · %s"
+                % (picked["asset_id"],
+                   product_labels.get(picked["consignment"][0]["product"],
+                                      picked["consignment"][0]["product"])
+                   if picked.get("consignment") else "—",
+                   picked.get("tier_label") or "",
+                   picked.get("why") or ""))
+            if note_cols[1].button("Plan this move", key="dispatch_any_go",
+                                   use_container_width=True):
+                _raise_move(picked)
+    st.divider()
+
+    if st.session_state.get("dispatch_note"):
+        note_row = st.columns([5, 1])
+        note_row[0].info(st.session_state["dispatch_note"], icon="📋")
+        if note_row[1].button("Clear", key="dispatch_clear",
+                              help="Drop the pre-fill and start from a blank "
+                                   "consignment."):
+            for stale in ("dispatch_note", "dispatch_from", "dispatch_lines",
+                          "trip", "plan"):
+                st.session_state.pop(stale, None)
+            st.rerun()
+
+    r1, r2 = st.columns(2)
+    origin_labels = list(origin_options)
+    destination_labels = list(options)
+    o_label = r1.selectbox(
+        "Origin", origin_labels, key="origin_depot",
+        help="Where the consignment starts. Any facility in the registry — a "
+             "provincial depot pushing stock out, or the clinic whose fridge "
+             "has just failed. Depots and hospitals are listed first.")
+    d_label = r2.selectbox(
+        "Destination (drop point)", destination_labels,
+        index=min(len(destination_labels) - 1, 24),
+        key="destination_drop_point")
+    origin_id, dest_id = origin_options[o_label], options[d_label]
+
+    if origin_id == dest_id:
+        st.warning("Origin and destination are the same facility. Pick a "
+                   "different drop point before evaluating.", icon="⚠️")
+
+    # ---------------------------------------------------------------------
+    # The consignment. A van does not carry one product.
+    #
+    # Four products in one cooler box ride at the same temperature and have
+    # completely different tolerances: OPV reaches its heat endpoint fifteen
+    # times faster than a VVM30 product, while BCG survives freezing that
+    # destroys the hexavalent. Evaluating one and calling it the load's verdict
+    # is not a simplification, it is the wrong answer — and which product it is
+    # wrong about depends on which way the temperature went.
+    # ---------------------------------------------------------------------
+    st.subheader("Consignment")
+    # `prods` / `product_labels` are fetched once at the top of this tab, where
+    # the pre-fill needs them to translate a candidate's product key into the
+    # label the multiselect below stores.
+    prefill_lines = st.session_state.get("dispatch_lines") or []
+    default_products = [product_labels[line["product"]]
+                        for line in prefill_lines
+                        if line.get("product") in product_labels]
+    if not default_products:
+        default_products = [product_labels[product_keys[0]]]
+
+    chosen_labels = st.multiselect(
+        "Products in this load", [product_labels[k] for k in product_keys],
+        default=default_products, key="dispatch_products",
+        help="Select every product travelling together. Each is evaluated at "
+             "the same temperatures, and the consignment's verdict is set by "
+             "whichever copes least well — named, so you know what is limiting "
+             "the load.")
+    label_to_key = {v: k for k, v in product_labels.items()}
+    chosen_keys = [label_to_key[label] for label in chosen_labels] or [product_keys[0]]
+
+    prefill_doses = {line["product"]: line.get("doses") or 0
+                     for line in prefill_lines}
+    lines_payload = []
+    dose_cols = st.columns(min(4, max(1, len(chosen_keys))))
+    for position, key in enumerate(chosen_keys):
+        detail = prods.get(key) or {}
+        column = dose_cols[position % len(dose_cols)]
+        value = int(prefill_doses.get(key, 600))
+        doses_for_line = column.number_input(
+            "%s — doses" % product_labels[key], 0, 1000000, value, 50,
+            key="dispatch_doses_%s" % key,
+            help="%s · window %g–%g °C · %s"
+                 % (detail.get("presentation", "—"),
+                    (detail.get("storage_window_c") or [2, 8])[0],
+                    (detail.get("storage_window_c") or [2, 8])[1],
+                    detail.get("vvm_class", "no VVM")))
+        lines_payload.append({"product": key, "doses": int(doses_for_line)})
+
+    windows = {tuple((prods.get(k) or {}).get("storage_window_c") or [2.0, 8.0])
+               for k in chosen_keys}
+    if len(windows) > 1:
+        st.warning(
+            "**These products do not share one storage window** (%s). No single "
+            "transport temperature satisfies all of them equally, so the "
+            "verdict below is set by the tightest — check which product is "
+            "named as limiting before deciding the load is fine."
+            % " and ".join("%g–%g °C" % w for w in sorted(windows)), icon="⚠️")
+    freezers = [product_labels[k] for k in chosen_keys
+                if (prods.get(k) or {}).get("freeze_sensitive")]
+    tolerant = [product_labels[k] for k in chosen_keys
+                if not (prods.get(k) or {}).get("freeze_sensitive")]
+    if freezers and tolerant:
+        st.caption(
+            "This load mixes freeze-sensitive products (%s) with freeze-tolerant "
+            "ones (%s). Packing conditioned ice packs against the "
+            "freeze-sensitive cartons is the classic way a consignment is "
+            "destroyed while its vial monitors stay unchanged."
+            % (", ".join(freezers), ", ".join(tolerant)))
 
     st.subheader("Trip evaluation")
-    t1, t2, t3 = st.columns(3)
-    idle = t1.number_input("Expected stop time (hours)", 0.0, 12.0, 0.5, 0.25, key="expected_stop_time_hours")
-    cooling = t2.selectbox("Cargo", ["Active refrigerated van", "Passive cooler box"], key="cargo") \
-        == "Active refrigerated van"
-    doses = t3.number_input("Doses", 0, 100000, 600, 50, key="doses")
+    t1, t2 = st.columns(2)
+    idle = t1.number_input("Expected stop time (hours)", 0.0, 12.0, 0.5, 0.25,
+                           key="expected_stop_time_hours")
+    cooling = t2.selectbox("Cargo", ["Active refrigerated van",
+                                     "Passive cooler box"],
+                           key="cargo") == "Active refrigerated van"
+    product = chosen_keys[0]
 
     if st.button("Evaluate this trip", type="primary", key="evaluate_this_trip"):
         st.session_state["trip"] = api_post("/v1/trip/evaluate", {
-            "origin_id": origin_id, "destination_id": dest_id, "product": product,
-            "idle_hours": idle, "active_cooling": cooling, "doses": int(doses)})
+            "origin_id": origin_id, "destination_id": dest_id,
+            "products": lines_payload,
+            "idle_hours": idle, "active_cooling": cooling})
 
     trip = st.session_state.get("trip")
     if trip:
@@ -1389,13 +2012,48 @@ with tabs[3]:
         m[4].markdown("**Disposition**<br>" + disposition_tag(trip["disposition"]),
                       unsafe_allow_html=True)
         st.caption(trip["detail"])
+
+        # Per-product breakdown. The consignment's verdict is its worst line,
+        # and showing only that verdict hides which product produced it — which
+        # is the actionable half. "This load is limited by the OPV" tells a
+        # dispatcher what to repack; "the load is at risk" does not.
+        lines = trip.get("lines") or []
+        if len(lines) > 1:
+            st.markdown("**Each product in this load, at the same temperatures**")
+            st.dataframe(pd.DataFrame([{
+                "Product": line["product_label"],
+                "Doses": line["doses"],
+                "Window (°C)": "%g – %g" % tuple(line["storage_window_c"]),
+                "Freeze-sensitive": "yes" if line["freeze_sensitive"] else "no",
+                "VVM": line["vvm_class"],
+                "Peak (°C)": line["peak_temp_c"],
+                "Arrival (°C)": line["arrival_temp_c"],
+                "Heat budget": "%.4f%%" % line["vvm_budget_used_pct"],
+                "Froze": "yes" if line["freeze_event"] else "",
+                "Disposition": line["disposition"],
+            } for line in lines]), use_container_width=True, hide_index=True)
+            if trip.get("limiting_product_label"):
+                st.caption("**Limited by the %s.** %s"
+                           % (trip["limiting_product_label"],
+                              trip.get("summary", "")))
+        elif lines:
+            st.caption(trip.get("summary", ""))
+
         if leg.get("surface_profile"):
             st.caption("**Road classes on this route (km):** " + " · ".join(
                 f"{k} {v:,.0f}" for k, v in list(leg["surface_profile"].items())[:6]))
 
         geom = trip.get("geometry")
         if geom and geom.get("coordinates"):
-            window = (prods.get(product) or {}) if isinstance(prods, dict) else {}
+            # The colour scale is a window, and a mixed load has more than one.
+            # Drawing it against `chosen_keys[0]` — whichever product happened
+            # to be selected first — meant a route could be drawn green against
+            # a 2–8 °C product while the OPV riding beside it was already out
+            # of specification. The limiting product is the one the disposition
+            # was decided by, so it is the one the picture is drawn against.
+            limiting = trip.get("limiting_product") or product
+            window = (prods.get(limiting) or prods.get(product) or {}) \
+                if isinstance(prods, dict) else {}
             components.html(route_map_html(
                 geometry=geom,
                 origin=trip["origin"], destination=trip["destination"],
@@ -1415,35 +2073,53 @@ with tabs[3]:
                 "**Run the trip** to move the vehicle along it."
                 + (f" Drawn from {geom['source_nodes']:,} road-graph nodes."
                    if geom.get("source_nodes") else "")
-                + (" Hover the line to see which road you are on."
+                + (" **Hover the line** for the road you are on, the predicted "
+                   "cargo temperature there and which side of the %g–%g °C "
+                   "window it falls on."
+                   % (float(window.get("target_min_c", 2.0)),
+                      float(window.get("target_max_c", 8.0)))
                    if geom.get("point_roads") else "")
             )
 
             # The route as roads. "312 km, 4.1 hours" is not a route; "N2 to
-            # Hluhluwe, then R22 north" is. Shown as a table as well as on the
-            # map so it can be read, copied and handed to a driver.
+            # Hluhluwe, then R22 north" is — so the ordered itinerary is still
+            # here, where it can be read, copied and handed to a driver.
+            #
+            # It is no longer drawn ON the map, and no longer open by default.
+            # A thirty-line itinerary pinned over the north-west corner of a
+            # national route answered a question nobody was asking for the
+            # whole session, in the one place where the answer costs you the
+            # map. The road under the cursor is the one an operator actually
+            # wants, and hovering the line gives it — with the predicted cargo
+            # temperature there. The full list is one click away for the case
+            # where a list is genuinely what is wanted.
             roads = geom.get("roads") or []
             if roads:
                 significant = [r for r in roads if r["distance_km"] >= 0.5]
-                road_df = pd.DataFrame([{
-                    "#": i + 1,
-                    "Road": r["label"],
-                    "Class": r.get("fclass") or "—",
-                    "Distance (km)": round(r["distance_km"], 1),
-                } for i, r in enumerate(significant)])
-                st.markdown("**Roads on this route**")
-                st.dataframe(road_df, use_container_width=True, hide_index=True)
                 named_km = sum(r["distance_km"] for r in significant
                                if r["label"] != "unnamed road")
                 total_km = sum(r["distance_km"] for r in significant) or 1.0
-                st.caption(
-                    "Road names come from the same OpenStreetMap extract as the "
-                    "graph itself, matched to each route vertex by nearest "
-                    "named segment. **%.0f%% of this route matched a named "
-                    "road**; the rest is reported as *unnamed road* rather than "
-                    "attributed to whatever happened to be closest, because a "
-                    "map that labels the wrong road is worse than one that says "
-                    "it does not know." % (100.0 * named_km / total_km))
+                with st.expander("Roads on this route — %d segment%s, %.0f%% "
+                                 "named" % (len(significant),
+                                            "" if len(significant) == 1 else "s",
+                                            100.0 * named_km / total_km)):
+                    road_df = pd.DataFrame([{
+                        "#": i + 1,
+                        "Road": r["label"],
+                        "Class": r.get("fclass") or "—",
+                        "Distance (km)": round(r["distance_km"], 1),
+                    } for i, r in enumerate(significant)])
+                    st.dataframe(road_df, use_container_width=True,
+                                 hide_index=True)
+                    st.caption(
+                        "Road names come from the same OpenStreetMap extract as "
+                        "the graph itself, matched to each route vertex by "
+                        "nearest named segment. **%.0f%% of this route matched "
+                        "a named road**; the rest is reported as *unnamed road* "
+                        "rather than attributed to whatever happened to be "
+                        "closest, because a map that labels the wrong road is "
+                        "worse than one that says it does not know."
+                        % (100.0 * named_km / total_km))
             elif geom.get("roads_indexed") is False and not geom.get("estimated"):
                 st.info(
                     "**Road names are not indexed on this instance,** so the "
@@ -1458,82 +2134,249 @@ with tabs[3]:
                 st.line_chart(tdf.set_index("Hours elapsed")[["temp_c"]].rename(
                     columns={"temp_c": "Cargo temperature (°C)"}), height=200)
 
+        # --- what this route was chosen FOR ------------------------------
+        cost_model = trip.get("cost_model") or {}
+        if cost_model:
+            with st.expander("Why this road — the cost this route was minimised for"):
+                st.caption(cost_model.get("explanation", ""))
+                if cost_model.get("weighting") == "thermal":
+                    cm = st.columns(4)
+                    cm[0].metric("Optimised for",
+                                 cost_model.get("vvm_class", "—"),
+                                 help="The least heat-tolerant product in the "
+                                      "load. Choosing the road for one product "
+                                      "and reporting the verdict of another is "
+                                      "how a van ends up on a road picked for "
+                                      "the hexavalent while the OPV beside it "
+                                      "pays for it.")
+                    cm[1].metric("Heat budget",
+                                 "%.0f h" % cost_model.get(
+                                     "heat_budget_hours_at_37c", 0),
+                                 help="Equivalent hours at 37 °C before this "
+                                      "product reaches its vial-monitor "
+                                      "endpoint.")
+                    cm[2].metric("Accrues above",
+                                 "%g °C" % cost_model.get(
+                                     "heat_accrual_threshold_c", 8))
+                    cm[3].metric("Detour rate",
+                                 "%g h / 1%%" % cost_model.get(
+                                     "detour_hours_per_pct_budget", 1.0),
+                                 help="Hours of extra driving accepted to save "
+                                      "1% of the heat budget. A policy, not a "
+                                      "measurement — argue with it.")
+                    ambient_field = cost_model.get("ambient_field") or {}
+                    if ambient_field:
+                        st.caption(
+                            "**Ambient along the corridor:** %.1f–%.1f °C from "
+                            "%d sample(s) (%s). %s"
+                            % (ambient_field.get("min_c", 0),
+                               ambient_field.get("max_c", 0),
+                               ambient_field.get("samples", 0),
+                               ambient_field.get("source", "unknown"),
+                               ambient_field.get("note", "")))
+                st.caption(
+                    "This replaced a cost inherited from a seafood cold chain, "
+                    "which scaled travel time by a per-road-class **surface "
+                    "roughness** constant. A rough road bruises a fish; it does "
+                    "nothing to a vaccine's potency, which is lost to an "
+                    "Arrhenius reaction in temperature and time. The old cost "
+                    "biased every national route — away from the unclassified "
+                    "roads that are often the only mapped access to a rural "
+                    "clinic — for a mechanism that does not exist here.")
+
+        _proof_of_cold(trip, origin_id, dest_id, lines_payload,
+                       product_labels)
+
     st.divider()
-    st.subheader("Departure-window recommendation")
-    st.caption("The transport decision that actually pays. Our own validation shows "
-               "spoilage-weighted *route* selection beats time-optimal routing by "
-               "only 0.4% on long-haul South African pairs — the roads are good "
-               "enough that the safest road is usually the fastest. Departure "
-               "**timing** routinely moves peak cargo temperature by several degrees.")
+    st.subheader("Plan a future trip")
+    st.caption("The cheapest intervention in this whole system. Route choice "
+               "moves peak cargo temperature by a fraction of a degree; "
+               "**departure timing moves it by several** — and that decision is "
+               "made days ahead, against a forecast, not against the "
+               "temperature outside the depot right now.")
+
+    conditions_payload = api_get("/v1/trip/conditions", silent=True,
+                                 facility_id=origin_id) or {}
+    conditions = conditions_payload.get("conditions") or []
+    live = conditions_payload.get("live") or {}
+    if live.get("available") and live.get("driven_by"):
+        st.error(
+            "**SAWS has warnings in force for %s.** The planner suggests the "
+            "**%s** scenario. %s"
+            % (origin_id, live.get("recommended_label", "—"),
+               live.get("reason", "")), icon="🌩️")
+    condition_labels = [c["label"] for c in conditions] or ["As forecast"]
+    condition_keys = [c["key"] for c in conditions] or ["as_forecast"]
+
+    p1, p2, p3 = st.columns([1, 1, 2])
+    horizon_days = p1.number_input(
+        "Days ahead to consider", 1, 16, 5, 1, key="plan_days",
+        help="Open-Meteo publishes 16 days of hourly data. Beyond about seven "
+             "the forecast is weak enough that the ranking is indicative.")
+    slot_hours = p2.select_slider("Slot size (hours)", [1.0, 2.0, 3.0, 4.0, 6.0],
+                                  3.0, key="plan_slot")
+    condition_label = p3.selectbox("Conditions", condition_labels,
+                                   key="plan_condition")
+    scenario_key = condition_keys[condition_labels.index(condition_label)]
+    scenario = next((c for c in conditions if c["key"] == scenario_key), None)
+    if scenario and scenario.get("description"):
+        st.caption("**%s** — %s" % (scenario["label"], scenario["description"]))
 
     w1, w2 = st.columns(2)
-    n_windows = w1.slider("Windows to score", 4, 16, 8, key="windows_to_score")
-    w_hours = w2.slider("Window spacing (hours)", 1.0, 6.0, 3.0, 0.5, key="window_spacing_hours")
+    earliest = w1.number_input(
+        "Earliest departure hour", 0, 23, 5, 1, key="plan_earliest",
+        help="A 02:00 slot may be thermally ideal and operationally "
+             "impossible. A planner that keeps recommending one stops being "
+             "used.")
+    latest = w2.number_input("Latest departure hour", 0, 23, 18, 1,
+                             key="plan_latest")
 
-    if st.button("Rank departure windows", key="rank_departure_windows"):
-        st.session_state["windows"] = api_post("/v1/trip/departure-windows", {
-            "origin_id": origin_id, "destination_id": dest_id, "product": product,
-            "windows": n_windows, "window_hours": w_hours, "idle_hours": idle})
+    if st.button("Rank departure slots", type="primary", key="plan_run"):
+        st.session_state["plan"] = api_post("/v1/trip/plan", {
+            "origin_id": origin_id, "destination_id": dest_id,
+            "products": lines_payload, "days": int(horizon_days),
+            "slot_hours": float(slot_hours), "idle_hours": idle,
+            "active_cooling": cooling, "scenario": scenario_key,
+            "earliest_hour": int(earliest), "latest_hour": int(latest)})
 
-    win = st.session_state.get("windows")
-    if win:
-        rec = win.get("recommended")
-        if rec:
-            st.success(f"**Dispatch at {rec['departure_local_hour']:02d}:00** — "
-                       f"mean ambient {rec['mean_ambient_c']:.1f} °C, peak cargo "
-                       f"{rec['peak_cargo_temp_c']:.2f} °C.")
-        wdf = pd.DataFrame([{
-            "Rank": r["rank"],
-            "Depart": f"{r['departure_local_hour']:02d}:00",
-            "Mean ambient (°C)": r["mean_ambient_c"],
-            "Peak cargo (°C)": r["peak_cargo_temp_c"],
-            "Arrival (°C)": r["arrival_temp_c"],
-            "VVM budget used": f"{r['vvm_budget_used_pct']:.4f}%",
-            "In spec": "✔" if r["in_spec_on_arrival"] else "✘",
-        } for r in win["windows"]])
-        st.dataframe(wdf, use_container_width=True, hide_index=True)
-        st.bar_chart(wdf.set_index("Depart")[["Peak cargo (°C)"]], height=240)
+    plan = st.session_state.get("plan")
+    if plan:
+        forecast = plan.get("forecast") or {}
+        summary = plan.get("summary") or {}
 
-        st.markdown("**Watch a departure**")
-        st.caption("Same road, same van, same cargo — only the hour of departure "
-                   "changes. This is the comparison the whole transport claim "
-                   "rests on, so it is worth watching rather than reading.")
-        labels = {f"{r['departure_local_hour']:02d}:00  ·  peak "
-                  f"{r['peak_cargo_temp_c']:.2f} °C"
-                  f"{'   ← recommended' if r.get('recommended') else ''}": r
-                  for r in win["windows"]}
-        chosen = st.selectbox("Departure slot", list(labels), key="window_preview")
-        slot = labels[chosen]
-        preview = api_post("/v1/trip/evaluate", {
-            "origin_id": origin_id, "destination_id": dest_id, "product": product,
-            "idle_hours": idle, "active_cooling": cooling, "doses": int(doses),
-            "ambient_c": slot["mean_ambient_c"]}, silent=True)
-        if preview and preview.get("geometry", {}).get("coordinates"):
-            pw = (prods.get(product) or {}) if isinstance(prods, dict) else {}
-            components.html(route_map_html(
-                geometry=preview["geometry"],
-                origin=preview["origin"], destination=preview["destination"],
-                trace=preview.get("trace"),
-                target_min_c=float(pw.get("target_min_c", 2.0)),
-                target_max_c=float(pw.get("target_max_c", 8.0)),
-                drive_hours=float(preview["leg"]["drive_hours"]),
-                distance_km=float(preview["leg"]["distance_km"]),
-                vehicle="🚚" if cooling else "🧊",
-                title=f"Departing {slot['departure_local_hour']:02d}:00 · "
-                      f"mean ambient {slot['mean_ambient_c']:.1f} °C",
-            ), height=555)
+        # Provenance first, and prominently. A plan made against a climatology
+        # curve because the network was down must never be mistaken for one made
+        # against a forecast — it demonstrates the mechanism and nothing else.
+        if forecast.get("is_forecast"):
+            st.caption("Forecast: **%s**, %s hourly readings covering %s days, "
+                       "%.1f–%.1f °C along the route."
+                       % (forecast.get("source"), forecast.get("hours"),
+                          forecast.get("days"), forecast.get("min_temp_c", 0),
+                          forecast.get("max_temp_c", 0)))
+        else:
+            st.error("**This is not a forecast.** %s"
+                     % forecast.get("note", ""), icon="🌐")
 
-    st.divider()
-    with st.expander("Is spoilage-weighted routing actually worth it? (honest check)"):
-        st.caption("This endpoint exists so the claim keeps being tested rather than "
-                   "repeated. It reports the difference, whatever it is.")
-        if st.button("Compare weightings", key="compare_weightings"):
-            cmp = api_get("/v1/trip/compare-weightings",
-                          origin_id=origin_id, destination_id=dest_id)
-            if cmp:
-                st.write(f"**{cmp['verdict']}**")
-                st.json({k: cmp[k] for k in
-                         ("same_path", "extra_minutes_for_spoilage_route")})
+        if summary.get("headline"):
+            if summary.get("best", {}).get("doses_at_discard"):
+                st.error(summary["headline"], icon="🛑")
+            else:
+                st.success(summary["headline"], icon="📅")
+
+        slots = plan.get("slots") or []
+        if slots:
+            best = slots[0]
+            g = st.columns(5)
+            g[0].metric("Depart", best["depart_label"])
+            g[1].metric("Peak cargo", "%.1f °C" % best["peak_cargo_temp_c"])
+            g[2].metric("Mean ambient", "%.1f °C" % best["mean_ambient_c"])
+            g[3].metric("Limited by", best["limiting_product_label"] or "—",
+                        help="The product in this load that copes least well. "
+                             "A mixed consignment is exactly as good as its "
+                             "most vulnerable line.")
+            g[4].metric("Safe slots", "%d/%d" % (summary.get("safe_slots", 0),
+                                                 summary.get("slots", 0)),
+                        help="Slots where every product in the load arrives "
+                             "usable with nothing discarded.")
+
+            frame = pd.DataFrame([{
+                "Rank": s["rank"],
+                "Depart": s["depart_label"],
+                "Days ahead": s["days_ahead"],
+                "Mean ambient (°C)": s["mean_ambient_c"],
+                "Max ambient (°C)": s["max_ambient_c"],
+                "Peak cargo (°C)": s["peak_cargo_temp_c"],
+                "Arrival (°C)": s["arrival_temp_c"],
+                "Disposition": s["disposition"],
+                "Limited by": s["limiting_product_label"],
+                "Doses lost": s["doses_at_discard"],
+                "Heat budget": "%.3f%%" % s["vvm_budget_used_pct"],
+                "Freeze risk": "yes" if s["any_freeze"] else "",
+            } for s in slots])
+            st.dataframe(frame, use_container_width=True, hide_index=True,
+                         height=360)
+
+            chart = pd.DataFrame({
+                "Departure": [s["depart_label"] for s in slots],
+                "Peak cargo (°C)": [s["peak_cargo_temp_c"] for s in slots],
+            })
+            # Sorted by TIME for the chart, not by rank — the shape of the day
+            # is the point, and a chart sorted by rank hides it.
+            chart["_at"] = [s["depart_at"] for s in slots]
+            chart = chart.sort_values("_at").drop(columns=["_at"])
+            st.bar_chart(chart.set_index("Departure"), height=260)
+            st.caption("Same road, same van, same load — only the departure "
+                       "slot changes. The spread across this chart is what "
+                       "timing is worth, and it is free.")
+
+            st.download_button(
+                "Download the plan (.csv)", frame.to_csv(index=False),
+                file_name="departure_plan_%s_%s.csv"
+                          % (origin_id, datetime.now().strftime("%Y%m%d")),
+                key="download_plan")
+
+            hourly = plan.get("hourly") or []
+            if hourly:
+                with st.expander("The forecast this plan was built on"):
+                    curve = pd.DataFrame(hourly)
+                    curve["ts"] = pd.to_datetime(curve["ts"], format="mixed",
+                                                 utc=True)
+                    st.line_chart(
+                        curve.set_index("ts")[["temp_c"]].rename(
+                            columns={"temp_c": "Ambient along the route (°C)"}),
+                        height=220)
+                    st.caption("Averaged hour by hour between the origin and "
+                               "the destination. A 380 km leg can span a "
+                               "coastal depot and an interior clinic ten "
+                               "degrees apart, so planning the whole drive "
+                               "against the depot's weather is how a van leaves "
+                               "into conditions nobody looked up.")
+
+            with st.expander("Compare every condition side by side"):
+                st.caption("The same slots, re-scored under each scenario. A "
+                           "departure that is optimal as forecast and "
+                           "catastrophic if the refrigeration fails is worth "
+                           "knowing about before the van leaves.")
+                if st.button("Run every condition", key="plan_all_conditions"):
+                    rows = []
+                    for entry in conditions:
+                        result = api_post("/v1/trip/plan", {
+                            "origin_id": origin_id, "destination_id": dest_id,
+                            "products": lines_payload, "days": int(horizon_days),
+                            "slot_hours": float(slot_hours),
+                            "idle_hours": idle, "active_cooling": cooling,
+                            "scenario": entry["key"],
+                            "earliest_hour": int(earliest),
+                            "latest_hour": int(latest)}, silent=True)
+                        if not result or not result.get("slots"):
+                            continue
+                        top = result["slots"][0]
+                        info = result.get("summary") or {}
+                        rows.append({
+                            "Condition": entry["label"],
+                            "Best departure": top["depart_label"],
+                            "Peak cargo (°C)": top["peak_cargo_temp_c"],
+                            "Disposition": top["disposition"],
+                            "Limited by": top["limiting_product_label"],
+                            "Doses lost at best slot": top["doses_at_discard"],
+                            "Safe slots": "%d/%d" % (info.get("safe_slots", 0),
+                                                     info.get("slots", 0)),
+                        })
+                    if rows:
+                        st.session_state["plan_conditions"] = rows
+                if st.session_state.get("plan_conditions"):
+                    st.dataframe(pd.DataFrame(st.session_state["plan_conditions"]),
+                                 use_container_width=True, hide_index=True)
+                    st.caption("If the recommended departure changes between "
+                               "conditions, the plan is fragile and the "
+                               "contingency needs stating before dispatch, not "
+                               "after.")
+        else:
+            st.warning("No departure slot fell inside the working window. "
+                       "Widen the earliest/latest hours.")
+    else:
+        st.info("Choose the load and the conditions above, then press **Rank "
+                "departure slots** to see which day and hour to send it.")
 
     with st.expander("Nearest reachable drop points"):
         if st.button("Find nearest clinics", key="find_nearest_clinics"):
@@ -1580,12 +2423,32 @@ with tabs[3]:
         if progress and progress.get("available"):
             if progress.get("plan_warning"):
                 st.warning(progress["plan_warning"])
+
+            # WHICH route this vehicle is being measured against. Nothing binds
+            # a phone to a consignment, so the comparison is against whatever
+            # origin and destination are selected above — and a vehicle that is
+            # simply somewhere else will read as "diverted" until somebody
+            # notices that is what the panel is doing.
+            plan_meta = progress.get("plan") or {}
+            st.caption(
+                "Measured against the route selected above: **%s**. Nothing "
+                "links a phone to a consignment yet, so confirm this is the "
+                "journey the vehicle is actually making before reading a "
+                "diversion as a diversion."
+                % plan_meta.get("route_label", "the current plan"))
+
+            if progress.get("staleness_alert"):
+                st.error(progress["staleness_alert"], icon="📡")
+
             g = st.columns(5)
             g[0].metric("Along the route",
                         f"{progress['along_km']:,.0f} km",
                         delta=f"{progress['fraction'] * 100:.0f}% of "
-                              f"{progress['route_length_km']:,.0f} km",
-                        delta_color="off")
+                              f"{progress['route_length_km']:,.0f} km drawn",
+                        delta_color="off",
+                        help="Against the drawn route, which is the line this "
+                             "fix was projected onto. The road distance is "
+                             "reported separately below.")
             g[1].metric("Remaining", f"{progress['remaining_km']:,.0f} km")
             g[2].metric("Speed (observed)",
                         f"{progress['observed_speed_kmh']:.0f} km/h"
@@ -1594,11 +2457,28 @@ with tabs[3]:
                              "keeps pinging reports 0 km/h; the track does not.")
             g[3].metric("ETA",
                         f"{progress['eta_hours']:.1f} h"
-                        if progress.get("eta_hours") is not None else "—")
+                        if progress.get("eta_hours") is not None else "—",
+                        help=progress.get("eta_basis")
+                             or "How the arrival time was derived.")
             off = progress["off_route_km"]
             g[4].metric("Off route", f"{off:.2f} km",
                         delta="on plan" if progress["on_route"] else "DIVERTED",
                         delta_color="normal" if progress["on_route"] else "inverse")
+
+            if progress.get("eta_hours") is None and progress.get("eta_basis"):
+                st.caption("**No arrival time is given.** %s."
+                           % progress["eta_basis"].split(":", 1)[-1].strip()
+                           .capitalize())
+
+            distances = progress.get("distances") or {}
+            if distances.get("warning"):
+                st.warning(distances["warning"], icon="📏")
+            elif distances:
+                st.caption(
+                    "Road distance **%.0f km**; drawn route **%.0f km**. "
+                    "Positional figures are measured against the drawn line."
+                    % (distances.get("road_distance_km", 0),
+                       distances.get("geometry_length_km", 0)))
 
             if progress.get("alert"):
                 st.error(progress["alert"])
@@ -1622,9 +2502,19 @@ with tabs[3]:
                 target_min_c=float(pw.get("target_min_c", 2.0)),
                 target_max_c=float(pw.get("target_max_c", 8.0)),
                 drive_hours=float(progress["plan"]["drive_hours"]),
-                distance_km=float(progress["plan"]["distance_km"]),
+                # The SAME distance the progress figures are against. Passing
+                # the road distance here put "0 / 243 km" in the map's readout
+                # beside "0 / 328 km" in its own status badge, two numbers for
+                # one journey on one picture.
+                distance_km=float(progress.get("route_length_km")
+                                  or progress["plan"]["distance_km"]),
                 vehicle="🚚" if cooling else "🧊",
-                title=f"{vehicles[pick_v]} · live",
+                # Not "live" unless it is. The label used to be hardcoded, so a
+                # nineteen-hour-old fix was captioned "live" directly above a
+                # badge reporting its age.
+                title="%s · %s" % (vehicles[pick_v],
+                                   "live" if progress.get("fix_is_live")
+                                   else "last known position"),
                 live={
                     "lat": progress["position"]["lat"],
                     "lon": progress["position"]["lon"],
@@ -1650,17 +2540,87 @@ with tabs[3]:
 # ===========================================================================
 # 4. WEATHER & AMBIENT
 # ===========================================================================
+def _severe_weather_panel(facility_id: str) -> None:
+    """Severe-weather warnings from SAWS, and what each one means here.
+
+    A warning is not a number this system could have computed. A forecast feed
+    gives temperatures; a heat-wave warning is a meteorologist's judgement
+    about a synoptic situation, and there is no honest way to derive one. So
+    when SAWS is not configured this panel says the feature is unavailable
+    rather than simulating something that would then be acted on.
+
+    Warnings are split by what they actually change. Extreme Heat changes the
+    thermal problem — appliances warm faster, cooler boxes hold for less time,
+    departure windows move. Flooding does not change the thermal problem at
+    all; it changes whether the van arrives. One undifferentiated "severe
+    weather" badge would either over-react to the second or under-react to the
+    first.
+    """
+    payload = api_get("/v1/weather/warnings", silent=True,
+                      facility_id=facility_id)
+    if not payload:
+        return
+
+    if not payload.get("available"):
+        with st.expander("Severe-weather warnings — not available"):
+            st.info(payload.get("note", ""), icon="🌩️")
+            events = payload.get("events_covered") or []
+            if events:
+                st.caption("SAWS issues warnings for: " + ", ".join(events) + ".")
+        return
+
+    thermal = payload.get("affecting_cold_chain") or []
+    transit = payload.get("affecting_transit") or []
+    if not payload.get("count"):
+        st.success("**No severe-weather warnings** in force for this area.",
+                   icon="✅")
+        return
+
+    if thermal:
+        st.error("**%d warning(s) affecting the cold chain.** Appliances warm "
+                 "faster and cooler boxes hold for less time under these "
+                 "conditions." % len(thermal), icon="🌡️")
+    if transit:
+        st.warning("**%d warning(s) affecting transit.** These do not change "
+                   "the thermal problem — they change whether the van arrives, "
+                   "which the planner models as a delay." % len(transit),
+                   icon="🚧")
+
+    st.dataframe(pd.DataFrame([{
+        "Event": w.get("event"),
+        "Affects": ("cold chain" if w.get("affects_cold_chain")
+                    else "transit" if w.get("affects_transit") else "—"),
+        "Severity": w.get("severity") or "—",
+        "Area": w.get("area") or "—",
+        "From": (w.get("start_time") or "")[:16].replace("T", " "),
+        "Until": (w.get("expires") or "")[:16].replace("T", " "),
+    } for w in payload["warnings"]]), use_container_width=True, hide_index=True)
+
+    unknown = payload.get("unrecognised_events") or []
+    if unknown:
+        st.caption(
+            "**%s** — this build does not recognise %s as one of the fourteen "
+            "published event types, so it is shown without being classified. "
+            "Hiding a warning the system does not understand is the opposite "
+            "of what a warning is for."
+            % (", ".join(unknown), "them" if len(unknown) > 1 else "it"))
+
+
 with tabs[4]:
     st.title("Weather & Ambient Risk")
     st.caption("Ambient drives everything downstream: how fast an appliance warms "
-               "when it loses power, and how long a cooler box holds. Live from "
-               "OpenWeatherMap when a key is configured, Open-Meteo otherwise.")
+               "when it loses power, and how long a cooler box holds. The "
+               "provider chain is **SAWS → OpenWeatherMap → Open-Meteo → "
+               "labelled climatology**, and every reading names the provider "
+               "that actually served it, not the one this build would have "
+               "preferred.")
 
     facs_w = api_get("/v1/facilities", limit=3000)
     if facs_w:
         w_options = {f"{f['name']}  ·  {f['facility_id']}": f["facility_id"]
                      for f in facs_w["facilities"]}
         pick = st.selectbox("Facility", list(w_options), key="weather_facility")
+        _severe_weather_panel(w_options[pick])
         wx = api_get(f"/v1/weather/facility/{w_options[pick]}")
         if wx:
             k1, k2, k3, k4 = st.columns(4)
@@ -1851,11 +2811,43 @@ with tabs[6]:
     else:
         metrics = forecasts.get("metrics") or {}
         n = metrics.get("n") or 0
+
+        # Whether these figures are safe to quote at all, stated ABOVE them.
+        # A reading dated in the future is matched to forecasts it has nothing
+        # to do with, so every number below is computed from evidence that did
+        # not happen at the time it claims. That belongs at the top of the
+        # panel, not in a log.
+        integrity = forecasts.get("data_integrity") or {}
+        future = integrity.get("future_dated_readings") or {}
+        if future.get("count"):
+            st.error(
+                "**These figures are not trustworthy: %s reading(s) in this "
+                "database are dated in the future**, the furthest at %s, and "
+                "%s forecast score(s) were computed against one.\n\n"
+                "A prediction is scored against the reading nearest its target "
+                "time. A reading stamped at a moment it did not happen "
+                "satisfies that match, so the error recorded is the difference "
+                "between a prediction and a temperature the appliance never had "
+                "then.\n\nThis is a clock problem, not a model problem. It "
+                "comes from a device with a wrong time, or from the compressed "
+                "demonstration feed left running until its simulated clock "
+                "outran real time. Clear it with:"
+                % (format(future["count"], ","), (future.get("furthest") or "")[:19],
+                   format(integrity.get("scores_from_future_readings", 0), ",")),
+                icon="🕳️")
+            st.code("uv run coldproof-build --purge-future-readings",
+                    language="powershell")
+
+        expired = forecasts.get("expired") or {}
         g = st.columns(4)
         g[0].metric("Forecasts scored", n,
                     delta=("%d awaiting their horizon" % forecasts["pending"]
                            if forecasts.get("pending") else None),
-                    delta_color="off")
+                    delta_color="off",
+                    help="Predictions matched to a real reading near their "
+                         "target time. The delta counts those whose horizon "
+                         "has not arrived yet, and is separate from any that "
+                         "expired unmatched.")
         g[1].metric("Mean absolute error",
                     "%.2f °C" % metrics["mae_c"] if metrics.get("mae_c")
                     is not None else "—",
@@ -1910,6 +2902,30 @@ with tabs[6]:
                        "far apart, quoting the pooled figure would be "
                        "measuring how often fridges work rather than how well "
                        "warming is predicted.")
+
+        # Predictions that can never be scored. A coverage figure, not an error
+        # figure, and the one a system is tempted to leave out: scoring only
+        # the occasions when everything was working flatters the accuracy
+        # exactly when the estate was least healthy.
+        if (expired or {}).get("count"):
+            with st.expander("%d prediction(s) expired unscored"
+                             % expired["count"]):
+                st.caption(expired.get("note", ""))
+                by_asset = expired.get("by_asset") or []
+                if by_asset:
+                    st.dataframe(pd.DataFrame([{
+                        "Appliance": r["asset_id"],
+                        "Horizon (h)": r["horizon_hours"],
+                        "Expired": r["n"],
+                        "Oldest target": (r.get("oldest") or "")[:19].replace("T", " "),
+                        "Newest target": (r.get("newest") or "")[:19].replace("T", " "),
+                    } for r in by_asset]), use_container_width=True,
+                        hide_index=True)
+                st.caption(
+                    "An appliance appearing here repeatedly was not reporting "
+                    "when its predictions came due. That is worth chasing as a "
+                    "probe or connectivity fault, separately from anything the "
+                    "model is doing.")
 
         by_horizon = forecasts.get("by_horizon") or {}
         rows = [{"Horizon (h)": float(h), "Scored": p.get("n") or 0,

@@ -472,13 +472,41 @@ def test_cold_chain_note_mentions_freezing_when_cold():
     assert "heat" in we.cold_chain_note(40.0).lower()
 
 
-def test_placeholder_api_key_is_rejected():
-    import os
+def test_placeholder_api_key_is_rejected(monkeypatch):
+    """A shipped placeholder must never be sent to the provider as a key.
 
-    for placeholder in ("your-openweathermap-key-here", "REPLACE_ME", "paste-key"):
-        os.environ["OPENWEATHERMAP_API_KEY"] = placeholder
+    Isolated from `conf/local/credentials.yml` deliberately. `resolve_owm_api_key`
+    falls back to that file when the environment carries nothing usable, which
+    is correct behaviour and made this test pass or fail depending on whether
+    the developer running it happened to have real credentials configured. The
+    claim being tested is about the placeholder, so the fallback is stubbed out
+    and tested separately below.
+    """
+    monkeypatch.setattr(we, "_key_from_credentials_file", lambda: ("", ""))
+    for placeholder in ("your-openweathermap-key-here", "REPLACE_ME", "paste-key",
+                        "<your key>", "changeme"):
+        monkeypatch.setenv("OPENWEATHERMAP_API_KEY", placeholder)
         assert we.resolve_owm_api_key() == ""
-    os.environ.pop("OPENWEATHERMAP_API_KEY", None)
+
+
+def test_a_real_key_in_the_environment_is_used(monkeypatch):
+    monkeypatch.setattr(we, "_key_from_credentials_file", lambda: ("", ""))
+    monkeypatch.setenv("OPENWEATHERMAP_API_KEY", "a" * 32)
+    assert we.resolve_owm_api_key() == "a" * 32
+
+
+def test_the_credentials_file_is_the_fallback(monkeypatch):
+    """The gap this closed: the Kedro hook injects that file into the
+    environment during a pipeline run and the service never runs that hook, so
+    a key placed there worked for the pipeline and was silently ignored by the
+    API, which then fell back to a keyless provider without telling anyone."""
+    monkeypatch.delenv("OPENWEATHERMAP_API_KEY", raising=False)
+    monkeypatch.delenv("OWM_API_KEY", raising=False)
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.setattr(we, "_key_from_credentials_file",
+                        lambda: ("b" * 32, "conf/local/credentials.yml"))
+    assert we.resolve_owm_api_key() == "b" * 32
+    assert we.KEY_SOURCE == "conf/local/credentials.yml"
 
 
 def test_advisory_always_returns_a_briefing():

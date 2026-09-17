@@ -1,7 +1,7 @@
 # ColdProof SA — System Validation Report
 
-**Generated:** 2026-09-15T09:24:00.979416+00:00
-**Result:** 16 PASS | 0 WARN | 0 FAIL | 0 SKIP of 16
+**Generated:** 2026-09-17T16:35:52.381274+00:00
+**Result:** 19 PASS | 0 WARN | 0 FAIL | 1 SKIP of 20
 
 > Failures and skips are reported, not suppressed. A SKIP is not a PASS.
 
@@ -22,6 +22,10 @@
 | National coverage | Boundary containment incl. enclaves | 10/10 correct | all correct | ✅ **PASS** |
 | Routing | Departure-window sensitivity of peak cargo temperature | 2.02 degC spread across 8 windows (best 00:00) | >= 1.0 degC spread | ✅ **PASS** |
 | Routing | Graceful degradation when the graph is absent | method=estimated, estimated=True, note present=True | flagged estimate with a reason | ✅ **PASS** |
+| Storage risk | Interruption cause changes the duration model | 4 distinct results from 4 causes; p95 duration load_reduction 4.3h < municipal_planned 6.5h < distribution_fault 11.4h < equipment_failure 18.5h | one distinct result per cause, tails ordered planned < unplanned | ✅ **PASS** |
+| Storage risk | Tighter of product label and appliance alarm governs | tight unit breaches at 7.0 degC (appliance alarm); wide unit at 8.0 degC (product label) | tighter bound wins in both directions | ✅ **PASS** |
+| Potency model | Instrument capability qualifies the verdict | unqualified=usable, freeze-blind probe=review, freeze-capable probe=usable | blind probe downgrades to review; capable probe does not | ✅ **PASS** |
+| Predictive accuracy | Forecast error against real observations | no forecast scored against a physical probe yet | MAE reported with 95% interval coverage | ⏭️ **SKIP** |
 | National coverage | Road graph scale and connectivity | 1,656,058 edges, 0.86% stranded | > 200,000 edges, < 5% stranded | ✅ **PASS** |
 
 ## What each check does and does not demonstrate
@@ -41,6 +45,10 @@
 - **Boundary containment incl. enclaves** — Lesotho and Eswatini are separate countries with their own EPI programmes; a naive outer-ring polygon includes both and would route consignments across an international border.
 - **Departure-window sensitivity of peak cargo temperature** — Uses a synthetic diurnal ambient curve, not a forecast. Establishes that dispatch timing carries a real decision — which is the transport contribution this system claims, rather than road choice.
 - **Graceful degradation when the graph is absent** — Rural OSM coverage is sparsest exactly where the target clinics are, so an unroutable pair must degrade visibly rather than fail silently.
+- **Interruption cause changes the duration model** — The cause selects the shape and dispersion of the duration distribution. Identical results across causes means the selector is decorative.
+- **Tighter of product label and appliance alarm governs** — A site may warn itself earlier than the label requires. It may not relax a clinical limit by setting a thermostat wide.
+- **Instrument capability qualifies the verdict** — Qualification only ever holds a verdict back; it can never upgrade one. The DHT22 reads to -40 degC and is capable; the DHT11 is not.
+- **Forecast error against real observations** — The system records every prediction and scores it once the appliance has lived through the horizon. Nothing has been scored from real hardware yet, so predictive accuracy is UNMEASURED — which is not the same as good. Run a probe for longer than one forecast horizon. SKIP is not PASS.
 - **Road graph scale and connectivity** — National scale with acceptable connectivity.
 
 ## Open items

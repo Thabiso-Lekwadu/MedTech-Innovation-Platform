@@ -1,11 +1,11 @@
-# ColdProof SA — Data Dictionary and Validation Status
+# ColdProof SA, Data Dictionary and Validation Status
 
 **Purpose of this document.** Every number this system uses, where it came from,
 and whether anyone has checked it against reality. It exists because the honest
 answer to *"how was the synthetic data validated?"* is nuanced, and a reviewer
 is entitled to the nuance rather than a claim.
 
-**The distinction that governs everything below** — and it is the standard
+**The distinction that governs everything below**, and it is the standard
 software-for-medical-use vocabulary (IEC 62304 / ISO 13485), so it is worth using
 precisely:
 
@@ -35,23 +35,23 @@ At runtime the tier is enforced, not documented:
 `calibration_status ∈ {uncalibrated, synthetic_only, field_provisional, field_calibrated}`,
 `is_field_calibrated`, `parameter_source ∈ {configured, digital_twin}`,
 `probe_origin`, and `data_feed_source`. A synthetic value can never silently
-become a measurement — that is a code property with tests behind it, not a habit.
+become a measurement, that is a code property with tests behind it, not a habit.
 
 ---
 
 ## 2. Inputs
 
-### 2.1 Geography — REAL
+### 2.1 Geography, REAL
 
 | Field | Type | Units | Source | Verified |
 |---|---|---|---|---|
-| `road_network.geometry` | LineString | WGS84 | Geofabrik OSM extract, `south-africa-latest-free.shp.zip` | Yes — third-party, independently checkable |
-| `roads.fclass` | enum | — | OSM tagging | Yes |
+| `road_network.geometry` | LineString | WGS84 | Geofabrik OSM extract, `south-africa-latest-free.shp.zip` | Yes, third-party, independently checkable |
+| `roads.fclass` | enum |, | OSM tagging | Yes |
 | `length_km`, `travel_time_hr` | float | km, h | Derived from geometry + class speed table | Geometry real; **speed table indicative** |
 | `facilities.*` | point + attrs | WGS84 | HDX `hotosm_zaf_health_facilities` (OSM export) | Yes, with the caveat below |
-| `sa_boundary` | MultiPolygon | WGS84 | OSM national relation, simplified to ~111 m | **Yes, quantitatively** — 0 disagreements vs the full 63,021-vertex polygon over 20,000 probes |
+| `sa_boundary` | MultiPolygon | WGS84 | OSM national relation, simplified to ~111 m | **Yes, quantitatively**, 0 disagreements vs the full 63,021-vertex polygon over 20,000 probes |
 | `SEED_FACILITIES` (35) | point + attrs | WGS84 | Hand-entered provincial depots and referral hospitals | Names real; **coordinates approximate to the campus** and flagged `source="seed"` |
-| `province` | string | — | Nearest-centroid approximation unless an admin polygon join is available | Reported as `province_is_exact: false` when approximate |
+| `province` | string |, | Nearest-centroid approximation unless an admin polygon join is available | Reported as `province_is_exact: false` when approximate |
 
 *Facility caveat:* OSM health-facility coverage in rural South Africa is sparse
 and inconsistently tagged. The registry reports `max_unnamed_fraction` and the
@@ -59,27 +59,27 @@ data-audit stage fails the run if all nine provinces are not represented. It is
 real data; it is not a complete register of South African health facilities, and
 nothing here claims it is.
 
-### 2.2 Product constants — REAL (published), applied conventionally
+### 2.2 Product constants, REAL (published), applied conventionally
 
 | Field | Value(s) | Units | Source | Note |
 |---|---|---|---|---|
-| `target_min_c` / `target_max_c` | 2 / 8 (vaccines), 2 / 6 (blood) | °C | WHO EPI storage policy; SANBS for blood | Programme-level default — **verify against the specific SKU's package insert** |
+| `target_min_c` / `target_max_c` | 2 / 8 (vaccines), 2 / 6 (blood) | °C | WHO EPI storage policy; SANBS for blood | Programme-level default, **verify against the specific SKU's package insert** |
 | `vvm_days_at_37c` | 30 / 14 / 7 / 2 | days | WHO VVM categories (VVM30/14/7/2) | VVM30 HepB, BCG, TT; VVM14 measles, rotavirus; VVM7 DTP-family; VVM2 OPV |
-| `freeze_sensitive` | bool | — | Aluminium-adjuvanted → true | Hexavalent, HepB, PCV, HPV true; live attenuated false |
+| `freeze_sensitive` | bool |, | Aluminium-adjuvanted → true | Hexavalent, HepB, PCV, HPV true; live attenuated false |
 | `freeze_point_c` | −0.5 | °C | Conventional | Blood products explicit |
 | `freeze_dwell_minutes` | 15 | min | **Chosen, not published** | Rejects sensor noise; a defensible threshold, not a standard |
-| `activation_energy_j_per_mol` | 83,144.63 | J/mol | ICH Q1A(R2) / USP <1079> convention | Chosen so ΔH/R = 10,000 K exactly — the value in most MKT software |
+| `activation_energy_j_per_mol` | 83,144.63 | J/mol | ICH Q1A(R2) / USP <1079> convention | Chosen so ΔH/R = 10,000 K exactly, the value in most MKT software |
 | `heat_accrual_threshold_c` | 8.0 | °C | WHO convention (upper label limit) | Below this, no heat damage accrues |
 
 **The honest limitation here:** a single activation energy is applied to every
 product. Real vaccines have product-specific degradation kinetics, and a
 per-product ΔH would come from stability-study data held by manufacturers. Using
 the ICH conventional value is standard practice for MKT and is what MKT software
-does — but it means the heat-dose figure is a *conventional* comparison, not a
+does, but it means the heat-dose figure is a *conventional* comparison, not a
 product-specific potency prediction. This is stated in `potency.py` and should
 be stated in the application.
 
-### 2.3 Appliance parameters — INDICATIVE, and this is the sharp edge
+### 2.3 Appliance parameters, INDICATIVE, and this is the sharp edge
 
 | Field | Default | Units | Basis | Verified against a real appliance? |
 |---|---|---|---|---|
@@ -97,7 +97,7 @@ behaviour as soon as real telemetry arrives. Until then every margin derived fro
 them is reported as an order-of-magnitude guide, in the API response
 (`confidence_note`) and on the dashboard.
 
-### 2.4 Monte-Carlo distributions — INDICATIVE
+### 2.4 Monte-Carlo distributions, INDICATIVE
 
 One trial samples these, then integrates the thermal state equation:
 
@@ -105,9 +105,9 @@ One trial samples these, then integrates the thermal state equation:
 |---|---|---|---|
 | Ambient temperature | Normal(μ, σ) | μ = configured or live; σ = 2.5 °C | σ is **assumed**; a real σ comes from the facility's own room-temperature log |
 | Starting temperature | Uniform(setpoint ± swing) | swing = 0.8 °C | Models where in the duty cycle the outage lands. Uniform is the right shape; the width is assumed |
-| Interruption duration | Normal(μ, σ), truncated at 0 | Scheduled σ = 0.2–0.5 h; fault σ = 1.2 h | Shape is defensible — scheduled interruptions have tight variance, faults are heavy-tailed. **The parameters are assumed, and a Normal is a poor model for a heavy-tailed fault; a log-normal or Weibull would be better and is a known simplification** |
+| Interruption duration | Normal(μ, σ), truncated at 0 | Scheduled σ = 0.2–0.5 h; fault σ = 1.2 h | Shape is defensible, scheduled interruptions have tight variance, faults are heavy-tailed. **The parameters are assumed, and a Normal is a poor model for a heavy-tailed fault; a log-normal or Weibull would be better and is a known simplification** |
 | Door openings | Poisson(λ) | λ = 0.5 per window | Poisson is the correct family for independent arrivals; **λ is assumed** |
-| Door opening times | Uniform(0, duration) | — | Reasonable |
+| Door opening times | Uniform(0, duration) |, | Reasonable |
 
 `trials = 1500`, `seed = 42`, `dt = 0.05 h` (3 min). Reproducibility is asserted
 by a validation check: identical inputs give a byte-identical result.
@@ -118,7 +118,7 @@ by a validation check: identical inputs give a byte-identical result.
 |---|---|---|---|
 | `digital_twin._synthesise` | Telemetry: 6 quiet/outage cycles per appliance, Newton warming at the configured `k`, Gaussian noise σ = 0.15 °C | `local_sim` | Demonstrates the calibration loop without hardware |
 | `app/local_probe_feed.py` | Four scenarios: `hold`, `outage`, `freeze`, `transport` | `local_sim` | Drives the dashboard live |
-| `routing` diurnal ambient | `mean + amplitude·cos((h−15)/24·2π)`, mean 22 °C, amplitude 11 °C, peak 15:00 | — | Departure-window ranking without a forecast feed |
+| `routing` diurnal ambient | `mean + amplitude·cos((h−15)/24·2π)`, mean 22 °C, amplitude 11 °C, peak 15:00 |, | Departure-window ranking without a forecast feed |
 | Wokwi node | DHT22 readings from a slider | `wokwi` | Exercises MQTT end to end |
 
 **Every one of these is tagged, and the tag is load-bearing.** A twin fed nothing
@@ -130,7 +130,7 @@ unlabelled reading is `unknown`, which is not in `FIELD_SOURCES`.
 **What the synthetic telemetry is *not*:** it is not a statistical model of real
 clinic-fridge behaviour. It is Newton's law with Gaussian noise. Real fridge
 traces have compressor duty-cycle structure, defrost cycles, door-opening
-signatures, diurnal room coupling and sensor self-heating — none of which is
+signatures, diurnal room coupling and sensor self-heating, none of which is
 modelled. It is sufficient to exercise the calibration loop and *not* sufficient
 to characterise how the loop behaves on real data.
 
@@ -143,21 +143,21 @@ to characterise how the loop behaves on real data.
 | # | Check | What it demonstrates | What it does **not** |
 |---|---|---|---|
 | 1 | MKT of an isothermal trace = that temperature | The MKT implementation is correct at its fixed point | That MKT predicts real potency loss |
-| 2 | MKT > arithmetic mean when excursions present | The defining property of MKT holds | — |
+| 2 | MKT > arithmetic mean when excursions present | The defining property of MKT holds |, |
 | 3 | VVM budget reaches 1.0 at the category definition | Heat-dose normalisation is anchored to the WHO endpoint | That a VVM would actually change colour then |
-| 4 | Freeze asymmetry — adjuvanted discards, live-attenuated does not | Two-sided failure is modelled as two different physics | — |
-| 5 | Freeze irreversibility — returning to spec does not rehabilitate | The most important single behaviour in the potency model | — |
+| 4 | Freeze asymmetry, adjuvanted discards, live-attenuated does not | Two-sided failure is modelled as two different physics |, |
+| 5 | Freeze irreversibility, returning to spec does not rehabilitate | The most important single behaviour in the potency model |, |
 | 6 | Decay constant recovered from a noisy synthetic trace | The fitter recovers a `k` **it was given** | **Nothing about a real fridge** |
 | 7 | Latent reserve delays the breach | Phase-change appliances behave differently from domestic ones | That 20 h is this appliance's reserve |
 | 8 | Closed form matches numerical integration | Two independent implementations agree | That either matches a real appliance |
-| 9 | Triage ordering puts the most urgent first | The ranking is the ranking it claims | — |
-| 10 | Monte-Carlo reproducibility under a fixed seed | The run is deterministic and auditable | — |
-| 11 | Custody tamper detection | A silently edited historical field invalidates the chain and localises to the entry | — |
+| 9 | Triage ordering puts the most urgent first | The ranking is the ranking it claims |, |
+| 10 | Monte-Carlo reproducibility under a fixed seed | The run is deterministic and auditable |, |
+| 11 | Custody tamper detection | A silently edited historical field invalidates the chain and localises to the entry |, |
 | 12 | Seal signature verification | HMAC seal behaves | Key management (see below) |
-| 13 | Boundary excludes Lesotho and Eswatini | Containment is geographically correct | — |
-| 14 | Graph coverage thresholds | The graph is national, not provincial | — |
+| 13 | Boundary excludes Lesotho and Eswatini | Containment is geographically correct |, |
+| 14 | Graph coverage thresholds | The graph is national, not provincial |, |
 | 15 | Departure-window sensitivity | Departure timing moves peak cargo temperature materially | The magnitude on a real road with real weather |
-| 16 | Route fallback is flagged | A straight-line estimate is never presented as a road route | — |
+| 16 | Route fallback is flagged | A straight-line estimate is never presented as a road route |, |
 
 **Read the right-hand column.** Every one of these is an internal-consistency
 check. Check 6 is the one most easily over-claimed: it generates a curve from a
@@ -165,17 +165,27 @@ known `k`, adds noise, fits, and recovers that `k` to within 2%. That proves the
 fitter works. It proves nothing whatsoever about any physical refrigerator,
 because no physical refrigerator was involved.
 
-### 3.2 The wider automated suite (152 tests)
+### 3.2 The wider automated suite (415 tests)
 
 | Module | Tests | Focus |
 |---|---|---|
-| `test_lib.py` | 63 | Potency, storage risk, custody, routing, facilities, boundary |
-| `test_digital_twin.py` | 39 | Calibration, uncertainty, drift, provenance, the three plausibility guards |
-| `test_sensors_telematics.py` | 28 | Sensor capability gating, position/route reconciliation, credentials |
-| `test_pipeline_contract.py` | 22 | Every node runs in dependency order; every output serialises as its catalog type declares |
+| `test_lib.py` | 89 | Potency, storage risk, custody, routing, facilities, boundary |
+| `test_models.py` | 57 | The legacy `coldchain_med` tree (see the note below) |
+| `test_digital_twin.py` | 44 | Calibration, uncertainty, drift, provenance, the three plausibility guards |
+| `test_pipeline_contract.py` | 40 | Every node runs in dependency order; every output serialises as its catalog type declares |
+| `test_planning.py` | 31 | Departure-window ranking, condition scenarios, consignment evaluation |
+| `test_sensors_telematics.py` | 30 | Sensor capability gating, position/route reconciliation, credentials |
+| `test_store.py` | 22 | Durable persistence, replay idempotence, forecast scoring honesty |
+| `test_road_names.py` | 18 | Nearest-named-segment matching, and refusing to guess |
+| `test_registration_lifecycle.py` | 10 | Decommission keeps the evidence, purge destroys it and says so, neither survives a restart by accident |
+| `test_weather_providers.py` | 23 | Every provider fails closed; warnings are split by what they change; a warning selects a scenario without inventing an anomaly |
+| `test_route_cost.py` | 12 | Potency-weighted routing: nothing accrues in-window, the product's own budget decides the detour, the ice reserve stops a pointless one |
+| `test_custody_persistence.py` | 7 | The chain survives a restart, a row altered in the database is detected, the certificate is checked as issued |
+| `test_forecast_scoring.py` | 15 | The accuracy arithmetic checked by hand, and the three ways it can lie: simulated observations, expired predictions, time-travelled readings |
+| `test_fleet_progress.py` | 9 | A stale or diverted vehicle is never given an arrival time, and a nineteen-hour-old fix is never called live |
+| `test_dashboard_renders.py` | 6 | Every tab renders, every button is pressed, the monitor stays a fragment |
 
-Several were written **because a bug was found in the live path, not in theory** —
-the replayed sensor buffer (`k = 82/h` from a perfect R² = 0.999 fit), the
+Several were written **because a bug was found in the live path, not in theory**, the replayed sensor buffer (`k = 82/h` from a perfect R² = 0.999 fit), the
 leading-plateau fit failure (R² = 0.74 on a textbook curve), the demo feed
 stamping wall-clock time on a 90×-compressed process. Those are the tests worth
 most, because each one records a way the system was actually wrong.
@@ -187,7 +197,7 @@ most, because each one records a way the system was actually wrong.
 | Evening load reduction | 1.5 h, scheduled, σ = 0.2 h, 27 °C | ILR safe; perished-seal domestic fridge → `evacuate_stock_now` |
 | Municipal maintenance | 4 h, scheduled, σ = 0.5 h | Ranked triage across the estate |
 | Distribution fault | 4 h, unscheduled, σ = 1.2 h | Wider time-to-breach distribution than the scheduled case |
-| Freeze excursion | −3 °C, 4 h, hexavalent | `discard`, `freeze_excursion`, irreversible — **and `review` / `freeze_detection_unavailable` if the probe is a DHT22** |
+| Freeze excursion | −3 °C, 4 h, hexavalent | `discard`, `freeze_excursion`, irreversible, **and `review` / `freeze_detection_unavailable` if the probe is a DHT22** |
 | Long-haul transport | Depot → clinic, 8 departure windows | Peak cargo temperature spread across windows; earliest departure ranked first |
 | No road graph | Any OD pair | Flagged straight-line estimate, never presented as a route |
 | Replayed sensor buffer | 40 readings in 2 ms | Episode **rejected**, reason recorded, `k` unchanged |
@@ -198,26 +208,26 @@ most, because each one records a way the system was actually wrong.
 
 | Field | Type | Units | Meaning |
 |---|---|---|---|
-| `prob_breach` | float 0–1 | — | Fraction of trials leaving the 2–8 °C window |
+| `prob_breach` | float 0–1 |, | Fraction of trials leaving the 2–8 °C window |
 | `safe_margin_minutes` | float | min | Time until breach, from the **upper** `k` bound (deliberate asymmetry) |
 | `mkt_c` | float | °C | Mean Kinetic Temperature of the accumulated exposure |
-| `vvm_budget_used_fraction` | float | — | Share of the product's WHO VVM heat budget consumed; 1.0 = discard endpoint |
-| `disposition` | enum | — | `usable` / `review` / `discard` |
-| `freeze_detection` | enum | — | `covered` / `blind` / `simulated` — what the instrument can support |
-| `calibration_status` | enum | — | `uncalibrated` / `synthetic_only` / `field_provisional` / `field_calibrated` |
+| `vvm_budget_used_fraction` | float |, | Share of the product's WHO VVM heat budget consumed; 1.0 = discard endpoint |
+| `disposition` | enum |, | `usable` / `review` / `discard` |
+| `freeze_detection` | enum |, | `covered` / `blind` / `simulated`, what the instrument can support |
+| `calibration_status` | enum |, | `uncalibrated` / `synthetic_only` / `field_provisional` / `field_calibrated` |
 | `k_ci95` | [float, float] | h⁻¹ | 95% interval on the decay constant |
-| `parameter_source` | enum | — | `configured` (a guess) or `digital_twin` (learned) |
-| `estimated` | bool | — | True when a route is a straight-line fallback |
+| `parameter_source` | enum |, | `configured` (a guess) or `digital_twin` (learned) |
+| `estimated` | bool |, | True when a route is a straight-line fallback |
 
 ---
 
-## 5. Known weaknesses in the synthetic data — stated, not buried
+## 5. Known weaknesses in the synthetic data, stated, not buried
 
 1. **Interruption duration is Normal.** Unscheduled faults are heavy-tailed; a
    log-normal or Weibull is the right family. A Normal truncated at zero
    understates the long-outage tail, which is the tail that destroys stock.
 2. **Ambient σ = 2.5 °C is assumed** and is probably wrong for a specific
-   storeroom — a clinic dispensary with afternoon sun and a basement store have
+   storeroom, a clinic dispensary with afternoon sun and a basement store have
    very different variance.
 3. **Door-opening λ = 0.5 per window is assumed.** Real rates follow clinic
    flow: high during a vaccination session, near zero overnight. A time-varying
@@ -227,14 +237,14 @@ most, because each one records a way the system was actually wrong.
    tuned against clean Newton curves and has never met a defrost cycle.
 5. **One activation energy for all products.** See §2.2.
 6. **The diurnal ambient curve is a cosine.** Real ambient is not, and a forecast
-   feed replaces it in production — but every departure-window figure produced
+   feed replaces it in production, but every departure-window figure produced
    offline rests on the cosine.
 7. **No sensor model.** Synthetic readings carry Gaussian noise, not the
    quantisation, self-heating, drift or response-lag of a real probe. A real
    DHT22 has ~2 s thermal response and 0.1 °C quantisation; neither is modelled.
 
 Each of these makes the simulation *cleaner* than reality. None makes it
-*conservative* — which is the direction that matters, and is the reason the
+*conservative*, which is the direction that matters, and is the reason the
 margin calculation uses the upper `k` bound rather than the point estimate.
 
 ---
@@ -249,7 +259,7 @@ combined.
 | 1 | **One fridge holdover test.** Put a logger in a real clinic fridge, unplug it, record for 3 h, `POST` the curve to `/v1/assets/fit` with `source: "hardware"` | One afternoon, one fridge | The **entire thermal model**. Fitted vs observed on a real appliance is the difference between a model and a validated model |
 | 2 | **Two-point probe calibration.** Ice bath (0 °C) and a controlled 8 °C bath against a reference thermometer, 10 readings each | 2 h once the part arrives | The instrument, and it lets `calibration_verified_here` become true |
 | 3 | **A week of real fridge telemetry.** Any appliance, logging every 5 min | 1 week, passive | Whether the episode detector finds real episodes; whether the synthetic noise model resembles real noise at all |
-| 4 | **One real interruption, observed.** Record an actual outage start-to-finish | Opportunistic | Predicted vs observed time-to-breach — the headline claim |
+| 4 | **One real interruption, observed.** Record an actual outage start-to-finish | Opportunistic | Predicted vs observed time-to-breach, the headline claim |
 | 5 | **Three appliances, same room, one outage.** | One afternoon | The differentiating claim: same room, same outage, three different correct actions |
 | 6 | **Historic outage durations** from the municipality or the facility log | A request | Replaces assumed duration distributions with measured ones |
 | 7 | **Door-opening counts** from a session-day observation | Half a day | Replaces λ |
@@ -270,7 +280,7 @@ in one of:
 | `src/coldproof_sa/lib/potency.py` | Product catalogue, VVM categories, activation energy |
 | `src/coldproof_sa/lib/storage_risk.py` | Thermal profile defaults |
 | `src/coldproof_sa/lib/sensors.py` | Probe capability registry |
-| `data/06_models/asset_twins.json` | **Learned** parameters — these override the configured priors and are never reset from configuration |
+| `data/06_models/asset_twins.json` | **Learned** parameters, these override the configured priors and are never reset from configuration |
 
 The last row is the point of the whole design: the configured numbers in this
 document are where an appliance *starts*, not where it stays.

@@ -124,9 +124,137 @@ DESCRIPTIONS = {
 }
 
 
+def _discover_assets(backend: str) -> list:
+    """Every appliance the backend is currently monitoring."""
+    try:
+        resp = requests.get(f"{backend.rstrip('/')}/v1/assets", timeout=10)
+        resp.raise_for_status()
+        return [a["asset_id"] for a in (resp.json().get("assets") or [])]
+    except Exception as exc:
+        print(f"[FEED] Could not list appliances ({exc}). Is the backend up?")
+        return []
+
+
+def _live(args, url: str, fn) -> int:
+    """Feed indefinitely, at real time, for as long as the process is up.
+
+    ## Why this mode has to exist separately
+
+    The compressed scenarios below run 90x, so one cycle packs six simulated
+    hours into four minutes of wall clock. That is exactly right for showing an
+    outage to somebody in a demo, and it CANNOT run indefinitely. The
+    simulated clock is anchored so the newest reading lands at about now; keep
+    running and the stamps march forward at 90x and are soon hours in the
+    future. The existing code warns about this, and the warning is the honest
+    half of a mode that was never meant to be left running.
+
+    Future-dated readings are not a cosmetic problem. `detect_warming_episodes`
+    orders by measurement time, so simulated data stamped ahead of real time
+    sorts as *newer* than the first genuine hardware reading — burying the one
+    measurement that turns verification into validation, and inverting the
+    drift comparison.
+
+    So: **compression and an unbounded run are mutually exclusive, and this
+    mode picks the unbounded one.** The physics advances at 1x, every reading
+    carries the wall clock, and the two therefore describe the same event
+    forever. A `hold` scenario at 1x is a fridge sitting at 5 degC with its
+    duty-cycle ripple, which is precisely what an always-on monitor should be
+    showing.
+    """
+    assets = ([a for a in _discover_assets(args.backend)] if args.all
+              else [args.asset])
+    if not assets:
+        print("[FEED] No appliances to feed.")
+        return 1
+
+    scenario = args.scenario
+    if args.all and scenario == "outage":
+        # Putting every appliance in the estate into a simultaneous power cut
+        # is not a monitor, it is a fire drill, and it would leave the priority
+        # ranking with nothing to rank because everything is equally on fire.
+        scenario = "hold"
+        fn = SCENARIOS[scenario]
+        print("[FEED] --all defaults to the 'hold' scenario: feeding every "
+              "appliance a simultaneous outage would leave the priority "
+              "ranking with nothing to distinguish. Pass --scenario "
+              "explicitly to override.")
+
+    print(f"[FEED] LIVE — {len(assets)} appliance(s), scenario '{scenario}', "
+          f"1x real time, every {args.interval}s.")
+    print(f"[FEED] {', '.join(assets)}")
+    print("[FEED] Readings carry the WALL CLOCK and the physics advances at "
+          "real time, so nothing is ever dated in the future and this can run "
+          "for as long as the system is up. One cycle of this scenario is "
+          f"{CYCLE_SIM_HOURS[scenario]:.0f} real hours.")
+    print("[FEED] Every reading is tagged probe_origin='local_sim'. The "
+          "dashboard shows it as a SIMULATED FALLBACK FEED, never as hardware.")
+    print("[FEED] Ctrl+C to stop.\n")
+
+    session = requests.Session()
+    start = time.monotonic()
+    # One real second of wall clock is one simulated second. The scenario
+    # functions are written against CYCLE_SECONDS of *scenario* time, so real
+    # elapsed seconds are mapped onto that cycle.
+    cycle_real_seconds = CYCLE_SIM_HOURS[scenario] * 3600.0
+    sent = failed = 0
+    # Appliances are staggered around the cycle rather than marched in lockstep.
+    # A whole estate warming and cooling in unison is not an estate, it is one
+    # appliance drawn several times, and it would make the monitor's ordering
+    # meaningless.
+    offsets = {asset: (index / max(1, len(assets))) * cycle_real_seconds
+               for index, asset in enumerate(assets)}
+
+    while True:
+        elapsed = time.monotonic() - start
+        for asset in assets:
+            position = (elapsed + offsets[asset]) % cycle_real_seconds
+            temp, humidity = fn(position / cycle_real_seconds * CYCLE_SECONDS)
+            body = {
+                "asset_id": asset,
+                "temperature": round(temp, 2),
+                "humidity": round(humidity, 1),
+                "timestamp": datetime.now(timezone.utc).timestamp(),
+                "probe_origin": "local_sim",
+            }
+            try:
+                resp = session.post(url, json=body, timeout=5)
+                if resp.ok:
+                    sent += 1
+                    detail = resp.json()
+                    flag = "" if detail.get("in_spec") else "  <-- OUT OF SPEC"
+                    print(f"[FEED] {asset:16s} {temp:7.2f} C  "
+                          f"-> {detail.get('disposition','?'):8s}{flag}")
+                else:
+                    failed += 1
+                    print(f"[FEED] {asset}: backend {resp.status_code}: "
+                          f"{resp.text[:90]}")
+            except requests.RequestException as exc:
+                failed += 1
+                # A live feed must SURVIVE the backend restarting under it.
+                # Exiting here would mean the monitor goes quiet for good the
+                # first time somebody reloads the API, which is the opposite of
+                # what this mode is for.
+                print(f"[FEED] {asset}: backend unreachable ({exc}) — "
+                      "retrying on the next tick.")
+        if sent and sent % 100 == 0:
+            print(f"[FEED] {sent} reading(s) delivered, {failed} failed.")
+        time.sleep(args.interval)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="ColdProof SA simulated probe feed.")
     ap.add_argument("--asset", default="JOZ-FRIDGE-03", help="Target asset_id.")
+    ap.add_argument("--all", action="store_true",
+                    help="Feed EVERY registered appliance from this one "
+                         "process, discovered from the backend. Implies --live.")
+    ap.add_argument("--live", action="store_true",
+                    help="Run indefinitely at real time: the physics advances "
+                         "at 1x and every reading is stamped with the wall "
+                         "clock, so the curve and the clock agree and nothing "
+                         "is ever dated in the future. This is the mode for "
+                         "keeping the monitor fed while the system is up. "
+                         "Compression and an unbounded run are mutually "
+                         "exclusive — see the note in --cycles.")
     ap.add_argument("--scenario", choices=sorted(SCENARIOS), default="outage")
     ap.add_argument("--backend", default=DEFAULT_BACKEND)
     ap.add_argument("--interval", type=float, default=2.0, help="Seconds between readings.")
@@ -146,6 +274,9 @@ def main(argv=None) -> int:
 
     url = f"{args.backend.rstrip('/')}/v1/telemetry/incoming"
     fn = SCENARIOS[args.scenario]
+
+    if args.all or args.live:
+        return _live(args, url, fn)
 
     speed = args.speed if args.speed else (
         CYCLE_SIM_HOURS[args.scenario] * 3600.0 / CYCLE_SECONDS)
