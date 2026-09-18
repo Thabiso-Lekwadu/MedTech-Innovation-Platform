@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-17T16:36:31.310007+00:00",
+  "generated_at": "2026-09-17T22:28:26.886044+00:00",
   "twins": 7,
   "by_calibration_status": {
     "synthetic_only": 4,
@@ -19,9 +19,9 @@
     "NC-COOLER-01"
   ],
   "last_calibration_run": {
-    "episodes_detected": 98,
-    "accepted": 97,
-    "rejected": 1,
+    "episodes_detected": 11,
+    "accepted": 11,
+    "rejected": 0,
     "source": "field"
   },
   "assets": [
@@ -32,26 +32,26 @@
       "kind": "ice_lined_refrigerator",
       "doses": 600,
       "k": {
-        "value": 1.14546,
-        "ci95_low": 0.9835,
-        "ci95_high": 1.33409,
-        "relative_sd": 0.0809,
-        "observations": 7,
+        "value": 1.16711,
+        "ci95_low": 1.04701,
+        "ci95_high": 1.30099,
+        "relative_sd": 0.057,
+        "observations": 8,
         "last_updated": "2026-09-16T18:24:36.759982+00:00"
       },
       "latent_reserve_hours": 20.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 7,
+      "calibrations_accepted": 8,
       "calibrations_rejected": 2,
       "drift": {
         "status": "stable",
-        "calibrations": 7,
-        "k_early": 0.3184,
-        "k_late": 0.5021,
-        "change_pct": 57.7,
-        "z_score": 1.05,
+        "calibrations": 8,
+        "k_early": 0.326,
+        "k_late": 0.623,
+        "change_pct": 91.1,
+        "z_score": 1.73,
         "detail": "No statistically significant change in k."
       },
       "residuals": {
@@ -71,26 +71,26 @@
       "kind": "domestic_refrigerator",
       "doses": 400,
       "k": {
-        "value": 1.12701,
-        "ci95_low": 0.94095,
-        "ci95_high": 1.34986,
-        "relative_sd": 0.0964,
-        "observations": 7,
+        "value": 1.14735,
+        "ci95_low": 1.00857,
+        "ci95_high": 1.30523,
+        "relative_sd": 0.068,
+        "observations": 8,
         "last_updated": "2026-09-16T18:25:18.188439+00:00"
       },
       "latent_reserve_hours": 1.5,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 7,
+      "calibrations_accepted": 8,
       "calibrations_rejected": 0,
       "drift": {
         "status": "stable",
-        "calibrations": 7,
-        "k_early": 0.4452,
-        "k_late": 0.6173,
-        "change_pct": 38.7,
-        "z_score": 0.97,
+        "calibrations": 8,
+        "k_early": 0.4595,
+        "k_late": 0.7241,
+        "change_pct": 57.6,
+        "z_score": 1.57,
         "detail": "No statistically significant change in k."
       },
       "residuals": {
@@ -110,26 +110,26 @@
       "kind": "domestic_refrigerator",
       "doses": 250,
       "k": {
-        "value": 1.1891,
-        "ci95_low": 1.11462,
-        "ci95_high": 1.26855,
-        "relative_sd": 0.0336,
-        "observations": 109,
-        "last_updated": "2026-10-24T01:49:16.020073+00:00"
+        "value": 1.13169,
+        "ci95_low": 1.0595,
+        "ci95_high": 1.20879,
+        "relative_sd": 0.0342,
+        "observations": 117,
+        "last_updated": "2026-09-17T16:13:17.776374+00:00"
       },
       "latent_reserve_hours": 0.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 109,
+      "calibrations_accepted": 117,
       "calibrations_rejected": 31,
       "drift": {
         "status": "stable",
-        "calibrations": 109,
+        "calibrations": 117,
         "k_early": 1.2403,
-        "k_late": 1.1952,
-        "change_pct": -3.6,
-        "z_score": -0.58,
+        "k_late": 0.8665,
+        "change_pct": -30.1,
+        "z_score": -0.92,
         "detail": "No statistically significant change in k."
       },
       "residuals": {
@@ -140,7 +140,7 @@
         "interpretation": "No systematic bias detected."
       },
       "created_at": "2026-09-14T21:23:45.576054+00:00",
-      "updated_at": "2026-10-24T01:49:16.020073+00:00"
+      "updated_at": "2026-09-17T16:13:17.776374+00:00"
     },
     {
       "asset_id": "GIY-FRIDGE-01",
@@ -149,26 +149,26 @@
       "kind": "domestic_refrigerator",
       "doses": 320,
       "k": {
-        "value": 1.18128,
-        "ci95_low": 1.01706,
-        "ci95_high": 1.37202,
-        "relative_sd": 0.0794,
-        "observations": 7,
+        "value": 1.19017,
+        "ci95_low": 1.06982,
+        "ci95_high": 1.32406,
+        "relative_sd": 0.0559,
+        "observations": 8,
         "last_updated": "2026-09-16T18:25:35.644664+00:00"
       },
       "latent_reserve_hours": 0.5,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 7,
+      "calibrations_accepted": 8,
       "calibrations_rejected": 1,
       "drift": {
         "status": "stable",
-        "calibrations": 7,
-        "k_early": 0.6615,
-        "k_late": 0.798,
-        "change_pct": 20.6,
-        "z_score": 0.83,
+        "calibrations": 8,
+        "k_early": 0.6965,
+        "k_late": 0.8836,
+        "change_pct": 26.9,
+        "z_score": 1.21,
         "detail": "No statistically significant change in k."
       },
       "residuals": {
@@ -193,7 +193,7 @@
         "ci95_high": 0.59573,
         "relative_sd": 0.4191,
         "observations": 0,
-        "last_updated": "2026-09-17T16:36:24.283366+00:00"
+        "last_updated": "2026-09-17T22:28:20.664399+00:00"
       },
       "latent_reserve_hours": 18.0,
       "calibration_status": "uncalibrated",
@@ -228,7 +228,7 @@
         "ci95_high": 1.88647,
         "relative_sd": 0.4191,
         "observations": 0,
-        "last_updated": "2026-09-17T16:36:24.284885+00:00"
+        "last_updated": "2026-09-17T22:28:20.664399+00:00"
       },
       "latent_reserve_hours": 0.0,
       "calibration_status": "uncalibrated",
@@ -263,7 +263,7 @@
         "ci95_high": 4.76582,
         "relative_sd": 0.4191,
         "observations": 0,
-        "last_updated": "2026-09-17T16:36:24.286373+00:00"
+        "last_updated": "2026-09-17T22:28:20.664399+00:00"
       },
       "latent_reserve_hours": 6.0,
       "calibration_status": "uncalibrated",

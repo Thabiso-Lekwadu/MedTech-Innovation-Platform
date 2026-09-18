@@ -73,7 +73,36 @@ st.markdown("""
 #: reported as "Backend unreachable" while the server was working perfectly
 #: (the log showed the model loading and `[AI] Local model ready` seconds
 #: after the dashboard had already given up).
-SLOW_PATHS = {"/v1/ai/advisory": 600.0}
+SLOW_PATHS = {
+    "/v1/ai/advisory": 600.0,
+    # Routing walks the national graph. A cold pair on a 1.6 million node graph
+    # is seconds, not milliseconds, and the same pair a second time is served
+    # from the route cache. 20 s was cutting off work that was about to finish.
+    "/v1/trip/evaluate": 90.0,
+    "/v1/trip/plan": 180.0,
+    "/v1/fleet/progress": 90.0,
+    "/v1/routes/compare": 180.0,
+}
+
+#: What each slow path is actually doing, so a timeout names the right cause.
+#: Every read timeout used to claim a language model was loading, including on
+#: the routing endpoints, which never touch it. That sent the reader to watch
+#: the log for a line that was never going to appear.
+SLOW_PATH_REASON = {
+    "/v1/ai/advisory": ("The first briefing loads a 1.5B model and generates on "
+                        "CPU, which can take minutes. Watch the log for `[AI] "
+                        "Local model ready`; the model stays loaded, so later "
+                        "calls are fast."),
+    "/v1/trip/evaluate": ("Routing walks the national road graph. The first "
+                          "search on a pair takes a few seconds; the same pair "
+                          "again is served from cache."),
+    "/v1/trip/plan": ("Ranking departure windows evaluates the trip once per "
+                      "candidate slot, so it costs more than a single trip."),
+    "/v1/fleet/progress": ("This evaluates the planned trip before it can "
+                           "measure the vehicle against it."),
+    "/v1/routes/compare": ("This searches the graph three times, once per "
+                           "weighting, to report the difference honestly."),
+}
 
 
 def _timeout_for(path: str) -> float:
@@ -81,6 +110,13 @@ def _timeout_for(path: str) -> float:
         if path.startswith(prefix):
             return seconds
     return TIMEOUT
+
+
+def _why_slow(path: str) -> str:
+    for prefix, reason in SLOW_PATH_REASON.items():
+        if path.startswith(prefix):
+            return reason
+    return ""
 
 
 def _explain_request_failure(path: str, exc: Exception) -> str:
@@ -91,12 +127,9 @@ def _explain_request_failure(path: str, exc: Exception) -> str:
     is running, which it demonstrably is.
     """
     if isinstance(exc, requests.exceptions.ReadTimeout):
-        return (f"The backend accepted the request to `{path}` but did not "
-                f"answer within {_timeout_for(path):.0f}s. It is running — it is "
-                f"still working. The first AI briefing loads a 1.5B model and "
-                f"generates on CPU, which can take minutes; watch the uvicorn "
-                f"log for `[AI] Local model ready`, then try again (the model "
-                f"stays loaded, so later calls are fast).")
+        return (f"`{path}` did not answer within {_timeout_for(path):.0f}s. The "
+                f"backend is running and still working. "
+                f"{_why_slow(path) or 'Try again in a moment.'}")
     if isinstance(exc, requests.exceptions.ConnectTimeout):
         return (f"Could not open a connection to {BACKEND} — nothing accepted "
                 f"it. Is uvicorn running, and on that host and port?")
@@ -119,6 +152,23 @@ def api_get(path: str, silent: bool = False, **params):
     except requests.RequestException as exc:
         if not silent:
             st.error(_explain_request_failure(path, exc))
+        return None
+
+
+def api_get_bytes(path: str, **params) -> bytes | None:
+    """GET something that is not JSON, such as the certificate PDF.
+
+    Returns None on any failure so a download button can be withheld rather
+    than offered and then handing over an error page with a .pdf on the end of
+    its name.
+    """
+    try:
+        r = requests.get(f"{BACKEND}{path}", params=params,
+                         timeout=_timeout_for(path))
+        if r.status_code >= 400:
+            return None
+        return r.content
+    except requests.RequestException:
         return None
 
 
@@ -186,6 +236,22 @@ def api_get_sticky(path: str, cache_key: str, **params):
 def sticky_age_seconds(cache_key: str) -> float | None:
     stamp = st.session_state.get(f"_sticky_at::{cache_key}")
     return None if stamp is None else (datetime.now() - stamp).total_seconds()
+
+
+def _humanise_seconds(seconds: float) -> str:
+    """An age in the units a person would say it in.
+
+    "2 min ago" and "1.7 h ago" read instantly; "6120 seconds" does not, and a
+    freshness figure nobody can read at a glance is not a freshness figure.
+    """
+    seconds = float(seconds)
+    if seconds < 90:
+        return "%.0f s ago" % seconds
+    if seconds < 5400:
+        return "%.0f min ago" % (seconds / 60.0)
+    if seconds < 172800:
+        return "%.1f h ago" % (seconds / 3600.0)
+    return "%.1f days ago" % (seconds / 86400.0)
 
 
 def disposition_tag(status: str) -> str:
@@ -401,18 +467,28 @@ def product_facts(product: dict) -> None:
                    help="Heat damage is cumulative, not a threshold. This is "
                         "the WHO vial-monitor category: days to the discard "
                         "endpoint at a sustained 37 degC.")
-    with st.expander("Why there is no single “spoiling temperature”"):
-        st.markdown(product.get("spoil_point_note", ""))
-        if product.get("storage_note"):
-            st.markdown("**This product:** %s" % product["storage_note"])
-        if product.get("presentation"):
-            line = "Presentation: %s · %s dose(s) per vial" % (
-                product["presentation"], product.get("doses_per_vial", 1))
-            if product.get("epi_schedule"):
-                line += " · EPI schedule: %s" % product["epi_schedule"]
-            st.caption(line)
-        if product.get("stability_source"):
-            st.caption("Thermal figures from: %s" % product["stability_source"])
+    # A bordered block and not an expander, deliberately.
+    #
+    # Streamlit refuses to nest an expander inside an expander, and it refuses
+    # at render time with an exception that takes the whole page down, not with
+    # a warning. This panel is drawn wherever a product is chosen, and one of
+    # those places is inside the register-an-appliance expander, so an expander
+    # here is a crash waiting for somebody to open that form. The rule the
+    # harness now enforces is the same one Streamlit enforces, so a helper that
+    # opens an expander can never be called from inside one again.
+    box = st.container(border=True)
+    box.markdown("**Why there is no single spoiling temperature**")
+    box.markdown(product.get("spoil_point_note", ""))
+    if product.get("storage_note"):
+        box.markdown("**This product:** %s" % product["storage_note"])
+    if product.get("presentation"):
+        line = "Presentation: %s · %s dose(s) per vial" % (
+            product["presentation"], product.get("doses_per_vial", 1))
+        if product.get("epi_schedule"):
+            line += " · EPI schedule: %s" % product["epi_schedule"]
+        box.caption(line)
+    if product.get("stability_source"):
+        box.caption("Thermal figures from: %s" % product["stability_source"])
 
 
 # ===========================================================================
@@ -1674,14 +1750,71 @@ def _proof_of_cold(trip: dict, origin_id: str, dest_id: str,
                        "certificate.")
 
     if certificate is not None:
-        st.success("**Sealed** at %s on %s — %d entries, signed %s."
-                   % (certificate["facility_id"],
-                      certificate["sealed_at"][:19].replace("T", " "),
-                      certificate["entry_count"], certificate["algorithm"]),
-                   icon="🔒")
-        st.code("head hash  %s\nsignature  %s"
-                % (certificate["head_hash"], certificate["signature"]),
-                language="text")
+        # Sealing is the depot's attestation. A delivery is a second, separate
+        # act by a second party, and until it happens the certificate is
+        # provisional and its verdict is withheld. A record carrying only the
+        # sender's signature cannot tell an auditor whether anybody received
+        # the stock, which is most of what a chain of custody is for.
+        receipt = certificate.get("receipt") or {}
+        is_final = bool(receipt.get("countersignature"))
+
+        if is_final:
+            st.success("**Delivered and confirmed** at %s on %s. Two "
+                       "signatures: the depot sealed it, %s countersigned it."
+                       % (receipt.get("receiver_facility_id", "the facility"),
+                          str(receipt.get("confirmed_at", ""))[:19].replace("T", " "),
+                          receipt.get("receiver_facility_id", "the receiver")),
+                       icon="✅")
+        else:
+            st.info("**Sealed by the depot, awaiting confirmation at delivery.** "
+                    "%d entries, signed %s. The verdict on the certificate is "
+                    "withheld until the receiving facility confirms."
+                    % (certificate["entry_count"], certificate["algorithm"]),
+                    icon="🔒")
+            c1, c2, c3 = st.columns([1.6, 1.6, 1.4])
+            confirm_facility = c1.text_input(
+                "Confirm at facility", certificate.get("facility_id", dest_id),
+                key="custody_confirm_facility",
+                help="The facility taking receipt. Its own key signs the "
+                     "delivery, which is what makes this a handover between two "
+                     "parties instead of one party's account of one.")
+            confirm_key = c2.text_input(
+                "Receiving facility key", "", type="password",
+                key="custody_confirm_key",
+                help="Leave blank to use the key this instance derives for that "
+                     "facility. Set COLDPROOF_RECEIVER_KEY_<FACILITY> for a real "
+                     "one.")
+            confirm_by = c3.text_input(
+                "Received by", "", key="custody_confirm_by",
+                placeholder="staff number",
+                help="Stored scrambled, never as a name.")
+            if st.button("Confirm delivery", key="custody_confirm",
+                         type="primary"):
+                out = api_post(
+                    "/v1/consignments/%s/confirm" % chain["consignment_id"],
+                    {"facility_id": confirm_facility, "key": confirm_key,
+                     "received_by": confirm_by})
+                if out:
+                    certificate = out["certificate"]
+                    receipt = certificate.get("receipt") or {}
+                    is_final = True
+                    st.session_state.pop("custody_verification", None)
+                    if not out.get("receiver_key_configured"):
+                        st.warning(
+                            "Confirmed with a key this instance derived for %s, "
+                            "because no COLDPROOF_RECEIVER_KEY_%s is set. That "
+                            "demonstrates the mechanism; it does not prove the "
+                            "facility was present."
+                            % (confirm_facility,
+                               confirm_facility.upper().replace("-", "_")),
+                            icon="🔑")
+                    st.rerun()
+
+        lines = ["head hash          %s" % certificate["head_hash"],
+                 "depot signature    %s" % certificate["signature"]]
+        if is_final:
+            lines.append("receiver signature %s" % receipt["countersignature"])
+        st.code("\n".join(lines), language="text")
         v1, v2 = st.columns([1.3, 3])
         if v1.button("Verify", key="custody_verify"):
             st.session_state["custody_verification"] = api_get(
@@ -1689,11 +1822,19 @@ def _proof_of_cold(trip: dict, origin_id: str, dest_id: str,
         proof = st.session_state.get("custody_verification")
         if proof:
             disk = proof.get("from_durable_record") or {}
+            # Three states, not two. None means nobody has confirmed the
+            # delivery yet, which is the normal state of a certificate in
+            # transit. False means somebody did and it does not hold.
+            receipt_valid = proof.get("receipt_valid")
+            receipt_word = ("not confirmed yet" if receipt_valid is None
+                            else "valid" if receipt_valid else "INVALID")
             v2.markdown(
-                "Chain in memory **%s** · seal **%s** · on disk: %s entries, "
-                "chain **%s**, seal **%s**, matches memory **%s**"
+                "Chain in memory **%s** · depot seal **%s** · delivery "
+                "countersignature **%s** · on disk: %s entries, chain **%s**, "
+                "seal **%s**, matches memory **%s**"
                 % ("valid" if (proof.get("chain") or {}).get("valid") else "BROKEN",
                    "valid" if proof.get("seal_valid") else "INVALID",
+                   receipt_word,
                    disk.get("entries_on_disk", "—"),
                    "valid" if (disk.get("chain") or {}).get("valid") else "BROKEN",
                    "valid" if disk.get("seal_valid") else "INVALID",
@@ -1704,11 +1845,33 @@ def _proof_of_cold(trip: dict, origin_id: str, dest_id: str,
                 "that verifies only in memory demonstrates that the process "
                 "did not corrupt it, which is not the question anyone is "
                 "asking.")
-        st.download_button(
+        # Two files, and they are not interchangeable. The JSON is the thing
+        # that gets verified, because the signature covers a specific
+        # serialisation of specific fields. The PDF is the same record laid out
+        # for somebody who is not going to open a JSON file, and it prints the
+        # SHA-256 of the JSON it was rendered from so a reader holding both can
+        # prove they are one record. The PDF says on its own face that it is a
+        # rendering and that the signature is checked against the file.
+        d1, d2 = st.columns(2)
+        d1.download_button(
             "Download the certificate (JSON)",
             data=json.dumps(certificate, indent=2, sort_keys=True),
             file_name="%s-certificate.json" % chain["consignment_id"],
-            mime="application/json", key="custody_download")
+            mime="application/json", key="custody_download",
+            help="The verifiable artefact. This is what a verifier checks.")
+        pdf = api_get_bytes("/v1/consignments/%s/certificate.pdf"
+                            % chain["consignment_id"])
+        if pdf:
+            d2.download_button(
+                "Download the certificate (PDF)",
+                data=pdf,
+                file_name="%s-certificate.pdf" % chain["consignment_id"],
+                mime="application/pdf", key="custody_download_pdf",
+                help="The readable copy, for a stock file, an email to a "
+                     "provincial office, or an auditor.")
+        else:
+            d2.caption("The readable PDF is not available from the service "
+                       "right now. The JSON is the evidence either way.")
 
     if st.button("Start a different consignment", key="custody_clear"):
         for stale in ("consignment_id", "custody_verification"):
@@ -1840,24 +2003,19 @@ with tabs[3]:
                              key="dispatch_%s" % candidate["asset_id"]):
                 _raise_move(candidate)
     elif entries:
-        st.success("No appliance currently holds stock that warrants moving on "
-                   "its own. This panel fills itself from the monitor's "
-                   "priority ranking, so it is empty because nothing is wrong, "
-                   "not because nothing is watched. A planned move can still "
-                   "be raised from any appliance below.", icon="✅")
+        st.success("Nothing is at risk. This panel fills from the priority "
+                   "ranking, so empty means nothing is wrong. Any appliance "
+                   "below can still be moved.", icon="✅")
 
     routine = [c for c in entries if not c.get("urgent")]
     if entries:
         with st.expander("Move stock from any appliance — %d registered, %d "
                          "not currently at risk" % (len(entries), len(routine))):
             st.caption(
-                "The same ranking, read all the way down. An appliance does "
-                "not have to be in trouble to have its stock moved: routine "
+                "The same ranking, all the way down. Most moves are routine: "
                 "distribution, campaign supply, emptying a unit before a "
-                "service visit and redistributing before expiry are all moves "
-                "nobody is alarmed about. Picking one fills in its facility, "
-                "product and dose count exactly as the red panel does, so a "
-                "planned move costs the same two clicks as an emergency one.")
+                "service visit. Picking one fills in the trip the same way the "
+                "red panel does.")
             chooser = {
                 "%s%s  ·  %s  ·  %s doses  ·  %s"
                 % ("🚨 " if c.get("urgent") else "",
@@ -2004,8 +2162,34 @@ with tabs[3]:
         leg = trip["leg"]
         if leg["estimated"]:
             st.warning(f"**Straight-line estimate, not a road route.** {leg['note']}")
+        # A road shorter than the straight line between its own endpoints is
+        # not a close call, so it is said here and not left in a caption. The
+        # drive time is built from the same edge lengths, so it is understated
+        # by the same amount and the arrival temperature with it.
+        if leg.get("distance_is_impossible"):
+            st.error(
+                "%.0f km is below the %.0f km straight line, so this graph "
+                "understates distance. Read the figures below as floors."
+                % (leg["distance_km"], leg.get("straight_line_km") or 0.0),
+                icon="📏")
+            with st.expander("Why"):
+                st.markdown(
+                    "No road is shorter than the straight line between its own "
+                    "endpoints, so this is not a rounding wobble.\n\n"
+                    "The graph loaded here was built before the edge-length "
+                    "fix. It charged each 150 m cluster cell at the gap "
+                    "between two adjacent map vertices instead of the road "
+                    "across the cell, which loses most of a densely-drawn "
+                    "road. The loss is one-sided and worst on winding roads, "
+                    "so it understates distance, drive time and the heat the "
+                    "cargo takes on.\n\n"
+                    "Rebuild once with `uv run coldproof-build --roads --graph` "
+                    "and this goes away.")
         m = st.columns(5)
-        m[0].metric("Distance", f"{leg['distance_km']:,.0f} km")
+        m[0].metric("Distance", f"{leg['distance_km']:,.0f} km",
+                    help="Summed from the graph's own edge lengths, plus the "
+                         "unmapped hop from each facility to its nearest road "
+                         "node.")
         m[1].metric("Drive time", f"{leg['drive_hours']:.1f} h")
         m[2].metric("Arrival temp", f"{trip['arrival_temp_c']:.2f} °C")
         m[3].metric("Peak temp", f"{trip['peak_temp_c']:.2f} °C")
@@ -2175,25 +2359,18 @@ with tabs[3]:
                                ambient_field.get("source", "unknown"),
                                ambient_field.get("note", "")))
                 st.caption(
-                    "This replaced a cost inherited from a seafood cold chain, "
-                    "which scaled travel time by a per-road-class **surface "
-                    "roughness** constant. A rough road bruises a fish; it does "
-                    "nothing to a vaccine's potency, which is lost to an "
-                    "Arrhenius reaction in temperature and time. The old cost "
-                    "biased every national route — away from the unclassified "
-                    "roads that are often the only mapped access to a rural "
-                    "clinic — for a mechanism that does not exist here.")
+                    "This replaced a surface-roughness cost inherited from a "
+                    "seafood cold chain. A rough road bruises a fish and does "
+                    "nothing to a vaccine, so that cost was biasing every "
+                    "route away from rural access roads for no reason.")
 
         _proof_of_cold(trip, origin_id, dest_id, lines_payload,
                        product_labels)
 
     st.divider()
     st.subheader("Plan a future trip")
-    st.caption("The cheapest intervention in this whole system. Route choice "
-               "moves peak cargo temperature by a fraction of a degree; "
-               "**departure timing moves it by several** — and that decision is "
-               "made days ahead, against a forecast, not against the "
-               "temperature outside the depot right now.")
+    st.caption("Route choice moves peak cargo temperature by a fraction of a "
+               "degree. **Departure timing moves it by several.**")
 
     conditions_payload = api_get("/v1/trip/conditions", silent=True,
                                  facility_id=origin_id) or {}
@@ -2392,23 +2569,20 @@ with tabs[3]:
                 } for c in near["candidates"]]), use_container_width=True, hide_index=True)
 
     st.divider()
-    st.subheader("Live vehicle — Traccar")
-    st.caption("A dot on a map is not an answer. What a dispatcher needs is how "
-               "far along the plan the van is, whether it is still on it, and "
-               "whether the cargo is tracking the projection — the last being "
-               "available hours before arrival rather than at the door.")
+    st.subheader("Live vehicle")
+    st.caption("Where the van is, how cold the cargo is, and when it last "
+               "reported.")
 
     fleet = api_get("/v1/fleet", silent=True)
     if not fleet or not fleet["vehicles"]:
         st.info(
-            "**No vehicle has reported a position yet.** Two ways in, and they "
-            "are alternatives rather than a primary and a fallback:\n\n"
-            "**1. A phone, nothing else to host.** Install Traccar Client and set\n"
+            "**No vehicle is reporting yet.** Install Traccar Client on a "
+            "phone and point it at this service:\n\n"
             "- Server URL: `" + BACKEND + "/v1/telematics/incoming`\n"
-            "- Identifier: the asset id (or a device id mapped in "
-            "`parameters.yml: telematics.devices`)\n\n"
-            "**2. An existing Traccar server.** A province already tracking its "
-            "fleet will not re-point its drivers' phones at a prototype:\n\n"
+            "- Identifier: the asset id, or a device id mapped in "
+            "`parameters.yml: telematics.devices`\n\n"
+            "A province already running its own Traccar server can feed this "
+            "instead, without touching any driver's phone:\n\n"
             "```\npython -m app.traccar_client --server https://traccar.example.org \\\n"
             "    --user dispatch@example.org --interval 20\n```")
     else:
@@ -2421,79 +2595,14 @@ with tabs[3]:
             "idle_hours": idle, "active_cooling": cooling}, silent=True)
 
         if progress and progress.get("available"):
-            if progress.get("plan_warning"):
-                st.warning(progress["plan_warning"])
-
-            # WHICH route this vehicle is being measured against. Nothing binds
-            # a phone to a consignment, so the comparison is against whatever
-            # origin and destination are selected above — and a vehicle that is
-            # simply somewhere else will read as "diverted" until somebody
-            # notices that is what the panel is doing.
-            plan_meta = progress.get("plan") or {}
-            st.caption(
-                "Measured against the route selected above: **%s**. Nothing "
-                "links a phone to a consignment yet, so confirm this is the "
-                "journey the vehicle is actually making before reading a "
-                "diversion as a diversion."
-                % plan_meta.get("route_label", "the current plan"))
-
-            if progress.get("staleness_alert"):
-                st.error(progress["staleness_alert"], icon="📡")
-
-            g = st.columns(5)
-            g[0].metric("Along the route",
-                        f"{progress['along_km']:,.0f} km",
-                        delta=f"{progress['fraction'] * 100:.0f}% of "
-                              f"{progress['route_length_km']:,.0f} km drawn",
-                        delta_color="off",
-                        help="Against the drawn route, which is the line this "
-                             "fix was projected onto. The road distance is "
-                             "reported separately below.")
-            g[1].metric("Remaining", f"{progress['remaining_km']:,.0f} km")
-            g[2].metric("Speed (observed)",
-                        f"{progress['observed_speed_kmh']:.0f} km/h"
-                        if progress.get("observed_speed_kmh") else "—",
-                        help="Derived from the track itself. A parked phone that "
-                             "keeps pinging reports 0 km/h; the track does not.")
-            g[3].metric("ETA",
-                        f"{progress['eta_hours']:.1f} h"
-                        if progress.get("eta_hours") is not None else "—",
-                        help=progress.get("eta_basis")
-                             or "How the arrival time was derived.")
-            off = progress["off_route_km"]
-            g[4].metric("Off route", f"{off:.2f} km",
-                        delta="on plan" if progress["on_route"] else "DIVERTED",
-                        delta_color="normal" if progress["on_route"] else "inverse")
-
-            if progress.get("eta_hours") is None and progress.get("eta_basis"):
-                st.caption("**No arrival time is given.** %s."
-                           % progress["eta_basis"].split(":", 1)[-1].strip()
-                           .capitalize())
-
-            distances = progress.get("distances") or {}
-            if distances.get("warning"):
-                st.warning(distances["warning"], icon="📏")
-            elif distances:
-                st.caption(
-                    "Road distance **%.0f km**; drawn route **%.0f km**. "
-                    "Positional figures are measured against the drawn line."
-                    % (distances.get("road_distance_km", 0),
-                       distances.get("geometry_length_km", 0)))
-
-            if progress.get("alert"):
-                st.error(progress["alert"])
-            if progress.get("temp_gap_c") is not None:
-                gap = progress["temp_gap_c"]
-                line = (f"Plan predicted **{progress['predicted_temp_c']:.2f} °C** "
-                        f"at this point; the probe reports "
-                        f"**{progress['observed_temp_c']:.2f} °C** "
-                        f"({gap:+.2f} °C). {progress['cargo_note']}")
-                (st.error if abs(gap) > 3 else st.warning if abs(gap) > 1.5
-                 else st.success)(line)
-            elif progress.get("cargo_note"):
-                st.caption(progress["cargo_note"])
-
+            # The map first. Somebody opening this panel wants to see where the
+            # van is, and everything else on the screen is a caption on that
+            # picture. It used to sit under five metrics, two red banners and
+            # three explanatory paragraphs, most of which were measurements
+            # against a route the phone was never on.
             pw = (prods.get(product) or {}) if isinstance(prods, dict) else {}
+            relationship = progress.get("route_relationship") or (
+                "on_route" if progress.get("on_route") else "diverted")
             components.html(route_map_html(
                 geometry=progress["geometry"],
                 origin=progress["plan"]["origin"],
@@ -2502,16 +2611,11 @@ with tabs[3]:
                 target_min_c=float(pw.get("target_min_c", 2.0)),
                 target_max_c=float(pw.get("target_max_c", 8.0)),
                 drive_hours=float(progress["plan"]["drive_hours"]),
-                # The SAME distance the progress figures are against. Passing
-                # the road distance here put "0 / 243 km" in the map's readout
-                # beside "0 / 328 km" in its own status badge, two numbers for
-                # one journey on one picture.
+                # The SAME distance the progress figures are against, so the
+                # map's readout and the numbers beside it cannot disagree.
                 distance_km=float(progress.get("route_length_km")
                                   or progress["plan"]["distance_km"]),
                 vehicle="🚚" if cooling else "🧊",
-                # Not "live" unless it is. The label used to be hardcoded, so a
-                # nineteen-hour-old fix was captioned "live" directly above a
-                # badge reporting its age.
                 title="%s · %s" % (vehicles[pick_v],
                                    "live" if progress.get("fix_is_live")
                                    else "last known position"),
@@ -2530,10 +2634,105 @@ with tabs[3]:
                     "eta_hours": progress.get("eta_hours"),
                 },
             ), height=555)
-            st.caption("The vehicle is drawn where it actually is, not snapped "
-                       "onto the plan. If it is off route a dashed tether shows "
-                       "the gap — a marker quietly pulled onto the line would "
-                       "report smooth progress while the van drove elsewhere.")
+
+            # Four things, in the order somebody asks them. Cargo first: it is
+            # the only one on this screen that decides whether vaccine is still
+            # good. Arrival is shown only when the vehicle is actually on this
+            # route, because an arrival time computed from a journey the van is
+            # not making is a number with nothing behind it.
+            observed = progress.get("observed_temp_c")
+            m = st.columns(4)
+            if observed is not None:
+                lo = float(pw.get("target_min_c", 2.0))
+                hi = float(pw.get("target_max_c", 8.0))
+                inside = lo <= observed <= hi
+                m[0].metric("Cargo", "%.1f °C" % observed,
+                            delta="in specification" if inside
+                                  else "OUTSIDE %g to %g °C" % (lo, hi),
+                            delta_color="normal" if inside else "inverse")
+            else:
+                m[0].metric("Cargo", "—",
+                            help="No cargo probe is reporting on this vehicle. "
+                                 "A phone carries a position; a probe carries a "
+                                 "temperature.")
+            age = progress.get("fix_age_seconds")
+            m[1].metric("Last reported",
+                        _humanise_seconds(age) if age is not None else "—",
+                        delta="live" if progress.get("fix_is_live") else "stale",
+                        delta_color="normal" if progress.get("fix_is_live")
+                                    else "inverse")
+            m[2].metric("Speed",
+                        "%.0f km/h" % progress["observed_speed_kmh"]
+                        if progress.get("observed_speed_kmh") is not None else "—",
+                        help="Worked out from the track itself. A parked phone "
+                             "that keeps reporting says 0; the track agrees.")
+            if relationship == "on_route" and progress.get("eta_hours") is not None:
+                m[3].metric("Arriving in", "%.1f h" % progress["eta_hours"])
+            else:
+                m[3].metric("Arriving in", "—",
+                            help=progress.get("eta_basis")
+                                 or "No arrival time can be derived yet.")
+
+            # One line about how this vehicle stands to the selected trip.
+            if relationship == "on_route":
+                st.success("On the selected trip: %s of %s km covered."
+                           % (f"{progress['along_km']:,.0f}",
+                              f"{progress['route_length_km']:,.0f}"), icon="✅")
+            elif relationship == "different_journey":
+                st.info("%s Tracking only." % progress.get("alert", ""), icon="📍")
+            else:
+                st.warning(progress.get("alert", "Off the planned route."),
+                           icon="↗")
+
+            if progress.get("staleness_alert"):
+                st.warning(progress["staleness_alert"], icon="📡")
+
+            if progress.get("temp_gap_c") is not None:
+                gap = progress["temp_gap_c"]
+                line = ("Predicted %.1f °C here, probe reads %.1f °C (%+.1f)."
+                        % (progress["predicted_temp_c"],
+                           progress["observed_temp_c"], gap))
+                (st.error if abs(gap) > 3 else st.warning if abs(gap) > 1.5
+                 else st.success)(line)
+
+            # Everything a dispatcher or a judge might want to interrogate,
+            # in one place, closed by default.
+            with st.expander("Detail"):
+                st.markdown("**Measured against** %s, the route selected above. "
+                            "Nothing links a phone to a consignment yet, so "
+                            "this comparison is only meaningful when the "
+                            "vehicle is actually making that trip."
+                            % (progress.get("plan") or {}).get(
+                                "route_label", "the current plan"))
+                d = st.columns(4)
+                d[0].metric("Along the route", f"{progress['along_km']:,.0f} km",
+                            delta=f"{progress['fraction'] * 100:.0f}% of "
+                                  f"{progress['route_length_km']:,.0f} km drawn",
+                            delta_color="off")
+                d[1].metric("Remaining", f"{progress['remaining_km']:,.0f} km")
+                d[2].metric("Off route", f"{progress['off_route_km']:,.2f} km")
+                d[3].metric("Fixes received", f"{progress.get('fix_count', 0):,}")
+
+                if progress.get("eta_basis"):
+                    st.caption("Arrival time: %s" % progress["eta_basis"])
+                for key in ("staleness_detail", "alert_detail", "cargo_note"):
+                    if progress.get(key):
+                        st.caption(progress[key])
+                if progress.get("plan_warning"):
+                    st.caption(progress["plan_warning"])
+
+                distances = progress.get("distances") or {}
+                if distances:
+                    st.caption("Road %.0f km, drawn %.0f km. Positional figures "
+                               "are measured against the drawn line."
+                               % (distances.get("road_distance_km", 0),
+                                  distances.get("geometry_length_km", 0)))
+                    if distances.get("warning"):
+                        st.caption("⚠ %s %s" % (distances["warning"],
+                                                distances.get("warning_detail", "")))
+                st.caption("The vehicle is drawn where it is, not snapped onto "
+                           "the plan. A dashed tether shows the gap when it is "
+                           "off route.")
         elif progress:
             st.warning(progress.get("reason", "No progress available."))
 

@@ -24,14 +24,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -71,7 +71,7 @@
         "rank": 3,
         "asset_id": "GIY-FRIDGE-01",
         "prob_breach": 0.9727,
-        "minutes_available": 59.3,
+        "minutes_available": 59.2,
         "window_minutes": 109,
         "window_basis": "p95 of the sampled duration",
         "cause": "load_reduction",
@@ -79,8 +79,8 @@
         "cooling_returns": true,
         "recommended_action": "stage_backup_cooling",
         "product": "rotavirus",
-        "p95_peak_temp_c": 22.25,
-        "p95_vvm_budget_consumed": 0.00032,
+        "p95_peak_temp_c": 22.32,
+        "p95_vvm_budget_consumed": 0.00033,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
@@ -89,23 +89,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-FRIDGE-02",
         "prob_breach": 0.0267,
-        "minutes_available": 160.5,
+        "minutes_available": 160.4,
         "window_minutes": 109,
         "window_basis": "p95 of the sampled duration",
         "cause": "load_reduction",
@@ -123,16 +123,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
@@ -201,7 +201,7 @@
         "rank": 7,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.0007,
-        "minutes_available": 2080.4,
+        "minutes_available": 2080.3,
         "window_minutes": 109,
         "window_basis": "p95 of the sampled duration",
         "cause": "load_reduction",
@@ -219,16 +219,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       }
     ],
@@ -255,14 +255,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -302,7 +302,7 @@
         "rank": 3,
         "asset_id": "GIY-FRIDGE-01",
         "prob_breach": 1.0,
-        "minutes_available": 59.3,
+        "minutes_available": 59.2,
         "window_minutes": 390,
         "window_basis": "p95 of the sampled duration",
         "cause": "municipal_planned",
@@ -311,7 +311,7 @@
         "recommended_action": "stage_backup_cooling",
         "product": "rotavirus",
         "p95_peak_temp_c": 30.6,
-        "p95_vvm_budget_consumed": 0.00499,
+        "p95_vvm_budget_consumed": 0.005,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
@@ -320,23 +320,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-FRIDGE-02",
         "prob_breach": 0.8993,
-        "minutes_available": 160.5,
+        "minutes_available": 160.4,
         "window_minutes": 390,
         "window_basis": "p95 of the sampled duration",
         "cause": "municipal_planned",
@@ -344,8 +344,8 @@
         "cooling_returns": true,
         "recommended_action": "prepare_contingency",
         "product": "pcv13",
-        "p95_peak_temp_c": 29.35,
-        "p95_vvm_budget_consumed": 0.00143,
+        "p95_peak_temp_c": 29.41,
+        "p95_vvm_budget_consumed": 0.00144,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
@@ -354,16 +354,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
@@ -432,7 +432,7 @@
         "rank": 7,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.0013,
-        "minutes_available": 2080.4,
+        "minutes_available": 2080.3,
         "window_minutes": 390,
         "window_basis": "p95 of the sampled duration",
         "cause": "municipal_planned",
@@ -450,16 +450,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       }
     ],
@@ -486,14 +486,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -533,7 +533,7 @@
         "rank": 3,
         "asset_id": "GIY-FRIDGE-01",
         "prob_breach": 0.98,
-        "minutes_available": 59.3,
+        "minutes_available": 59.2,
         "window_minutes": 686,
         "window_basis": "p95 of the sampled duration",
         "cause": "distribution_fault",
@@ -542,7 +542,7 @@
         "recommended_action": "stage_backup_cooling",
         "product": "rotavirus",
         "p95_peak_temp_c": 30.66,
-        "p95_vvm_budget_consumed": 0.01034,
+        "p95_vvm_budget_consumed": 0.01035,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
@@ -551,23 +551,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-FRIDGE-02",
         "prob_breach": 0.7347,
-        "minutes_available": 160.5,
+        "minutes_available": 160.4,
         "window_minutes": 686,
         "window_basis": "p95 of the sampled duration",
         "cause": "distribution_fault",
@@ -575,8 +575,8 @@
         "cooling_returns": true,
         "recommended_action": "prepare_contingency",
         "product": "pcv13",
-        "p95_peak_temp_c": 29.91,
-        "p95_vvm_budget_consumed": 0.00405,
+        "p95_peak_temp_c": 29.96,
+        "p95_vvm_budget_consumed": 0.00406,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
@@ -585,16 +585,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
@@ -663,7 +663,7 @@
         "rank": 7,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.002,
-        "minutes_available": 2080.4,
+        "minutes_available": 2080.3,
         "window_minutes": 686,
         "window_basis": "p95 of the sampled duration",
         "cause": "distribution_fault",
@@ -681,16 +681,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       }
     ],
@@ -717,14 +717,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -763,8 +763,8 @@
       {
         "rank": 3,
         "asset_id": "GIY-FRIDGE-01",
-        "prob_breach": 0.966,
-        "minutes_available": 59.3,
+        "prob_breach": 0.9667,
+        "minutes_available": 59.2,
         "window_minutes": 1673,
         "window_basis": "p95 of the sampled duration",
         "cause": "equipment_failure",
@@ -773,7 +773,7 @@
         "recommended_action": "stage_backup_cooling",
         "product": "rotavirus",
         "p95_peak_temp_c": 30.94,
-        "p95_vvm_budget_consumed": 0.02964,
+        "p95_vvm_budget_consumed": 0.02965,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
         "doses": 320,
@@ -782,23 +782,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "rank": 4,
         "asset_id": "JOZ-FRIDGE-02",
         "prob_breach": 0.7993,
-        "minutes_available": 160.5,
+        "minutes_available": 160.4,
         "window_minutes": 1673,
         "window_basis": "p95 of the sampled duration",
         "cause": "equipment_failure",
@@ -807,7 +807,7 @@
         "recommended_action": "prepare_contingency",
         "product": "pcv13",
         "p95_peak_temp_c": 30.68,
-        "p95_vvm_budget_consumed": 0.01307,
+        "p95_vvm_budget_consumed": 0.01308,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 400,
@@ -816,16 +816,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
@@ -894,7 +894,7 @@
         "rank": 7,
         "asset_id": "JOZ-ILR-01",
         "prob_breach": 0.032,
-        "minutes_available": 2080.4,
+        "minutes_available": 2080.3,
         "window_minutes": 1673,
         "window_basis": "p95 of the sampled duration",
         "cause": "equipment_failure",
@@ -912,16 +912,16 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       }
     ]

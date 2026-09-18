@@ -12,6 +12,7 @@ does not answer, a twin that has never calibrated.
 """
 from __future__ import annotations
 
+import json
 import sys
 import types
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,16 @@ from coldproof_sa.lib.storage_risk import (                            # noqa: E
 NOW = datetime(2026, 9, 16, 14, 0, tzinfo=timezone.utc)
 
 _FAKE_KEY = b"harness-key"
+
+
+def _fake_receiver_key(facility_id: str) -> bytes:
+    """Mirrors the service's fallback: derived per facility, never the seal
+    key, so the harness cannot pass a test the product would fail."""
+    import hashlib
+    return hashlib.sha256(b"receiver|" + _FAKE_KEY + b"|"
+                          + str(facility_id).encode()).digest()
+
+
 # The demo-key warning must reach the screen, because a certificate signed with
 # a key published in the source proves nothing and the interface has to say so.
 _KEY_STATUS = {
@@ -307,6 +318,45 @@ class FakeBackend:
                     "epi_stock_event": {"disposition": "usable",
                                         "evidence_head_hash": cert["head_hash"]}}
 
+        # Delivery confirmation, with the real countersignature for the same
+        # reason the seal above is real. The receiver key is derived per
+        # facility and is deliberately NOT the dispatch key: if one key did
+        # both, the fake would happily confirm deliveries the depot signed for
+        # itself, and the screen would look correct while proving nothing.
+        if path.startswith("/v1/consignments/") and path.endswith("/confirm"):
+            from coldproof_sa.lib.custody_record import CustodyChain
+            cid = path.split("/")[3]
+            cert = self.certificates.get(cid)
+            if cert is None:
+                raise _HTTPError(404)
+            if CustodyChain.certificate_state(cert) == "final":
+                raise _HTTPError(409)
+            facility = (body or {}).get("facility_id") or "CLIN-KZN-01"
+            key = ((body or {}).get("key") or "").encode() or \
+                _fake_receiver_key(facility)
+            confirmed = CustodyChain.confirm_receipt(
+                cert, key, facility,
+                received_by=(body or {}).get("received_by") or None)
+            self.certificates[cid] = confirmed
+            return {"certificate": confirmed,
+                    "state": CustodyChain.certificate_state(confirmed),
+                    "receipt_valid": CustodyChain.verify_receipt(confirmed, key),
+                    "durable": True,
+                    "receiver_key_configured": False,
+                    "key_status": _KEY_STATUS}
+
+        # The REAL renderer, for the same reason the chain above is real: what
+        # is worth checking is that a sealed record turns into a file a person
+        # can open, and a canned byte string would check nothing about that.
+        if (method == "GET" and path.startswith("/v1/consignments/")
+                and path.endswith("/certificate.pdf")):
+            from coldproof_sa.lib.certificate_pdf import certificate_pdf
+            cid = path.split("/")[3]
+            cert = self.certificates.get(cid)
+            if cert is None:
+                raise _HTTPError(404)
+            return certificate_pdf(cert, key_status=_KEY_STATUS)
+
         if path.startswith("/v1/consignments/") and path.endswith("/verify"):
             from coldproof_sa.lib.custody_record import CustodyChain
             cid = path.split("/")[3]
@@ -315,9 +365,17 @@ class FakeBackend:
                 raise _HTTPError(404)
             cert = self.certificates.get(cid)
             verification = chain.verify()
+            receipt = (cert or {}).get("receipt") or {}
+            receipt_valid = (
+                CustodyChain.verify_receipt(
+                    cert, _fake_receiver_key(receipt["receiver_facility_id"]))
+                if receipt.get("receiver_facility_id") else None)
             return {"chain": verification,
                     "seal_valid": (CustodyChain.verify_seal(cert, _FAKE_KEY)
                                    if cert else None),
+                    "receipt_valid": receipt_valid,
+                    "state": (CustodyChain.certificate_state(cert)
+                              if cert else None),
                     "from_durable_record": {
                         "entries_on_disk": len(chain.entries),
                         "chain": verification, "matches_memory": True,
@@ -1011,6 +1069,15 @@ class _Response:
         self._payload = payload
         self.status_code = status
         self.text = str(payload)[:500]
+
+    @property
+    def content(self) -> bytes:
+        """Raw body, for the endpoints that do not answer in JSON. A handler
+        that already returned bytes is passed straight through, which is what
+        the certificate PDF does."""
+        if isinstance(self._payload, (bytes, bytearray)):
+            return bytes(self._payload)
+        return json.dumps(self._payload, default=str).encode("utf-8")
 
     def json(self):
         return self._payload

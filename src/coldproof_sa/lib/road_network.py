@@ -98,6 +98,11 @@ ROUGHNESS_BY_FCLASS: dict[str, float] = {
 # Endpoint-merge distance when stitching segments into a routable graph.
 SNAP_TOLERANCE_M = 150.0
 
+# Bumped when a change to the builder alters the numbers a stored bundle
+# returns, so a graph pickled by an older build can be recognised rather than
+# trusted. See `builder_version` in the bundle meta for what changed at 2.
+GRAPH_BUILDER_VERSION = 2
+
 EARTH_R_KM = 6371.0088
 
 
@@ -328,7 +333,34 @@ def extract_national_roads(
 # ---------------------------------------------------------------------------
 # Graph construction
 # ---------------------------------------------------------------------------
-GRAPH_CACHE_SCHEMA = 1
+# Bumped to 2 with the builder, so a bundle pickled before the edge-length fix
+# no longer matches the key a current build computes and is rebuilt instead of
+# reused. Reusing it would have served understated distances from a cache with
+# a key that said it was current.
+GRAPH_CACHE_SCHEMA = 2
+
+
+def cell_centre(node, snap_tolerance_m: float = SNAP_TOLERANCE_M):
+    """The centre of the grid cell a node id names, as (lon, lat).
+
+    A graph node id IS its cell index, so the centre can be recovered from the
+    id alone. That matters for a bundle built before the builder started
+    storing centres: those bundles carry, per cell, the first OSM vertex that
+    happened to reach it, which can sit most of a cell diagonal from the road.
+    Drawing a route through those points makes a line that wanders, and a
+    wandering line measures longer than the road it is drawing.
+
+    Returns None for an id that is not a cell, so a caller can fall back to
+    whatever coordinate the bundle holds.
+    """
+    if not (isinstance(node, tuple) and len(node) == 2):
+        return None
+    try:
+        i, j = int(node[0]), int(node[1])
+    except (TypeError, ValueError):
+        return None
+    deg = float(snap_tolerance_m) / 111_320.0
+    return (round(i * deg, 6), round(j * deg, 6))
 
 
 def graph_cache_key(
@@ -450,17 +482,37 @@ def build_graph(
 
         prev_cell = None
         prev_pt = None
+        # Road travelled since the last edge was emitted. Vertices that land in
+        # the same cell produce no edge, and the ground they cover has to be
+        # carried forward or it is simply lost. Measuring only the hop from the
+        # last vertex of one cell to the first vertex of the next charges a
+        # 150 m cell crossing at the width of the gap between two adjacent OSM
+        # vertices, which on a densely-drawn road is a few metres. The error is
+        # one-sided and worst on exactly the winding rural roads a clinic sits
+        # on, so it understated their length and their drive time, and the
+        # router then preferred them for a reason that was not real.
+        run_km = 0.0
         for lon, lat, *_ in coords:
             if not point_in_south_africa(lon, lat):
                 skipped_outside += 1
-                prev_cell, prev_pt = None, None
+                prev_cell, prev_pt, run_km = None, None, 0.0
                 continue
             c = cell(lon, lat)
             if c not in cluster_coord:
-                cluster_coord[c] = (lon, lat)
-                G.add_node(c, lon=lon, lat=lat)
+                # The CENTRE of the cell, not the first vertex that happened to
+                # land in it. A representative chosen by whichever way reached
+                # the cell first is an arbitrary point up to a cell diagonal
+                # away from the road, so a polyline through those
+                # representatives zigzags and measures longer than the road it
+                # describes.
+                centre = (round(c[0] * deg, 6), round(c[1] * deg, 6))
+                cluster_coord[c] = centre
+                G.add_node(c, lon=centre[0], lat=centre[1])
+            if prev_pt is not None:
+                run_km += haversine_km(prev_pt[0], prev_pt[1], lon, lat)
             if prev_cell is not None and prev_cell != c:
-                length_km = haversine_km(prev_pt[0], prev_pt[1], lon, lat)
+                length_km = run_km
+                run_km = 0.0
                 if length_km > 0:
                     tt = length_km / speed
                     spoil = tt * (thermal_weight + mech_weight * (roughness ** roughness_exponent))
@@ -503,6 +555,14 @@ def build_graph(
         "stranded_fraction": round(stranded / max(1, G.number_of_nodes()), 5),
         "snap_tolerance_m": snap_tolerance_m,
         "points_outside_sa_dropped": skipped_outside,
+        # Which builder produced this bundle. Bundle 1 measured an edge as the
+        # hop between the last vertex of one cell and the first vertex of the
+        # next, which discarded the road covered inside a cell, and it placed a
+        # node on the first vertex that reached the cell instead of on the
+        # cell's centre. A bundle at version 1 understates road distance and
+        # draws a route longer than the road it represents, so the service
+        # reports both facts on screen instead of quietly serving the numbers.
+        "builder_version": GRAPH_BUILDER_VERSION,
         "total_length_km": round(
             sum(d.get("length_km", 0.0) for _, _, d in G_main.edges(data=True)), 1),
         # Provenance, so this bundle can be reused instead of rebuilt. Stamped

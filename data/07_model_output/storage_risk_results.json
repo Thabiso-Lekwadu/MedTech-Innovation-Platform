@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-17T16:36:24.975430+00:00",
+  "generated_at": "2026-09-17T22:28:21.104506+00:00",
   "trials": 1500,
   "seed": 42,
   "ambient_source": "configured",
@@ -11,7 +11,7 @@
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -45,7 +45,7 @@
         "prob_breach": 0.0007,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.9993,
-        "safe_margin_minutes": 2080.4,
+        "safe_margin_minutes": 2080.3,
         "p05_minutes_to_breach": 78.0,
         "median_minutes_to_breach": 78.0,
         "mean_peak_temp_c": 5.34,
@@ -53,7 +53,7 @@
         "mean_vvm_budget_consumed": 0.0,
         "p95_vvm_budget_consumed": 0.0,
         "p99_peak_temp_c": 7.27,
-        "k_per_hour": 1.1455,
+        "k_per_hour": 1.1671,
         "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -64,23 +64,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
         "product": "pcv13",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -114,7 +114,7 @@
         "prob_breach": 0.0267,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.9733,
-        "safe_margin_minutes": 160.5,
+        "safe_margin_minutes": 160.4,
         "p05_minutes_to_breach": 29.8,
         "median_minutes_to_breach": 66.0,
         "mean_peak_temp_c": 5.36,
@@ -122,7 +122,7 @@
         "mean_vvm_budget_consumed": 0.0,
         "p95_vvm_budget_consumed": 0.0,
         "p99_peak_temp_c": 7.29,
-        "k_per_hour": 1.127,
+        "k_per_hour": 1.1474,
         "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -133,23 +133,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
         "product": "opv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -192,7 +192,7 @@
         "p95_vvm_budget_consumed": 0.00701,
         "p99_peak_temp_c": 29.43,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 1.0,
+        "k_fit_r_squared": 0.99998,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 0,
@@ -202,14 +202,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -218,7 +218,7 @@
         "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -284,7 +284,7 @@
         "asset_id": "GIY-FRIDGE-01",
         "product": "rotavirus",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -318,15 +318,15 @@
         "prob_breach": 0.9727,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.0273,
-        "safe_margin_minutes": 59.3,
+        "safe_margin_minutes": 59.2,
         "p05_minutes_to_breach": 42.0,
         "median_minutes_to_breach": 60.0,
-        "mean_peak_temp_c": 16.45,
-        "p95_peak_temp_c": 22.25,
+        "mean_peak_temp_c": 16.5,
+        "p95_peak_temp_c": 22.32,
         "mean_vvm_budget_consumed": 0.00013,
-        "p95_vvm_budget_consumed": 0.00032,
-        "p99_peak_temp_c": 24.8,
-        "k_per_hour": 1.1813,
+        "p95_vvm_budget_consumed": 0.00033,
+        "p99_peak_temp_c": 24.87,
+        "k_per_hour": 1.1902,
         "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
@@ -337,23 +337,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "asset_id": "SPR-FRIDGE-01",
         "product": "bcg",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -419,7 +419,7 @@
         "asset_id": "NC-COOLER-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 1.5,
           "source": "load_reduction",
           "scheduled": true,
@@ -487,7 +487,7 @@
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -521,7 +521,7 @@
         "prob_breach": 0.0013,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.9987,
-        "safe_margin_minutes": 2080.4,
+        "safe_margin_minutes": 2080.3,
         "p05_minutes_to_breach": 231.1,
         "median_minutes_to_breach": 259.5,
         "mean_peak_temp_c": 5.35,
@@ -529,7 +529,7 @@
         "mean_vvm_budget_consumed": 0.0,
         "p95_vvm_budget_consumed": 0.0,
         "p99_peak_temp_c": 7.27,
-        "k_per_hour": 1.1455,
+        "k_per_hour": 1.1671,
         "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -540,23 +540,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
         "product": "pcv13",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -590,15 +590,15 @@
         "prob_breach": 0.8993,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.1007,
-        "safe_margin_minutes": 160.5,
+        "safe_margin_minutes": 160.4,
         "p05_minutes_to_breach": 129.0,
         "median_minutes_to_breach": 159.0,
-        "mean_peak_temp_c": 20.34,
-        "p95_peak_temp_c": 29.35,
+        "mean_peak_temp_c": 20.43,
+        "p95_peak_temp_c": 29.41,
         "mean_vvm_budget_consumed": 0.00041,
-        "p95_vvm_budget_consumed": 0.00143,
-        "p99_peak_temp_c": 31.2,
-        "k_per_hour": 1.127,
+        "p95_vvm_budget_consumed": 0.00144,
+        "p99_peak_temp_c": 31.26,
+        "k_per_hour": 1.1474,
         "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -609,23 +609,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
         "product": "opv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -668,7 +668,7 @@
         "p95_vvm_budget_consumed": 0.04436,
         "p99_peak_temp_c": 32.77,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 1.0,
+        "k_fit_r_squared": 0.99998,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 0,
@@ -678,14 +678,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -694,7 +694,7 @@
         "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -760,7 +760,7 @@
         "asset_id": "GIY-FRIDGE-01",
         "product": "rotavirus",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -794,15 +794,15 @@
         "prob_breach": 1.0,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.0,
-        "safe_margin_minutes": 59.3,
+        "safe_margin_minutes": 59.2,
         "p05_minutes_to_breach": 48.0,
         "median_minutes_to_breach": 60.0,
-        "mean_peak_temp_c": 26.15,
+        "mean_peak_temp_c": 26.17,
         "p95_peak_temp_c": 30.6,
         "mean_vvm_budget_consumed": 0.00225,
-        "p95_vvm_budget_consumed": 0.00499,
-        "p99_peak_temp_c": 32.24,
-        "k_per_hour": 1.1813,
+        "p95_vvm_budget_consumed": 0.005,
+        "p99_peak_temp_c": 32.26,
+        "k_per_hour": 1.1902,
         "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
@@ -813,23 +813,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "asset_id": "SPR-FRIDGE-01",
         "product": "bcg",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -895,7 +895,7 @@
         "asset_id": "NC-COOLER-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "municipal_planned",
           "scheduled": true,
@@ -963,7 +963,7 @@
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -997,7 +997,7 @@
         "prob_breach": 0.002,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.998,
-        "safe_margin_minutes": 2080.4,
+        "safe_margin_minutes": 2080.3,
         "p05_minutes_to_breach": 295.8,
         "median_minutes_to_breach": 366.0,
         "mean_peak_temp_c": 5.36,
@@ -1005,7 +1005,7 @@
         "mean_vvm_budget_consumed": 0.0,
         "p95_vvm_budget_consumed": 0.0,
         "p99_peak_temp_c": 7.28,
-        "k_per_hour": 1.1455,
+        "k_per_hour": 1.1671,
         "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -1016,23 +1016,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
         "product": "pcv13",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -1066,15 +1066,15 @@
         "prob_breach": 0.7347,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.2653,
-        "safe_margin_minutes": 160.5,
+        "safe_margin_minutes": 160.4,
         "p05_minutes_to_breach": 129.0,
         "median_minutes_to_breach": 159.0,
-        "mean_peak_temp_c": 18.56,
-        "p95_peak_temp_c": 29.91,
+        "mean_peak_temp_c": 18.61,
+        "p95_peak_temp_c": 29.96,
         "mean_vvm_budget_consumed": 0.00089,
-        "p95_vvm_budget_consumed": 0.00405,
+        "p95_vvm_budget_consumed": 0.00406,
         "p99_peak_temp_c": 31.77,
-        "k_per_hour": 1.127,
+        "k_per_hour": 1.1474,
         "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -1085,23 +1085,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
         "product": "opv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -1144,7 +1144,7 @@
         "p95_vvm_budget_consumed": 0.0811,
         "p99_peak_temp_c": 32.8,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 1.0,
+        "k_fit_r_squared": 0.99998,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 0,
@@ -1154,14 +1154,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -1170,7 +1170,7 @@
         "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -1236,7 +1236,7 @@
         "asset_id": "GIY-FRIDGE-01",
         "product": "rotavirus",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -1270,15 +1270,15 @@
         "prob_breach": 0.98,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.02,
-        "safe_margin_minutes": 59.3,
+        "safe_margin_minutes": 59.2,
         "p05_minutes_to_breach": 48.0,
         "median_minutes_to_breach": 60.0,
-        "mean_peak_temp_c": 24.61,
+        "mean_peak_temp_c": 24.64,
         "p95_peak_temp_c": 30.66,
-        "mean_vvm_budget_consumed": 0.00313,
-        "p95_vvm_budget_consumed": 0.01034,
+        "mean_vvm_budget_consumed": 0.00314,
+        "p95_vvm_budget_consumed": 0.01035,
         "p99_peak_temp_c": 32.14,
-        "k_per_hour": 1.1813,
+        "k_per_hour": 1.1902,
         "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
@@ -1289,23 +1289,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "asset_id": "SPR-FRIDGE-01",
         "product": "bcg",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -1371,7 +1371,7 @@
         "asset_id": "NC-COOLER-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 4.0,
           "source": "distribution_fault",
           "scheduled": false,
@@ -1439,7 +1439,7 @@
         "asset_id": "JOZ-ILR-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,
@@ -1473,7 +1473,7 @@
         "prob_breach": 0.032,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.968,
-        "safe_margin_minutes": 2080.4,
+        "safe_margin_minutes": 2080.3,
         "p05_minutes_to_breach": 1604.6,
         "median_minutes_to_breach": 1983.0,
         "mean_peak_temp_c": 5.98,
@@ -1481,7 +1481,7 @@
         "mean_vvm_budget_consumed": 0.00116,
         "p95_vvm_budget_consumed": 0.0,
         "p99_peak_temp_c": 28.76,
-        "k_per_hour": 1.1455,
+        "k_per_hour": 1.1671,
         "k_fit_r_squared": 0.99686,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -1492,23 +1492,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.9835,
-            1.3341
+            1.047,
+            1.301
           ],
-          "k_uncertainty_pct": 8.1,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.7,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1455,
+          "k_learned_per_hour": 1.1671,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1455
+          "k_used_per_hour": 1.1671
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-02",
         "product": "pcv13",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,
@@ -1542,15 +1542,15 @@
         "prob_breach": 0.7993,
         "prob_freeze": 0.0,
         "no_breach_fraction": 0.2007,
-        "safe_margin_minutes": 160.5,
+        "safe_margin_minutes": 160.4,
         "p05_minutes_to_breach": 132.0,
         "median_minutes_to_breach": 159.0,
-        "mean_peak_temp_c": 21.16,
+        "mean_peak_temp_c": 21.19,
         "p95_peak_temp_c": 30.68,
-        "mean_vvm_budget_consumed": 0.00296,
-        "p95_vvm_budget_consumed": 0.01307,
-        "p99_peak_temp_c": 32.26,
-        "k_per_hour": 1.127,
+        "mean_vvm_budget_consumed": 0.00297,
+        "p95_vvm_budget_consumed": 0.01308,
+        "p99_peak_temp_c": 32.29,
+        "k_per_hour": 1.1474,
         "k_fit_r_squared": 0.98154,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
@@ -1561,23 +1561,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            0.941,
-            1.3499
+            1.0086,
+            1.3052
           ],
-          "k_uncertainty_pct": 9.6,
-          "calibrations": 7,
+          "k_uncertainty_pct": 6.8,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.127,
+          "k_learned_per_hour": 1.1474,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.127
+          "k_used_per_hour": 1.1474
         }
       },
       {
         "asset_id": "JOZ-FRIDGE-03",
         "product": "opv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,
@@ -1620,7 +1620,7 @@
         "p95_vvm_budget_consumed": 0.21397,
         "p99_peak_temp_c": 32.97,
         "k_per_hour": 1.35,
-        "k_fit_r_squared": 1.0,
+        "k_fit_r_squared": 0.99998,
         "facility_id": "CLIN-KZN-01",
         "facility_name": "Jozini Clinic (uMkhanyakude)",
         "doses": 0,
@@ -1630,14 +1630,14 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.1146,
-            1.2686
+            1.0595,
+            1.2088
           ],
           "k_uncertainty_pct": 3.4,
-          "calibrations": 109,
+          "calibrations": 117,
           "drift": "stable",
-          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1891/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
-          "k_learned_per_hour": 1.1891,
+          "confidence_note": "Calibrated from SIMULATED telemetry only (k=1.1317/h). That is slower than this appliance's configured k=1.35/h, and simulated data must not lengthen a margin, so the configured value is used. A real holdover test replaces both.",
+          "k_learned_per_hour": 1.1317,
           "conservative_bound_applied": true,
           "k_used_per_hour": 1.35
         }
@@ -1646,7 +1646,7 @@
         "asset_id": "MAN-ILR-01",
         "product": "measles_rubella",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,
@@ -1712,7 +1712,7 @@
         "asset_id": "GIY-FRIDGE-01",
         "product": "rotavirus",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,
@@ -1743,18 +1743,18 @@
           ]
         },
         "trials": 1500,
-        "prob_breach": 0.966,
+        "prob_breach": 0.9667,
         "prob_freeze": 0.0,
-        "no_breach_fraction": 0.034,
-        "safe_margin_minutes": 59.3,
+        "no_breach_fraction": 0.0333,
+        "safe_margin_minutes": 59.2,
         "p05_minutes_to_breach": 51.0,
         "median_minutes_to_breach": 60.0,
-        "mean_peak_temp_c": 25.0,
+        "mean_peak_temp_c": 25.01,
         "p95_peak_temp_c": 30.94,
         "mean_vvm_budget_consumed": 0.00775,
-        "p95_vvm_budget_consumed": 0.02964,
-        "p99_peak_temp_c": 32.78,
-        "k_per_hour": 1.1813,
+        "p95_vvm_budget_consumed": 0.02965,
+        "p99_peak_temp_c": 32.79,
+        "k_per_hour": 1.1902,
         "k_fit_r_squared": 0.99996,
         "facility_id": "CLIN-LP-01",
         "facility_name": "Giyani Health Centre",
@@ -1765,23 +1765,23 @@
           "calibration_status": "synthetic_only",
           "field_calibrated": false,
           "k_ci95": [
-            1.0171,
-            1.372
+            1.0698,
+            1.3241
           ],
-          "k_uncertainty_pct": 7.9,
-          "calibrations": 7,
+          "k_uncertainty_pct": 5.6,
+          "calibrations": 8,
           "drift": "stable",
           "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-          "k_learned_per_hour": 1.1813,
+          "k_learned_per_hour": 1.1902,
           "conservative_bound_applied": false,
-          "k_used_per_hour": 1.1813
+          "k_used_per_hour": 1.1902
         }
       },
       {
         "asset_id": "SPR-FRIDGE-01",
         "product": "bcg",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,
@@ -1847,7 +1847,7 @@
         "asset_id": "NC-COOLER-01",
         "product": "hexavalent_dtp_hepb_hib_ipv",
         "window": {
-          "start": "2026-09-17T16:36:24.975430+00:00",
+          "start": "2026-09-17T22:28:21.104506+00:00",
           "expected_hours": 6.0,
           "source": "equipment_failure",
           "scheduled": false,

@@ -31,6 +31,7 @@ from coldproof_sa.lib.telematics import (  # noqa: E402
     ON_ROUTE_TOLERANCE_KM,
     Position,
     PositionTrack,
+    fields_from_body,
     haversine_km,
     locate_on_route,
     parse_osmand,
@@ -368,3 +369,85 @@ def test_the_system_works_with_no_weather_key_at_all():
     assert weather_engine.ACTIVE_PROVIDER in ("openweathermap", "open-meteo")
     if not weather_engine.WEATHER_KEY_CONFIGURED:
         assert weather_engine.ACTIVE_PROVIDER == "open-meteo"
+
+
+# --- where a client actually puts the fields --------------------------------
+#
+# `parse_osmand` normalises fields once they are in hand. Getting them in hand
+# was the untested half, and it is where the endpoint broke: Traccar Client
+# POSTs a urlencoded body, the endpoint read it with Starlette's
+# `request.form()`, and `request.form()` refuses to run at all unless
+# `python-multipart` is installed. On a machine without that package every ping
+# came back 422 while the log talked about a multipart library, which points at
+# a missing dependency instead of at a body three lines of `urllib` could read.
+#
+# `fields_from_body` is stdlib only for exactly that reason, and these tests
+# hold it there.
+_PING = ("id=77829362&timestamp=1789000000&lat=-26.2041&lon=28.0473"
+         "&speed=12.5&bearing=90&altitude=1750&accuracy=8&batt=87")
+
+
+def test_a_urlencoded_body_is_read_without_a_form_parser():
+    """The shape Traccar Client actually sends."""
+    fields, how = fields_from_body(_PING.encode(),
+                                   "application/x-www-form-urlencoded")
+    assert how == "urlencoded"
+    assert fields["id"] == "77829362"
+    assert fields["lat"] == "-26.2041" and fields["lon"] == "28.0473"
+
+
+def test_a_urlencoded_body_with_no_content_type_is_still_read():
+    """Some clients send the body and no header. Refusing that would be
+    correct and useless."""
+    fields, how = fields_from_body(_PING.encode(), "")
+    assert how == "urlencoded"
+    assert fields["lat"] == "-26.2041"
+
+
+def test_a_json_body_is_read_whether_or_not_it_is_declared():
+    declared, how_a = fields_from_body(b'{"id":"p1","lat":-26.2,"lon":28.0}',
+                                       "application/json")
+    sniffed, how_b = fields_from_body(b'{"id":"p1","lat":-26.2,"lon":28.0}', "")
+    assert how_a == how_b == "json"
+    assert declared == sniffed
+    assert declared["id"] == "p1"
+
+
+def test_the_fields_survive_the_round_trip_into_a_position():
+    """The body reader and the field parser have to agree, including the knots
+    conversion: 12.5 knots is 23.15 km/h, not 12.5 km/h."""
+    fields, _ = fields_from_body(_PING.encode(),
+                                 "application/x-www-form-urlencoded")
+    parsed = parse_osmand(fields)
+    assert parsed["device_id"] == "77829362"
+    assert parsed["lat"] == pytest.approx(-26.2041)
+    assert parsed["lon"] == pytest.approx(28.0473)
+    assert parsed["speed_kmh"] == pytest.approx(12.5 * 1.852, rel=1e-3)
+    assert parsed["bearing_deg"] == pytest.approx(90.0)
+
+
+def test_an_empty_body_says_so_rather_than_failing_vaguely():
+    fields, how = fields_from_body(b"", "application/x-www-form-urlencoded")
+    assert fields == {}
+    assert how == "empty"
+
+
+def test_multipart_is_named_as_needing_a_parser_not_guessed_at():
+    """No OsmAnd client sends multipart, so it stays a courtesy. What matters
+    is that it is reported and not silently read as something else."""
+    fields, how = fields_from_body(b"--b\r\n", "multipart/form-data; boundary=b")
+    assert fields == {}
+    assert "multipart" in how and "parser" in how
+
+
+def test_a_body_that_is_none_of_these_is_reported_as_unrecognised():
+    fields, how = fields_from_body(b"hello", "text/plain")
+    assert fields == {}
+    assert how == "an unrecognised body"
+
+
+def test_broken_json_is_reported_as_broken_json():
+    """So the error names the body, not the endpoint."""
+    fields, how = fields_from_body(b'{"lat": }', "application/json")
+    assert fields == {}
+    assert "JSON" in how or "json" in how

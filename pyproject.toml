@@ -16,13 +16,14 @@ keywords = ["cold-chain", "vaccines", "kedro", "south-africa", "medtech"]
 # custody record, boundary, routing) runs on numpy/pandas/networkx alone, so it
 # is testable and deployable without the geospatial or serving stacks.
 dependencies = [
-    "kedro>=0.19.5",
+    "kedro==0.19.15",
     "kedro-datasets[pandas,json,pickle,text]>=3.0.0",
     "numpy>=1.24",
     "pandas>=2.0",
     "networkx>=3.0",
     "requests>=2.31",
     "PyYAML>=6.0",
+    "kedro-viz==11.1.0",
 ]
 
 [project.optional-dependencies]

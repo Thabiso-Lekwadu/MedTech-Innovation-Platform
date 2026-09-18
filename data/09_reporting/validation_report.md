@@ -1,6 +1,6 @@
 # ColdProof SA — System Validation Report
 
-**Generated:** 2026-09-17T16:35:52.381274+00:00
+**Generated:** 2026-09-17T22:27:42.576798+00:00
 **Result:** 19 PASS | 0 WARN | 0 FAIL | 1 SKIP of 20
 
 > Failures and skips are reported, not suppressed. A SKIP is not a PASS.

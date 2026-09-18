@@ -178,7 +178,7 @@ class ProductProfile:
             "spoil_point_c": None,
             "spoil_point_note": (
                 "There is no single spoiling temperature. Freezing is a "
-                "threshold -- one excursion below "
+                "threshold: one excursion below "
                 f"{self.freeze_point_c} degC for "
                 f"{self.freeze_dwell_minutes:.0f} minutes is irreversible for a "
                 "freeze-sensitive product. Heat is a budget: damage accrues with "

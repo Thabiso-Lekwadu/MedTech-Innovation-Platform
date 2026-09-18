@@ -183,8 +183,98 @@ class CustodyChain:
             "head_hash": head,
             "algorithm": "HMAC-SHA256",
             "signature": signature,
+            # Sealing is the DEPOT's attestation. It is not a delivery. The
+            # record stays provisional, and its verdict withheld, until the
+            # receiving facility countersigns with `confirm_receipt`.
+            "state": "provisional",
             "entries": [e.as_dict() for e in self.entries],
         }
+
+    @staticmethod
+    def confirm_receipt(certificate: dict, receiver_key: bytes,
+                        receiver_facility_id: str,
+                        received_by: str | None = None) -> dict:
+        """Countersign a sealed certificate at the point of delivery.
+
+        A certificate signed only by the depot says "we dispatched this and this
+        is what our record shows". It does not say anybody received it. Those
+        are different claims, and a chain of custody that cannot tell them apart
+        is not a chain of custody: it is one party's account of a handover.
+
+        So a certificate is issued PROVISIONAL and its verdict is withheld. The
+        receiving facility confirms with its own key on arrival, which adds a
+        second signature over the first, and only then is the record FINAL and
+        the verdict shown.
+
+        The counter-signature covers the depot's signature, not just the head
+        hash. That ordering is the point: the receiver is attesting to the exact
+        document the depot produced, so neither party can later present a
+        version the other did not see.
+
+        Nothing is encrypted. An audit record that becomes unreadable when a key
+        is lost is a worse record than one anybody can read and nobody can
+        forge, and a receiver holding the only key to open it could refuse to
+        open it, which is the opposite of what a countersignature is for.
+        """
+        if not certificate.get("signature"):
+            raise ValueError("a certificate must be sealed before it can be "
+                             "confirmed at delivery")
+        confirmed_at = datetime.now(timezone.utc).isoformat()
+        signed_body = _canonical({
+            "consignment_id": certificate["consignment_id"],
+            "head_hash": certificate["head_hash"],
+            "dispatch_signature": certificate["signature"],
+            "receiver_facility_id": receiver_facility_id,
+            "confirmed_at": confirmed_at,
+            "schema_version": certificate.get("certificate_version",
+                                              RECORD_SCHEMA_VERSION),
+        })
+        countersignature = hmac.new(receiver_key, signed_body,
+                                    hashlib.sha256).hexdigest()
+        receipt = {
+            "receiver_facility_id": receiver_facility_id,
+            "confirmed_at": confirmed_at,
+            "algorithm": "HMAC-SHA256",
+            "countersignature": countersignature,
+        }
+        if received_by:
+            receipt["received_by"] = received_by
+        confirmed = dict(certificate)
+        confirmed["receipt"] = receipt
+        confirmed["state"] = "final"
+        return confirmed
+
+    @staticmethod
+    def verify_receipt(certificate: dict, receiver_key: bytes) -> bool | None:
+        """Check the delivery countersignature. None when there is not one yet.
+
+        None and False are deliberately different: a certificate nobody has
+        confirmed is provisional, and a certificate whose confirmation does not
+        check out is broken. Collapsing them would let the second hide inside
+        the first.
+        """
+        receipt = certificate.get("receipt")
+        if not receipt or not receipt.get("countersignature"):
+            return None
+        signed_body = _canonical({
+            "consignment_id": certificate["consignment_id"],
+            "head_hash": certificate["head_hash"],
+            "dispatch_signature": certificate["signature"],
+            "receiver_facility_id": receipt["receiver_facility_id"],
+            "confirmed_at": receipt["confirmed_at"],
+            "schema_version": certificate.get("certificate_version",
+                                              RECORD_SCHEMA_VERSION),
+        })
+        expected = hmac.new(receiver_key, signed_body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, receipt["countersignature"])
+
+    @staticmethod
+    def certificate_state(certificate: dict) -> str:
+        """`provisional` until the receiving facility has confirmed, then
+        `final`. The verdict is only shown on a final certificate."""
+        if certificate.get("receipt", {}).get("countersignature"):
+            return "final"
+        return "provisional"
 
     @staticmethod
     def verify_seal(certificate: dict, facility_key: bytes) -> bool:

@@ -9,9 +9,10 @@
   "stranded_fraction": 0.00863,
   "snap_tolerance_m": 150.0,
   "points_outside_sa_dropped": 51229,
-  "total_length_km": 197342.2,
+  "builder_version": 2,
+  "total_length_km": 271549.0,
   "cache_key": {
-    "schema": 1,
+    "schema": 2,
     "extract_signature": {
       "bbox": [
         16.0,

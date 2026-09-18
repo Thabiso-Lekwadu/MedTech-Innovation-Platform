@@ -98,8 +98,12 @@ def test_an_old_fix_is_not_live_and_says_how_old():
     assert report["fix_is_live"] is False
     assert report["fix_age_seconds"] == pytest.approx(1130 * 60, rel=0.01)
     assert "18.8 hours old" in report["staleness_alert"]
-    # And it says WHY a tracker goes quiet, because the failure is silent.
-    assert "without saying so" in report["staleness_alert"]
+    # The banner is one line so it does not crowd out the numbers it is about.
+    assert len(report["staleness_alert"]) < 120
+    # The reason a tracker goes quiet still has to be available, because the
+    # failure is silent and an old fix looks exactly like a parked vehicle. It
+    # moved beside the alert rather than out of it.
+    assert "without saying so" in report["staleness_detail"]
 
 
 def test_a_recent_fix_is_live_and_raises_nothing():
@@ -121,7 +125,7 @@ def test_the_diversion_is_reported_rather_than_snapped_away():
     line would show smooth progress while the van drove somewhere else."""
     report = progress_report(_track(60, *BLOEMFONTEIN), ROUTE)
     assert report["off_route_km"] > 300
-    assert "Re-plan from the current position" in report["alert"]
+    assert "not making this journey" in report["alert"]
     # The nearest point on the plan is returned so the map can draw the gap.
     assert report["nearest_lon"] and report["nearest_lat"]
 
@@ -131,3 +135,40 @@ def test_progress_is_measured_against_the_line_the_fix_was_projected_onto():
     assert 0.0 < report["fraction"] < 1.0
     assert report["along_km"] + report["remaining_km"] == pytest.approx(
         report["route_length_km"], rel=0.01)
+
+
+# --- how the vehicle stands to the route ------------------------------------
+#
+# "471 km off route, DIVERTED" beside "893 km along the route" is two
+# meaningless numbers presented as measurements. Nothing binds a phone to a
+# consignment, so a phone near Bloemfontein compared against a Mbombela to
+# Mthatha route is not a van that has gone astray: it is a phone that was never
+# on that trip, and the reader has to be told which of the two they are looking
+# at.
+def test_a_vehicle_on_the_route_is_reported_as_on_the_route():
+    report = progress_report(_track(30, *ON_ROUTE), ROUTE)
+    assert report["route_relationship"] == "on_route"
+    assert "alert" not in report
+
+
+def test_a_genuine_detour_is_a_diversion_to_re_plan():
+    """Off the road it should be on, but recognisably making this journey."""
+    lon, lat = ON_ROUTE
+    report = progress_report(_track(30, lon + 0.15, lat + 0.15), ROUTE)
+    assert report["route_relationship"] == "diverted"
+    assert "off the planned route" in report["alert"]
+    assert "Re-plan" in report["alert"]
+
+
+def test_a_vehicle_hundreds_of_kilometres_away_is_a_different_journey():
+    report = progress_report(_track(30, *BLOEMFONTEIN), ROUTE)
+    assert report["route_relationship"] == "different_journey"
+    assert "not making this journey" in report["alert"]
+    # And it is NOT called a diversion, because there is nothing to re-plan.
+    assert "Re-plan" not in report["alert"]
+
+
+def test_the_two_states_are_split_where_the_constant_says():
+    from coldproof_sa.lib.telematics import DIFFERENT_JOURNEY_KM
+    assert 2.0 < DIFFERENT_JOURNEY_KM < 100.0, (
+        "past any real detour, short of a different journey")

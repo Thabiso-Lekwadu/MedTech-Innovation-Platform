@@ -33,46 +33,81 @@ class Recorder:
 REC = Recorder()
 
 
+class StreamlitAPIException(Exception):
+    """The stub's copy of Streamlit's own exception, raised for the same
+    reasons, so a rule the real library enforces is enforced here too."""
+
+
+# Expanders currently open through a `with` block. Streamlit refuses to nest
+# one expander inside another and it refuses with an exception, which takes the
+# whole page down rather than degrading. That rule was not modelled here, so a
+# helper that opens an expander could be called from inside one and the harness
+# would pass while the real page raised the moment somebody opened that form.
+# It is modelled now, because "the harness ran it" has to mean the page runs.
+_OPEN_EXPANDERS: list[str] = []
+
+
 class _Widget:
     """Anything you can call a widget method on: st, a column, an expander."""
 
-    def __init__(self, name="root", answers=None):
+    def __init__(self, name="root", answers=None, in_expander=False):
         self._name = name
         self._answers = answers if answers is not None else {}
+        # Whether this handle's own ancestry already includes an expander. A
+        # column taken from an expander carries the expander with it, so
+        # `col.expander(...)` is a nested expander even when no `with` block is
+        # open at the time.
+        self._in_expander = in_expander
 
     # --- layout -------------------------------------------------------
     def columns(self, spec, **kw):
         n = spec if isinstance(spec, int) else len(spec)
-        return [_Widget("%s.col%d" % (self._name, i), self._answers)
+        return [_Widget("%s.col%d" % (self._name, i), self._answers,
+                        self._in_expander)
                 for i in range(n)]
 
     def tabs(self, labels, **kw):
-        return [_Ctx("%s.tab[%s]" % (self._name, label), self._answers)
+        return [_Ctx("%s.tab[%s]" % (self._name, label), self._answers,
+                     self._in_expander)
                 for label in labels]
 
     def container(self, **kw):
-        return _Ctx("%s.container" % self._name, self._answers)
+        return _Ctx("%s.container" % self._name, self._answers,
+                    self._in_expander)
 
     def expander(self, label="", **kw):
+        if self._in_expander or _OPEN_EXPANDERS:
+            raise StreamlitAPIException(
+                "Expanders may not be nested inside other expanders. "
+                "%r was opened inside %r."
+                % (label, self._name if self._in_expander
+                   else _OPEN_EXPANDERS[-1]))
         # The label is page content — it is often the only text describing what
         # is inside — so it is recorded, not just used to name the context.
         self._record("expander", label)
-        return _Ctx("%s.expander[%s]" % (self._name, label), self._answers)
+        ctx = _Ctx("%s.expander[%s]" % (self._name, label), self._answers,
+                   in_expander=True)
+        ctx._is_expander = True
+        return ctx
 
     def form(self, key=None, **kw):
-        return _Ctx("%s.form" % self._name, self._answers)
+        return _Ctx("%s.form" % self._name, self._answers, self._in_expander)
 
     def empty(self, **kw):
-        return _Widget("%s.empty" % self._name, self._answers)
+        return _Widget("%s.empty" % self._name, self._answers,
+                       self._in_expander)
 
     def spinner(self, text="", **kw):
-        return _Ctx("%s.spinner" % self._name, self._answers)
+        return _Ctx("%s.spinner" % self._name, self._answers,
+                    self._in_expander)
 
     def status(self, label="", **kw):
-        return _Ctx("%s.status" % self._name, self._answers)
+        return _Ctx("%s.status" % self._name, self._answers,
+                    self._in_expander)
 
     def popover(self, label="", **kw):
-        return _Ctx("%s.popover" % self._name, self._answers)
+        return _Ctx("%s.popover" % self._name, self._answers,
+                    self._in_expander)
 
     # --- output -------------------------------------------------------
     def _record(self, kind, *a, **kw):
@@ -347,10 +382,19 @@ class _Widget:
 class _Ctx(_Widget):
     """A widget that is also a context manager (container, expander, tab)."""
 
+    _is_expander = False
+
     def __enter__(self):
+        # Entering an expander makes every `st.<anything>` call inside the
+        # block a child of it, which is how a nested expander gets created
+        # without any handle being passed around.
+        if self._is_expander:
+            _OPEN_EXPANDERS.append(self._name)
         return self
 
     def __exit__(self, *exc):
+        if self._is_expander and _OPEN_EXPANDERS:
+            _OPEN_EXPANDERS.pop()
         return False
 
 

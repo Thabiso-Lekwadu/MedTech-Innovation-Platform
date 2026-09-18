@@ -23,9 +23,11 @@ GPS fix.
 """
 from __future__ import annotations
 
+import json
 import math
 import time
 from dataclasses import dataclass, field
+from urllib.parse import parse_qsl
 
 EARTH_RADIUS_KM = 6371.0088
 
@@ -33,6 +35,16 @@ EARTH_RADIUS_KM = 6371.0088
 # the leg's projections should not be trusted. 2 km clears filling stations,
 # service roads and GPS error in a town without clearing a genuine diversion.
 ON_ROUTE_TOLERANCE_KM = 2.0
+
+# Beyond THIS the vehicle is not making this journey at all, and calling it
+# "diverted" is the wrong word for what the reader is looking at. Nothing binds
+# a phone to a consignment yet, so a phone near Bloemfontein compared against a
+# Mbombela to Mthatha route is not a van that has gone astray: it is a phone
+# that was never on that trip. Saying "471 km off route, DIVERTED" beside "893
+# km along the route" presents two meaningless numbers as measurements. A
+# province is about 1000 km across, so 25 km is comfortably past any real
+# detour and comfortably short of a different journey.
+DIFFERENT_JOURNEY_KM = 25.0
 
 # A fix older than this is history, not a live position.
 POSITION_STALE_SECONDS = 300.0
@@ -276,21 +288,45 @@ def progress_report(track: PositionTrack, route: list, trace: list | None = None
         "track_distance_km": round(track.distance_travelled_km(), 2),
     }
 
+    # A short line carries the fact, and the reasoning sits beside it under its
+    # own key for a caller that wants to offer it. A paragraph in a banner
+    # crowds out the numbers it is about, and a reader who skips it learns
+    # nothing at all.
     if not fresh and age_seconds is not None:
         report["staleness_alert"] = (
-            "The last fix from this vehicle is %s old. Nothing below describes "
-            "where it is now — it describes where it was. A phone that has lost "
-            "signal, run out of battery or been closed stops reporting without "
-            "saying so, which is why the age is stated rather than the position "
-            "being drawn as current."
+            "Last fix %s old. This is where the vehicle was, not where it is."
             % _humanise_age(age_seconds))
+        report["staleness_detail"] = (
+            "A phone that has lost signal, run out of battery or been closed "
+            "stops reporting without saying so, so an old fix looks exactly "
+            "like a stationary vehicle. The age is stated for that reason, and "
+            "no arrival time is derived from a fix this old.")
 
-    if not located["on_route"]:
+    # How this vehicle stands to the route it is being compared against. Three
+    # states, because they mean three different things to whoever is reading.
+    off_km = located["off_route_km"]
+    if located["on_route"]:
+        report["route_relationship"] = "on_route"
+    elif off_km >= DIFFERENT_JOURNEY_KM:
+        report["route_relationship"] = "different_journey"
         report["alert"] = (
-            f"{located['off_route_km']:.1f} km off the planned route. Beyond "
-            f"{ON_ROUTE_TOLERANCE_KM:.0f} km this is a different road, so the "
-            f"leg's distance, drive time and temperature projection no longer "
-            f"describe this trip. Re-plan from the current position.")
+            "This vehicle is %.0f km from the selected route, so it is not "
+            "making this journey." % off_km)
+        report["alert_detail"] = (
+            "Nothing links a phone to a consignment yet, so progress is "
+            "measured against whichever origin and destination are selected. "
+            "A vehicle this far away is not a diversion to re-plan, it is a "
+            "different trip, and the progress figures for the selected route "
+            "do not describe it.")
+    else:
+        report["route_relationship"] = "diverted"
+        report["alert"] = (
+            f"{off_km:.1f} km off the planned route. "
+            f"Re-plan from the current position.")
+        report["alert_detail"] = (
+            f"Beyond {ON_ROUTE_TOLERANCE_KM:.0f} km this is a different road, "
+            f"so the leg's distance, drive time and temperature projection "
+            f"describe a journey the vehicle is not making.")
 
     if trace and observed_temp_c is not None:
         predicted = _predicted_at(trace, located["fraction"])
@@ -333,6 +369,50 @@ def _cargo_note(gap_c: float) -> str:
 # ---------------------------------------------------------------------------
 # Traccar / OsmAnd protocol
 # ---------------------------------------------------------------------------
+def fields_from_body(body: bytes | str, content_type: str = "") -> tuple[dict, str]:
+    """The OsmAnd fields out of a POST body, in whatever shape a client sent it.
+
+    Returns the fields and a short word for how they were read, which goes in
+    the log and in the error when nothing could be read. "The body could not be
+    parsed" with no shape and no length is the line that sends somebody to look
+    at their firewall.
+
+    This is stdlib only, and that is the point. Starlette's `request.form()`
+    refuses to run unless `python-multipart` is installed, including for a plain
+    urlencoded body that needs nothing of the kind, so a machine without that
+    package answered every Traccar ping with a 422 and logged a warning about a
+    multipart library. Vehicle tracking cannot depend on an optional install,
+    and a urlencoded body is three lines of `urllib`.
+
+    Genuine `multipart/form-data` is the one shape not handled here. No OsmAnd
+    client sends it, and it is reported as needing a parser instead of being
+    guessed at.
+    """
+    if isinstance(body, (bytes, bytearray)):
+        text = bytes(body).decode("utf-8", "replace").strip()
+    else:
+        text = str(body).strip()
+    kind = (content_type or "").split(";")[0].strip().lower()
+
+    if not text:
+        return {}, "empty"
+    if kind == "multipart/form-data":
+        return {}, "multipart/form-data, which needs a parser this does not use"
+    if kind == "application/json" or text.startswith("{"):
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            return {}, "a body that looked like JSON and did not parse"
+        if isinstance(parsed, dict):
+            return dict(parsed), "json"
+        return {}, "JSON that was not an object"
+    if "=" in text:
+        pairs = parse_qsl(text, keep_blank_values=True)
+        if pairs:
+            return dict(pairs), "urlencoded"
+    return {}, "an unrecognised body"
+
+
 def parse_osmand(params: dict) -> dict:
     """Normalise one OsmAnd-protocol ping into our field names.
 

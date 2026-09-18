@@ -1,157 +1,148 @@
-# ColdProof SA, in plain English
+# ColdProof SA in plain English
 
-No jargon, no acronyms left unexplained. If you read only one document about
-this system, read this one.
+If you read one document about our system, read this one. No jargon, and we
+explain every term we cannot avoid.
 
 ---
 
-## The problem, in one paragraph
+## The problem we set out to solve
 
-Vaccines are fragile. Most of the ones South Africa gives children must stay
-between 2 and 8 degrees Celsius, from the factory to the child's arm. Too warm
-and they lose potency. Too cold and they are destroyed outright. The damage is
-invisible: a spoiled vial looks exactly like a good one, and a child who gets a
-spoiled dose appears to be vaccinated but is not protected.
+Vaccines are fragile. Most of the ones South Africa gives children have to stay
+between 2 and 8 degrees Celsius from the factory to the child's arm. Too warm
+and they lose potency. Too cold and they are ruined outright.
+
+What makes this hard is that you cannot see it. A spoiled vial looks exactly
+like a good one. A child who gets one appears to be vaccinated and is not
+protected, and nobody finds out.
 
 The weak point is not the truck. A vaccine spends a few hours in transit and
-then weeks or months sitting in a fridge at a clinic. That fridge is where
-almost all the risk lives, and in a lot of clinics nobody finds out it failed
-until somebody opens the door.
+then weeks or months in a clinic refrigerator. That refrigerator holds almost
+all of the risk, and in a lot of clinics nobody learns it failed until somebody
+opens the door.
 
 ---
 
-## What this system does
+## What our system does
 
-Five things, in the order they matter.
+### It tells you which fridge to deal with first
 
-### 1. It watches the fridges and tells you which one to deal with first
+A small sensor in each fridge reports every few minutes. We do not just log the
+numbers. We work out what they mean:
 
-A small temperature sensor in each fridge reports every few minutes. The system
-does not just record the numbers, it works out what they mean:
+- how long you have before this fridge goes out of range if the power fails now
+- how much of the vaccine's usable life has already been spent
+- whether the stock inside is still good, needs review, or has to be thrown out
 
-- How long until this fridge goes out of range, if the power fails right now
-- How much of the vaccine's usable life has already been spent
-- Whether the stock inside is still good, needs review, or must be thrown away
+Then we put every fridge in the order you should deal with them, ranked by how
+much time you have left. A fridge twelve minutes from ruining 120 doses comes
+before one that is warmer but holding and full of something tougher.
 
-Then it puts every fridge in the order you should deal with them. Not by how hot
-they are, but by **how much time you have left**. A fridge that is twelve
-minutes from ruining 120 doses is more urgent than one that is warm but holding
-and full of something tougher.
-
-### 2. It learns each fridge instead of assuming
+### It learns each fridge
 
 Two fridges of the same model in the same room behave differently. One has a
-perished door seal and a compressor that works hard, the other is fine. A
-textbook figure for "how fast a fridge warms up" is wrong for both.
+worn door seal and a compressor working hard, the other is fine. A textbook
+figure for how fast a fridge warms up is wrong for both of them.
 
-So the system measures. Every time the power cuts, every time a door is left
-open, every defrost cycle, it watches how fast that particular fridge warmed and
-updates its own model of that fridge. Nobody has to run a test or unplug
-anything. The failures that happen anyway are the measurements.
+So we measure instead. Every power cut, every door left open, every defrost
+cycle shows us how fast that particular fridge warms, and we update our model of
+it. You do not have to run a test or unplug anything. The failures that happen
+anyway are our measurements.
 
-It also says how confident it is. A fridge it has watched through six power cuts
-gets a tighter answer than one it has never seen fail, and it tells you which.
+We also tell you how confident we are. A fridge we have watched through six
+power cuts gets a tighter answer than one we have never seen fail, and we say
+which is which.
 
-### 3. It plans deliveries around temperature, not just distance
+### It plans deliveries around temperature
 
-When you need to move stock, the system picks the route and, more importantly,
-the **departure time**.
+When stock has to move, we pick the route and the departure time.
 
-Departure time is the part that pays. Which road you take moves the cargo
-temperature by a fraction of a degree. What time of day you leave moves it by
-several degrees. Leaving at six in the morning instead of one in the afternoon
-can be the difference between stock arriving fine and stock arriving spoiled.
+Departure time is where the value is. The road you take moves the cargo
+temperature by a fraction of a degree. The hour you leave moves it by several.
+Leaving at six in the morning instead of one in the afternoon can decide whether
+stock arrives fine or arrives spoiled.
 
-It also checks the load properly. A van does not carry one vaccine. Four
-products in one cool box ride at the same temperature and cope with it very
-differently. Oral polio vaccine reaches its heat limit about fifteen times
-faster than a hepatitis B vaccine. The system checks each one and tells you
-which is the weakest link, so you know what to repack rather than just being
-told the load is at risk.
+We also check the load properly. A van does not carry one vaccine. Four products
+in one cool box ride at the same temperature and cope with it very differently.
+Oral polio vaccine hits its heat limit about fifteen times faster than a
+hepatitis B vaccine. We check each one and name the weakest, so you know what to
+repack instead of being told the load is at risk.
 
-### 4. It produces proof
+### It produces proof
 
-When a delivery arrives, the system can issue a certificate: a signed document
-saying what was carried, where it went, what temperatures it saw, and what the
-verdict was. That certificate cannot be quietly edited afterwards. If somebody
-changes one entry, the whole thing stops matching and says so.
+When a delivery arrives we can issue a certificate: a signed document recording
+what was carried, where it went, what temperatures it saw and what the verdict
+was. Nobody can quietly edit it afterwards. Change one entry and the whole thing
+stops matching, and says so.
 
-This matters because "discard this stock" currently means somebody's word
-against somebody else's. With a certificate it is an auditable decision with
-evidence attached. See [CERTIFICATE.md](CERTIFICATE.md) for what it is and how
-to issue one.
+That matters because "this stock has to be discarded" is currently one person's
+word against another's. A certificate makes it a decision somebody can check.
+[CERTIFICATE.md](CERTIFICATE.md) covers what it proves and how to issue one.
 
-### 5. It refuses to guess
+### It will not guess
 
-This is the part that is easy to skip over and is arguably the most important.
+This is the part we would defend hardest.
 
-Every temperature reading carries a label saying where it came from. A reading
-from a real sensor is marked as real. A reading from the built-in simulator is
-marked as simulated, permanently, and no amount of processing can launder it
-into looking real. A fridge model trained only on simulated data is stamped
-"synthetic only" and is never allowed to lengthen a safety margin.
+Every reading carries a label saying where it came from. Real sensor readings
+are marked real. Readings from our own simulator are marked simulated,
+permanently, and nothing we do downstream can turn one into the other. A fridge
+model trained only on simulated data is stamped "synthetic only" and is never
+allowed to lengthen a safety margin.
 
-When the weather service cannot be reached, the system does not invent a
-temperature. It says it is using a fallback curve and that the fallback is not a
-forecast. When there is no road map loaded, it draws the route as a dashed line
-and says plainly that it is a straight-line estimate, not a road anyone can
-drive.
+When we cannot reach the weather service, we do not invent a temperature. We say
+we are using a fallback curve and that the curve is not a forecast. When no road
+map is loaded, we draw the route as a dashed line and say it is a straight-line
+estimate, not a road anyone can drive. When a check cannot be run, our report
+says SKIPPED, never PASSED.
 
-When a check cannot be run, the report says SKIPPED, not PASSED.
-
-The reason is simple. This system's output helps somebody decide whether to
-throw away vaccine or give it to a child. A number that looks confident and is
-actually a guess is worse than no number at all, because somebody will act on
-it.
+Our output helps somebody decide whether to throw away vaccine or give it to a
+child. A confident number that is really a guess is worse than no number,
+because somebody will act on it.
 
 ---
 
-## Who uses it
+## Who it is for
 
 **A nurse or pharmacy assistant at a clinic.** Opens the monitor in the morning,
-sees which fridge needs attention, follows what it says.
+sees which fridge needs attention, does what it says.
 
 **A district or provincial pharmacist.** Sees every facility at once, decides
-where stock should move and when a van should leave.
+where stock should go and when a van should leave.
 
 **A cold chain manager.** Uses the certificates to answer "can you prove this
-batch stayed cold", and the accuracy figures to know how much to trust the
-system's predictions.
+batch stayed cold", and our accuracy figures to judge how much to trust our
+predictions.
 
 ---
 
 ## What it runs on
 
-Deliberately ordinary equipment:
+Ordinary equipment, deliberately:
 
-- A temperature sensor in each fridge, costing a few hundred rand
-- Any computer that can run the software, including a low-end laptop
-- A phone running a free app, if you want to track a vehicle
-- No internet required. It works offline and catches up when a connection
-  returns.
+- a temperature sensor in each fridge, a few hundred rand each
+- any computer that can run the software, including a cheap laptop
+- a phone with a free app, if you want to track a vehicle
+- no internet needed, since it works offline and catches up later
 
-The last point is not an optimisation. A clinic in a rural district is exactly
-where the network is least reliable and the fridge is most at risk. A system
-that needs a connection to work is the wrong shape for the place that needs it
-most.
+That last point is not a nice-to-have. A rural clinic is where the network is
+worst and the fridge is most at risk. A system that needs a connection is the
+wrong shape for the places that need it most.
 
 ---
 
 ## What it is not
 
-It is not a medical device, and it does not make clinical decisions about
-patients.
+It is not a medical device and it makes no clinical decisions about patients.
 
-It is not yet in a clinic. It is a working prototype at the stage the
-competition calls TRL 4: the science is built and tested, and it has not been
-deployed in a healthcare facility.
+It is not in a clinic yet. It is a working prototype at the stage the Challenge
+calls TRL 4: the science is built and tested, and it has never been deployed in
+a healthcare facility.
 
-Most of the numbers in the demonstration come from simulated sensors, and every
-one of them is labelled as such on screen. The physics, the maths, the
-predictions and the record-keeping are all real and tested. What has not
-happened yet is a real fridge in a real clinic reporting for long enough to
-check the predictions against reality. That is the single most valuable next
-step, and it takes one afternoon and one logger.
+Most of the readings in our demonstration come from simulated sensors, and every
+one of them is labelled on screen. The physics, the maths, the predictions and
+the record keeping are real and tested. What has not happened is a real fridge
+in a real clinic reporting long enough for us to check our predictions against
+reality. That is our most valuable next step and it takes one afternoon and one
+logger.
 
-See [SIMULATION_DISCLOSURE.md](SIMULATION_DISCLOSURE.md) for exactly which parts
-are simulated and which are real.
+[SIMULATION_DISCLOSURE.md](SIMULATION_DISCLOSURE.md) sets out exactly which
+parts are simulated and which are not.

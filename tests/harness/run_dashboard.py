@@ -68,6 +68,12 @@ CUSTODY_INTERACTIONS = {
     "custody_verify": True,
     "custody_new_id": "CON-HARNESS-001",
     "custody_handler": "staff-4471",
+    # And confirmed at the other end, because a seal is the depot's signature
+    # and a delivery is a second party's. A run that stopped at the seal would
+    # leave the half of the record that makes it a handover unexercised.
+    "custody_confirm": True,
+    "custody_confirm_facility": "CLIN-KZN-01",
+    "custody_confirm_by": "staff-9920",
 }
 
 # Removing an appliance, which the register screen could not do at all: it
@@ -103,7 +109,7 @@ INTERACTIVE_EXPECTATIONS = [
     # Dispatch is not only an alarm queue. An operator must be able to raise a
     # planned move from any appliance, not merely from the ones in trouble.
     ("any appliance can be dispatched", "Move stock from any appliance"),
-    ("routine dispatch explained", "does not have to be in trouble"),
+    ("routine dispatch explained", "Most moves are routine"),
     ("routine dispatch is pre-filled", "Pre-filled from"),
 ]
 
@@ -117,6 +123,11 @@ CUSTODY_EXPECTATIONS = [
     ("verification checks the disk", "not from the copy this process"),
     ("route criterion is explained", "Why this road"),
     ("the roughness cost is disowned", "bruises a fish"),
+    # The confirmation calls st.rerun, and this harness counts a rerun rather
+    # than re-running, so the success banner is not what to look for. The
+    # receiver's signature is: it only exists on the page once a second party
+    # has countersigned the depot's seal.
+    ("a delivery is a second signature", "receiver signature"),
 ]
 
 # What the removal scenario must produce.

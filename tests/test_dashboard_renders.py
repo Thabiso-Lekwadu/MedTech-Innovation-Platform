@@ -60,7 +60,7 @@ def test_a_move_can_be_raised_from_an_appliance_that_is_not_in_trouble():
     """
     result = _run("interactive")
     assert "Move stock from any appliance" in result.stdout
-    assert "does not have to be in trouble" in result.stdout
+    assert "Most moves are routine" in result.stdout
 
 
 def test_the_origin_picker_accepts_any_facility():

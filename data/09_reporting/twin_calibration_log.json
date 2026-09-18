@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-09-17T16:36:24.717586+00:00",
+  "generated_at": "2026-09-17T22:28:20.991164+00:00",
   "telemetry_available": true,
   "telemetry_source": "field",
   "ambient_c": 28.0,
-  "episodes_detected": 98,
-  "calibrations_accepted": 97,
-  "calibrations_rejected": 1,
+  "episodes_detected": 11,
+  "calibrations_accepted": 11,
+  "calibrations_rejected": 0,
   "by_asset": {
     "GIY-FRIDGE-01": {
-      "readings": 746,
+      "readings": 1201,
       "sources": [
         "local_sim"
       ],
@@ -16,12 +16,12 @@
       "accepted": 1,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.18128,
-      "k_relative_sd": 0.0794,
+      "k_after": 1.19017,
+      "k_relative_sd": 0.0559,
       "calibration_status": "synthetic_only"
     },
     "JOZ-FRIDGE-02": {
-      "readings": 745,
+      "readings": 1200,
       "sources": [
         "local_sim"
       ],
@@ -29,27 +29,25 @@
       "accepted": 1,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.12701,
-      "k_relative_sd": 0.0964,
+      "k_after": 1.14735,
+      "k_relative_sd": 0.068,
       "calibration_status": "synthetic_only"
     },
     "JOZ-FRIDGE-03": {
-      "readings": 12000,
+      "readings": 2769,
       "sources": [
         "local_sim"
       ],
-      "episodes_detected": 95,
-      "accepted": 94,
-      "rejected": 1,
-      "rejection_reasons": [
-        "fit quality R^2=0.131 below 0.9"
-      ],
-      "k_after": 1.1891,
-      "k_relative_sd": 0.0336,
+      "episodes_detected": 8,
+      "accepted": 8,
+      "rejected": 0,
+      "rejection_reasons": [],
+      "k_after": 1.13169,
+      "k_relative_sd": 0.0342,
       "calibration_status": "synthetic_only"
     },
     "JOZ-ILR-01": {
-      "readings": 746,
+      "readings": 1201,
       "sources": [
         "local_sim"
       ],
@@ -57,12 +55,12 @@
       "accepted": 1,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.14546,
-      "k_relative_sd": 0.0809,
+      "k_after": 1.16711,
+      "k_relative_sd": 0.057,
       "calibration_status": "synthetic_only"
     },
     "NEW-FRIDGE-01": {
-      "readings": 747,
+      "readings": 1202,
       "sources": [
         "local_sim"
       ],

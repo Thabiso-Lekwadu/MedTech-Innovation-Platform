@@ -153,3 +153,25 @@ def test_the_listing_reports_what_is_sealed(store):
     assert row["sealed_at"]
     assert row["doses"] == 600
     assert row["origin_id"] == "DEP-KZN-01"
+
+
+def test_a_confirmed_delivery_survives_a_restart(store):
+    """The countersignature is half the record. A certificate that came back
+    from disk having forgotten it would read as provisional forever, and the
+    receiving facility would be asked to confirm a delivery it already made."""
+    receiver_key = b"the-clinics-own-key"
+    chain = _chain_with(store)
+    provisional = chain.seal(KEY, facility_id="CLIN-KZN-01")
+    store.record_certificate(provisional)
+
+    confirmed = CustodyChain.confirm_receipt(
+        provisional, receiver_key, receiver_facility_id="CLIN-KZN-01",
+        received_by="9c2f00a1")
+    store.record_certificate(confirmed)
+
+    back = store.certificate("CON-1")
+    assert CustodyChain.certificate_state(back) == "final"
+    assert CustodyChain.verify_receipt(back, receiver_key) is True
+    assert CustodyChain.verify_receipt(back, b"a-different-clinic") is False
+    # And the depot's own signature is untouched by the second one.
+    assert CustodyChain.verify_seal(back, KEY) is True

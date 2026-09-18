@@ -146,7 +146,12 @@ _PAGE = """
 <script>
 const D = __PAYLOAD__;
 
-const map = L.map('map', {scrollWheelZoom: false, zoomControl: true});
+// An initial view is set immediately, before anything is added. Leaflet needs
+// a centre and a zoom before it will accept a layer, and a payload with no
+// drawable geometry would otherwise throw on the first marker and leave a
+// blank box with no explanation in it.
+const map = L.map('map', {scrollWheelZoom: false, zoomControl: true})
+             .setView([-29.0, 25.0], 5);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 18, attribution: '© OpenStreetMap contributors'
 }).addTo(map);
@@ -171,6 +176,9 @@ for (let i = 1; i < D.coords.length; i++) {
 const total = cum[cum.length - 1] || 1;
 
 function pointAt(frac) {
+  // Nothing to interpolate along. Returning the origin keeps the animation and
+  // the hover readout working instead of handing Leaflet a pair of NaNs.
+  if (D.coords.length < 2) return [D.origin.lat, D.origin.lon];
   const target = Math.max(0, Math.min(1, frac)) * total;
   let i = 1;
   while (i < cum.length - 1 && cum[i] < target) i++;
@@ -313,14 +321,53 @@ if (D.live && D.live.lat !== undefined) {
                         fillColor:'#b3261e', fillOpacity:.18}).addTo(map);
 }
 
-const van = L.marker(D.live && D.live.lat !== undefined
-                     ? [D.live.lat, D.live.lon] : D.coords[0], {
+const vanHome = (D.live && D.live.lat !== undefined)
+                ? [D.live.lat, D.live.lon]
+                : (D.coords.length ? D.coords[0]
+                                   : [D.origin.lat, D.origin.lon]);
+const van = L.marker(vanHome, {
   icon: L.divIcon({className:'', html:'<div class="van">' + D.vehicle + '</div>',
                    iconSize:[26,26], iconAnchor:[13,13]}),
   zIndexOffset: 1000,
 }).addTo(map);
 
-map.fitBounds(L.latLngBounds(D.coords).pad(0.12));
+// --- framing ---------------------------------------------------------------
+//
+// Leaflet chooses a zoom from the size of the container it can measure at the
+// moment fitBounds is called. This page runs inside an iframe the host sizes
+// after the document has already executed, so on an unlucky render the map
+// measured zero width, took the smallest zoom that could satisfy that, and
+// drew the whole world with the van sitting on a national route two pixels
+// long. Re-measuring and re-framing after layout settles, and again on every
+// later resize, is the whole fix.
+//
+// A vehicle off the route is framed WITH the route. The van is the thing the
+// operator opened the panel to find, and a picture that crops it out to keep
+// the plan centred hides exactly the case the panel exists for.
+function frameMap() {
+  map.invalidateSize({animate: false});
+  const pts = D.coords.slice();
+  if (D.live && D.live.lat !== undefined) pts.push([D.live.lat, D.live.lon]);
+  if (pts.length >= 2) {
+    map.fitBounds(L.latLngBounds(pts).pad(0.12));
+  } else if (pts.length === 1) {
+    map.setView(pts[0], 11);
+  } else {
+    map.setView([-29.0, 25.0], 5);          // South Africa, so it is never blank
+  }
+}
+frameMap();
+window.addEventListener('load', frameMap);
+setTimeout(frameMap, 50);
+setTimeout(frameMap, 250);
+setTimeout(frameMap, 900);
+if (window.ResizeObserver) {
+  let settled = null;
+  new ResizeObserver(function () {
+    clearTimeout(settled);
+    settled = setTimeout(frameMap, 80);
+  }).observe(document.getElementById('map'));
+}
 
 // --- HUD -------------------------------------------------------------------
 const hud = document.getElementById('hud');

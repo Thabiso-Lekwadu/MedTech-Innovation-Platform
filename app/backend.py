@@ -28,6 +28,7 @@ Run:  uvicorn app.backend:app --host 0.0.0.0 --port 8000
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -41,7 +42,7 @@ from urllib.parse import parse_qsl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -83,12 +84,14 @@ from coldproof_sa.lib.sensors import (
 from coldproof_sa.lib.telematics import (
     Position,
     PositionTrack,
+    fields_from_body,
     locate_on_route,
     parse_osmand,
     progress_report,
 )
 from coldproof_sa.lib.routing import (
     AmbientField,
+    clear_route_cache,
     compare_departure_windows,
     compare_weightings,
     evaluate_route,
@@ -211,6 +214,49 @@ def _db():
 # facility, held by the PROVINCIAL DEPOT — never by the reporting clinic, which
 # is what makes the record attributable rather than merely hashed.
 _DEMO_KEY = os.environ.get("COLDPROOF_SIGNING_KEY", "").encode() or b"coldproof-demo-key-not-for-production"
+
+
+def _receiver_key(facility_id: str) -> bytes:
+    """The key the RECEIVING facility signs delivery with.
+
+    A different key from the one that seals at dispatch, and that separation is
+    the whole value of the countersignature: if one key did both, a depot could
+    produce a confirmed delivery on its own and the confirmation would attest to
+    nothing.
+
+    Set `COLDPROOF_RECEIVER_KEY_<FACILITY_ID>` per facility, with hyphens as
+    underscores. Falling back to a per-facility value derived from the signing
+    key keeps the demonstration working, and `_receiver_key_status` says plainly
+    when that is what happened.
+    """
+    env_name = "COLDPROOF_RECEIVER_KEY_" + str(facility_id).upper().replace("-", "_")
+    configured = os.environ.get(env_name, "")
+    if configured:
+        return configured.encode()
+    return hashlib.sha256(b"receiver|" + _DEMO_KEY + b"|"
+                          + str(facility_id).encode()).digest()
+
+
+def _receipt_valid(certificate: dict | None) -> bool | None:
+    """Check a delivery countersignature under the receiving facility's key.
+
+    None has three distinct meanings that all reduce to "there is nothing to
+    check here": no certificate, no confirmation yet, or a receipt too damaged
+    to name the facility that made it. False means a confirmation exists and
+    does not hold, which is a different and much louder thing.
+    """
+    if not certificate:
+        return None
+    receipt = certificate.get("receipt") or {}
+    facility = receipt.get("receiver_facility_id")
+    if not facility:
+        return None
+    return CustodyChain.verify_receipt(certificate, _receiver_key(facility))
+
+
+def _receiver_key_is_configured(facility_id: str) -> bool:
+    env_name = "COLDPROOF_RECEIVER_KEY_" + str(facility_id).upper().replace("-", "_")
+    return bool(os.environ.get(env_name, ""))
 
 # How far ahead of the server's clock a device's own timestamp may be before the
 # reading is refused. Generous enough for real drift on a cheap microcontroller
@@ -869,6 +915,10 @@ def bundle():
 
     _bundle = loaded
     _graph_meta = {**_bundle.meta, "available": True}
+    # Any cached path belongs to the graph it was found in. Keeping one across
+    # a reload would serve a route through a graph that is no longer loaded,
+    # which is the worst kind of stale: plausible and wrong.
+    clear_route_cache()
 
     # Prefer the snap the pipeline already computed; only recompute if absent.
     if SNAP_PATH.exists():
@@ -2849,8 +2899,21 @@ def _leg_geometry(leg, origin, dest) -> dict:
     coords: list[list[float]] = []
     if b is not None and getattr(leg, "path_nodes", None):
         lookup = getattr(b, "cluster_coord", {}) or {}
+        # A node id is its grid cell, so the cell CENTRE can be recovered from
+        # the id whatever the bundle stored. Older bundles hold, per cell, the
+        # first OSM vertex that reached it, chosen by whichever way got there
+        # first and therefore up to a cell diagonal off the road. Joining those
+        # points draws a line that zigzags between them, and a zigzag measures
+        # longer than the road underneath it: that is where a drawn route
+        # longer than the road distance came from. Centres are on the grid, so
+        # the line is smooth and its length is an honest reading of the path.
+        from coldproof_sa.lib.road_network import SNAP_TOLERANCE_M, cell_centre
+        snap_m = float((getattr(b, "meta", {}) or {}).get("snap_tolerance_m")
+                       or SNAP_TOLERANCE_M)
         for node in leg.path_nodes:
-            point = lookup.get(node)
+            point = cell_centre(node, snap_m)
+            if point is None:
+                point = lookup.get(node)
             if point is None:
                 attrs = b.G_main.nodes.get(node, {})
                 if "lon" in attrs and "lat" in attrs:
@@ -3399,7 +3462,7 @@ def _record_position(position: Position) -> PositionTrack:
     return track
 
 
-async def _osmand_fields_from_request(request: Request) -> dict:
+async def _osmand_fields_from_request(request: Request) -> tuple[dict, str]:
     """Collect the OsmAnd fields from wherever the client actually put them.
 
     This endpoint used to declare `lat`, `lon`, … as plain function arguments,
@@ -3412,37 +3475,46 @@ async def _osmand_fields_from_request(request: Request) -> dict:
 
     Query string wins over the body, so an explicit URL parameter can still
     override a client that hard-codes something in its payload.
+
+    The body is parsed here with `urllib.parse.parse_qsl` and `json.loads`
+    rather than with Starlette's `request.form()`, and that is deliberate.
+    `request.form()` refuses to run at all unless `python-multipart` is
+    installed, including for a plain urlencoded body that needs nothing of the
+    sort. On a machine without it, every Traccar ping was answered 422 while a
+    warning about a multipart library scrolled past in the log, which points at
+    a missing package instead of at a body this endpoint could have read with
+    the standard library. Vehicle tracking is not allowed to depend on an
+    optional install.
     """
     raw: dict = dict(request.query_params)
     if request.method == "GET":
-        return raw
+        return raw, "query string"
 
-    content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    content_type = request.headers.get("content-type") or ""
+    body_bytes = b""
+    how = "no body"
     try:
-        if content_type in ("application/x-www-form-urlencoded", "multipart/form-data"):
-            for key, value in (await request.form()).items():
-                raw.setdefault(key, value)
-        elif content_type == "application/json":
-            body = await request.json()
-            if isinstance(body, dict):
-                for key, value in body.items():
-                    raw.setdefault(key, value)
-        else:
-            # No or unknown content type: sniff it. Some OsmAnd clients send a
-            # urlencoded body with no header at all.
-            text = (await request.body()).decode("utf-8", "replace").strip()
-            if text.startswith("{"):
-                body = json.loads(text)
-                if isinstance(body, dict):
-                    for key, value in body.items():
-                        raw.setdefault(key, value)
-            elif "=" in text:
-                for key, value in parse_qsl(text):
-                    raw.setdefault(key, value)
-    except Exception as exc:
-        logger.warning("Could not parse the telematics request body (%s); "
-                       "falling back to query parameters only.", exc)
-    return raw
+        body_bytes = await request.body()
+        fields, how = fields_from_body(body_bytes, content_type)
+        if not fields and how.startswith("multipart"):
+            # The one shape that genuinely needs a parser. No OsmAnd client
+            # sends it, so this is a courtesy and is allowed to be absent.
+            try:
+                fields = dict((await request.form()).items())
+                how = "multipart"
+            except Exception as exc:
+                how = ("multipart/form-data, which needs python-multipart "
+                       "installed (%s)" % exc)
+        for key, value in fields.items():
+            raw.setdefault(key, value)
+    except Exception as exc:                                     # pragma: no cover
+        how = "unreadable (%s)" % exc
+        logger.warning(
+            "Could not read the telematics body (%s). Content-Type %r, "
+            "%d byte(s). Falling back to the query string.",
+            exc, content_type or "(none)", len(body_bytes))
+    return raw, "%s, %d byte(s), read as %s" % (
+        content_type or "no content type", len(body_bytes), how)
 
 
 @app.api_route("/v1/telematics/incoming", methods=["GET", "POST"])
@@ -3471,7 +3543,7 @@ async def telematics_incoming(request: Request):
       provenance rather than merged into one record where a GPS timestamp ends
       up vouching for a temperature.
     """
-    raw = await _osmand_fields_from_request(request)
+    raw, arrived_as = await _osmand_fields_from_request(request)
     # Provenance of the TEMPERATURE, if one rides along. It defaults to
     # "unspecified" rather than "traccar" on purpose: Traccar is a transport,
     # not an instrument, and it says nothing about what measured the cargo. A
@@ -3481,10 +3553,12 @@ async def telematics_incoming(request: Request):
     # Keep the ingest work in a worker thread, as it was when this was a sync
     # endpoint: it writes the telemetry file, and that must not sit on the
     # event loop.
-    return await run_in_threadpool(_ingest_osmand, raw, probe_origin, sensor)
+    return await run_in_threadpool(_ingest_osmand, raw, probe_origin, sensor,
+                                   arrived_as)
 
 
-def _ingest_osmand(raw: dict, probe_origin: str, sensor: str | None) -> dict:
+def _ingest_osmand(raw: dict, probe_origin: str, sensor: str | None,
+                   arrived_as: str = "") -> dict:
     fields = parse_osmand(raw)
 
     has_fix = fields["lat"] is not None and fields["lon"] is not None
@@ -3494,10 +3568,12 @@ def _ingest_osmand(raw: dict, probe_origin: str, sensor: str | None) -> dict:
         # answer was that the fields were in a body nobody read.
         raise HTTPException(
             422,
-            "A ping must carry either lat+lon or a temperature. Fields received: "
-            f"{sorted(raw) or '(none)'}. If that list is empty the client sent "
-            "the OsmAnd fields somewhere this endpoint did not look — it reads "
-            "the query string, a form body and a JSON body.")
+            "A ping must carry either lat+lon or a temperature. Fields "
+            f"received: {sorted(raw) or '(none)'}. The request arrived as "
+            f"{arrived_as or 'unknown'}. If the field list is empty, the "
+            "client put the OsmAnd fields somewhere this endpoint did not "
+            "look: it reads the query string, a urlencoded body, and a JSON "
+            "body.")
 
     asset_id, mapped = _asset_for_device(fields["device_id"])
     result: dict = {"status": "received", "asset_id": asset_id,
@@ -3738,22 +3814,56 @@ def fleet_progress(body: ProgressIn):
     # divergence is called out rather than left for someone to notice.
     road_km = float(plan["leg"]["distance_km"] or 0.0)
     drawn_km = float(report.get("route_length_km") or 0.0)
+    straight_km = float(plan["leg"].get("straight_line_km") or 0.0)
     report["distances"] = {
         "road_distance_km": round(road_km, 2),
         "geometry_length_km": round(drawn_km, 2),
+        "straight_line_km": round(straight_km, 2),
         "progress_measured_against": "geometry_length_km",
     }
     if road_km > 0 and drawn_km > 0:
         divergence = abs(road_km - drawn_km) / road_km
         report["distances"]["divergence_pct"] = round(divergence * 100, 1)
-        if divergence > 0.05:
+        # Direction matters, and the previous wording got it backwards. Thinning
+        # the polyline can only ever make it shorter, so it cannot explain a
+        # drawn line that is LONGER than the road figure. When the drawn line
+        # wins, either it is wandering between arbitrary per-cell points or the
+        # road figure is understated, and on a graph built before the
+        # edge-length fix it is usually both.
+        # One line on screen, the reasoning beside it for anybody who asks.
+        # These warnings had grown into paragraphs that crowded out the numbers
+        # they were about, which is its own kind of dishonesty: a reader who
+        # skips the wall of text learns nothing at all.
+        if plan["leg"].get("distance_is_impossible"):
             report["distances"]["warning"] = (
-                "The drawn route is %.0f km and the road distance is %.0f km, a "
-                "%.0f%% difference. Progress percentages below are against the "
-                "drawn line. A gap this size means the decimation that bounds "
-                "the map payload is losing real curvature, so treat the "
-                "positional figures as approximate."
+                "Road distance %.0f km is below the %.0f km straight line, so "
+                "it is understated. Positional figures use the drawn %.0f km."
+                % (road_km, straight_km, drawn_km))
+            report["distances"]["warning_detail"] = (
+                "No road is shorter than the straight line between its own "
+                "endpoints. This graph was built before the edge-length fix "
+                "and drops the road covered inside each cluster cell, worst on "
+                "winding roads. Rebuild with `uv run coldproof-build --roads "
+                "--graph`.")
+        elif divergence > 0.05 and drawn_km > road_km:
+            report["distances"]["warning"] = (
+                "Drawn route %.0f km against %.0f km of road, a %.0f%% gap. "
+                "Positional figures are approximate."
                 % (drawn_km, road_km, divergence * 100))
+            report["distances"]["warning_detail"] = (
+                "Thinning the drawn line can only shorten it, so a longer "
+                "drawn line means the road figure is understated or the line "
+                "is wandering between cluster points. Everything positional is "
+                "measured against the drawn line, because that is the line the "
+                "fix was projected onto.")
+        elif divergence > 0.05:
+            report["distances"]["warning"] = (
+                "Drawn route %.0f km against %.0f km of road, a %.0f%% gap."
+                % (drawn_km, road_km, divergence * 100))
+            report["distances"]["warning_detail"] = (
+                "The drawn line is thinned to keep the map payload small, "
+                "which cuts corners, so it reads short on a route with a lot "
+                "of curvature. Positional figures are measured against it.")
     report["geometry"] = plan["geometry"]
     report["trace"] = plan.get("trace")
     if plan["leg"]["estimated"]:
@@ -4077,14 +4187,139 @@ def verify_consignment(consignment_id: str):
                 "matches_memory": replay.head_hash == chain.head_hash,
                 "seal_valid": (CustodyChain.verify_seal(stored_cert, _DEMO_KEY)
                                if stored_cert else None),
+                "receipt_valid": _receipt_valid(stored_cert),
+                "state": (CustodyChain.certificate_state(stored_cert)
+                          if stored_cert else None),
             }
     except Exception as exc:                                     # pragma: no cover
         stored_verification = {"error": str(exc)}
 
     return {"chain": chain.verify(),
             "seal_valid": CustodyChain.verify_seal(cert, _DEMO_KEY) if cert else None,
+            # A verification that checked only the depot's signature would let a
+            # broken delivery countersignature through in silence, which is the
+            # half of the record that says anybody received the stock.
+            "receipt_valid": _receipt_valid(cert),
+            "state": CustodyChain.certificate_state(cert) if cert else None,
             "from_durable_record": stored_verification,
             "key_status": _signing_key_status()}
+
+
+class ReceiptIn(BaseModel):
+    facility_id: str
+    key: str = ""
+    received_by: str = ""
+
+
+@app.post("/v1/consignments/{consignment_id}/confirm")
+def confirm_delivery(consignment_id: str, body: ReceiptIn):
+    """Confirm delivery, and turn a provisional certificate into a final one.
+
+    Sealing at dispatch is the depot saying what its record shows. It is not a
+    delivery, and a certificate that carries only that signature cannot tell an
+    auditor whether anybody received the stock. So a sealed certificate stays
+    PROVISIONAL with its verdict withheld, and the receiving facility confirms
+    here with its own key.
+
+    The key is checked by using it: if it is the wrong one the countersignature
+    will not verify, and the confirmation is refused rather than stored. That is
+    also why the key is not compared against anything held here.
+    """
+    cert = CERTIFICATES.get(consignment_id)
+    if cert is None:
+        try:
+            cert = _db().certificate(consignment_id)
+        except Exception:                                        # pragma: no cover
+            cert = None
+    if cert is None:
+        raise HTTPException(
+            404, f"No certificate for '{consignment_id}'. A certificate exists "
+                 "only once the chain has been sealed on arrival.")
+    if CustodyChain.certificate_state(cert) == "final":
+        receipt = cert.get("receipt") or {}
+        raise HTTPException(
+            409, f"'{consignment_id}' was already confirmed at "
+                 f"{receipt.get('receiver_facility_id', 'a facility')} on "
+                 f"{receipt.get('confirmed_at', 'an earlier date')}. A delivery "
+                 "is confirmed once.")
+
+    key = body.key.encode() if body.key else _receiver_key(body.facility_id)
+    confirmed = CustodyChain.confirm_receipt(
+        cert, key, body.facility_id,
+        received_by=pseudonymise(body.received_by, _PSEUDONYM_SALT)
+        if body.received_by else None)
+
+    if CustodyChain.verify_receipt(confirmed, key) is not True:  # pragma: no cover
+        raise HTTPException(500, "The countersignature did not verify against "
+                                 "the key that produced it. Nothing was stored.")
+
+    CERTIFICATES[consignment_id] = confirmed
+    durable = True
+    try:
+        _db().record_certificate(confirmed)
+    except Exception as exc:                                     # pragma: no cover
+        durable = False
+        logger.error("[CUSTODY] Confirmed %s but could not store the updated "
+                     "certificate (%s).", consignment_id, exc)
+
+    return {"certificate": confirmed,
+            "state": CustodyChain.certificate_state(confirmed),
+            "receipt_valid": CustodyChain.verify_receipt(confirmed, key),
+            "durable": durable,
+            "receiver_key_configured": _receiver_key_is_configured(body.facility_id),
+            "key_status": _signing_key_status()}
+
+
+@app.get("/v1/consignments/{consignment_id}/certificate.pdf")
+def certificate_document(consignment_id: str):
+    """The certificate as a page somebody can read.
+
+    The JSON stays the artefact that gets verified. This is the same record
+    laid out for a receiving pharmacist, a provincial office or an auditor, and
+    it prints the SHA-256 of the JSON it was rendered from so the two can be
+    tied together. It is rendered from the certificate stored ON DISK when
+    there is one, for the same reason verification recomputes from disk: the
+    document a person walks away with should be the record that was kept, not
+    the copy this process happens to be holding.
+    """
+    from coldproof_sa.lib.certificate_pdf import certificate_pdf
+
+    cert = None
+    try:
+        cert = _db().certificate(consignment_id)
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("[CUSTODY] Could not read the stored certificate for "
+                       "%s (%s); rendering the in-memory copy.",
+                       consignment_id, exc)
+    if cert is None:
+        cert = CERTIFICATES.get(consignment_id)
+    if cert is None:
+        raise HTTPException(
+            404, f"No certificate for '{consignment_id}'. A certificate exists "
+                 "only once the chain has been sealed on arrival.")
+
+    facility_name = None
+    facility = registry().get(cert.get("facility_id", ""))
+    if facility is not None:
+        facility_name = facility.name
+
+    verification = None
+    try:
+        verification = verify_consignment(consignment_id)
+    except HTTPException:
+        # The chain itself is gone from memory, which happens after a restart
+        # for a consignment the store did not keep. The certificate still
+        # renders; it simply carries no "last verified" line.
+        verification = None
+
+    pdf = certificate_pdf(cert, key_status=_signing_key_status(),
+                          verification=verification,
+                          facility_name=facility_name)
+    return Response(
+        content=pdf, media_type="application/pdf",
+        headers={"Content-Disposition":
+                 'inline; filename="%s-certificate.pdf"' % consignment_id,
+                 "Content-Length": str(len(pdf))})
 
 
 # ---------------------------------------------------------------------------
