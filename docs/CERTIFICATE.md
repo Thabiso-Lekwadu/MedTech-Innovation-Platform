@@ -237,8 +237,8 @@ the hash it links back to, so you can watch the chain forming.
 
 ### Step 4: Seal it at dispatch
 
-Set **Seal at facility** to the facility taking receipt, then press **Seal on
-arrival**.
+Check that **Consigned to** names the facility the stock is going to (it is
+pre-filled with the trip's destination), then press **Seal at dispatch**.
 
 Three things happen:
 
@@ -258,7 +258,8 @@ verdict.
 This is the step done at the other end, by the facility receiving the stock.
 
 - **Confirm at facility**: the facility taking receipt. It is pre-filled with
-  the destination on the trip.
+  the destination on the trip, and it has to be that facility: the consignment
+  names where it was sent, and a confirmation from anywhere else is refused.
 - **Receiving facility key**: that facility's own key. Leave it blank to use the
   one this instance derives, which demonstrates the mechanism and proves
   nothing.
@@ -268,9 +269,17 @@ Press **Confirm delivery**. The certificate becomes final, the verdict appears,
 and a second signature is added alongside the depot's.
 
 We check the key by using it. If it is the wrong one, the countersignature does
-not verify and we refuse the confirmation instead of storing it. Nothing here
-compares your key against a stored copy, because storing a copy of it here would
-put both keys in one place and undo the point.
+not verify and we refuse the confirmation instead of storing it, so the
+certificate stays provisional and the right key still works afterwards. Once a
+facility has its own receiver key configured, leaving the key box blank is
+refused too: a blank box never signs on the facility's behalf.
+
+A version of this check before 18 September 2026 compared the new
+countersignature against the key that had just produced it, which always
+agreed. A wrong key was therefore accepted, stored, turned the certificate
+final and then read back as INVALID, and the real receiver could never confirm
+it. The pre-deployment audit caught it, and `tests/test_api_contract.py` now
+drives the wrong key, the wrong facility and the blank box through the service.
 
 A delivery is confirmed once. A second attempt is refused, and the refusal names
 the facility and time of the first.
@@ -371,8 +380,20 @@ GET  /v1/consignments/{id}/certificate.pdf  the readable copy
 ```
 
 `confirm` takes `facility_id`, an optional `key`, and an optional `received_by`.
-It answers 404 when no certificate exists yet, because a certificate exists only
-once the chain has been sealed, and 409 when the delivery was already confirmed.
+Its answers:
+
+| Code | When |
+|---|---|
+| 200 | Confirmed. The certificate is now final. |
+| 401 | The facility has its own receiver key configured and none was entered. |
+| 403 | The facility is not the consignment's destination, or the key is not that facility's key. Nothing is stored. |
+| 404 | No certificate exists yet, because a certificate exists only once the chain has been sealed. |
+| 409 | The delivery was already confirmed. |
+
+`seal` answers 409 when the chain has already been sealed. `event` answers 400
+for an event type outside `leg_summary`, `receipt`, `storage_summary`,
+`excursion`, `intervention` and `disposition`: a chain has exactly one
+`dispatch` entry, written when the consignment is raised.
 
 ### Proving tamper detection works
 
@@ -388,6 +409,14 @@ Do this once, so you have seen it instead of being told it.
 We report the chain as broken, name the entry where the break starts, and say
 the reason is a hash mismatch. We do **not** discard the record. A record that
 fails verification is itself evidence, and hiding it would defeat the point.
+
+The file itself can be tested the same way. The signature covers the head hash
+and the entry count, and the certificate also carries every entry, which is what
+a reader actually sees. Edit a temperature inside one of those embedded entries
+while leaving the head hash alone, and the seal reports invalid: verification
+rebuilds the chain from the entries the certificate carries and checks it lands
+on the signed head. A copy with its visible facts changed cannot keep a valid
+seal.
 
 The countersignature is worth breaking too. Edit the `receiver_facility_id` in
 the stored certificate document and verify again: the chain and the depot's seal
@@ -437,7 +466,9 @@ later, at a provincial office, when a connection is available.
 
 **What if two people seal the same consignment?**
 They cannot. The chain closes on the first seal and we refuse the second
-attempt. The same holds for confirming a delivery.
+attempt with a 409, so an issued certificate, and any countersignature already
+on it, can never be replaced by a fresh one. The same holds for confirming a
+delivery.
 
 **Can I just keep the PDF?**
 Keep both. The PDF is readable and the JSON is checkable, and a rendering with

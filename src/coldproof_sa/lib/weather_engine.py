@@ -41,6 +41,43 @@ from . import saws
 
 logger = logging.getLogger("coldproof_sa.lib.weather")
 
+# A failed request's exception text carries the full URL, and OpenWeatherMap
+# takes its key as the `appid` query parameter. Logged as it was, every network
+# failure wrote the key to the service log in clear (found in the 18 September
+# 2026 audit). Every record from the weather loggers, and every probe message
+# returned by the API, now passes through `redact` first.
+_SECRET_PATTERNS = (
+    (re.compile(r"(appid=)[^&\s'\")]+", re.IGNORECASE), r"\1<redacted>"),
+    (re.compile(r"(api[_-]?key=)[^&\s'\")]+", re.IGNORECASE), r"\1<redacted>"),
+    (re.compile(r"(x-api-key['\"]?\s*[:=]\s*['\"]?)[^'\",\s}]+", re.IGNORECASE),
+     r"\1<redacted>"),
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._~+/=-]+"), r"\1<redacted>"),
+)
+
+
+def redact(text) -> str:
+    """Remove anything that looks like a credential from a message."""
+    out = str(text)
+    for pattern, replacement in _SECRET_PATTERNS:
+        out = pattern.sub(replacement, out)
+    return out
+
+
+class _RedactingFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:                                        # pragma: no cover
+            return True
+        cleaned = redact(message)
+        if cleaned != message:
+            record.msg, record.args = cleaned, ()
+        return True
+
+
+for _name in ("coldproof_sa.lib.weather", "coldproof_sa.lib.saws"):
+    logging.getLogger(_name).addFilter(_RedactingFilter())
+
 _OWM_KEY_ENV_NAMES = ("OPENWEATHERMAP_API_KEY", "OWM_API_KEY", "API_KEY")
 
 
@@ -233,6 +270,8 @@ def credential_status(probe: bool = False) -> dict:
     if probe:
         status["openweathermap"]["live_check"] = _probe_openweathermap()
         status["open_meteo"]["live_check"] = _probe_open_meteo()
+        if saws.is_configured() and "warnings" in saws.products():
+            status["saws"]["live_check"] = saws.probe_warnings()
     return status
 
 
@@ -259,7 +298,8 @@ def _probe_openweathermap() -> dict:
         return {"ok": True, "status": resp.status_code,
                 "detail": f"Key works. Durban currently {temp} degC."}
     except requests.RequestException as exc:
-        return {"ok": False, "detail": f"Could not reach OpenWeatherMap: {exc}"}
+        return {"ok": False,
+                "detail": redact(f"Could not reach OpenWeatherMap: {exc}")}
 
 
 def _probe_open_meteo() -> dict:
@@ -286,7 +326,7 @@ def _active_provider() -> str:
     Reporting the intended provider as though it had served is the one thing
     this project cannot do, so both are exposed and the difference is visible.
     """
-    if saws.is_configured():
+    if saws.forecast_enabled():
         return saws.PROVIDER_NAME
     return "openweathermap" if WEATHER_KEY_CONFIGURED else "open-meteo"
 
@@ -434,7 +474,7 @@ def get_current_weather(lat: float, lon: float) -> WeatherReading:
     # labels itself, because a made-up ambient that reads like a measurement is
     # worse than no ambient at all.
     reading: WeatherReading | None = None
-    if saws.is_configured():
+    if saws.forecast_enabled():
         reading = saws.current(lat, lon)
     if reading is None and OPENWEATHERMAP_API_KEY:
         reading = _fetch_openweathermap(lat, lon)
@@ -705,7 +745,7 @@ def get_hourly_forecast(lat: float, lon: float, days: int = 7) -> list:
     # complete one. So a request that outruns the preferred provider falls
     # through to one that covers it, and says which in the log and in the row.
     rows = None
-    if saws.is_configured() and days <= SAWS_FORECAST_MAX_DAYS:
+    if saws.forecast_enabled() and days <= SAWS_FORECAST_MAX_DAYS:
         rows = saws.hourly(lat, lon, days)
     if rows is None and OPENWEATHERMAP_API_KEY and days <= OWM_FORECAST_MAX_DAYS:
         rows = _fetch_openweathermap_hourly(lat, lon, days)

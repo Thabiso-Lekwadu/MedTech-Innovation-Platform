@@ -551,6 +551,12 @@ Four things about it are worth knowing:
   nobody can forge, and a clinic holding the only key that opens a certificate
   could refuse to open it.
 
+  Only the facility the consignment was addressed to can confirm it, only with
+  that facility's key, and only once. A chain is sealed once too, so an issued
+  certificate can never be replaced by a second seal. The seal is also checked
+  against the entries the certificate carries, so a copy whose visible facts
+  were edited cannot keep a valid signature.
+
 - **It survives a restart.** We store chains and certificates in the database.
   They used to live in the API process's memory, which meant a deploy destroyed
   every custody record the service had produced. We recompute the hashes from
@@ -623,10 +629,37 @@ problem at all, they change whether the van arrives, which the planner models
 as a delay. One undifferentiated "bad weather" badge would over-react to the
 second and under-react to the first.
 
-A live warning also **picks which stress scenario the planner should run**, and
-nothing more. The offsets stay exactly as they were, a warning carries a
-category, not a temperature anomaly, but what the weather service has issued
-decides which case applies, and not somebody guessing.
+**How a warning reaches a decision.** The feed is national, and a warning
+names municipalities, not coordinates. So each warning is matched to a place and
+the basis is shown beside it: **area** when it names the facility's municipality
+or town (listed per facility in `parameters.yml`), **road** when its text names a
+road the route uses (the published example names the N3, N1 and N12), and
+**province** only when you ask for it, because a warning for one municipality
+says little about a clinic 300 km away in the same province. Each warning's
+impact level is shown with SAWS's colour band: yellow for levels 1 to 4, orange
+5 to 8, red 9 and 10.
+
+Then it is applied to the hours it covers and nothing else. In the departure
+planner every slot is scored against the warnings active during its own drive
+and wait: a heat or cold warning shifts the ambient for those hours by this
+system's own stress offsets (+10 °C for heat, +5 °C for high discomfort or fire
+danger, −8 °C for cold), and a road warning adds three hours of delay and, at
+orange or red level or for flooding or snow, marks the slot **not advised**,
+which ranks it after every advised slot. In the Interruption Simulator a heat or
+cold warning naming an appliance's facility shifts that facility's ambient for
+the share of the outage it overlaps, and a storm-type warning is reported as
+suggesting an unplanned distribution fault while the cause you chose is kept.
+
+A warning carries a category, not a temperature anomaly, so the offsets stay
+this system's own named stress cases; what the weather service decides is which
+case applies, where, and for which hours. Every warning message received is kept
+in the database, because the feed only reaches back to midnight UTC of the day
+before and a warning that shaped a decision has to be producible later.
+
+**Testing without a key.** A fixture file of simulated warnings in the exact
+AfriGIS shape can be switched on with `SAWS_WARNINGS_FIXTURE`. Every warning
+from it is labelled SIMULATED on every screen, and it is ignored once real
+credentials are set.
 
 ### 6. 🤖 AI Advisory, *the same numbers, in sentences*
 

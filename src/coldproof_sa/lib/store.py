@@ -323,12 +323,44 @@ _DDL = [
     """,
 ]
 
+# SAWS weather warnings, kept as received. The feed only reaches back to
+# midnight UTC yesterday and the history endpoint 31 days at a time, so a
+# warning that shaped a dispatch decision would otherwise be unrecoverable a
+# month later. One row per (warning id, sent): every Update is its own row.
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS weather_warning (
+        warning_id    TEXT NOT NULL,
+        sent          TEXT NOT NULL,
+        message_type  TEXT,
+        event         TEXT NOT NULL,
+        class         TEXT,
+        alert_type    TEXT,
+        level         INTEGER,
+        start_time    TEXT,
+        expires       TEXT,
+        provinces     TEXT,
+        area          TEXT,
+        simulated     INTEGER NOT NULL DEFAULT 0,
+        received_at   TEXT NOT NULL,
+        document      TEXT NOT NULL,
+        PRIMARY KEY (warning_id, sent, simulated)
+    )
+""")
+_DDL.append("CREATE INDEX IF NOT EXISTS weather_warning_window "
+            "ON weather_warning (start_time, expires)")
+
 # Additive migrations for databases created under an earlier schema version.
 # Each is applied on every open and ignored when the column is already there,
 # so upgrading is a matter of starting the service against the existing file.
 _COLUMN_MIGRATIONS = [
     "ALTER TABLE appliance ADD COLUMN decommissioned_at TEXT",
     "ALTER TABLE appliance ADD COLUMN decommission_reason TEXT",
+    # Who last defined this appliance: 'config' (the asset register mirrored
+    # in at start-up) or 'operator' (registered or corrected through the API).
+    # It decides which one wins at the next start: configuration for a
+    # configured unit nobody has edited, the operator for anything they have.
+    # NULL, on a row written before this column existed, reads as 'config'.
+    "ALTER TABLE appliance ADD COLUMN registered_by TEXT",
 ]
 
 
@@ -445,11 +477,11 @@ class ColdProofStore:
             INSERT INTO appliance (asset_id, facility_id, kind, product_key,
                 k_per_hour, latent_reserve_hours, setpoint_c, alarm_min_c,
                 alarm_max_c, appliance_model, sensor_key, doses, vials,
-                doses_are_estimated, created_at, updated_at)
+                doses_are_estimated, registered_by, created_at, updated_at)
             VALUES (:asset_id, :facility_id, :kind, :product_key, :k_per_hour,
                 :latent_reserve_hours, :setpoint_c, :alarm_min_c, :alarm_max_c,
                 :appliance_model, :sensor_key, :doses, :vials,
-                :doses_are_estimated, :created_at, :updated_at)
+                :doses_are_estimated, :registered_by, :created_at, :updated_at)
             ON CONFLICT (asset_id) DO UPDATE SET
                 -- COALESCE, not plain assignment. A caller that passes a
                 -- PARTIAL record -- "just correct the dose count" -- would
@@ -475,6 +507,12 @@ class ColdProofStore:
                 doses = COALESCE(excluded.doses, appliance.doses),
                 vials = COALESCE(excluded.vials, appliance.vials),
                 doses_are_estimated = excluded.doses_are_estimated,
+                -- An operator's edit is never demoted back to configuration by
+                -- the start-up mirror.
+                registered_by = CASE
+                    WHEN appliance.registered_by = 'operator' THEN 'operator'
+                    ELSE COALESCE(excluded.registered_by, appliance.registered_by)
+                END,
                 updated_at = excluded.updated_at
             """,
             {
@@ -492,6 +530,7 @@ class ColdProofStore:
                 "doses": record.get("doses"),
                 "vials": record.get("vials"),
                 "doses_are_estimated": int(bool(record.get("doses_are_estimated"))),
+                "registered_by": record.get("registered_by"),
                 "created_at": now, "updated_at": now,
             })
 
@@ -764,6 +803,43 @@ class ColdProofStore:
              else json.dumps(detail, default=str)))
 
     # -- custody record -------------------------------------------------
+    # -- weather warnings --------------------------------------------------
+    def record_warnings(self, rows: Iterable[dict]) -> int:
+        """Keep every warning message received. Idempotent on (id, sent)."""
+        now = _now_iso()
+        written = 0
+        with self._lock:
+            for row in rows or []:
+                if row.get("id") is None or not row.get("sent"):
+                    continue
+                cursor = self.conn.execute(
+                    """INSERT OR IGNORE INTO weather_warning (warning_id, sent,
+                       message_type, event, class, alert_type, level,
+                       start_time, expires, provinces, area, simulated,
+                       received_at, document)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (str(row["id"]), row["sent"], row.get("message_type"),
+                     row.get("event") or "", row.get("class"),
+                     row.get("alert_type"), row.get("level"),
+                     row.get("start_time"), row.get("expires"),
+                     ",".join(row.get("provinces") or []), row.get("area"),
+                     int(bool(row.get("simulated"))), now,
+                     json.dumps(row, sort_keys=True, default=str)))
+                written += cursor.rowcount
+            self.conn.commit()
+        return written
+
+    def warnings_between(self, start_iso: str, end_iso: str,
+                         include_simulated: bool = False) -> list[dict]:
+        """Stored warning messages whose active window overlaps [start, end]."""
+        sql = ("SELECT document FROM weather_warning WHERE "
+               "(start_time IS NULL OR start_time <= ?) AND "
+               "(expires IS NULL OR expires >= ?)")
+        if not include_simulated:
+            sql += " AND simulated = 0"
+        return [json.loads(r["document"]) for r in self.conn.execute(
+            sql + " ORDER BY start_time", (end_iso, start_iso))]
+
     def upsert_consignment(self, consignment_id: str, product_key: str,
                            schema_version: str = "1.0",
                            origin_id: str | None = None,

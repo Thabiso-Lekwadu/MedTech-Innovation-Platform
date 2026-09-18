@@ -69,7 +69,8 @@ nothing here claims it is.
 | `freeze_point_c` | −0.5 | °C | Conventional | Blood products explicit |
 | `freeze_dwell_minutes` | 15 | min | **Chosen, not published** | Rejects sensor noise; a defensible threshold, not a standard |
 | `activation_energy_j_per_mol` | 83,144.63 | J/mol | ICH Q1A(R2) / USP <1079> convention | Chosen so ΔH/R = 10,000 K exactly, the value in most MKT software |
-| `heat_accrual_threshold_c` | 8.0 | °C | WHO convention (upper label limit) | Below this, no heat damage accrues |
+| `heat_accrual_threshold_c` | 8.0 (6.0 blood) | °C | WHO convention (upper label limit) | Below this, no heat damage accrues |
+| `max_hours_above_window` | 0.5 (blood only) | h | **Chosen, not published**: modelled on the common 30-minute rule for red cells out of controlled storage | Products with no VVM have no heat budget, so before 18 Sep 2026 blood held at 20 °C for a day was still `usable`. Now any time above 6 °C is `review` (`time_above_window`) and more than 30 min is `discard` (`time_above_window_exceeded`). Set it from the issuing blood service's SOP |
 
 **The honest limitation here:** a single activation energy is applied to every
 product. Real vaccines have product-specific degradation kinetics, and a
@@ -165,25 +166,32 @@ known `k`, adds noise, fits, and recovers that `k` to within 2%. That proves the
 fitter works. It proves nothing whatsoever about any physical refrigerator,
 because no physical refrigerator was involved.
 
-### 3.2 The wider automated suite (415 tests)
+### 3.2 The wider automated suite (594 tests, 22 modules, all passing on 18 September 2026)
 
 | Module | Tests | Focus |
 |---|---|---|
-| `test_lib.py` | 89 | Potency, storage risk, custody, routing, facilities, boundary |
+| `test_lib.py` | 91 | Potency, storage risk, custody, routing, facilities, boundary |
 | `test_models.py` | 57 | The legacy `coldchain_med` tree (see the note below) |
 | `test_digital_twin.py` | 44 | Calibration, uncertainty, drift, provenance, the three plausibility guards |
-| `test_pipeline_contract.py` | 40 | Every node runs in dependency order; every output serialises as its catalog type declares |
+| `test_pipeline_contract.py` | 46 | Every node runs in dependency order; every output serialises as its catalog type declares |
 | `test_planning.py` | 31 | Departure-window ranking, condition scenarios, consignment evaluation |
-| `test_sensors_telematics.py` | 30 | Sensor capability gating, position/route reconciliation, credentials |
+| `test_sensors_telematics.py` | 38 | Sensor capability gating, position/route reconciliation, credentials |
 | `test_store.py` | 22 | Durable persistence, replay idempotence, forecast scoring honesty |
 | `test_road_names.py` | 18 | Nearest-named-segment matching, and refusing to guess |
 | `test_registration_lifecycle.py` | 10 | Decommission keeps the evidence, purge destroys it and says so, neither survives a restart by accident |
 | `test_weather_providers.py` | 23 | Every provider fails closed; warnings are split by what they change; a warning selects a scenario without inventing an anomaly |
 | `test_route_cost.py` | 12 | Potency-weighted routing: nothing accrues in-window, the product's own budget decides the detour, the ice reserve stops a pointless one |
-| `test_custody_persistence.py` | 7 | The chain survives a restart, a row altered in the database is detected, the certificate is checked as issued |
+| `test_custody_persistence.py` | 8 | The chain survives a restart, a row altered in the database is detected, the certificate is checked as issued |
 | `test_forecast_scoring.py` | 15 | The accuracy arithmetic checked by hand, and the three ways it can lie: simulated observations, expired predictions, time-travelled readings |
-| `test_fleet_progress.py` | 9 | A stale or diverted vehicle is never given an arrival time, and a nineteen-hour-old fix is never called live |
-| `test_dashboard_renders.py` | 6 | Every tab renders, every button is pressed, the monitor stays a fragment |
+| `test_fleet_progress.py` | 13 | A stale or diverted vehicle is never given an arrival time, and a nineteen-hour-old fix is never called live |
+| `test_dashboard_renders.py` | 11 | Every tab renders, every button is pressed, the monitor stays a fragment |
+| `test_certificate_pdf.py` | 43 | The readable certificate: both states, the withheld verdict, the two-party seal |
+| `test_route_speed.py` | 13 | Drive time from road class and observed speed |
+| `test_road_distance.py` | 10 | Leg length against the straight line; an impossible distance is flagged |
+| `test_layout_rules.py` | 6 | Interface layout rules the dashboard must keep |
+| `test_api_contract.py` | 21 | The FastAPI service itself: wrong receiver key or facility refused, sealed once, unknown asset ids stored not invented, origin ≠ destination, and the SAWS warnings path end to end (feed, facility, route, history limit, planner, simulator) |
+| `test_audit_fixes.py` | 12 | Pre-deployment audit regressions: the blood time rule, a constant ambient field, edited certificate entries, operator edits outranking configuration |
+| `test_saws_warnings.py` | 50 | SAWS weather warnings: the published AfriGIS payload read in full, request parameters (`timeLastRequest`, `startTime`/`endTime`, 31-day limit), warnings-only accounts never calling the forecast, the simulated fixture labelled, update and cancel handling, area / road / province matching, per-slot planner effects, storage effects, and the OpenWeatherMap key never reaching a log line |
 
 Several were written **because a bug was found in the live path, not in theory**, the replayed sensor buffer (`k = 82/h` from a perfect R² = 0.999 fit), the
 leading-plateau fit failure (R² = 0.74 on a textbook curve), the demo feed
@@ -197,7 +205,7 @@ most, because each one records a way the system was actually wrong.
 | Evening load reduction | 1.5 h, scheduled, σ = 0.2 h, 27 °C | ILR safe; perished-seal domestic fridge → `evacuate_stock_now` |
 | Municipal maintenance | 4 h, scheduled, σ = 0.5 h | Ranked triage across the estate |
 | Distribution fault | 4 h, unscheduled, σ = 1.2 h | Wider time-to-breach distribution than the scheduled case |
-| Freeze excursion | −3 °C, 4 h, hexavalent | `discard`, `freeze_excursion`, irreversible, **and `review` / `freeze_detection_unavailable` if the probe is a DHT22** |
+| Freeze excursion | −3 °C, 4 h, hexavalent | `discard`, `freeze_excursion`, irreversible, **and `review` / `freeze_detection_unavailable` if the probe is a DHT11** (the DHT22 reads to −40 °C and is not freeze-blind) |
 | Long-haul transport | Depot → clinic, 8 departure windows | Peak cargo temperature spread across windows; earliest departure ranked first |
 | No road graph | Any OD pair | Flagged straight-line estimate, never presented as a route |
 | Replayed sensor buffer | 40 readings in 2 ms | Episode **rejected**, reason recorded, `k` unchanged |

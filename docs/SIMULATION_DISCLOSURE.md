@@ -45,17 +45,20 @@ data.
 
 ## 2. Which elements we have already developed and validated
 
-**Developed and tested:** 519 automated tests across 19 modules, covering the
+**Developed and tested:** 594 automated tests across 22 modules, covering the
 degradation science, the fridge learning, sensor capability, the durable record,
 the routing cost model, the custody record, the weather providers, the
 registration lifecycle, the vehicle tracking and the forecast scoring. A
-separate harness drives the entire operator interface across seven scenarios
+separate harness drives the entire operator interface across eight scenarios
 with every button pressed.
 
 **Validated internally:** a 20-check evidence suite that reports its own
-failures and skips. Two checks currently report SKIPPED instead of PASSED, and
-the report states plainly that a skip is not a pass. Those two need real
-hardware.
+failures and skips. With the national road graph loaded it reads 19 PASS, 0
+FAIL and 1 SKIPPED. The skipped check is forecast error against real
+observations, and it needs real hardware: no forecast has yet been scored
+against a physical probe. On a machine without the road graph a second check,
+road graph scale, also reports SKIPPED. The report states plainly that a skip is
+not a pass.
 
 **Not yet validated:** our predictions against a physical fridge. We write down
 every prediction before the outcome and score it afterwards, so the machinery
@@ -137,8 +140,9 @@ Stated as risks, not as solved problems.
 
 **Step 1, one afternoon: one fridge, one logger.** Put a logger in a real clinic
 fridge, unplug it, record for three hours, submit the curve. This converts our
-thermal model from indicative to measured and turns two SKIPPED validation
-checks into real results. The highest value per hour of any work we have left.
+thermal model from indicative to measured, and the continuous feed that follows
+it turns the SKIPPED forecast-accuracy check into a real result. The highest
+value per hour of any work we have left.
 
 **Step 2, two weeks: one node, one clinic.** One microcontroller and probe
 reporting continuously from one real fridge. Gives us real predictions scored
@@ -181,8 +185,10 @@ Reports which credentials are configured, whether they work, and warns that the
 custody signing key is the demonstration one.
 
 The Digital Twins tab shows each fridge model's calibration status. On the
-demonstration instance every one reads `synthetic_only`.
+demonstration instance none reads `field_calibrated`: the four appliances fed by
+the simulated probe read `synthetic_only`, and the rest read `uncalibrated`
+because they have not had a warming episode yet.
 
 The validation report at `data/09_reporting/validation_report.md` lists every
-check with its result, including the two that are SKIPPED and what each of them
-does not demonstrate.
+check with its result, including the one that is SKIPPED and what it does not
+demonstrate.

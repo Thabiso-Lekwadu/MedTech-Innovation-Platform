@@ -278,20 +278,41 @@ class AmbientField:
         temps = [t for _, _, t in self.samples]
         return (min(temps), max(temps))
 
+    @property
+    def is_constant(self) -> bool:
+        """True when the field cannot vary along the route.
+
+        One sample is a constant, and so are several samples that all carry
+        the same figure, which is what a fallback provider returns for every
+        point when the weather service could not be reached. Reporting the
+        second case as a field would claim a spatial variation that was never
+        measured.
+        """
+        lo, hi = self.span()
+        return len(self.samples) == 1 or (hi - lo) < 1e-9
+
     def as_dict(self) -> dict:
         lo, hi = self.span()
+        if len(self.samples) == 1:
+            note = ("One sample — this is a single ambient figure applied to "
+                    "the whole route, not a field. Route choice cannot "
+                    "respond to temperature that does not vary.")
+        elif self.is_constant:
+            note = ("%d sampled points, all at the same %.1f degC, so this is a "
+                    "constant, not a field. Usually it means the weather "
+                    "service could not be reached and every point fell back "
+                    "to the same figure. Route choice cannot respond to "
+                    "temperature that does not vary." % (len(self.samples), lo))
+        else:
+            note = ("Inverse-distance interpolation between %d sampled "
+                    "points. Between samples this is an estimate, not a "
+                    "measurement." % len(self.samples))
         return {
             "samples": len(self.samples),
             "source": self.source,
             "min_c": round(lo, 2), "max_c": round(hi, 2),
-            "is_constant": len(self.samples) == 1,
-            "note": ("One sample — this is a single ambient figure applied to "
-                     "the whole route, not a field. Route choice cannot "
-                     "respond to temperature that does not vary."
-                     if len(self.samples) == 1 else
-                     "Inverse-distance interpolation between %d sampled "
-                     "points. Between samples this is an estimate, not a "
-                     "measurement." % len(self.samples)),
+            "is_constant": self.is_constant,
+            "note": note,
         }
 
 

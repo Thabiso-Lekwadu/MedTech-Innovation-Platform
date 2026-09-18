@@ -1248,14 +1248,25 @@ with tabs[1]:
     trials = c5.select_slider("Monte-Carlo trials",
                               [500, 1500, 3000, 8000], 1500, key="sim_trials")
 
-    signature = _sim_signature(hours, source, ambient_override, trials, doors)
+    apply_warnings = st.checkbox(
+        "Apply SAWS weather warnings for each appliance's facility",
+        value=False, key="sim_apply_warnings",
+        help="Heat or cold warnings that name an appliance's municipality and "
+             "overlap the interruption shift that facility's ambient by this "
+             "system's own stress offsets, for the share of the interruption "
+             "they cover. Storm-type warnings are reported as suggesting an "
+             "unplanned distribution fault; the cause you chose is kept.")
+
+    signature = _sim_signature(hours, source, ambient_override, trials, doors) \
+        + (bool(apply_warnings),)
 
     run_now = st.button("Run simulation", type="primary", key="sim_run")
     if run_now:
         payload = api_post("/v1/storage/simulate", {
             "expected_hours": hours, "source": source,
             "ambient_c": ambient_override or None, "trials": trials,
-            "door_openings_lambda": doors})
+            "door_openings_lambda": doors,
+            "apply_warnings": bool(apply_warnings)})
         if payload:
             st.session_state["sim"] = payload
             st.session_state["sim_signature"] = signature
@@ -1272,6 +1283,22 @@ with tabs[1]:
                 "below is the previous answer, not the one your current "
                 "selection would produce. Press **Run simulation** again.",
                 icon="♻️")
+
+        warn_info = sim.get("warnings") or {}
+        if warn_info.get("applied"):
+            touched = [r for r in sim.get("results") or []
+                       if (r.get("warnings") or {}).get("thermal_warnings")
+                       or (r.get("warnings") or {}).get("road_warnings")]
+            (st.warning if touched else st.success)(
+                "**SAWS warnings %s%s.** %s"
+                % ("applied" if touched else "checked",
+                   " (SIMULATED fixture)" if warn_info.get("simulated") else "",
+                   "; ".join("%s: %s" % (r["asset_id"], r["warnings"]["note"])
+                             for r in touched)
+                   or "None names these facilities during the interruption."),
+                icon="🌩️")
+        elif warn_info.get("note") and warn_info.get("note") != "Not requested.":
+            st.info(warn_info["note"], icon="🌩️")
 
         window = dict(sim.get("window", {}) or {})
         used = window.get("cause", {}) or {}
@@ -1736,9 +1763,11 @@ def _proof_of_cold(trip: dict, origin_id: str, dest_id: str,
                                 silent=True) or chain
                 entries = chain.get("entries") or []
         seal_facility = b3.text_input(
-            "Seal at facility", dest_id, key="custody_seal_facility",
-            help="The facility taking receipt. Its key signs the chain head.")
-        if b2.button("Seal on arrival", key="custody_seal", type="primary"):
+            "Consigned to", dest_id, key="custody_seal_facility",
+            help="The facility this consignment is addressed to, recorded on "
+                 "the certificate. The depot's signing key seals the chain "
+                 "head; this facility countersigns later, on delivery.")
+        if b2.button("Seal at dispatch", key="custody_seal", type="primary"):
             out = api_post("/v1/consignments/%s/seal" % chain["consignment_id"],
                            None, facility_id=seal_facility)
             if out:
@@ -2378,9 +2407,11 @@ with tabs[3]:
     live = conditions_payload.get("live") or {}
     if live.get("available") and live.get("driven_by"):
         st.error(
-            "**SAWS has warnings in force for %s.** The planner suggests the "
+            "**SAWS has warnings in force for %s%s.** The planner suggests the "
             "**%s** scenario. %s"
-            % (origin_id, live.get("recommended_label", "—"),
+            % (origin_id,
+               " (SIMULATED fixture)" if live.get("simulated") else "",
+               live.get("recommended_label", "—"),
                live.get("reason", "")), icon="🌩️")
     condition_labels = [c["label"] for c in conditions] or ["As forecast"]
     condition_keys = [c["key"] for c in conditions] or ["as_forecast"]
@@ -2408,13 +2439,30 @@ with tabs[3]:
     latest = w2.number_input("Latest departure hour", 0, 23, 18, 1,
                              key="plan_latest")
 
+    u1, u2 = st.columns(2)
+    use_warnings = u1.checkbox(
+        "Score each slot against SAWS warnings on this route", value=True,
+        key="plan_use_warnings",
+        help="Warnings that name a stop on the route, or a road it uses, are "
+             "applied to the slots whose hours they overlap: heat and cold "
+             "shift the ambient for those hours, road warnings add a delay "
+             "and, at orange or red level or for flooding or snow, make the "
+             "slot not advised.")
+    province_level = u2.checkbox(
+        "Also apply province-only matches", value=False,
+        key="plan_warnings_province",
+        help="Off by default. A warning for one municipality says little about "
+             "a clinic hundreds of kilometres away in the same province.")
+
     if st.button("Rank departure slots", type="primary", key="plan_run"):
         st.session_state["plan"] = api_post("/v1/trip/plan", {
             "origin_id": origin_id, "destination_id": dest_id,
             "products": lines_payload, "days": int(horizon_days),
             "slot_hours": float(slot_hours), "idle_hours": idle,
             "active_cooling": cooling, "scenario": scenario_key,
-            "earliest_hour": int(earliest), "latest_hour": int(latest)})
+            "earliest_hour": int(earliest), "latest_hour": int(latest),
+            "use_warnings": bool(use_warnings),
+            "warnings_province_level": bool(province_level)})
 
     plan = st.session_state.get("plan")
     if plan:
@@ -2433,6 +2481,28 @@ with tabs[3]:
         else:
             st.error("**This is not a forecast.** %s"
                      % forecast.get("note", ""), icon="🌐")
+
+        warn = plan.get("warnings") or {}
+        if warn.get("used") and warn.get("matched_to_route"):
+            st.warning("**%s**%s"
+                       % (warn.get("note", ""),
+                          "" if not warn.get("simulated") else
+                          " These are SIMULATED warnings from the fixture "
+                          "file, not issued by SAWS."), icon="🌩️")
+            with st.expander("SAWS warnings on this route (%d)"
+                             % warn.get("matched_to_route", 0)):
+                st.dataframe(pd.DataFrame([{
+                    "Event": w.get("event"),
+                    "Level": w.get("level") or "—",
+                    "Colour": w.get("colour") or "—",
+                    "From": (w.get("start_time") or "")[:16].replace("T", " "),
+                    "Until": (w.get("expires") or "")[:16].replace("T", " "),
+                    "Area": w.get("area") or "—",
+                    "Why it applies": w.get("match_detail") or "—",
+                } for w in warn.get("warnings") or []]),
+                    use_container_width=True, hide_index=True)
+        elif warn.get("note"):
+            st.caption("🌩️ " + warn["note"])
 
         if summary.get("headline"):
             if summary.get("best", {}).get("doses_at_discard"):
@@ -2469,6 +2539,9 @@ with tabs[3]:
                 "Doses lost": s["doses_at_discard"],
                 "Heat budget": "%.3f%%" % s["vvm_budget_used_pct"],
                 "Freeze risk": "yes" if s["any_freeze"] else "",
+                "SAWS warnings": ", ".join(sorted({w.get("event") or "?"
+                                                   for w in s.get("warnings") or []})),
+                "Advised": "NO" if s.get("not_advised") else "",
             } for s in slots])
             st.dataframe(frame, use_container_width=True, hide_index=True,
                          height=360)
@@ -2785,15 +2858,25 @@ def _severe_weather_panel(facility_id: str) -> None:
                    "which the planner models as a delay." % len(transit),
                    icon="🚧")
 
+    if payload.get("simulated"):
+        st.info("These warnings are **SIMULATED**, read from the fixture file "
+                "named by SAWS_WARNINGS_FIXTURE. They were not issued by SAWS.",
+                icon="🧪")
     st.dataframe(pd.DataFrame([{
         "Event": w.get("event"),
         "Affects": ("cold chain" if w.get("affects_cold_chain")
                     else "transit" if w.get("affects_transit") else "—"),
-        "Severity": w.get("severity") or "—",
+        "Level": w.get("level") or "—",
+        "Colour": w.get("colour") or "—",
         "Area": w.get("area") or "—",
+        "Match": w.get("match_basis") or "—",
         "From": (w.get("start_time") or "")[:16].replace("T", " "),
         "Until": (w.get("expires") or "")[:16].replace("T", " "),
     } for w in payload["warnings"]]), use_container_width=True, hide_index=True)
+    for w in payload["warnings"]:
+        if w.get("instruction"):
+            st.caption("**%s, %s:** %s" % (w.get("event"), w.get("area") or "",
+                                           w["instruction"]))
 
     unknown = payload.get("unrecognised_events") or []
     if unknown:

@@ -154,8 +154,8 @@ different problem from a bad model.
 
 | Table | Holds |
 |---|---|
-| `appliance` | The register: every appliance, its facility, product, thermal parameters and alarm band |
-| `reading` | Every temperature reading with its provenance and sensor |
+| `appliance` | The register: every appliance, its facility, product, thermal parameters and alarm band, when it was decommissioned and why, and `registered_by` (`config` for a unit mirrored in from the asset register, `operator` for one registered or corrected through the interface; an operator's values always win at start-up, configuration wins otherwise) |
+| `reading` | Every temperature reading with its provenance and sensor. A reading for an asset id nobody has registered is still kept here (the service answers 202 and does not invent an appliance), and it is attached when that appliance is registered |
 | `position` | Vehicle GPS fixes |
 | `calibration` | Every time an appliance model was updated, and whether we accepted the evidence |
 | `forecast` | Every prediction, and what actually happened |
@@ -163,6 +163,7 @@ different problem from a bad model.
 | `consignment` | Custody chains |
 | `custody_entry` | Each entry in a chain, with its hash and the previous hash |
 | `certificate` | Issued certificates, stored exactly as signed |
+| `weather_warning` | Every SAWS warning message received (each update is its own row), with its event, level, window, provinces and areas, and the message as received. Simulated fixture warnings are stored flagged `simulated = 1` and are excluded from history queries by default |
 
 Our schema is plain SQL with no SQLite-specific types, deliberately, so the same
 schema runs on PostgreSQL for a provincial instance. One data model, two

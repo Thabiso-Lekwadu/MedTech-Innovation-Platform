@@ -4,7 +4,7 @@
 
 A Kedro project. Refactor of **EcoTransit NC** (fish/seafood cold chain, MICT SETA
 Hackathon) for the 2026 South Africa MedTech Innovation Challenge.
-**Category A · TRL 4 · Track 2 primary.** Closes 25 September 2026.
+**Category A · TRL 4 · Track 3 primary (Secure Workflow), with Track 1 and Track 2 integrated.** Closes 25 September 2026. The reasoning is in [`docs/TRL_AND_TRACK.md`](docs/TRL_AND_TRACK.md).
 
 ---
 
@@ -13,9 +13,9 @@ Hackathon) for the 2026 South Africa MedTech Innovation Challenge.
 Everything runs through [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync                       # core: the pipeline and the domain library
-uv run kedro run              # full run, offline, ~10 seconds
-uv run pytest                 # 415 tests
+uv sync --extra app           # the pipeline, the service and the dashboard
+uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
+uv run pytest                 # 594 tests
 ```
 
 That first run completes **with no network and no downloads**, and tells you
@@ -90,7 +90,7 @@ src/coldchain_med/   LEGACY, the pre-Kedro tree. See the note below.
 app/                 FastAPI service, Streamlit dashboard + route map, MQTT bridge,
                      Traccar client, probe feed
 hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
-tests/               415 tests: domain library, digital twin, sensors
+tests/               594 tests: domain library, digital twin, sensors
                      & telematics, durable store, registration lifecycle,
                      route cost model, custody persistence, weather
                      providers, pipeline contracts, dashboard harness
@@ -394,23 +394,66 @@ all; they change whether the van arrives, which the planner already models as a
 delay. One undifferentiated "severe weather" signal would either over-react to
 the second or under-react to the first.
 
-A live warning **chooses which stress scenario to run**, and nothing more. The
-offsets are unchanged, they are still this system's own hypotheticals, because
-a warning carries a category and not a temperature anomaly, but *which* case
-applies is now decided by what the weather service has issued rather than by
-someone guessing. `/v1/trip/conditions?facility_id=…` says which scenario the
-live warnings imply and why.
+### SAWS weather warnings: scored per slot, per place
 
-**Status.** SAWS is behind paid tiers, so the client is built and parked until
-there is budget for it, the chain runs on OpenWeatherMap today and switches the
-moment credentials appear, with no other change. The OAuth2 flow, the token
-cache and the request headers are written against AfriGIS's published
-documentation and are complete. The **response
-adapters are not yet verified against real payloads**, the field shapes are
-behind credentials that have been requested and not granted, so every adapter
-fails closed: a payload it cannot read is discarded and the next provider is
-used, and `saws.ADAPTERS_VERIFIED` reports `False` through the credentials
-endpoint until that check has been done against a live response.
+The deployment's AfriGIS account covers the **weather-warnings** product
+(`/v1/feed`, `/v1/history`), and that is what the system uses SAWS for.
+`SAWS_PRODUCTS=warnings` (the default) means no forecast request is ever sent to
+AfriGIS; ambient forecasts stay on OpenWeatherMap and Open-Meteo.
+
+What happens to a warning, step by step:
+
+1. **Fetched and kept.** The feed is read every five minutes, incrementally
+   with `timeLastRequest` after the first read, and every message is written to
+   the `weather_warning` table, because the feed only reaches back to midnight
+   UTC yesterday and a warning that shaped a decision must be producible later.
+2. **Reduced to what is in force.** The latest message per warning id wins, a
+   `Cancel` removes the warning, and anything past `expires` is inactive.
+3. **Classified by what it changes.** Impact-based names are matched by
+   keyword, so "Disruptive Rain" and "Damaging Winds" count as road warnings,
+   "Heat Wave" and "Extreme Heat" as hot, "Extreme Cold" as cold, "High Seas" as
+   marine. The impact level is parsed from `alertType` ("Warning Level 5") into
+   SAWS's colour bands (yellow 1 to 4, orange 5 to 8, red 9 to 10). An event this
+   build cannot classify is shown and flagged, never dropped.
+4. **Matched to places, with the basis stated.** A warning names
+   municipalities, not coordinates. `weather_warnings.facility_areas` in
+   `parameters.yml` names the municipality and town of every seed facility. A
+   warning applies at `area` level when it names that area, or a place in the
+   facility's own name; at `road` level when its text names a road the route
+   uses (the published example names the N3, N1 and N12); and at `province`
+   level only when asked, because a warning for one municipality says little
+   about a clinic 300 km away in the same province.
+5. **Applied to the hours it covers, and nothing else.**
+   - In the **departure planner** each slot is scored against the warnings
+     active during its own drive and wait. Heat and cold warnings shift the
+     ambient for those hours by this system's own stress offsets (+10 °C heat,
+     +5 °C high discomfort or fire danger, −8 °C cold). Road warnings add a
+     three-hour delay and, at orange or red level or for flooding or snow, mark
+     the slot **not advised**, which ranks it after every advised slot.
+   - In the **interruption simulator** ("Apply SAWS weather warnings") heat and
+     cold warnings naming an appliance's facility shift that facility's ambient
+     for the share of the outage they overlap. Storm-type warnings are reported
+     as suggesting an unplanned distribution fault; the cause you chose is kept.
+   - In **Conditions**, a facility's own warnings choose which named stress
+     case to suggest, and warnings elsewhere in the country do not.
+
+**Testing before the key arrives.** `SAWS_WARNINGS_FIXTURE` points at a file of
+simulated warnings in the exact AfriGIS response shape;
+`data/01_raw/weather/saws_warnings_sample.json` holds eight messages (a heat
+wave at Jozini and Manguzi with an update, orange disruptive rain over
+Pietermaritzburg naming the N3 and N2, snow at Mount Frere, wind and high seas in
+Cape Town, and a cancelled thunderstorm warning in Johannesburg), timed relative
+to now so the demonstration stays current. Every record from it is marked
+SIMULATED on every screen and in every response, and the file is ignored once
+live credentials are set.
+
+**Status.** The OAuth2 flow, token cache and headers match AfriGIS's
+published authentication documentation (Basic auth to
+`auth.afrigis.services/oauth2/token`, one-hour tokens, `Authorization: Bearer`
+plus `x-api-key`). The warnings adapter is written to the published OpenAPI
+schema and reports `warnings_adapter_verified: false` until it has read one live
+response. `uv run coldproof-build --check-keys` makes a real feed call and says
+which of the token, the feed or the payload failed.
 
 ---
 
@@ -611,32 +654,43 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing here:** 415 tests: 91 on the domain library, 57 on the
-legacy model tree, 44 on the digital twin, 31 on planning, 30 on sensor
-capability and telematics, 22 on the durable store, 18 on road-name matching,
-23 on the weather providers, 15 on forecast scoring, 9 on vehicle tracking, 12 on the route cost model, 10 on the
-registration lifecycle, 7 on custody persistence, 6 on the dashboard render
-harness, and 40 contract tests that execute every pipeline node in
-dependency order against the real `parameters.yml` and check each output actually
-serialises as its catalog entry declares. That last check is what catches the
-tuple-keys-in-JSON class of bug, which otherwise only surfaces at save time after
-the expensive stages have run.
+**Tested and passing, 18 September 2026:** 594 tests across 22 modules, run
+with the real pytest, the real Kedro 0.19.15 and the real FastAPI against a
+copy of this folder with the national road graph loaded: 91 on the domain
+library, 57 on the legacy model tree, 50 on SAWS weather warnings, 46 pipeline
+contract tests, 44 on the digital twin, 43 on the readable certificate, 38 on
+sensor capability and telematics, 31 on planning, 23 on the weather providers,
+22 on the durable store, 21 on the FastAPI service itself, 18 on road-name
+matching, 15 on forecast scoring, 13 on vehicle tracking, 13 on route speed, 12
+on the route cost model, 12 audit regressions, 11 on the dashboard render
+harness, 10 on the registration lifecycle, 10 on road distance, 8 on custody
+persistence and 6 on layout rules. The pipeline contract tests execute every node in dependency
+order against the real `parameters.yml` and check each output actually
+serialises as its catalog entry declares, which catches the tuple-keys-in-JSON
+class of bug before the expensive stages run.
 
-Also verified end to end, in a separate process each time: the twin registry
-**accumulates** across runs (6 → 12 observations over two runs rather than being
+Also run for real on that date: `kedro run --pipeline analysis` (15 of 15
+nodes, 26 seconds), every one of the service's endpoints through a smoke script
+(no 5xx responses, nothing slower than 3 seconds), and the dashboard harness (13
+of 13 checks, across eight scenarios including simulated SAWS warnings).
+
+Verified end to end in earlier passes, in a separate process each time: the twin
+registry **accumulates** across runs (6 → 12 observations over two runs, never
 reset), and a probe reading posted to the API is written to the telemetry file,
-picked up by the next `calibrate` run, and folded into that appliance's twin, promoting it from `synthetic_only` to `field_calibrated` with the true `k` inside
-the reported interval.
+picked up by the next `calibrate` run and folded into that appliance's twin,
+promoting it from `synthetic_only` to `field_calibrated` with the true `k`
+inside the reported interval.
 
-**Not executed here:** `kedro run` itself, FastAPI and Streamlit. PyPI was
-unreachable from the environment this was authored in, so those three could not
-be installed. Everything is byte-compiled and every cross-module import is
-resolved statically, and the contract tests run the node functions directly, but
-run `uv run kedro run` and `uv run pytest` locally before relying on it.
+**Not executed:** Streamlit itself, which could not be installed where that run
+happened. The interface is covered by the harness, which executes the whole
+dashboard against a stubbed widget layer. Click through it once before a
+demonstration. A full `uv run kedro run` also includes the road-network stage,
+which rebuilds the national graph from the extract (about forty minutes).
 
 The test suite runs with or without Kedro installed: `tests/conftest.py` installs
 a minimal faithful stub of the three Kedro APIs this project uses when the real
-package is absent, and steps aside when it is present.
+package is absent, and steps aside when it is present. The FastAPI tests skip
+themselves when FastAPI is not installed.
 
 ---
 

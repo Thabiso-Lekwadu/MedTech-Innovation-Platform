@@ -483,10 +483,35 @@ def _run_pipeline(registry, parameters, pipeline_name: str = "__default__") -> d
     return store
 
 
+def _isolated_parameters(parameters: dict, root) -> dict:
+    """The real parameters, with every on-disk artefact pointed into `root`.
+
+    The acceptance run is defined as "no network and no graph". Left on the
+    real relative paths it was only that on a clean checkout: on a machine
+    that has built the national data it either found the 137 MB road extract
+    and started a 40-minute graph build inside the test suite, or found the
+    built graph and (correctly) refused to overwrite it, failing 14 tests.
+    The run must not depend on, or touch, whatever the working copy holds.
+    """
+    import copy
+
+    isolated = copy.deepcopy(parameters)
+    isolated["roads"]["extract_path"] = str(root / "absent_roads.gpkg")
+    isolated["graph"]["bundle_path"] = str(root / "absent_bundle.pkl")
+    if "digital_twin" in isolated:
+        twin = isolated["digital_twin"]
+        if "registry_path" in twin:
+            twin["registry_path"] = str(root / "asset_twins.json")
+        if "telemetry_path" in twin:
+            twin["telemetry_path"] = str(root / "telemetry_readings.json")
+    return isolated
+
+
 @pytest.fixture(scope="module")
-def run_store(registry, parameters):
+def run_store(registry, parameters, tmp_path_factory):
     """One full offline run, shared by the assertions below."""
-    return _run_pipeline(registry, parameters)
+    root = tmp_path_factory.mktemp("offline_run")
+    return _run_pipeline(registry, _isolated_parameters(parameters, root))
 
 
 def test_full_pipeline_runs_offline(run_store):

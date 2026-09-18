@@ -335,6 +335,55 @@ digital_twin:
 #      endpoint (/v1/telematics/incoming). Nothing else to host.
 #   2. `python -m app.traccar_client` polling an existing Traccar server, which
 #      is the right shape wherever a fleet is already tracked there.
+# ---------------------------------------------------------------------------
+# SAWS weather warnings (AfriGIS weather-warnings API)
+#
+# A warning names municipalities and towns, not coordinates. `facility_areas`
+# says which ones each facility sits in, so a warning can be matched to a
+# facility on a NAMED area and not on a guess. Facilities not listed here are
+# still matched when a place in the warning appears in their own name or
+# address, and otherwise only by province, which is reported and not applied
+# unless `apply_province_level` is true.
+# ---------------------------------------------------------------------------
+weather_warnings:
+  apply_province_level: false
+  facility_areas:
+    DEP-GP-01: [City of Johannesburg, Johannesburg]
+    DEP-KZN-01: [Msunduzi, Pietermaritzburg]
+    DEP-WC-01: [City of Cape Town, Cape Town]
+    DEP-EC-01: [King Sabata Dalindyebo, Mthatha]
+    DEP-LP-01: [Polokwane]
+    DEP-MP-01: [City of Mbombela, Mbombela, Nelspruit]
+    DEP-NC-01: [Sol Plaatje, Kimberley]
+    DEP-FS-01: [Mangaung, Bloemfontein]
+    DEP-NW-01: [Mahikeng, Mafikeng]
+    HOSP-GP-01: [City of Johannesburg, Johannesburg, Soweto]
+    HOSP-GP-02: [City of Johannesburg, Johannesburg]
+    HOSP-GP-03: [City of Tshwane, Tshwane, Pretoria]
+    HOSP-WC-01: [City of Cape Town, Cape Town]
+    HOSP-WC-02: [City of Cape Town, Cape Town, Bellville]
+    HOSP-KZN-01: [eThekwini, Durban]
+    HOSP-KZN-02: [Msunduzi, Pietermaritzburg]
+    HOSP-EC-01: [Nelson Mandela Bay, Gqeberha, Port Elizabeth]
+    HOSP-EC-02: [King Sabata Dalindyebo, Mthatha]
+    HOSP-FS-01: [Mangaung, Bloemfontein]
+    HOSP-LP-01: [Polokwane]
+    HOSP-MP-01: [City of Mbombela, Mbombela, Nelspruit]
+    HOSP-NC-01: [Sol Plaatje, Kimberley]
+    HOSP-NW-01: [Rustenburg]
+    CLIN-KZN-01: [Jozini]
+    CLIN-KZN-02: [uMhlabuyalingana, Manguzi]
+    CLIN-LP-01: [Greater Giyani, Giyani]
+    CLIN-LP-02: [Thulamela, Thohoyandou]
+    CLIN-EC-01: [Ingquza Hill, Lusikisiki]
+    CLIN-EC-02: [Umzimvubu, Mount Frere]
+    CLIN-NC-01: [Nama Khoi, Springbok]
+    CLIN-NC-02: [Dawid Kruiper, Upington]
+    CLIN-WC-01: [Beaufort West]
+    CLIN-MP-01: [Bushbuckridge]
+    CLIN-NW-01: [Naledi, Vryburg]
+    CLIN-FS-01: [Maluti-a-Phofung, Phuthaditjhaba, Qwaqwa]
+
 telematics:
   # Traccar device identifier -> asset id in this system. A device that is not
   # listed here is tracked under its own name and reported as UNMAPPED; it is
@@ -408,7 +457,7 @@ routing:
     - {origin: DEP-EC-01, destination: CLIN-EC-01}
     - {origin: DEP-NC-01, destination: CLIN-NC-01}
     - {origin: DEP-WC-01, destination: CLIN-WC-01}
-  weighting: spoilage          # 'spoilage' | 'time'
+  weighting: thermal           # 'thermal' (potency-priced, the service default) | 'time' | 'spoilage' (legacy roughness, comparison only)
   idle_hours: 0.5              # expected stop time en route
   active_cooling: true         # false models a passive cooler box
   ambient_c: 27.0              # null -> live lookup per leg

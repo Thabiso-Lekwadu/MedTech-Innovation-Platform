@@ -91,23 +91,31 @@ def evaluate_legs(od_pairs: list[dict], bundle: dict, snap: dict,
     snapped = _snapped_map(snap)
     product_key = products_params.get("default", "hexavalent_dtp_hepb_hib_ipv")
     product = EPI_PRODUCTS[product_key]
-    weighting = routing_params.get("weighting", "spoilage")
+    # "thermal" by default, the same potency-priced cost the service routes on.
+    # This node defaulted to "spoilage", the roughness cost inherited from the
+    # fish cold chain, so the pipeline's route_evaluations were chosen on road
+    # surface while the API and the dashboard chose on heat dose, and the two
+    # could disagree about the same pair.
+    weighting = routing_params.get("weighting", "thermal")
     configured_ambient = routing_params.get("ambient_c")
+    active_cooling = bool(routing_params.get("active_cooling", True))
 
     evaluations = []
     for pair in od_pairs:
         origin = facilities[pair["origin_id"]]
         destination = facilities[pair["destination_id"]]
-        leg = route_between(graph_bundle, origin, destination, snapped, weighting)
 
         ambient = configured_ambient
         if ambient is None:
             ambient = _mean_live_ambient(origin, destination)
+        leg = route_between(graph_bundle, origin, destination, snapped, weighting,
+                            product=product, ambient=float(ambient),
+                            active_cooling=active_cooling)
 
         evaluation = evaluate_route(
             leg, product, ambient_c=float(ambient),
             idle_hours=float(routing_params.get("idle_hours", 0.5)),
-            active_cooling=bool(routing_params.get("active_cooling", True)),
+            active_cooling=active_cooling,
         )
         if graph_bundle is not None:
             evaluation["weighting_comparison"] = compare_weightings(
@@ -169,7 +177,9 @@ def rank_departure_windows(od_pairs: list[dict], bundle: dict, snap: dict,
         origin = facilities[pair["origin_id"]]
         destination = facilities[pair["destination_id"]]
         leg = route_between(graph_bundle, origin, destination, snapped,
-                            routing_params.get("weighting", "spoilage"))
+                            routing_params.get("weighting", "thermal"),
+                            product=product, ambient=float(mean_c),
+                            active_cooling=bool(routing_params.get("active_cooling", True)))
         windows = compare_departure_windows(
             leg, product, ambient, start=start,
             windows=int(window_params.get("count", 8)),

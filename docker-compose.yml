@@ -16,7 +16,11 @@ services:
   backend:
     build: .
     ports: ["8000:8000"]
-    volumes: ["./data:/app/data:ro"]
+    # Read-write. The service writes the durable store (coldproof.sqlite3),
+    # the twin registry and the telemetry stream under data/. Mounted
+    # read-only, every reading, calibration and custody record fails to
+    # persist and lives only as long as the container.
+    volumes: ["./data:/app/data", "./conf/local:/app/conf/local:ro"]
     env_file: [.env]
     environment:
       COLDPROOF_DATA_DIR: /app/data

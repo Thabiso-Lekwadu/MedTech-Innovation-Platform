@@ -43,6 +43,7 @@ from urllib.parse import parse_qsl
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -60,7 +61,8 @@ from coldproof_sa.lib.digital_twin import (
     TwinRegistry,
     detect_warming_episodes,
 )
-from coldproof_sa.lib.facilities import FacilityRegistry, province_of
+from coldproof_sa.lib.facilities import FacilityRegistry, nearest_province, province_of
+from coldproof_sa.lib import weather_warnings as ww
 from coldproof_sa.lib.potency import EPI_PRODUCTS, ExposureState, ProductProfile
 from coldproof_sa.lib.priority import TIERS, fleet_summary, rank_appliances
 from coldproof_sa.lib.trip_planner import (
@@ -194,6 +196,12 @@ FORECAST_HORIZONS_H = tuple(
                                      "0.5,2.0").split(",") if h.strip())
 FORECASTING_ENABLED = os.environ.get("COLDPROOF_FORECAST", "1") not in ("0", "false", "False")
 
+# A reading for an asset id nobody registered is kept in the store and NOT
+# turned into an appliance, unless this is switched on. See
+# telemetry_incoming for why the old default was wrong.
+AUTO_REGISTER_UNKNOWN_ASSETS = os.environ.get("COLDPROOF_AUTOREGISTER", "0") in (
+    "1", "true", "True")
+
 # How much history to pull back into memory at boot. The store keeps
 # everything; memory holds a working window.
 REHYDRATE_READINGS = int(os.environ.get("COLDPROOF_REHYDRATE", "2000"))
@@ -257,6 +265,34 @@ def _receipt_valid(certificate: dict | None) -> bool | None:
 def _receiver_key_is_configured(facility_id: str) -> bool:
     env_name = "COLDPROOF_RECEIVER_KEY_" + str(facility_id).upper().replace("-", "_")
     return bool(os.environ.get(env_name, ""))
+
+
+def _consignment_destination(consignment_id: str, certificate: dict | None) -> str | None:
+    """The facility a consignment was dispatched TO, from its own record.
+
+    Read from the dispatch entry first (it is inside the signed chain), then
+    from the stored consignment row. None when neither says, which only happens
+    for records created outside this service.
+    """
+    for entry in (certificate or {}).get("entries") or []:
+        if entry.get("event_type") == "dispatch":
+            to = (entry.get("payload") or {}).get("to_facility")
+            if to:
+                return str(to)
+    chain = CHAINS.get(consignment_id)
+    if chain is not None:
+        for entry in chain.entries:
+            if entry.event_type == "dispatch":
+                to = (entry.payload or {}).get("to_facility")
+                if to:
+                    return str(to)
+    try:
+        for row in _db().consignments():
+            if row.get("consignment_id") == consignment_id and row.get("destination_id"):
+                return str(row["destination_id"])
+    except Exception:                                            # pragma: no cover
+        pass
+    return None
 
 # How far ahead of the server's clock a device's own timestamp may be before the
 # reading is refused. Generous enough for real drift on a cheap microcontroller
@@ -951,9 +987,35 @@ def _startup() -> None:
             "every route. Build it with: uv run coldproof-build --roads --graph",
             GRAPH_PATH)
     _load_asset_register()
-    twins()
+    _ensure_twins()
     _load_device_map()
+    _load_warning_config()
     _open_store_and_rehydrate()
+
+
+def _ensure_twins() -> None:
+    """Every appliance in service has a twin, including ones loaded from the store.
+
+    `_twin_for` creates a twin when an appliance is registered through the API,
+    but appliances registered before that existed, or restored from the store
+    at start-up, came back without one: they were missing from the twin
+    registry, never auto-calibrated and never wrote a forecast. Created here on
+    the registered prior, honestly marked uncalibrated.
+    """
+    registry_ = twins()
+    missing = [st for st in STATE.values() if registry_.get(st.asset_id) is None]
+    # Every twin's METADATA (facility, product, kind, dose count) follows the
+    # appliance as the service loaded it, so the Digital Twins tab and the
+    # monitor cannot describe the same fridge differently. Learned parameters
+    # are untouched: `upsert_from_asset_record` never resets a calibration.
+    for st in STATE.values():
+        _twin_for(st)
+    if missing:
+        logger.info("Created %d twin(s) on the registered prior for appliances "
+                    "that had none: %s", len(missing),
+                    ", ".join(sorted(st.asset_id for st in missing)))
+    if STATE:
+        _persist_twins()
 
 
 def _open_store_and_rehydrate() -> None:
@@ -1207,10 +1269,20 @@ def _load_asset_register() -> None:
     # ------------------------------------------------------------------
     stored: list[dict] = []
     retired: set[str] = set()
+    configured_ids = {e.get("asset_id") for e in entries if e.get("asset_id")}
     try:
         for row in _db().appliances(include_decommissioned=True):
             if row.get("decommissioned_at"):
                 retired.add(row["asset_id"])
+                continue
+            # A configured appliance that no operator has edited is defined by
+            # the configuration, not by the copy of it mirrored in at an
+            # earlier start. Letting that stale copy win meant a change to the
+            # asset register (a different product, a corrected dose count)
+            # never reached the running service: the database kept serving the
+            # values it had been seeded with the first time.
+            if (row["asset_id"] in configured_ids
+                    and (row.get("registered_by") or "config") != "operator"):
                 continue
             stored.append({
                 "asset_id": row["asset_id"],
@@ -1301,7 +1373,9 @@ def _load_asset_register() -> None:
                 "appliance_model": state.profile.appliance_model,
                 "sensor_key": state.sensor_key, "doses": state.doses,
                 "vials": state.vials,
-                "doses_are_estimated": state.doses_are_estimated})
+                "doses_are_estimated": state.doses_are_estimated,
+                "registered_by": ("config" if state.asset_id in configured_ids
+                                  else None)})
     except Exception as exc:                                     # pragma: no cover
         logger.warning("Could not mirror the asset register into the store "
                        "(%s).", exc)
@@ -1390,6 +1464,11 @@ class InterruptionIn(BaseModel):
     trials: int = Field(1500, ge=100, le=20000)
     door_openings_lambda: float = Field(0.5, ge=0.0, le=20.0)
     seed: int = 42
+    # Apply SAWS warnings that name each appliance's facility and overlap the
+    # interruption: thermal warnings shift that facility's ambient, storm-type
+    # warnings are reported as suggesting a distribution fault.
+    apply_warnings: bool = False
+    warnings_province_level: bool = False
 
 
 class ConsignmentLineIn(BaseModel):
@@ -1430,6 +1509,13 @@ class TripPlanIn(BaseModel):
     # ideal and operationally impossible.
     earliest_hour: int | None = Field(None, ge=0, le=23)
     latest_hour: int | None = Field(None, ge=0, le=23)
+    # Score each slot against the SAWS warnings that touch this route in that
+    # slot's hours. On by default: when no warnings are available the plan is
+    # identical, and the response says why none were used.
+    use_warnings: bool = True
+    # Also apply warnings that match only by province. Off by default: a
+    # warning for one municipality says little about the rest of a province.
+    warnings_province_level: bool = False
 
 
 class WindowsIn(BaseModel):
@@ -1465,19 +1551,43 @@ def root():
             "status": "ok", "docs": "/docs"}
 
 
+def _public_meta(meta: dict | None) -> dict | None:
+    """Graph metadata fit for an unauthenticated endpoint.
+
+    The build records the absolute path of the extract it read, which on a
+    workstation includes the user's account name and folder layout. The file
+    name is all a caller needs to tell two builds apart.
+    """
+    if not meta:
+        return meta
+    out = dict(meta)
+    for key, value in meta.items():
+        if key.endswith("_path") and isinstance(value, str) and value:
+            out[key] = value.replace("\\", "/").rsplit("/", 1)[-1]
+    return out
+
+
+def _public_boundary() -> dict:
+    info = dict(boundary_info())
+    source = info.get("source")
+    if isinstance(source, str) and ("/" in source or "\\" in source):
+        info["source"] = source.replace("\\", "/").rsplit("/", 1)[-1]
+    return info
+
+
 @app.get("/health")
 def health():
     return {
         "status": "ok",
         "graph_loaded": bundle() is not None,
-        "graph_meta": _graph_meta,
+        "graph_meta": _public_meta(_graph_meta),
         "facilities": len(registry()),
         "facility_sources": registry().source_counts(),
         "assets_monitored": len(STATE),
         "ai": ai_advisor.ai_status(),
         "weather_provider": weather_engine.ACTIVE_PROVIDER,
         "national_bbox": SA_BBOX_DICT,
-        "boundary": boundary_info(),
+        "boundary": _public_boundary(),
         "fleet": {"vehicles_tracked": len(TRACKS),
                   "devices_mapped": len(DEVICE_MAP)},
         "twins": {
@@ -1784,9 +1894,15 @@ def upsert_asset(body: AssetIn):
     with _lock:
         existing = STATE.get(body.asset_id)
         created = existing is None
+        replayed = 0
         if created:
             st = AssetState(body.asset_id, body.facility_id, body.kind,
                             body.product, profile)
+            if body.sensor:
+                st.sensor_key = body.sensor
+            # Readings that arrived before the appliance was registered were
+            # kept in the store. Attach them now rather than after a restart.
+            replayed = _replay_stored_readings(st)
             STATE[body.asset_id] = st
         else:
             st = existing
@@ -1832,13 +1948,15 @@ def upsert_asset(body: AssetIn):
             "alarm_min_c": body.alarm_min_c, "alarm_max_c": body.alarm_max_c,
             "appliance_model": body.appliance_model,
             "sensor_key": body.sensor, "doses": st.doses, "vials": st.vials,
-            "doses_are_estimated": st.doses_are_estimated})
+            "doses_are_estimated": st.doses_are_estimated,
+            "registered_by": "operator"})
     except Exception as exc:                                     # pragma: no cover
         logger.error("[STORE] Could not persist the registration of %s (%s).",
                      body.asset_id, exc)
 
     snapshot["created"] = created
     snapshot["readings_preserved"] = len(st.history)
+    snapshot["readings_replayed_from_store"] = replayed
     snapshot["facility_name"] = facility.name
     snapshot["compatibility"] = appliance_compatibility(profile, product)
     snapshot["twin"] = {
@@ -2122,24 +2240,7 @@ def restore_asset(asset_id: str):
     state.vials = row["vials"]
     state.doses_are_estimated = bool(row["doses_are_estimated"])
 
-    replayed = 0
-    try:
-        rows = db.readings_for(asset_id, limit=REHYDRATE_READINGS)
-    except Exception:                                            # pragma: no cover
-        rows = []
-    previous_epoch = None
-    for reading in rows:
-        measured = _parse_iso_epoch(reading["measured_at"])
-        elapsed_h = 0.0
-        if previous_epoch is not None and measured is not None:
-            elapsed_h = min(max((measured - previous_epoch) / 3600.0, 0.0), 1.0)
-        previous_epoch = measured if measured is not None else previous_epoch
-        state.observe(reading["temp_c"], elapsed_h, reading["probe_origin"],
-                      reading["humidity_pct"], measured_epoch=measured,
-                      sensor_key=reading["sensor"])
-        replayed += 1
-    # Replayed readings are history, not a live feed.
-    state.last_reading_ts = None
+    replayed = _replay_stored_readings(state, db)
 
     with _lock:
         STATE[asset_id] = state
@@ -2167,6 +2268,37 @@ def restore_asset(asset_id: str):
                  "appliance's readings are all still here, so it can relearn "
                  "from them.")}
     return snapshot
+
+
+def _replay_stored_readings(state: "AssetState", db=None) -> int:
+    """Rebuild an appliance's exposure from the readings already on disk.
+
+    Used when an appliance is restored, and when one is registered AFTER its
+    probe started reporting (readings for an unregistered id are kept in the
+    store, see telemetry_incoming). Replayed through `observe`, so the
+    accumulated heat budget and any freeze event come back with them.
+    """
+    try:
+        db = db or _db()
+        rows = db.readings_for(state.asset_id, limit=REHYDRATE_READINGS)
+    except Exception:                                            # pragma: no cover
+        rows = []
+    replayed = 0
+    previous_epoch = None
+    for reading in rows:
+        measured = _parse_iso_epoch(reading["measured_at"])
+        elapsed_h = 0.0
+        if previous_epoch is not None and measured is not None:
+            elapsed_h = min(max((measured - previous_epoch) / 3600.0, 0.0), 1.0)
+        previous_epoch = measured if measured is not None else previous_epoch
+        state.observe(reading["temp_c"], elapsed_h, reading["probe_origin"],
+                      reading["humidity_pct"], measured_epoch=measured,
+                      sensor_key=reading["sensor"])
+        replayed += 1
+    # Replayed readings are history, not a live feed.
+    if replayed:
+        state.last_reading_ts = None
+    return replayed
 
 
 @app.post("/v1/telemetry/incoming")
@@ -2216,12 +2348,48 @@ def telemetry_incoming(body: TelemetryIn):
                 "compressed run."
                 % (skew / 3600.0, MAX_CLOCK_SKEW_AHEAD_S / 60.0))
 
+    if body.asset_id not in STATE and not AUTO_REGISTER_UNKNOWN_ASSETS:
+        # An asset id nobody registered. It used to be auto-created as an
+        # appliance at facility "UNASSIGNED" holding the default product, which
+        # is exactly what POST /v1/assets refuses to do: it appeared in the
+        # live estate and the priority ranking, was judged against a 25 degC
+        # fallback ambient, and vanished again on restart. A typo in a probe's
+        # configuration produced a phantom fridge. The reading is still kept
+        # in the durable store, so nothing is lost, and it is attached the
+        # moment the appliance is registered (the store rehydrates on boot).
+        stored = False
+        try:
+            measured_iso = (datetime.fromtimestamp(body.timestamp, tz=timezone.utc)
+                            if body.timestamp is not None
+                            else datetime.now(timezone.utc)).isoformat()
+            _db().record_reading(
+                asset_id=body.asset_id, measured_at=measured_iso,
+                temp_c=body.temperature, probe_origin=body.probe_origin,
+                humidity_pct=body.humidity, sensor=body.sensor,
+                received_at=datetime.now(timezone.utc).isoformat())
+            stored = True
+        except Exception as exc:                                 # pragma: no cover
+            logger.error("[STORE] Could not keep a reading for unregistered "
+                         "asset %s (%s).", body.asset_id, exc)
+        logger.warning("Reading for unregistered asset %s kept in the store "
+                       "but not monitored.", body.asset_id)
+        return JSONResponse(status_code=202, content={
+            "accepted": True, "registered": False, "monitored": False,
+            "asset_id": body.asset_id, "temp_c": body.temperature,
+            "stored": stored,
+            "note": (f"'{body.asset_id}' is not a registered appliance. The "
+                     "reading was kept in the durable record but is not being "
+                     "monitored. Register it with POST /v1/assets (or the "
+                     "Register tab) and restart the service, or correct the "
+                     "asset id configured on the probe.")})
+
     with _lock:
         st = STATE.get(body.asset_id)
         if st is None:
             st = AssetState(body.asset_id, facility_id="UNASSIGNED")
             STATE[body.asset_id] = st
-            logger.info("Auto-registered asset %s on first reading.", body.asset_id)
+            logger.info("Auto-registered asset %s on first reading "
+                        "(COLDPROOF_AUTOREGISTER is on).", body.asset_id)
 
         now = time.time()
         # Prefer the interval between MEASUREMENTS. Falling back to arrival
@@ -2579,6 +2747,10 @@ def storage_simulate(body: InterruptionIn):
         expected_hours=body.expected_hours, source=body.source,
         scheduled=body.scheduled)
 
+    feed, feed_meta = (_warnings_feed() if body.apply_warnings
+                       else (None, {"reason": "not_requested"}))
+    include_province = body.warnings_province_level or _WARNINGS_PROVINCE_DEFAULT
+
     results = []
     for asset_id in ids:
         st = STATE.get(asset_id)
@@ -2587,6 +2759,15 @@ def storage_simulate(body: InterruptionIn):
         ambient = body.ambient_c
         if ambient is None:
             ambient = _ambient_for_facility(st.facility_id)
+        warning_effect = None
+        if feed is not None:
+            facility = registry().get(st.facility_id)
+            matched = (_warnings_for_facility(feed, facility, include_province)
+                       if facility is not None else [])
+            warning_effect = ww.storage_effect(
+                matched, datetime.now(timezone.utc), body.expected_hours)
+            warning_effect["simulated"] = bool(feed_meta.get("simulated"))
+            ambient = ambient + warning_effect["ambient_offset_c"]
         result = simulate_storage_interruption(
             fridge=_profile_for(st), window=window, product=EPI_PRODUCTS[st.product_key],
             ambient_mean_c=ambient, door_openings_lambda=body.door_openings_lambda,
@@ -2598,6 +2779,9 @@ def storage_simulate(body: InterruptionIn):
         result["calibration"] = _twin_provenance(asset_id)
         result["facility_id"] = st.facility_id
         result["doses"] = st.doses
+        result["ambient_c_used"] = round(float(ambient), 2)
+        if warning_effect is not None:
+            result["warnings"] = warning_effect
         results.append(result)
 
     if not results:
@@ -2623,6 +2807,15 @@ def storage_simulate(body: InterruptionIn):
                        "door_openings_lambda": body.door_openings_lambda,
                        "ambient_c": body.ambient_c,
                        "seed": body.seed},
+            "warnings": ({"applied": False, "note": "Not requested."}
+                         if not body.apply_warnings else
+                         {"applied": False,
+                          "note": _warnings_unavailable_note(feed_meta)}
+                         if feed is None else
+                         {"applied": True,
+                          "simulated": bool(feed_meta.get("simulated")),
+                          "national_in_force": len(feed),
+                          "include_province": include_province}),
             "results": results, "triage": triage_assets(results)}
 
 
@@ -2832,12 +3025,23 @@ def _limiting_product(lines) -> Any:
     return best[1] if best else None
 
 
+def _require_distinct(origin_id: str, destination_id: str) -> None:
+    """A leg needs two ends. Origin == destination used to be routed as a
+    1.3 km "trip" made of the local approach to the depot and back, and
+    evaluated, planned and certified like a real movement."""
+    if origin_id == destination_id:
+        raise HTTPException(
+            400, f"Origin and destination are the same facility "
+                 f"({origin_id}). Pick a different drop point.")
+
+
 @app.post("/v1/trip/evaluate")
 def trip_evaluate(body: TripIn):
     reg = registry()
     origin, dest = reg.get(body.origin_id), reg.get(body.destination_id)
     if origin is None or dest is None:
         raise HTTPException(404, "Unknown origin or destination facility id.")
+    _require_distinct(body.origin_id, body.destination_id)
     if body.product not in EPI_PRODUCTS:
         raise HTTPException(400, f"Unknown product '{body.product}'")
 
@@ -2980,6 +3184,158 @@ def _thin(coords: list[list[float]], limit: int) -> list[list[float]]:
     return thinned
 
 
+# ---------------------------------------------------------------------------
+# SAWS warnings: fetching, keeping, and matching to places
+# ---------------------------------------------------------------------------
+WARNINGS_REFRESH_S = float(os.environ.get("COLDPROOF_WARNINGS_REFRESH_S", "300"))
+_WARNINGS: dict = {"records": {}, "fetched_at": 0.0, "last_request": None,
+                   "error": None, "source": None}
+_warnings_lock = threading.Lock()
+_FACILITY_AREAS: dict[str, list] = {}
+_WARNINGS_PROVINCE_DEFAULT = False
+
+
+def _load_warning_config() -> None:
+    """`weather_warnings` in parameters.yml: which municipality each facility
+    sits in, and whether province-only matches are applied by default."""
+    global _FACILITY_AREAS, _WARNINGS_PROVINCE_DEFAULT
+    params = Path("conf/base/parameters.yml")
+    if not params.exists():
+        return
+    try:
+        import yaml
+
+        block = (yaml.safe_load(params.read_text(encoding="utf-8")) or {}).get(
+            "weather_warnings", {}) or {}
+        areas = block.get("facility_areas") or {}
+        _FACILITY_AREAS = {str(k): ([v] if isinstance(v, str) else list(v or []))
+                           for k, v in areas.items()}
+        _WARNINGS_PROVINCE_DEFAULT = bool(block.get("apply_province_level", False))
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("Could not read weather_warnings (%s).", exc)
+
+
+def _warnings_feed(force: bool = False) -> tuple[list | None, dict]:
+    """Every warning currently in force, and where it came from.
+
+    The first call reads the whole feed (everything since midnight UTC
+    yesterday). Later calls send `timeLastRequest` so only new or updated
+    messages come back, and merge them by id, which is what the parameter is
+    for. Every message is written to the durable store, so a warning that
+    shaped a decision can be produced a month later.
+    """
+    if not saws.warnings_enabled():
+        return None, {"available": False, "reason": "not_configured"}
+    now = time.time()
+    with _warnings_lock:
+        fresh = (now - _WARNINGS["fetched_at"]) < WARNINGS_REFRESH_S
+        if force or not fresh:
+            since = _WARNINGS["last_request"]
+            requested_at = datetime.now(timezone.utc)
+            rows = saws.warnings(since=since)
+            if rows is None:
+                _WARNINGS["error"] = "unreadable_or_unreachable"
+                if not _WARNINGS["records"]:
+                    return None, {"available": False,
+                                  "reason": "unreadable_or_unreachable"}
+            else:
+                _WARNINGS["error"] = None
+                for row in rows:
+                    key = (row.get("id"), row.get("sent"))
+                    _WARNINGS["records"][key] = row
+                _WARNINGS["last_request"] = requested_at.isoformat()
+                _WARNINGS["source"] = ("saws_fixture" if any(
+                    r.get("simulated") for r in rows) or saws.fixture_path()
+                    else "saws")
+                try:
+                    _db().record_warnings(rows)
+                except Exception as exc:                         # pragma: no cover
+                    logger.warning("[SAWS] Could not store warnings (%s).", exc)
+            _WARNINGS["fetched_at"] = now
+        active = ww.current_set(_WARNINGS["records"].values())
+        meta = {"available": True,
+                "source": _WARNINGS["source"],
+                "simulated": _WARNINGS["source"] == "saws_fixture",
+                "fetched_at": datetime.fromtimestamp(
+                    _WARNINGS["fetched_at"], tz=timezone.utc).isoformat(),
+                "stale": bool(_WARNINGS["error"]),
+                "messages_held": len(_WARNINGS["records"])}
+    return active, meta
+
+
+def _place(facility) -> "ww.Place":
+    return ww.place_for_facility(facility, _FACILITY_AREAS.get(facility.facility_id))
+
+
+def _warnings_for_facility(rows: list, facility, include_province: bool) -> list:
+    out = []
+    for row in rows or []:
+        found = ww.match_place(row, _place(facility))
+        if ww.applies(found, include_province):
+            out.append({**row, "match_basis": found["basis"],
+                        "match_detail": found["detail"]})
+    return out
+
+
+def _route_context(leg, origin, destination) -> dict:
+    """The places, roads and provinces a leg touches, for warning matching.
+
+    Places are the two ends plus every registered facility within 5 km of the
+    drawn route, because a warning names municipalities and a clinic's own
+    name often carries its town. Roads come from the road-name index. Provinces
+    are the nearest-centroid province of points along the route, which is
+    approximate near borders and is only used for province-level matching.
+    """
+    geometry = _leg_geometry(leg, origin, destination)
+    coords = geometry.get("coordinates") or [[origin.lon, origin.lat],
+                                             [destination.lon, destination.lat]]
+    step = max(1, len(coords) // 60)
+    sampled = coords[::step] + [coords[-1]]
+    places = [_place(origin), _place(destination)]
+    seen = {origin.facility_id, destination.facility_id}
+    from coldproof_sa.lib.routing import haversine_km
+    for facility in registry():
+        if facility.facility_id in seen:
+            continue
+        for lon, lat in sampled:
+            if abs(facility.lat - lat) < 0.06 and abs(facility.lon - lon) < 0.07 \
+                    and haversine_km(facility.lon, facility.lat, lon, lat) <= 5.0:
+                places.append(_place(facility))
+                seen.add(facility.facility_id)
+                break
+    roads = set()
+    for entry in geometry.get("roads") or []:
+        for ref in str(entry.get("ref") or "").replace(";", " ").split():
+            roads.add(ref.upper())
+    provinces = {nearest_province(lon, lat) for lon, lat in sampled}
+    for end in (origin, destination):
+        if end.province:
+            provinces.add(end.province)
+    return {"places": places, "roads": sorted(roads),
+            "provinces": sorted(provinces)}
+
+
+def _warnings_for_route(rows: list, context: dict, include_province: bool) -> list:
+    out = []
+    for row in rows or []:
+        found = ww.match_route(row, context["places"], context["roads"],
+                               context["provinces"])
+        if ww.applies(found, include_province):
+            out.append({**row, "match_basis": found["basis"],
+                        "match_detail": found["detail"]})
+    return out
+
+
+def _warnings_unavailable_note(meta: dict) -> str:
+    if meta.get("reason") == "not_configured":
+        return ("SAWS warnings are not configured, so none were applied. Set "
+                "SAWS_CLIENT_ID, SAWS_CLIENT_SECRET and SAWS_API_KEY, or point "
+                "SAWS_WARNINGS_FIXTURE at a file of simulated warnings to "
+                "test the path.")
+    return ("SAWS is configured but the warnings feed could not be read, so "
+            "none were applied. Nothing was assumed in their place.")
+
+
 @app.get("/v1/trip/conditions")
 def trip_conditions(facility_id: str | None = None):
     """The what-if scenarios a plan can be run under.
@@ -3005,31 +3361,32 @@ def trip_conditions(facility_id: str | None = None):
          "description": c.description}
         for c in CONDITIONS.values()]}
 
-    if not saws.is_configured():
+    rows, meta = _warnings_feed()
+    if rows is None:
         payload["live"] = {
             "available": False,
             "note": ("Live warnings need SAWS credentials. Without them these "
                      "scenarios are hypotheticals — useful ones, but chosen by "
                      "a person rather than by what the weather service has "
-                     "actually issued."),
+                     "actually issued."
+                     if meta.get("reason") == "not_configured" else
+                     "SAWS is configured but returned nothing this build "
+                     "could read."),
         }
         return payload
 
-    lat = lon = None
+    # The feed is national. Only warnings that name this facility's area (or,
+    # when asked for, its province) are allowed to choose a scenario for it: a
+    # flood warning in Potchefstroom says nothing about a trip from Jozini.
     if facility_id:
         facility = registry().get(facility_id)
-        if facility is not None:
-            lat, lon = facility.lat, facility.lon
-    rows = saws.warnings(lat=lat, lon=lon)
-    if rows is None:
-        payload["live"] = {"available": False,
-                           "note": "SAWS is configured but returned nothing "
-                                   "this build could read."}
-        return payload
-
+        rows = (_warnings_for_facility(rows, facility,
+                                       _WARNINGS_PROVINCE_DEFAULT)
+                if facility is not None else [])
     picked = condition_for_warnings(rows)
     payload["live"] = {
         "available": True,
+        "simulated": meta.get("simulated", False),
         "facility_id": facility_id,
         "warnings": rows,
         "recommended_key": picked["condition"].key,
@@ -3042,31 +3399,40 @@ def trip_conditions(facility_id: str | None = None):
 
 @app.get("/v1/weather/warnings")
 def weather_warnings(facility_id: str | None = None,
+                     origin_id: str | None = None,
+                     destination_id: str | None = None,
                      since: str | None = None,
                      start: str | None = None,
-                     end: str | None = None):
+                     end: str | None = None,
+                     include_province: bool | None = None,
+                     refresh: bool = False):
     """Severe-weather warnings issued by SAWS, split by what they affect.
 
-    A warning is not a temperature threshold crossed by a series — it is a
-    meteorologist's judgement about a synoptic situation, and there is no way
-    to derive one from a forecast feed. That is why this endpoint exists rather
-    than being computed: it turns the simulator's "what if it were much hotter
-    than forecast" into "SAWS has issued an Extreme Heat warning for this
-    district, valid from 06:00 tomorrow".
+    Three ways to ask:
 
-    The split matters because the two kinds produce different actions. An
-    Extreme Heat warning changes the THERMAL problem — appliances warm faster,
-    cooler-box reserves shrink, departure windows move. A Flooding warning does
-    not change the thermal problem at all; it changes whether the van arrives.
-    One undifferentiated "bad weather" signal would either over-react to the
-    second or under-react to the first.
+      * **the current feed** (no arguments): every warning in force, from the
+        AfriGIS feed, reduced to the latest message per warning and with
+        cancelled and expired ones removed;
+      * **for a place** (`facility_id`), or **for a route** (`origin_id` and
+        `destination_id`): only the warnings that name that facility's area,
+        a stop on the route, or a road the route uses, each with the basis of
+        the match. `include_province=true` adds warnings that match only by
+        province, labelled as such;
+      * **history** (`start` and `end`, ISO-8601, at most 31 days): events
+        whose active window falls in that range, from the AfriGIS history
+        endpoint, for replaying past conditions.
+
+    `since` asks the feed only for messages sent after that time
+    (`timeLastRequest`). The service already does this on its own between
+    refreshes, so callers rarely need it.
 
     Returns an empty list with `available: false` when SAWS is not configured.
-    Nothing is synthesised: there is no honest way to invent a warning, and a
-    fabricated one would be acted on.
+    Nothing is synthesised. Warnings read from `SAWS_WARNINGS_FIXTURE` are
+    marked `simulated: true` everywhere, because a fabricated warning would be
+    acted on.
     """
     status = saws.credential_status()
-    if not status["configured"]:
+    if not saws.warnings_enabled():
         return {
             "available": False, "warnings": [], "count": 0,
             "provider": saws.PROVIDER_NAME,
@@ -3075,34 +3441,66 @@ def weather_warnings(facility_id: str | None = None,
                      "not configured on this instance. Unlike a temperature, a "
                      "warning cannot be estimated or simulated into existence "
                      "— so this returns nothing rather than something. Set "
-                     "SAWS_CLIENT_ID, SAWS_CLIENT_SECRET and SAWS_API_KEY."),
+                     "SAWS_CLIENT_ID, SAWS_CLIENT_SECRET and SAWS_API_KEY, or "
+                     "SAWS_WARNINGS_FIXTURE to test with labelled simulated "
+                     "warnings."),
             "events_covered": list(saws.WARNING_EVENTS),
         }
 
-    lat = lon = None
+    include_province = (_WARNINGS_PROVINCE_DEFAULT if include_province is None
+                        else include_province)
+    facility = None
     if facility_id:
         facility = registry().get(facility_id)
         if facility is None:
             raise HTTPException(404, f"Unknown facility '{facility_id}'")
-        lat, lon = facility.lat, facility.lon
+    if bool(origin_id) != bool(destination_id):
+        raise HTTPException(400, "A route needs both origin_id and destination_id.")
 
+    history = False
     if (start and not end) or (end and not start):
         raise HTTPException(
             400, "A history request needs both `start` and `end`. Omit both "
                  "for the current feed.")
     if start and end:
         try:
-            span = (datetime.fromisoformat(end.replace("Z", "+00:00"))
-                    - datetime.fromisoformat(start.replace("Z", "+00:00")))
+            s_at = datetime.fromisoformat(start.replace("Z", "+00:00"))
+            e_at = datetime.fromisoformat(end.replace("Z", "+00:00"))
         except ValueError:
             raise HTTPException(400, "`start` and `end` must be ISO-8601.")
-        if span.days > saws.WARNINGS_HISTORY_MAX_DAYS:
+        if s_at.tzinfo is None:
+            s_at = s_at.replace(tzinfo=timezone.utc)
+        if e_at.tzinfo is None:
+            e_at = e_at.replace(tzinfo=timezone.utc)
+        if e_at <= s_at:
+            raise HTTPException(400, "`end` must be after `start`.")
+        if (e_at - s_at) > timedelta(days=saws.WARNINGS_HISTORY_MAX_DAYS):
             raise HTTPException(
                 400, "The warnings history serves at most %d days at a time; "
-                     "this request spans %d. Split it into windows."
-                     % (saws.WARNINGS_HISTORY_MAX_DAYS, span.days))
+                     "this request spans %.1f. Split it into windows."
+                     % (saws.WARNINGS_HISTORY_MAX_DAYS,
+                        (e_at - s_at).total_seconds() / 86400.0))
+        history = True
+        rows = saws.warnings(start=start, end=end)
+        if rows is not None:
+            try:
+                _db().record_warnings(rows)
+            except Exception:                                    # pragma: no cover
+                pass
+            rows = ww.current_set(rows, include_expired=True)
+            # The fixture has no history of its own; keep what overlaps.
+            rows = [r for r in rows if ww.overlaps(r, s_at, e_at)]
+        meta = {"available": rows is not None,
+                "simulated": bool(rows) and all(r.get("simulated") for r in rows)}
+    elif since:
+        rows = saws.warnings(since=since)
+        meta = {"available": rows is not None,
+                "simulated": bool(saws.fixture_path())}
+        if rows is not None:
+            rows = ww.current_set(rows)
+    else:
+        rows, meta = _warnings_feed(force=refresh)
 
-    rows = saws.warnings(lat=lat, lon=lon, since=since, start=start, end=end)
     if rows is None:
         return {"available": False, "warnings": [], "count": 0,
                 "provider": saws.PROVIDER_NAME,
@@ -3111,12 +3509,33 @@ def weather_warnings(facility_id: str | None = None,
                          "build could read. Nothing is reported rather than "
                          "guessed. The service log carries the reason.")}
 
+    scope = "national"
+    national_count = len(rows)
+    if facility is not None:
+        rows = _warnings_for_facility(rows, facility, include_province)
+        scope = "facility"
+    elif origin_id and destination_id:
+        reg = registry()
+        o, d = reg.get(origin_id), reg.get(destination_id)
+        if o is None or d is None:
+            raise HTTPException(404, "Unknown origin or destination facility id.")
+        _require_distinct(origin_id, destination_id)
+        leg = route_between(bundle(), o, d, _snapped, "time")
+        rows = _warnings_for_route(rows, _route_context(leg, o, d),
+                                   include_province)
+        scope = "route"
+
     thermal = [w for w in rows if w.get("affects_cold_chain")]
     transit = [w for w in rows if w.get("affects_transit")]
     unrecognised = [w["event"] for w in rows if not w.get("recognised_event")]
     return {
         "available": True, "count": len(rows), "warnings": rows,
+        "scope": scope, "national_count": national_count,
+        "history": history,
+        "include_province": include_province,
+        "simulated": bool(meta.get("simulated")),
         "provider": saws.PROVIDER_NAME,
+        "feed": meta,
         "affecting_cold_chain": thermal,
         "affecting_transit": transit,
         # Kept and named rather than dropped: hiding a warning this build does
@@ -3191,6 +3610,7 @@ def trip_plan(body: TripPlanIn):
     origin, destination = reg.get(body.origin_id), reg.get(body.destination_id)
     if origin is None or destination is None:
         raise HTTPException(404, "Unknown origin or destination facility id.")
+    _require_distinct(body.origin_id, body.destination_id)
 
     lines = normalise_lines(
         [line.model_dump() for line in (body.products or [])],
@@ -3207,14 +3627,50 @@ def trip_plan(body: TripPlanIn):
     lookup = weather_engine.ambient_lookup_from_forecast(rows)
     scenario = trip_condition(body.scenario)
 
+    applied: list = []
+    warnings_block: dict = {"used": False}
+    if body.use_warnings:
+        feed, meta = _warnings_feed()
+        if feed is None:
+            warnings_block = {"used": False, "available": False,
+                              "note": _warnings_unavailable_note(meta)}
+        else:
+            include_province = (body.warnings_province_level
+                                or _WARNINGS_PROVINCE_DEFAULT)
+            context = _route_context(leg, origin, destination)
+            applied = _warnings_for_route(feed, context, include_province)
+            warnings_block = {
+                "used": True, "available": True,
+                "simulated": bool(meta.get("simulated")),
+                "national_in_force": len(feed),
+                "matched_to_route": len(applied),
+                "include_province": include_province,
+                "route_roads": context["roads"],
+                "route_provinces": context["provinces"],
+                "warnings": [ww.brief(w) for w in applied],
+                "note": (
+                    "No SAWS warning in force touches this route. The plan "
+                    "is scored on the forecast and the chosen condition only."
+                    if not applied else
+                    "%d warning(s) touch this route. Each slot is scored "
+                    "against the ones active during its own hours: thermal "
+                    "warnings shift the ambient for those hours, road "
+                    "warnings add a delay and, at orange or red level or for "
+                    "flooding or snow, make the slot not advised."
+                    % len(applied)) + (
+                    " THESE WARNINGS ARE SIMULATED (fixture file)."
+                    if meta.get("simulated") else ""),
+            }
+
     slots = plan_departures(
         leg, lines, lookup, days=body.days, slot_hours=body.slot_hours,
         idle_hours=body.idle_hours, active_cooling=body.active_cooling,
         scenario=scenario, earliest_hour=body.earliest_hour,
-        latest_hour=body.latest_hour)
+        latest_hour=body.latest_hour, warnings=applied)
 
     forecast_meta = weather_engine.forecast_summary(rows)
     return {
+        "warnings": warnings_block,
         "leg": leg.as_dict(),
         "geometry": _leg_geometry(leg, origin, destination),
         "origin": {"facility_id": origin.facility_id, "name": origin.name,
@@ -3331,6 +3787,7 @@ def trip_compare(origin_id: str, destination_id: str,
     o, d = reg.get(origin_id), reg.get(destination_id)
     if o is None or d is None:
         raise HTTPException(404, "Unknown facility id.")
+    _require_distinct(origin_id, destination_id)
     if product not in EPI_PRODUCTS:
         raise HTTPException(400, f"Unknown product '{product}'")
     return compare_weightings(bundle(), o, d, _snapped,
@@ -3345,6 +3802,7 @@ def trip_windows(body: WindowsIn):
     o, d = reg.get(body.origin_id), reg.get(body.destination_id)
     if o is None or d is None:
         raise HTTPException(404, "Unknown facility id.")
+    _require_distinct(body.origin_id, body.destination_id)
     leg = route_between(bundle(), o, d, _snapped, "thermal",
                         product=EPI_PRODUCTS[body.product],
                         ambient=_ambient_field(o, d))
@@ -4047,6 +4505,7 @@ def create_consignment(body: ConsignmentIn):
     o, d = reg.get(body.origin_id), reg.get(body.destination_id)
     if o is None or d is None:
         raise HTTPException(404, "Unknown facility id.")
+    _require_distinct(body.origin_id, body.destination_id)
     if body.product not in EPI_PRODUCTS:
         raise HTTPException(400, f"Unknown product '{body.product}'")
 
@@ -4112,6 +4571,12 @@ def get_consignment(consignment_id: str):
             "key_status": _signing_key_status()}
 
 
+# The events a chain may carry after it has been raised. `dispatch` is written
+# once, by POST /v1/consignments; a second one would contradict the first.
+CUSTODY_EVENT_TYPES = ("leg_summary", "receipt", "storage_summary", "excursion",
+                       "intervention", "disposition")
+
+
 @app.post("/v1/consignments/{consignment_id}/event")
 def append_event(consignment_id: str, event_type: str, payload: dict):
     chain = CHAINS.get(consignment_id)
@@ -4119,6 +4584,11 @@ def append_event(consignment_id: str, event_type: str, payload: dict):
         raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
     if consignment_id in CERTIFICATES:
         raise HTTPException(409, "This consignment is sealed; its chain is closed.")
+    if event_type not in CUSTODY_EVENT_TYPES:
+        raise HTTPException(
+            400, f"Unknown event type '{event_type}'. One of: "
+                 f"{', '.join(CUSTODY_EVENT_TYPES)}. A chain has exactly one "
+                 "dispatch entry, written when the consignment is raised.")
     entry = chain.append(event_type, payload)
     _persist_chain(chain, entry)
     return {**entry.as_dict(),
@@ -4131,6 +4601,25 @@ def seal_consignment(consignment_id: str, facility_id: str, asset_id: str | None
     chain = CHAINS.get(consignment_id)
     if chain is None:
         raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
+    if facility_id not in (None, "") and registry().get(facility_id) is None:
+        raise HTTPException(404, f"Unknown facility '{facility_id}'.")
+
+    # A chain is sealed ONCE. Sealing again used to be accepted, and it replaced
+    # the stored certificate with a fresh provisional one, which silently wiped
+    # a receiving facility's countersignature off a delivery that had already
+    # been confirmed. Refused here, before anything is appended.
+    already = CERTIFICATES.get(consignment_id)
+    if already is None:
+        try:
+            already = _db().certificate(consignment_id)
+        except Exception:                                        # pragma: no cover
+            already = None
+    if already is not None:
+        raise HTTPException(
+            409, f"'{consignment_id}' was already sealed at "
+                 f"{already.get('sealed_at', 'an earlier time')} and is "
+                 f"{CustodyChain.certificate_state(already)}. A chain is sealed "
+                 "once; sealing it again would replace the issued certificate.")
 
     exposure = None
     if asset_id and asset_id in STATE:
@@ -4234,7 +4723,7 @@ def confirm_delivery(consignment_id: str, body: ReceiptIn):
     if cert is None:
         raise HTTPException(
             404, f"No certificate for '{consignment_id}'. A certificate exists "
-                 "only once the chain has been sealed on arrival.")
+                 "only once the chain has been sealed at dispatch.")
     if CustodyChain.certificate_state(cert) == "final":
         receipt = cert.get("receipt") or {}
         raise HTTPException(
@@ -4243,15 +4732,42 @@ def confirm_delivery(consignment_id: str, body: ReceiptIn):
                  f"{receipt.get('confirmed_at', 'an earlier date')}. A delivery "
                  "is confirmed once.")
 
-    key = body.key.encode() if body.key else _receiver_key(body.facility_id)
+    # Only the facility the consignment was sent TO can confirm receiving it.
+    # Without this check any facility could countersign any delivery, and the
+    # first (wrong) confirmation would lock out the real receiver for good.
+    destination = _consignment_destination(consignment_id, cert)
+    if destination and body.facility_id != destination:
+        raise HTTPException(
+            403, f"'{consignment_id}' was dispatched to {destination}, not "
+                 f"{body.facility_id}. Only the receiving facility can confirm "
+                 "delivery. Nothing was stored.")
+
+    # The key is checked by using it: the countersignature it produces must
+    # verify under the key this service checks receipts with. The previous
+    # version verified the new countersignature against the SAME key that had
+    # just produced it, which always passes, so a wrong key was accepted,
+    # stored, marked the certificate final and then read back as INVALID,
+    # permanently blocking the real receiver. And with a real receiver key
+    # configured, a blank key field silently signed with it, so anybody could
+    # confirm on the facility's behalf.
+    expected = _receiver_key(body.facility_id)
+    configured = _receiver_key_is_configured(body.facility_id)
+    if configured and not body.key:
+        raise HTTPException(
+            401, f"{body.facility_id} has its own receiving key configured. "
+                 "Enter it to confirm delivery. Nothing was stored.")
+    key = body.key.encode() if body.key else expected
     confirmed = CustodyChain.confirm_receipt(
         cert, key, body.facility_id,
         received_by=pseudonymise(body.received_by, _PSEUDONYM_SALT)
         if body.received_by else None)
 
-    if CustodyChain.verify_receipt(confirmed, key) is not True:  # pragma: no cover
-        raise HTTPException(500, "The countersignature did not verify against "
-                                 "the key that produced it. Nothing was stored.")
+    if CustodyChain.verify_receipt(confirmed, expected) is not True:
+        raise HTTPException(
+            403, "That is not the receiving key for %s. The confirmation was "
+                 "refused and nothing was stored, so the certificate is still "
+                 "provisional and can be confirmed with the right key."
+                 % body.facility_id)
 
     CERTIFICATES[consignment_id] = confirmed
     durable = True
@@ -4296,7 +4812,7 @@ def certificate_document(consignment_id: str):
     if cert is None:
         raise HTTPException(
             404, f"No certificate for '{consignment_id}'. A certificate exists "
-                 "only once the chain has been sealed on arrival.")
+                 "only once the chain has been sealed at dispatch.")
 
     facility_name = None
     facility = registry().get(cert.get("facility_id", ""))

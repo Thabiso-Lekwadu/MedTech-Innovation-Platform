@@ -238,10 +238,57 @@ def _registry():
     return _REG_CACHE
 
 
+def _fixture_warnings():
+    """The SIMULATED SAWS fixture, read through the REAL adapter and reducer.
+
+    Same reason as everything else here that calls the library: a hand-built
+    payload would test the harness, not the product."""
+    import os
+    import pathlib
+    from coldproof_sa.lib import saws
+    from coldproof_sa.lib import weather_warnings as ww
+
+    fixture = (pathlib.Path(__file__).resolve().parents[2] / "data" / "01_raw"
+               / "weather" / "saws_warnings_sample.json")
+    previous = os.environ.get("SAWS_WARNINGS_FIXTURE")
+    os.environ["SAWS_WARNINGS_FIXTURE"] = str(fixture)
+    try:
+        rows = saws._fixture_warnings() or []
+    finally:
+        if previous is None:
+            os.environ.pop("SAWS_WARNINGS_FIXTURE", None)
+        else:
+            os.environ["SAWS_WARNINGS_FIXTURE"] = previous
+    return ww.current_set(rows)
+
+
+def _matched(rows, facilities, include_province=False):
+    from coldproof_sa.lib import weather_warnings as ww
+
+    import pathlib
+    import yaml
+    params = (pathlib.Path(__file__).resolve().parents[2] / "conf" / "base"
+              / "parameters.yml")
+    areas = ((yaml.safe_load(params.read_text(encoding="utf-8")) or {})
+             .get("weather_warnings", {}) or {}).get("facility_areas", {}) or {}
+    places = [ww.place_for_facility(f, areas.get(f.facility_id))
+              for f in facilities if f is not None]
+    out = []
+    for row in rows:
+        found = ww.match_route(row, places)
+        if ww.applies(found, include_province):
+            out.append({**row, "match_basis": found["basis"],
+                        "match_detail": found["detail"]})
+    return out
+
+
 class FakeBackend:
-    def __init__(self, missing=(), calibrated=True):
+    def __init__(self, missing=(), calibrated=True, warnings=False):
         self.missing = set(missing)
         self.calibrated = calibrated
+        # With `warnings`, the SIMULATED SAWS fixture drives the warnings
+        # panel, the conditions banner and the departure planner.
+        self.warnings = warnings
         self.seen: list[tuple] = []
 
     # ------------------------------------------------------------------
@@ -300,7 +347,11 @@ class FakeBackend:
             chain = self.chains.get(cid)
             if chain is None or cid in self.certificates:
                 raise _HTTPError(404 if chain is None else 409)
-            entry = chain.append(params.get("event_type") or "receipt", body or {})
+            event_type = params.get("event_type") or "receipt"
+            if event_type not in ("leg_summary", "receipt", "storage_summary",
+                                  "excursion", "intervention", "disposition"):
+                raise _HTTPError(400)
+            entry = chain.append(event_type, body or {})
             return {**entry.as_dict(), "durable": True}
 
         if path.startswith("/v1/consignments/") and path.endswith("/seal"):
@@ -309,6 +360,9 @@ class FakeBackend:
             chain = self.chains.get(cid)
             if chain is None:
                 raise _HTTPError(404)
+            if cid in self.certificates:
+                # Sealed once, as the real service enforces.
+                raise _HTTPError(409)
             cert = chain.seal(_FAKE_KEY, facility_id=params.get("facility_id")
                               or "CLIN-KZN-01")
             self.certificates[cid] = cert
@@ -332,15 +386,25 @@ class FakeBackend:
             if CustodyChain.certificate_state(cert) == "final":
                 raise _HTTPError(409)
             facility = (body or {}).get("facility_id") or "CLIN-KZN-01"
-            key = ((body or {}).get("key") or "").encode() or \
-                _fake_receiver_key(facility)
+            # Same two refusals as the real service: only the destination
+            # may confirm, and only with the key receipts are checked under.
+            destination = next(
+                ((e.get("payload") or {}).get("to_facility")
+                 for e in cert.get("entries") or []
+                 if e.get("event_type") == "dispatch"), None)
+            if destination and facility != destination:
+                raise _HTTPError(403)
+            expected = _fake_receiver_key(facility)
+            key = ((body or {}).get("key") or "").encode() or expected
             confirmed = CustodyChain.confirm_receipt(
                 cert, key, facility,
                 received_by=(body or {}).get("received_by") or None)
+            if CustodyChain.verify_receipt(confirmed, expected) is not True:
+                raise _HTTPError(403)
             self.certificates[cid] = confirmed
             return {"certificate": confirmed,
                     "state": CustodyChain.certificate_state(confirmed),
-                    "receipt_valid": CustodyChain.verify_receipt(confirmed, key),
+                    "receipt_valid": CustodyChain.verify_receipt(confirmed, expected),
                     "durable": True,
                     "receiver_key_configured": False,
                     "key_status": _KEY_STATUS}
@@ -443,6 +507,22 @@ class FakeBackend:
             snap["restored"] = True
             snap["readings_replayed"] = 288
             return snap
+
+        if path == "/v1/weather/warnings" and self.warnings:
+            from coldproof_sa.lib.saws import credential_status
+            rows = _fixture_warnings()
+            facility = _registry().get(params.get("facility_id") or "")
+            if facility is not None:
+                rows = _matched(rows, [facility])
+            return {"available": True, "count": len(rows), "warnings": rows,
+                    "scope": "facility" if facility else "national",
+                    "simulated": True, "provider": "saws",
+                    "affecting_cold_chain": [w for w in rows
+                                             if w.get("affects_cold_chain")],
+                    "affecting_transit": [w for w in rows
+                                          if w.get("affects_transit")],
+                    "unrecognised_events": [],
+                    "credential_status": credential_status()}
 
         if path == "/v1/weather/warnings":
             # SAWS is NOT configured in the harness, and that is the state
@@ -551,7 +631,25 @@ class FakeBackend:
                             "their own" % (urgent, len(out))}
 
         if path == "/v1/trip/conditions":
-            from coldproof_sa.lib.trip_planner import CONDITIONS
+            from coldproof_sa.lib.trip_planner import (CONDITIONS,
+                                                       condition_for_warnings)
+            if self.warnings:
+                rows = _matched(_fixture_warnings(),
+                                [_registry().get(params.get("facility_id") or "")])
+                picked = condition_for_warnings(rows)
+                _live = {"available": True, "simulated": True,
+                         "warnings": rows,
+                         "recommended_key": picked["condition"].key,
+                         "recommended_label": picked["condition"].label,
+                         "driven_by": picked["driven_by"],
+                         "reason": picked["reason"]}
+                return {"conditions": [
+                    {"key": c.key, "label": c.label,
+                     "ambient_offset_c": c.ambient_offset_c,
+                     "active_cooling": c.active_cooling,
+                     "extra_idle_hours": c.extra_idle_hours,
+                     "description": c.description}
+                    for c in CONDITIONS.values()], "live": _live}
             _live = {"available": False,
                      "note": ("Live warnings need SAWS credentials. Without "
                               "them these scenarios are hypotheticals — useful "
@@ -592,6 +690,16 @@ class FakeBackend:
             days = int(body.get("days", 5))
             rows = _climatology_hourly(origin.lat, origin.lon, days)
             scenario = trip_condition(body.get("scenario"))
+            applied, warn_block = [], {"used": False}
+            if self.warnings and body.get("use_warnings", True):
+                from coldproof_sa.lib import weather_warnings as ww
+                applied = _matched(_fixture_warnings(), [origin, dest])
+                warn_block = {"used": True, "available": True,
+                              "simulated": True,
+                              "matched_to_route": len(applied),
+                              "warnings": [ww.brief(w) for w in applied],
+                              "note": "%d warning(s) touch this route."
+                                      % len(applied)}
             slots = plan_departures(
                 leg, lines, ambient_lookup_from_forecast(rows), days=days,
                 slot_hours=float(body.get("slot_hours", 3.0)),
@@ -599,7 +707,7 @@ class FakeBackend:
                 active_cooling=body.get("active_cooling", True),
                 scenario=scenario,
                 earliest_hour=body.get("earliest_hour"),
-                latest_hour=body.get("latest_hour"))
+                latest_hour=body.get("latest_hour"), warnings=applied)
             meta = forecast_summary(rows)
             coords = [[origin.lon + (dest.lon - origin.lon) * f / 8.0,
                        origin.lat + (dest.lat - origin.lat) * f / 8.0]
@@ -624,6 +732,7 @@ class FakeBackend:
                                  "extra_idle_hours": scenario.extra_idle_hours,
                                  "description": scenario.description},
                     "forecast": meta, "hourly": rows[:days * 24],
+                    "warnings": warn_block,
                     "slots": slots, "summary": plan_summary(slots, meta)}
 
         # GET-only, and deliberately so: `POST /v1/assets/fit` has the same

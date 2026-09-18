@@ -219,12 +219,27 @@ def check_keys() -> int:
     if saws.get("configured"):
         print(f"  api key   : {saws.get('fingerprint')}")
         print(f"  found in  : {saws.get('source')}")
-        if not saws.get("adapters_verified"):
+        print(f"  products  : {', '.join(saws.get('products') or [])}")
+        live = saws.get("live_check")
+        if live:
+            mark = "OK  " if live.get("ok") else "FAIL"
+            print(f"  [{mark}]    {live.get('detail', '')}")
+            if live.get("unclassified"):
+                print("  [WARN]    Event names this build does not classify: "
+                      + ", ".join(live["unclassified"]))
+        if saws.get("fixture"):
+            print(f"  fixture   : {saws.get('fixture')} (SIMULATED warnings)")
+        if not saws.get("forecast_enabled"):
+            print("  [INFO]    Warnings only. Ambient forecasts stay on")
+            print("            OpenWeatherMap and Open-Meteo.")
+        elif not saws.get("adapters_verified"):
             print("  [WARN]    Configured, but the response adapters have NOT been")
             print("            checked against a real payload. Anything this build")
             print("            cannot read is discarded and the next provider is")
             print("            used — nothing is guessed. Verify them and set")
             print("            saws.ADAPTERS_VERIFIED = True.")
+    elif saws.get("fixture"):
+        print(f"  not configured; SIMULATED warnings from {saws.get('fixture')}")
     else:
         print("  not configured. The chain falls through to OpenWeatherMap and")
         print("  Open-Meteo. Severe-weather WARNINGS are unavailable without it,")

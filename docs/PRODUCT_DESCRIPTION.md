@@ -117,8 +117,10 @@ do not offer at all.
 
 ### Proving
 
-A consignment can carry an append-only custody chain, closed and signed on
-arrival with a key held by the provincial depot. [CERTIFICATE.md](CERTIFICATE.md)
+A consignment can carry an append-only custody chain. The provincial depot
+closes and signs it at dispatch with its own key, and the receiving facility
+countersigns it on delivery with a second key, which is when the certificate
+becomes final and shows its verdict. [CERTIFICATE.md](CERTIFICATE.md)
 covers what it proves and how to issue one.
 
 ### Validating ourselves
@@ -185,18 +187,18 @@ later cannot double count an exposure.
 
 | Evidence | Status |
 |---|---|
-| Automated test suite | 519 tests across 19 modules, all passing |
-| Interface harness | Every tab rendered and every control exercised across seven scenarios |
-| Internal validation suite | 20 checks: 18 PASS, 2 SKIPPED, 0 FAIL. A skip is reported as a skip. |
+| Automated test suite | 594 tests across 22 modules, all passing (run for real on 18 September 2026) |
+| Interface harness | Every tab rendered and every control exercised across eight scenarios |
+| Internal validation suite | 20 checks: 19 PASS, 1 SKIPPED (forecast accuracy against a physical probe), 0 FAIL, with the national road graph loaded. A skip is reported as a skip. |
 | Parameter recovery | Our fitter recovers a known decay constant to within 2 percent from a noisy curve |
 | Self-calibration loop | Verified end to end in separate processes: a reading posted to the service is folded into the appliance's model on the next run, promoting it from synthetic to field calibrated with the true value inside the reported interval |
-| Custody record | Verified that a chain survives a restart, and that a row altered directly in the database is detected and reported as broken |
+| Custody record | Verified that a chain survives a restart, that a row altered directly in the database is detected and reported as broken, and (through the running service) that a wrong receiver key, a wrong receiving facility and a second seal are all refused |
 | Deployment in a healthcare facility | **Not done.** See [SIMULATION_DISCLOSURE.md](SIMULATION_DISCLOSURE.md) |
 
-The two skipped checks are forecast error against real observations, and road
-graph scale against a full national extract. Both need hardware or data the test
-instance does not have, and the report states what each one does not
-demonstrate.
+The skipped check is forecast error against real observations, which needs a
+physical probe. Road graph scale passes on the built national graph (1,656,058
+edges, 0.86% stranded) and reports SKIPPED on a machine that has not built it.
+The report states what each check does not demonstrate.
 
 ---
 

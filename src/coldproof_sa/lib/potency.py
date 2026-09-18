@@ -132,6 +132,16 @@ class ProductProfile:
     # `vvm_days_at_37c` is the budget.
     heat_damage_is_cumulative: bool = True
 
+    # --- products with no vial monitor -----------------------------------
+    # A product with `vvm_days_at_37c=None` has no heat budget to spend, so the
+    # budget rule can never fire for it. Left at that, blood held at 20 degC
+    # for a day would still come back `usable`, because nothing in the verdict
+    # looked at it. For such products the rule is a time limit instead: total
+    # hours spent above `heat_accrual_threshold_c`. Any time above it sends the
+    # stock to `review`; more than this limit sends it to `discard`. None means
+    # no time limit is configured, and the product then relies on the budget.
+    max_hours_above_window: float | None = None
+
     @property
     def label(self) -> str:
         """A name for a human. Falls back to the key rather than being empty."""
@@ -167,6 +177,7 @@ class ProductProfile:
             "vvm_class": self.vvm_class,
             "heat_accrual_threshold_c": self.heat_accrual_threshold_c,
             "heat_damage_is_cumulative": self.heat_damage_is_cumulative,
+            "max_hours_above_window": self.max_hours_above_window,
             "activation_energy_j_per_mol": self.activation_energy_j_per_mol,
             "q10_at_5c": round(self.q10_at(5.0), 3),
             "doses_per_vial": self.doses_per_vial,
@@ -274,6 +285,9 @@ class ExposureState:
     # the record must not be able to un-fail itself.
     freeze_event: bool = False
     minutes_below_freeze_point: float = 0.0
+    # Time spent above the product's heat-accrual threshold (its upper label
+    # limit). Drives the verdict for products with no VVM budget.
+    hours_above_threshold: float = 0.0
     min_temp_c: float | None = None
     max_temp_c: float | None = None
 
@@ -300,6 +314,7 @@ class ExposureState:
         # Heat dose, normalised to the 37 degC reference rate so the number is
         # directly comparable to a VVM category expressed in days at 37 degC.
         if temp_c > p.heat_accrual_threshold_c:
+            self.hours_above_threshold += hours
             rate_ratio = math.exp(
                 dh_over_r * (1.0 / c_to_k(37.0) - 1.0 / c_to_k(temp_c))
             )
@@ -377,6 +392,38 @@ class ExposureState:
                 "vvm_budget_used": used,
             }
 
+        limit = self.product.max_hours_above_window
+        if used is None and limit is not None and self.hours_above_threshold > 0:
+            over = self.hours_above_threshold
+            if over > limit:
+                return {
+                    "status": "discard",
+                    "reason": "time_above_window_exceeded",
+                    "detail": (
+                        f"{over * 60:.0f} min above "
+                        f"{self.product.heat_accrual_threshold_c:g} degC, beyond "
+                        f"the {limit * 60:.0f}-minute limit for "
+                        f"{self.product.name}; there is no vial monitor, so the "
+                        "temperature record is the only evidence"
+                    ),
+                    "potency_recoverable": False,
+                    "mkt_c": self.mkt_c,
+                    "vvm_budget_used": used,
+                }
+            return {
+                "status": "review",
+                "reason": "time_above_window",
+                "detail": (
+                    f"{over * 60:.0f} min above "
+                    f"{self.product.heat_accrual_threshold_c:g} degC, within the "
+                    f"{limit * 60:.0f}-minute limit; quarantine and refer to the "
+                    "issuing service before use"
+                ),
+                "potency_recoverable": True,
+                "mkt_c": self.mkt_c,
+                "vvm_budget_used": used,
+            }
+
         if used is not None and used >= 0.5:
             return {
                 "status": "review",
@@ -416,6 +463,7 @@ class ExposureState:
             ),
             "freeze_event": self.freeze_event,
             "minutes_below_freeze_point": round(self.minutes_below_freeze_point, 2),
+            "hours_above_threshold": round(self.hours_above_threshold, 4),
             "min_temp_c": self.min_temp_c,
             "max_temp_c": self.max_temp_c,
             "verdict": self.verdict(),
@@ -585,6 +633,10 @@ EPI_PRODUCTS: dict[str, ProductProfile] = {
         freeze_point_c=-0.5,
         vvm_days_at_37c=None,  # no VVM; governed by SANBS storage rules
         heat_accrual_threshold_c=6.0,
+        # Conservative programme default, modelled on the common "30-minute
+        # rule" for red cells out of controlled storage. Set it from the
+        # issuing blood service's own SOP before operational use.
+        max_hours_above_window=0.5,
         doses_per_vial=1,
         presentation="Single unit (approx. 280 mL)",
         epi_schedule="Not applicable — transfusion stock",
@@ -592,6 +644,8 @@ EPI_PRODUCTS: dict[str, ProductProfile] = {
                      "monitor at all: there is no physical indicator on the "
                      "bag, so the temperature record IS the evidence. "
                      "Haemolysis from freezing is irreversible.",
-        stability_source="SANBS / SANS 1518 blood cold-chain storage rules",
+        stability_source="SANBS / SANS 1518 blood cold-chain storage rules; "
+                         "30-minute excursion limit is a configurable "
+                         "programme default, not a SANBS figure",
     ),
 }

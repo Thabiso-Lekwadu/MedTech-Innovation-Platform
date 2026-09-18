@@ -96,7 +96,7 @@ validation progress and future development plans. We answer in those terms.
 ### Technical feasibility
 
 Demonstrated. The system runs end to end: ingest, prediction, learning,
-planning, custody record and self-validation, with 519 automated tests and an
+planning, custody record and self-validation, with 594 automated tests and an
 interface harness that exercises every control. Our architecture is deliberately
 boring, and that is itself a feasibility argument: SQLite and not a database
 server, one process and not a cluster, HTTP and MQTT and not a proprietary

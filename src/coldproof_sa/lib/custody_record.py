@@ -277,8 +277,52 @@ class CustodyChain:
         return "provisional"
 
     @staticmethod
+    def embedded_entries_valid(certificate: dict) -> bool | None:
+        """Do the entries CARRIED IN the certificate rebuild its signed head?
+
+        The signature covers `head_hash` and `entry_count`, not the entries
+        themselves. The entries are what a reader of the document actually
+        sees (the journey, the temperatures, the verdict inputs), so a copy
+        whose entries had been edited while `head_hash` was left alone would
+        otherwise carry a valid seal over facts nobody signed. Recomputing the
+        chain from the embedded entries closes that gap: any edit to any entry
+        changes the head it rebuilds to.
+
+        None when the certificate carries no entries at all, which is a
+        legitimate compact form and is not the same thing as a mismatch.
+        """
+        entries = certificate.get("entries")
+        if not entries:
+            return None
+        try:
+            rebuilt = CustodyChain(
+                consignment_id=certificate["consignment_id"],
+                product=certificate["product"],
+                schema_version=certificate.get("certificate_version",
+                                               RECORD_SCHEMA_VERSION))
+            for e in entries:
+                rebuilt.entries.append(CustodyEntry(
+                    seq=int(e["seq"]), timestamp_iso=e["timestamp_iso"],
+                    event_type=e["event_type"], payload=e["payload"],
+                    prev_hash=e["prev_hash"], entry_hash=e["entry_hash"]))
+        except (KeyError, TypeError, ValueError):
+            return False
+        check = rebuilt.verify()
+        return bool(check.get("valid")
+                    and check.get("head_hash") == certificate.get("head_hash")
+                    and len(entries) == int(certificate.get("entry_count", -1)))
+
+    @staticmethod
     def verify_seal(certificate: dict, facility_key: bytes) -> bool:
-        """Independently check a certificate's signature (constant-time)."""
+        """Independently check a certificate's signature (constant-time).
+
+        A certificate that carries its entries must also have entries that
+        rebuild the signed head (`embedded_entries_valid`). Otherwise the
+        signature would vouch for a document whose visible content had been
+        changed underneath it.
+        """
+        if CustodyChain.embedded_entries_valid(certificate) is False:
+            return False
         signed_body = _canonical(
             {
                 "consignment_id": certificate["consignment_id"],

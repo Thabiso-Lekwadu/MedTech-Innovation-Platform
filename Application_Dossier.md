@@ -1,7 +1,17 @@
-c# ColdProof SA — 2026 South Africa MedTech Innovation Challenge
+# ColdProof SA — 2026 South Africa MedTech Innovation Challenge
 
-**Working application dossier · Category A · Track 2 primary**
+**Working application dossier · Category A · Track 3 primary (decided 18 September 2026; this dossier originally argued Track 2)**
 Prepared 14 September 2026 · Closing date 25 September 2026, 23:59 SAST (11 days)
+
+> **Superseded on the primary track.** This dossier was written arguing Track 2
+> (Part 5.2). The final decision, taken on 18 September 2026, is **Track 3,
+> Secure Workflow and Referral Systems**, with Tracks 1 and 2 shown as
+> integrated components. The justification to use on the form is in
+> `docs/TRL_AND_TRACK.md`, and `docs/PRODUCT_DESCRIPTION.md` matches it. Part
+> 5.2 below is kept as the record of the earlier argument; the Track 2 material
+> in it remains valid as the description of the AI component. Where this
+> dossier and the `docs/` set disagree on anything else, the `docs/` set is
+> the current one.
 
 Refactored from *EcoTransit NC* (MICT SETA National Skills Challenge Hackathon 2026).
 
@@ -1050,7 +1060,7 @@ new capability would have cost.
 | 1 | Product aligns with the Challenge problem statement | ✅ once the load-shedding framing is generalised (Part 0.1(a)) |
 | 2 | Correct TRL selected | **TRL 4** — Part 1 |
 | 3 | Only one category selected | **Category A** |
-| 4 | Only one primary track selected | **Track 2** — Part 5.2. Do not hedge. |
+| 4 | Only one primary track selected | **Track 3** (decided 18 Sep 2026). See `docs/TRL_AND_TRACK.md`; Part 5.2 is the superseded Track 2 argument. Do not hedge. |
 | 5 | All form sections complete | — |
 | 6 | Supporting documentation uploaded | Validation report, calibration record, holdover chart, demo output, node photographs, architecture diagram |
 | 7 | Integration across device / AI / workflow demonstrated | ✅ Part 5.1 table |

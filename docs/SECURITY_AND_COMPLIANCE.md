@@ -73,6 +73,22 @@ countersignature in three states, because "nobody has confirmed yet" and "a
 confirmation exists and does not hold" are different findings and collapsing
 them would let a forged receipt hide inside a missing one.
 
+Four checks guard the confirmation, and each was verified through the running
+service on 18 September 2026:
+
+- only the facility the consignment was dispatched to may confirm it;
+- a key that does not produce a countersignature valid under that facility's
+  receiver key is refused, and nothing is stored;
+- once a facility has its own receiver key configured, a blank key is refused,
+  so the service never signs on a facility's behalf;
+- a chain is sealed once, so an issued certificate and any countersignature on
+  it can never be replaced by a second seal.
+
+The depot's seal is also checked against the entries the certificate carries.
+The signature covers the head hash, and verification rebuilds the chain from the
+embedded entries and requires it to land on that head, so a copy whose visible
+facts were edited cannot keep a valid seal.
+
 Nothing in the certificate is encrypted. That is a decision and not an
 oversight. An audit record that becomes unreadable when a key is lost is worse
 than one anybody can read and nobody can forge, and a receiving facility holding
@@ -104,7 +120,7 @@ custody record that double counts is as wrong as one that misses.
 | Sensor to service, MQTT | TLS supported, per-device credentials supported. Our bridge **refuses** public test brokers unless explicitly overridden, because telemetry on a public broker is world readable and world writable. | A full device identity and certificate scheme is designed, not implemented. |
 | Sensor to service, HTTP | Works, and is plain HTTP by default in the prototype | Must be TLS in any deployment. |
 | Vehicle to service | OsmAnd protocol over HTTP | Same. |
-| Operator to service | Local network | No authentication on the service in the prototype. A deployment needs it. |
+| Operator to service | Local network | No authentication on the service in the prototype, and CORS is open to every origin. A deployment needs both closed. |
 
 We state these as gaps because they are gaps. The prototype is meant to run on a
 laptop or a clinic machine on a local network, and hardening it for a provincial
@@ -127,6 +143,22 @@ deployment is scoped work we have not done.
   project's committed example file. Anything committed to a repository is
   disclosed. That key has to be rotated, and it sits on our outstanding list
   instead of being quietly ignored.
+- **Found in the pre-deployment audit and fixed:** `.env.example` in this
+  project held that same OpenWeatherMap key and a custody signing key value.
+  Both are emptied. Both values have to be treated as disclosed: rotate the
+  weather key, and generate a fresh signing key with
+  `uv run coldproof-build --keygen` for any `.env` that used the old one.
+- A failed weather request used to write the OpenWeatherMap key to the service
+  log, because the exception text carries the full URL and the key travels in
+  it as `appid`. Every message from the weather and SAWS loggers, and every
+  probe message the API returns, now passes through a redaction step that
+  removes `appid`, `api_key`, `x-api-key` and bearer-token values.
+- SAWS credentials follow the same rules as the others: read from the
+  environment or `conf/local/credentials.yml`, reported only as fingerprints,
+  and the key travels in a request header, never in a URL.
+- The health endpoint no longer publishes absolute file paths from the machine
+  that built the graph (they carried the Windows account name). It reports file
+  names only.
 
 ---
 

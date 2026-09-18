@@ -42,6 +42,8 @@ from typing import Callable, Sequence
 
 from .potency import EPI_PRODUCTS, ExposureState, ProductProfile
 from .routing import RouteLeg, evaluate_route
+from .weather_warnings import slot_effect, thermal_offset_at
+from .weather_warnings import classify_event
 
 # Ranked worst-first, so "the worst disposition across the load" is a max().
 DISPOSITION_SEVERITY = {"usable": 0, "review": 1, "discard": 2}
@@ -164,7 +166,10 @@ def condition_for_warnings(warnings: list) -> dict:
     chosen_key, driven_by = "as_forecast", []
     for entry in warnings or []:
         event = (entry or {}).get("event")
-        mapped = WARNING_SCENARIOS.get(event)
+        # Exact published names first, then the classifier, so the
+        # impact-based names SAWS actually sends ("Disruptive Rain",
+        # "Damaging Winds") map as well as the fourteen headline types.
+        mapped = WARNING_SCENARIOS.get(event) or classify_event(event)["scenario"]
         if not mapped:
             continue
         driven_by.append({"event": event,
@@ -358,6 +363,7 @@ def plan_departures(
     scenario: Condition | None = None,
     earliest_hour: int | None = None,
     latest_hour: int | None = None,
+    warnings: Sequence[dict] | None = None,
 ) -> list[dict]:
     """Score every candidate departure slot across `days`, worst-product-first.
 
@@ -370,7 +376,21 @@ def plan_departures(
     `earliest_hour` / `latest_hour` constrain departures to a working window;
     a slot at 02:00 may be thermally ideal and operationally impossible, and a
     planner that keeps recommending one stops being used.
+
+    `warnings` are SAWS warnings ALREADY MATCHED to this route (see
+    `weather_warnings.match_route`). Each slot is scored against the ones whose
+    active window overlaps it, on top of the chosen scenario:
+
+      * a thermal warning shifts the ambient of the hours it covers, and only
+        those hours, by this system's own named stress offsets;
+      * a road warning adds its delay to the time the load waits, and at an
+        orange or red level, or for flooding or snow, marks the slot
+        `not_advised`, which ranks it after every advised slot.
+
+    A slot touched by no warning is scored exactly as before, so a plan with
+    no warnings is identical to one made without this argument.
     """
+    warnings = list(warnings or [])
     scenario = scenario or CONDITIONS["as_forecast"]
     start = start or datetime.now(timezone.utc)
     # Begin at the next whole slot boundary rather than at an arbitrary minute,
@@ -394,12 +414,23 @@ def plan_departures(
         # the whole journey, not the temperature at the moment it left.
         samples = 12
         drive = max(0.1, float(leg.drive_hours))
-        temps = [ambient_by_hour(depart + timedelta(hours=drive * i / (samples - 1)))
-                 + scenario.ambient_offset_c for i in range(samples)]
+        effect = slot_effect(warnings, depart, drive + effective_idle) \
+            if warnings else None
+        slot_idle = effective_idle + (effect["extra_delay_hours"] if effect else 0.0)
+        temps, warmed = [], 0
+        for i in range(samples):
+            moment = depart + timedelta(hours=drive * i / (samples - 1))
+            value = ambient_by_hour(moment) + scenario.ambient_offset_c
+            if warnings:
+                offset, _drivers = thermal_offset_at(moment, warnings)
+                if offset:
+                    warmed += 1
+                    value += offset
+            temps.append(value)
         mean_ambient = sum(temps) / len(temps)
 
         outcome = evaluate_consignment(
-            leg, lines, ambient_c=mean_ambient, idle_hours=effective_idle,
+            leg, lines, ambient_c=mean_ambient, idle_hours=slot_idle,
             active_cooling=effective_cooling, trace_points=0)
 
         slots.append({
@@ -426,9 +457,20 @@ def plan_departures(
                                        for line in outcome["lines"]),
             "scenario": scenario.key,
             "scenario_label": scenario.label,
+            "idle_hours": round(slot_idle, 2),
+            "warnings": (effect or {}).get("warnings", []),
+            "warning_hours_share": round(warmed / samples, 2),
+            "not_advised": bool((effect or {}).get("not_advised")),
+            "road_warning_level": (effect or {}).get("road_severity", 0),
+            "warning_note": (effect or {}).get("reason", ""),
         })
 
-    slots.sort(key=lambda s: (s["doses_at_discard"], s["doses_needing_review"],
+    # A slot that loses doses is worst whatever else is true. After that, a
+    # departure the weather service advises against (an orange or red road
+    # warning, flooding or snow) ranks after every advised one: it is not a
+    # thermal question, it is whether the van should be on that road at all.
+    slots.sort(key=lambda s: (s["doses_at_discard"], s["not_advised"],
+                             s["doses_needing_review"], s["road_warning_level"],
                              s["peak_cargo_temp_c"], s["vvm_budget_used_pct"]))
     for position, slot in enumerate(slots, start=1):
         slot["rank"] = position
@@ -446,12 +488,24 @@ def plan_summary(slots: Sequence[dict], forecast_meta: dict | None = None) -> di
                                       s["peak_cargo_temp_c"]))
     spread = round(worst["peak_cargo_temp_c"] - best["peak_cargo_temp_c"], 2)
     safe = [s for s in slots if s["disposition"] == "usable"
-            and not s["doses_at_discard"]]
+            and not s["doses_at_discard"] and not s.get("not_advised")]
+    touched = [s for s in slots if s.get("warnings")]
+    not_advised = [s for s in slots if s.get("not_advised")]
 
     headline = ("Depart %s. Peak cargo %.1f °C against %.1f °C at the worst "
                 "slot in this horizon — a %.1f °C spread from timing alone."
                 % (best["depart_label"], best["peak_cargo_temp_c"],
                    worst["peak_cargo_temp_c"], spread))
+    if touched:
+        headline += (" SAWS warnings touch %d of %d slots%s."
+                     % (len(touched), len(slots),
+                        "" if not not_advised else
+                        ", and %d are not advised" % len(not_advised)))
+    if best.get("not_advised"):
+        headline = ("Every slot in this horizon overlaps a road warning the "
+                    "weather service rates orange or red, or flooding or snow. "
+                    "The least bad is %s. Consider waiting for the warning to "
+                    "expire." % best["depart_label"])
     if best["doses_at_discard"]:
         headline = ("No slot in this horizon is safe for the whole load: even "
                     "the best loses %s doses. Change the packaging, the "
@@ -465,6 +519,8 @@ def plan_summary(slots: Sequence[dict], forecast_meta: dict | None = None) -> di
         "peak_spread_c": spread,
         "safe_slots": len(safe),
         "unsafe_slots": len(slots) - len(safe),
+        "slots_touched_by_warnings": len(touched),
+        "slots_not_advised": len(not_advised),
         "headline": headline,
         "forecast": forecast_meta or {},
     }

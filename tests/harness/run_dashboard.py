@@ -72,7 +72,9 @@ CUSTODY_INTERACTIONS = {
     # and a delivery is a second party's. A run that stopped at the seal would
     # leave the half of the record that makes it a handover unexercised.
     "custody_confirm": True,
-    "custody_confirm_facility": "CLIN-KZN-01",
+    # The confirm facility is left at its default, the consignment's own
+    # destination. Only that facility may confirm (the service refuses any
+    # other with 403), so forcing a fixed id here would test a refusal.
     "custody_confirm_by": "staff-9920",
 }
 
@@ -139,7 +141,24 @@ REMOVAL_EXPECTATIONS = [
     ("out-of-service list shown", "Out of service"),
 ]
 
+# SAWS warnings, from the SIMULATED fixture through the real adapter and
+# planner. The route is DEP-KZN-01 (Msunduzi, orange disruptive rain) to
+# CLIN-KZN-01 (Jozini, heat wave), the harness's default trip.
+WARNINGS_INTERACTIONS = {
+    "origin_depot": "KwaZulu-Natal Provincial Depot  ·  DEP-KZN-01",
+    "destination_drop_point": "Jozini Clinic (uMkhanyakude)  ·  CLIN-KZN-01",
+    "plan_run": True,
+    "plan_use_warnings": True,
+}
+WARNINGS_EXPECTATIONS = [
+    ("warnings reach the planner", "SAWS warnings on this route"),
+    ("simulated warnings are labelled", "SIMULATED"),
+    ("the planner explains per-slot scoring", "touch this route"),
+    ("the conditions banner names the warning", "SAWS has warnings in force"),
+]
+
 SCENARIOS = {
+    "warnings": dict(missing=(), calibrated=True, warnings=True),
     "healthy": dict(missing=(), calibrated=True),
     "interactive": dict(missing=(), calibrated=True),
     "removal": dict(missing=(), calibrated=True),
@@ -158,6 +177,8 @@ def run(root: pathlib.Path, scenario: str, answers=None):
         answers = dict(REMOVAL_INTERACTIONS)
     if scenario == "custody" and answers is None:
         answers = dict(CUSTODY_INTERACTIONS)
+    if scenario == "warnings" and answers is None:
+        answers = dict(WARNINGS_INTERACTIONS)
     backend = fakebackend.FakeBackend(**cfg)
     fakebackend.install(backend)
     rec = ststub.install(answers or {})
@@ -247,7 +268,8 @@ def report(scenario, rec, backend, ok, err, expect_clean=True,
 def main(argv):
     root = pathlib.Path(argv[0]).resolve()
     scenarios = argv[1:] or ["healthy", "interactive", "removal", "custody",
-                             "uncalibrated", "degraded", "nobackend"]
+                             "warnings", "uncalibrated", "degraded",
+                             "nobackend"]
 
     results = {}
     for scenario in scenarios:
@@ -270,6 +292,9 @@ def main(argv):
         if scenario == "custody" and ok:
             results["custody checks"] = _expect(
                 rec, CUSTODY_EXPECTATIONS, "custody")
+        if scenario == "warnings" and ok:
+            results["warnings checks"] = _expect(
+                rec, WARNINGS_EXPECTATIONS, "warnings")
 
     print("=" * 78)
     for name, ok in results.items():

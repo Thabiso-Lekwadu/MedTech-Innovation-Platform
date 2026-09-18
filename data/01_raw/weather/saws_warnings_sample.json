@@ -1,0 +1,138 @@
+{
+  "_note": "SIMULATED SAWS weather warnings in the exact AfriGIS weather-warnings v1 response shape. For testing the warnings path before live credentials exist. Times written as +Nh / -Nh are relative to the hour the service reads the file. Every record read from this file is marked simulated: true and source: saws_fixture. Enable with SAWS_WARNINGS_FIXTURE=data/01_raw/weather/saws_warnings_sample.json",
+  "code": 200,
+  "result": [
+    {
+      "id": 90001,
+      "sent": "-2h",
+      "messageType": "Alert",
+      "event": "Heat Wave",
+      "alertType": "Warning Level 2",
+      "certainty": "Likely",
+      "description": "Persistently high temperatures are expected over northern KwaZulu-Natal. Heat stress for people and livestock.",
+      "expires": "+68h",
+      "instruction": "Keep cool, stay hydrated and avoid strenuous activity in the heat of the day.",
+      "startTime": "+20h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "KZN", "area": "Jozini"},
+        {"province": "KZN", "area": "uMhlabuyalingana / Manguzi"}
+      ]
+    },
+    {
+      "id": 90001,
+      "sent": "-1h",
+      "messageType": "Update",
+      "event": "Heat Wave",
+      "alertType": "Warning Level 4",
+      "certainty": "Likely",
+      "description": "Update: the heat wave over northern KwaZulu-Natal is now expected to be more intense.",
+      "expires": "+68h",
+      "instruction": "Keep cool, stay hydrated and avoid strenuous activity in the heat of the day.",
+      "startTime": "+20h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "KZN", "area": "Jozini"},
+        {"province": "KZN", "area": "uMhlabuyalingana / Manguzi"}
+      ]
+    },
+    {
+      "id": 90002,
+      "sent": "-3h",
+      "messageType": "Alert",
+      "event": "Disruptive Rain",
+      "alertType": "Warning Level 5",
+      "certainty": "Likely",
+      "description": "Flooding of low lying areas and bridges may be possible. Wet roads, pooling and poor visibility is expected over main roads such as the N3 and N2, which may lead to increased accidents.",
+      "expires": "+18h",
+      "instruction": "If possible stay indoors and off the roads, avoid crossing rivers and swollen streams.",
+      "startTime": "+6h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "KZN", "area": "Msunduzi / Pietermaritzburg"},
+        {"province": "KZN", "area": "uMngeni / Howick"}
+      ]
+    },
+    {
+      "id": 90003,
+      "sent": "-2h",
+      "messageType": "Alert",
+      "event": "Disruptive Snow",
+      "alertType": "Warning Level 4",
+      "certainty": "Likely",
+      "description": "Snow over high-lying areas may close mountain passes and roads such as the R56 and R61.",
+      "expires": "+60h",
+      "instruction": "Avoid travel over mountain passes.",
+      "startTime": "+36h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "EC", "area": "Umzimvubu / Mount Frere"}
+      ]
+    },
+    {
+      "id": 90004,
+      "sent": "-4h",
+      "messageType": "Alert",
+      "event": "Damaging Winds",
+      "alertType": "Warning Level 2",
+      "certainty": "Likely",
+      "description": "Strong winds may cause localised damage to structures and difficult driving conditions for high-sided vehicles.",
+      "expires": "+14h",
+      "instruction": "Secure loose objects.",
+      "startTime": "+2h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "WC", "area": "City of Cape Town"}
+      ]
+    },
+    {
+      "id": 90005,
+      "sent": "-6h",
+      "messageType": "Alert",
+      "event": "Severe Thunderstorms",
+      "alertType": "Warning Level 2",
+      "certainty": "Likely",
+      "description": "Severe thunderstorms with hail and localised flooding.",
+      "expires": "+10h",
+      "instruction": "Seek shelter.",
+      "startTime": "+1h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "GP", "area": "City of Johannesburg"}
+      ]
+    },
+    {
+      "id": 90005,
+      "sent": "-1h",
+      "messageType": "Cancel",
+      "event": "Severe Thunderstorms",
+      "alertType": "Warning Level 2",
+      "certainty": "Likely",
+      "description": "The warning for severe thunderstorms has been cancelled.",
+      "expires": "+10h",
+      "instruction": "",
+      "startTime": "+1h",
+      "urgency": "Future",
+      "affectedAreas": [
+        {"province": "GP", "area": "City of Johannesburg"}
+      ]
+    },
+    {
+      "id": 90006,
+      "sent": "-5h",
+      "messageType": "Alert",
+      "event": "High Seas",
+      "alertType": "Warning Level 1",
+      "certainty": "Likely",
+      "description": "Wave heights of 6 m are expected between Cape Point and Cape Agulhas.",
+      "expires": "+30h",
+      "instruction": "Small vessels should stay in harbour.",
+      "startTime": "+0h",
+      "urgency": "Immediate",
+      "affectedAreas": [
+        {"province": "WC", "area": "City of Cape Town"}
+      ]
+    }
+  ],
+  "source": "weather-issued-alerts.api.feed.get"
+}

@@ -8,9 +8,16 @@ root in PowerShell.
 ## 0. Check the credentials first
 
 ```powershell
-uv sync
+uv sync --extra app
 uv run coldproof-build --check-keys
 ```
+
+Use `uv sync --extra app` (or `uv sync --all-extras`), not a bare `uv sync`. A
+bare sync installs the core only and **removes** anything outside it, which
+takes Streamlit and the MQTT client out of the environment. The service still
+starts, because FastAPI arrives with another package, and then
+`uv run streamlit run app/dashboard.py` fails with a missing module. The
+environment in this folder was in exactly that state on 18 September 2026.
 
 This makes a **real call to each provider**. It is not a check that a string is
 present. A key that is configured and rejected is the failure worth catching,
@@ -156,9 +163,54 @@ cost correctly collapses to travel time.
    fall through to a provider that can instead of cutting it to a third of what
    you asked for.
 
-Severe weather warnings show as unavailable. They need SAWS, which sits behind
-paid tiers. A warning cannot be computed from a forecast feed, so we report the
-feature as unavailable instead of simulating one.
+### SAWS weather warnings
+
+Without SAWS credentials the warnings panel says the feature is unavailable. A
+warning cannot be computed from a forecast feed, so we never invent one.
+
+**To test the whole warnings path before the key arrives**, point the service
+at the simulated fixture and restart it:
+
+```powershell
+$env:SAWS_WARNINGS_FIXTURE = "data/01_raw/weather/saws_warnings_sample.json"
+uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000
+```
+
+Every warning read from that file is labelled SIMULATED on screen and in every
+response. Then:
+
+1. **Weather and Ambient**, pick Jozini Clinic: one Heat Wave, level 4, matched
+   by area, with its instruction underneath.
+2. **Dispatch and Routing**, KwaZulu-Natal depot to Jozini Clinic, **Rank
+   departure slots** with "Score each slot against SAWS warnings" ticked. The
+   orange disruptive rain over Pietermaritzburg makes the early slots **not
+   advised**; the heat wave raises the ambient of the slots it overlaps; the
+   table gains "SAWS warnings" and "Advised" columns, and an expander lists the
+   warnings with why each one applies.
+3. Untick it and rank again to see the same plan without warnings.
+4. **Interruption Simulator**, 30 hours, tick "Apply SAWS weather warnings":
+   the Jozini and Manguzi appliances run hotter for the share of the outage the
+   heat wave covers, and the others are unchanged.
+
+### When your SAWS key arrives
+
+1. Put the three values AfriGIS gives you in `.env` (or
+   `conf/local/credentials.yml` under `saws:`): `SAWS_CLIENT_ID`,
+   `SAWS_CLIENT_SECRET`, `SAWS_API_KEY`. Leave `SAWS_PRODUCTS=warnings`.
+2. Remove `SAWS_WARNINGS_FIXTURE` (it is ignored anyway once credentials are
+   set, unless `SAWS_WARNINGS_FIXTURE_FORCE=1`).
+3. Run `uv run coldproof-build --check-keys`. The SAWS block makes one real feed
+   call and reports `[OK]` with the record count, or names the stage that failed:
+   the token (client id or secret), the feed (api key or subscription), or the
+   payload (a shape the adapter does not read). It also lists any event names
+   the classifier does not recognise.
+4. Restart the service and open **Weather and Ambient**. The simulated banner is
+   gone and the source is `saws`.
+5. Once one live response has been read with nothing discarded and every event
+   classified, set `WARNINGS_ADAPTER_VERIFIED = True` in
+   `src/coldproof_sa/lib/saws.py`.
+6. If SAWS names a municipality differently from `weather_warnings.
+   facility_areas` in `parameters.yml`, add that spelling to the facility's list.
 
 ---
 
@@ -174,7 +226,7 @@ Put the printed value in `.env` as `COLDPROOF_SIGNING_KEY=`, restart the
 service, and confirm with `--check-keys`.
 
 Then on **Dispatch and Routing**, below the evaluated trip: **Proof of cold**,
-Raise a consignment, Append an event, Seal on arrival, Confirm delivery, Verify,
+Raise a consignment, Append an event, Seal at dispatch, Confirm delivery, Verify,
 Download.
 
 Download the PDF **before** you confirm the delivery, because the two states are
@@ -263,48 +315,57 @@ uv run pytest
 uv run python tests/harness/run_dashboard.py .
 ```
 
-519 tests. The second one drives the whole interface against a stubbed backend
-with every control exercised, across seven scenarios. It catches the class of
+594 tests across 22 modules. The second one drives the whole interface against
+a stubbed backend with every control exercised, across eight scenarios, and
+reports thirteen checks. It catches the class of
 error that otherwise turns up when somebody clicks a tab in front of an
 audience.
 
 ---
 
-## Three items that still need attention
+## What still needs attention
 
-1. **Rebuild the road graph.** Do this one first, because until it is done the
-   distances on screen are too small.
+1. **The road graph rebuild is done.** The graph in `data/08_graph` was rebuilt
+   on 17 September 2026 with builder version 2, the version that carries road
+   distance across each cluster cell. Checked on 18 September: Auckland Park to
+   Manguzi now measures 581.7 km by road against a 480.5 km straight line, where
+   the old builder returned an impossible 446 km. Nothing to do here unless the
+   extract or the build settings change. If they do, the cache key no longer
+   matches and `uv run coldproof-build --roads --graph` rebuilds it (roughly
+   forty minutes).
 
-   ```powershell
-   uv run coldproof-build --roads --graph
-   ```
-
-   Our builder used to measure a graph edge as the hop from the last map vertex
-   inside one 150 m cluster cell to the first vertex inside the next. On a road
-   drawn with a vertex every few dozen metres that hop is a few metres, so the
-   road covered inside each cell was thrown away. The loss is one-sided, and it
-   is worst on winding roads, which is exactly what a rural clinic sits at the
-   end of. It understated distance, drive time and therefore the heat the cargo
-   takes on, and it made the router prefer those roads for a reason that was not
-   real.
-
-   You can see it without rebuilding anything. Plan Auckland Park to Manguzi: it
-   used to report 446 km for a leg whose straight line is 482 km, which no road
-   can be. The service now checks every leg against that straight line and says
-   so on screen when one fails.
-
-   Rebuilding takes roughly forty minutes and invalidates the cached bundle
-   automatically, so you cannot accidentally keep the old one. While you are
-   there, the same rebuild puts each graph node on its cell centre instead of on
-   whichever map vertex reached the cell first, which is what made the drawn
-   route wander and measure 612 km for that same leg.
+   The history is worth keeping. The builder used to measure a graph edge as the
+   hop from the last map vertex inside one 150 m cluster cell to the first
+   vertex inside the next, which threw away the road covered inside each cell.
+   The loss was one-sided and worst on winding roads, which is exactly what a
+   rural clinic sits at the end of. The service still checks every leg against
+   its straight line and says so on screen when one fails.
 
 2. **Rotate the OpenWeatherMap key.** The one in `conf/local/credentials.yml`
-   ends `a947` and was committed in an earlier project's example file. Anything
-   committed to a repository is disclosed. Generate a new key at
+   ends `a947` and was committed in an earlier project's example file, and the
+   same value sat in this project's `.env.example` until 18 September 2026.
+   Anything committed to a repository is disclosed. Generate a new key at
    openweathermap.org, replace it, and delete the old one from the account so
    the published value stops working.
-3. **Run `uv run pytest` and `uv run kedro run` locally.** The environment this
-   work was done in could not reach PyPI, so FastAPI, Streamlit and pytest were
-   not installed there. We exercised the interface through the project's own
-   harness and the service through a minimal shim. Both need one real run.
+3. **Rotate the custody signing key.** `.env.example` also carried a
+   `COLDPROOF_SIGNING_KEY` value until 18 September 2026. It is emptied now, but
+   anything that has been in a committed file is disclosed. If `.env` uses that
+   value, generate a new one with `uv run coldproof-build --keygen` before any
+   certificate is relied on.
+4. **One real Streamlit session.** On 18 September 2026 the full test suite
+   (594 passing), `kedro run --pipeline analysis` and every FastAPI endpoint were
+   run for real against a copy of this folder, including the national road
+   graph. Streamlit itself was not, because it could not be installed there; the
+   interface was driven through the project's own harness (13 of 13 checks
+   passing). Click through every tab once before the demonstration.
+5. **Check your appliance register after the first restart.** Until 18
+   September 2026 the service let the copy of the asset register it had mirrored
+   into the database at an earlier start win over `parameters.yml`, so changes
+   to the register never reached the running service. On this machine that
+   meant three appliances were being monitored against the wrong product:
+   JOZ-FRIDGE-02 (configured PCV13, served as hexavalent), JOZ-FRIDGE-03
+   (configured OPV, served as hexavalent) and GIY-FRIDGE-01 (configured
+   rotavirus, served as measles-rubella). Configuration now wins for configured appliances nobody has
+   edited through the interface, and anything registered or corrected through
+   the interface keeps its values. Open the Cold Chain Monitor after the first
+   restart and confirm each card shows the product you expect.
