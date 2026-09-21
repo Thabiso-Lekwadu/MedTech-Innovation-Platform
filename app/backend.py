@@ -76,6 +76,16 @@ from coldproof_sa.lib.trip_planner import (
 )
 from coldproof_sa.lib.road_names import index as road_name_index
 from coldproof_sa.lib.store import store
+from coldproof_sa.lib.stock import (
+    DEFAULT_PACKAGING,
+    PACKAGING_LABELS,
+    PACKAGING_TAU_HOURS,
+    REMOVAL_REASONS,
+    StockBatch,
+    ageing_now,
+    project_outage,
+    stock_summary,
+)
 from coldproof_sa.lib.sensors import (
     SENSORS,
     SIMULATED_ORIGINS,
@@ -113,6 +123,7 @@ from coldproof_sa.lib.storage_risk import (
     appliance_compatibility,
     cause_profile,
     effective_limits,
+    planning_horizon_minutes,
     simulate_storage_interruption,
     triage_assets,
 )
@@ -147,6 +158,9 @@ TWIN_REGISTRY_PATH = Path(os.environ.get(
 # pick up. `digital_twin.telemetry_path` in conf/base/parameters.yml.
 TELEMETRY_PATH = Path(os.environ.get(
     "COLDPROOF_TELEMETRY", DATA_DIR / "02_intermediate" / "telemetry_readings.json"))
+# The most readings replayed into one stock batch at start-up. A batch that has
+# sat in a fridge for months at five-minute readings is ~30,000 rows.
+BATCH_REPLAY_LIMIT = int(os.environ.get("COLDPROOF_BATCH_REPLAY", "200000"))
 # Readings are appended to disk in batches; a per-reading write would fsync on
 # every MQTT message.
 TELEMETRY_FLUSH_EVERY = int(os.environ.get("COLDPROOF_TELEMETRY_FLUSH", "20"))
@@ -347,6 +361,19 @@ class AssetState:
         # readings in milliseconds; using arrival times would compress that into
         # no elapsed exposure at all and hand the twin a nonsense time axis.
         self.last_measured_epoch: float | None = None
+        # What is physically inside the appliance, batch by batch. Empty means
+        # stock is not tracked by batch for this appliance, and the pooled
+        # `exposure` above stands for the whole load exactly as before. Once a
+        # batch is recorded, the verdict follows the batches and `exposure`
+        # becomes the appliance's environment record: what the air did.
+        self.batches: dict[str, StockBatch] = {}
+
+    @property
+    def tracks_batches(self) -> bool:
+        return bool(self.batches)
+
+    def active_batches(self) -> list[StockBatch]:
+        return [b for b in self.batches.values() if b.active]
 
     @property
     def sensor_is_fresh(self) -> bool:
@@ -358,6 +385,11 @@ class AssetState:
                 measured_epoch: float | None = None,
                 sensor_key: str | None = None) -> None:
         self.exposure.observe(temp_c, hours)
+        if self.batches:
+            end_epoch = measured_epoch if measured_epoch else time.time()
+            for batch in self.batches.values():
+                if batch.active:
+                    batch.observe(temp_c, hours, end_epoch)
         self.last_temp_c = temp_c
         self.last_humidity_pct = humidity_pct
         self.last_reading_ts = time.time()
@@ -393,7 +425,42 @@ class AssetState:
         # freeze excursion", so `usable` becomes `review` with the reason
         # stated. The verdict is never upgraded here, only held back.
         assessment = assess_sensor(self.sensor_key, product, self.probe_origin)
-        verdict = qualify_verdict(self.exposure.verdict(), assessment)
+        batches_out: list[dict] = []
+        stock = None
+        governing_exposure = self.exposure.as_dict()
+        if self.batches:
+            # Each batch is qualified by the instrument the same way the pooled
+            # verdict is: a freeze-blind probe cannot certify any batch.
+            for batch in sorted(self.batches.values(),
+                                key=lambda b: (not b.active, b.added_epoch)):
+                row = batch.as_dict()
+                b_assess = assess_sensor(self.sensor_key, batch.product,
+                                         self.probe_origin)
+                qualified = qualify_verdict(batch.verdict(), b_assess)
+                row["disposition"] = qualified["status"]
+                row["reason"] = qualified["reason"]
+                row["detail"] = qualified.get("detail", row["detail"])
+                row["downgraded_by_sensor"] = qualified.get("downgraded_by_sensor", False)
+                batches_out.append(row)
+            stock = stock_summary(self.batches.values())
+            active_rows = [r for r in batches_out if r["active"]]
+            rank = {"usable": 0, "review": 1, "discard": 2}
+            if active_rows:
+                worst = max(active_rows, key=lambda r: (
+                    rank.get(r["disposition"], 0), r.get("vvm_budget_used_fraction") or 0.0))
+                verdict = {"status": worst["disposition"], "reason": worst["reason"],
+                           "detail": f"Batch {worst['batch_id']}: {worst['detail']}",
+                           "downgraded_by_sensor": worst["downgraded_by_sensor"]}
+                stock["worst"] = worst["batch_id"]
+                stock["disposition"] = worst["disposition"]
+                governing_exposure = self.batches[worst["batch_id"]].governing_exposure().as_dict()
+            else:
+                verdict = {"status": "empty", "reason": "no_stock",
+                           "detail": "No stock is recorded in this appliance.",
+                           "downgraded_by_sensor": False}
+                governing_exposure = {}
+        else:
+            verdict = qualify_verdict(self.exposure.verdict(), assessment)
         # In specification against the limits that actually govern this
         # appliance -- the tighter of the product label and the unit's own alarm
         # band -- not against the label alone.
@@ -418,7 +485,7 @@ class AssetState:
             "facility_id": self.facility_id,
             "kind": self.kind,
             "product": self.product_key,
-            "doses": self.doses,
+            "doses": (stock["doses"] if stock is not None else self.doses),
             "last_temp_c": self.last_temp_c,
             "last_humidity_pct": self.last_humidity_pct,
             "in_spec": in_spec,
@@ -439,7 +506,13 @@ class AssetState:
             "k_per_hour": self.profile.k_per_hour,
             "k_fit_r_squared": self.profile.fit_r_squared,
             "latent_reserve_hours": self.profile.latent_reserve_hours,
-            "exposure": self.exposure.as_dict(),
+            # The exposure that governs the verdict: the worst active batch
+            # when stock is tracked by batch, the pooled load otherwise.
+            "exposure": governing_exposure,
+            "environment_exposure": self.exposure.as_dict(),
+            "stock_tracking": "batches" if self.batches else "pooled",
+            "stock": stock,
+            "batches": batches_out,
             "disposition": verdict["status"],
             "reason": verdict["reason"],
             "detail": verdict.get("detail", ""),
@@ -1072,6 +1145,15 @@ def _open_store_and_rehydrate() -> None:
         # Rehydrated readings are history, not a live feed: a restart must not
         # make a six-hour-old reading look fresh.
         st.last_reading_ts = None
+
+    # Stock batches come back AFTER the pooled replay, each rebuilt only from
+    # the readings taken while it was in the fridge.
+    attached = 0
+    for asset_id, st in STATE.items():
+        attached += _attach_batches(st, db)
+    if attached:
+        logger.info("Rebuilt %d stock batch(es) from the readings taken while "
+                    "each was in its appliance.", attached)
 
     for asset_id in db.tracked_assets():
         try:
@@ -1751,7 +1833,24 @@ def _augment(snap: dict, st: "AssetState") -> dict:
     # None means the room is cooler than the limit and it never breaches — the
     # best outcome, and it must not be rendered as "0 minutes left".
     snap["minutes_to_limit"] = None if hours is None else round(hours * 60.0, 1)
+    if st.active_batches():
+        # The same fridge curve, applied to each batch from where it stands.
+        try:
+            outlook = project_outage(profile, st.active_batches(), start,
+                                     ambient, hours=STOCK_OUTLOOK_HOURS,
+                                     threshold_c=upper)
+            snap["stock_outlook"] = {
+                "horizon_hours": outlook["horizon_hours"],
+                "fridge_minutes_to_limit": outlook["fridge_minutes_to_limit"],
+                "batches": outlook["batches"],
+            }
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("Stock outlook for %s failed (%s).", st.asset_id, exc)
     return snap
+
+
+# How far ahead the per-batch outlook on each appliance card looks.
+STOCK_OUTLOOK_HOURS = float(os.environ.get("COLDPROOF_STOCK_OUTLOOK_H", "24"))
 
 
 @app.get("/v1/assets")
@@ -2013,6 +2112,306 @@ def asset_history(asset_id: str, limit: int = Query(500, ge=1, le=5000)):
     if st is None:
         raise HTTPException(404, f"Unknown asset '{asset_id}'")
     return {"asset_id": asset_id, "readings": st.history[-limit:]}
+
+
+# ---------------------------------------------------------------------------
+# Stock batches: what is inside an appliance, and how the appliance ages it
+# ---------------------------------------------------------------------------
+class StockIn(BaseModel):
+    """One delivery of one product into one appliance."""
+    batch_id: str | None = Field(None, min_length=1, max_length=80,
+                                 pattern=r"^[A-Za-z0-9._:-]+$")
+    product: str | None = None
+    # Give EITHER vials (counted, converted with the product's presentation)
+    # or doses (counted).
+    vials: int | None = Field(None, ge=0, le=1_000_000)
+    doses: int | None = Field(None, ge=0, le=10_000_000)
+    lot: str = Field("", max_length=80)
+    expiry: str = Field("", max_length=40)
+    packaging: str = DEFAULT_PACKAGING
+    # When the stock went in. Defaults to now; an earlier time replays the
+    # readings since then into this batch.
+    added_at: str | None = None
+    # Where it came from. A sealed consignment carries its exposure in.
+    consignment_id: str | None = None
+    # Or state the history directly when it arrived from outside the system.
+    prior_budget_used_fraction: float | None = Field(None, ge=0.0, le=5.0)
+    prior_freeze_event: bool = False
+    prior_hours_above_window: float | None = Field(None, ge=0.0)
+    initial_temp_c: float | None = Field(None, ge=-40.0, le=60.0)
+    note: str = Field("", max_length=400)
+    # The first batch recorded in an appliance that already holds stock turns
+    # that stock into its own batch, carrying the whole pooled history, so the
+    # stock already there is not forgotten and the new stock does not inherit
+    # its heat dose.
+    adopt_existing: bool = True
+
+
+class StockRemoveIn(BaseModel):
+    reason: str = Field(..., description="used | discarded | transferred | returned | correction")
+    vials: int | None = Field(None, ge=1)
+    doses: int | None = Field(None, ge=1)
+    removed_at: str | None = None
+    consignment_id: str | None = None
+    note: str = Field("", max_length=400)
+
+
+def _stock_state(asset_id: str) -> "AssetState":
+    st = STATE.get(asset_id)
+    if st is None:
+        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    return st
+
+
+def _when(value: str | None, field_name: str) -> float:
+    if value in (None, ""):
+        return time.time()
+    epoch = _parse_iso_epoch(value)
+    if epoch is None:
+        raise HTTPException(422, f"{field_name} must be an ISO-8601 timestamp.")
+    if epoch - time.time() > MAX_CLOCK_SKEW_AHEAD_S:
+        raise HTTPException(422, f"{field_name} is in the future.")
+    return epoch
+
+
+def _prior_from_consignment(consignment_id: str) -> tuple[dict, str | None]:
+    """The worst exposure a consignment's record carries, and its product."""
+    chain = CHAINS.get(consignment_id)
+    if chain is None:
+        raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
+    best: dict = {}
+    for entry in chain.entries:
+        payload = (entry.get("payload") if isinstance(entry, dict)
+                   else getattr(entry, "payload", None))
+        if not isinstance(payload, dict):
+            continue
+        candidates = [payload] + [v for v in payload.values() if isinstance(v, dict)]
+        for c in candidates:
+            if "heat_dose_equiv_hours_37c" in c or "vvm_budget_used_fraction" in c:
+                if (float(c.get("heat_dose_equiv_hours_37c") or 0.0)
+                        >= float(best.get("heat_dose_equiv_hours_37c") or 0.0)):
+                    best = {k: v for k, v in c.items() if k != "verdict"}
+    return best, getattr(chain, "product", None)
+
+
+def _stock_options() -> dict:
+    return {
+        "packaging": [{"key": k, "label": PACKAGING_LABELS[k],
+                       "tau_hours": PACKAGING_TAU_HOURS[k],
+                       "indicative": k != "as_probe"}
+                      for k in PACKAGING_TAU_HOURS],
+        "removal_reasons": list(REMOVAL_REASONS),
+        "default_packaging": DEFAULT_PACKAGING,
+        "note": ("Packaging sets how far the vials lag behind the air the probe "
+                 "measures. The time constants are engineering estimates, and the "
+                 "verdict is always the worse of the probe-based and vial-based "
+                 "figures, so choosing a packaging never makes stock look better."),
+    }
+
+
+@app.get("/v1/stock/options")
+def stock_options():
+    return _stock_options()
+
+
+@app.get("/v1/assets/{asset_id}/stock")
+def asset_stock(asset_id: str, include_removed: bool = False,
+                hours: float = Query(24.0, gt=0.0, le=240.0),
+                ambient_c: float | None = Query(None, ge=-20.0, le=60.0)):
+    """Batches in an appliance, and how an outage now would age each one."""
+    st = _stock_state(asset_id)
+    snap = st.snapshot()
+    profile = _profile_for(st)
+    ambient = float(ambient_c) if ambient_c is not None else _ambient_cached(st.facility_id)
+    start = st.last_temp_c if st.last_temp_c is not None else profile.setpoint_c
+    upper = (snap.get("limits") or {}).get("upper_c",
+                                          EPI_PRODUCTS[st.product_key].target_max_c)
+    outlook = (project_outage(profile, st.active_batches(), start, ambient,
+                              hours=hours, threshold_c=upper)
+               if st.active_batches() else None)
+    rows = [b for b in snap["batches"] if include_removed or b["active"]]
+    return {
+        "asset_id": asset_id,
+        "stock_tracking": snap["stock_tracking"],
+        "summary": snap["stock"],
+        "batches": rows,
+        "outage_outlook": outlook,
+        "pooled_stock": (None if st.batches else {
+            "doses": st.doses, "vials": st.vials, "product": st.product_key,
+            "note": ("This appliance's stock is not tracked by batch yet. It is "
+                     "judged as one load with the appliance's whole history. "
+                     "Recording a batch turns the existing stock into its own "
+                     "batch and tracks new stock separately.")}),
+        "options": _stock_options(),
+    }
+
+
+@app.post("/v1/assets/{asset_id}/stock")
+def add_stock(asset_id: str, body: StockIn):
+    """Record stock going into an appliance."""
+    st = _stock_state(asset_id)
+    added_epoch = _when(body.added_at, "added_at")
+    if body.packaging not in PACKAGING_TAU_HOURS:
+        raise HTTPException(422, f"packaging must be one of {', '.join(PACKAGING_TAU_HOURS)}.")
+
+    prior: dict = {}
+    source = "manual"
+    product_key = body.product
+    if body.consignment_id:
+        prior, chain_product = _prior_from_consignment(body.consignment_id)
+        product_key = product_key or chain_product
+        source = "consignment"
+    product_key = product_key or st.product_key
+    if product_key not in EPI_PRODUCTS:
+        raise HTTPException(422, f"Unknown product '{product_key}'.")
+    product = EPI_PRODUCTS[product_key]
+    if body.prior_budget_used_fraction is not None:
+        if not product.vvm_days_at_37c:
+            raise HTTPException(422, f"{product.label} has no vial monitor budget; "
+                                     "use prior_hours_above_window instead.")
+        prior["vvm_budget_used_fraction"] = body.prior_budget_used_fraction
+        prior["heat_dose_equiv_hours_37c"] = (body.prior_budget_used_fraction
+                                              * product.vvm_days_at_37c * 24.0)
+    if body.prior_hours_above_window is not None:
+        prior["hours_above_threshold"] = body.prior_hours_above_window
+    if body.prior_freeze_event:
+        prior["freeze_event"] = True
+        prior["minutes_below_freeze_point"] = max(
+            float(prior.get("minutes_below_freeze_point") or 0.0),
+            product.freeze_dwell_minutes)
+
+    if body.vials is not None:
+        vials, doses, estimated = int(body.vials), product.doses_from_vials(body.vials), True
+    elif body.doses is not None:
+        vials, doses, estimated = None, int(body.doses), False
+    else:
+        raise HTTPException(422, "Give the quantity as vials or doses.")
+
+    stamp = datetime.fromtimestamp(added_epoch, timezone.utc).strftime("%Y%m%d%H%M%S")
+    batch_id = body.batch_id or f"{asset_id}-{stamp}-{len(st.batches) + 1}"
+    if batch_id in st.batches:
+        raise HTTPException(409, f"Batch '{batch_id}' already exists in {asset_id}.")
+
+    created: list[StockBatch] = []
+    with _lock:
+        adopted = None
+        if not st.batches and body.adopt_existing and (st.doses or st.vials):
+            pooled = {k: v for k, v in st.exposure.as_dict().items() if k != "verdict"}
+            adopted = StockBatch(
+                batch_id=f"{asset_id}-EXISTING", asset_id=asset_id,
+                product_key=st.product_key, added_epoch=time.time(),
+                doses=int(st.doses or 0), vials=st.vials,
+                doses_are_estimated=st.doses_are_estimated, source="adopted",
+                prior=pooled, note=("Stock that was already in the appliance when "
+                                    "batch tracking started. Carries the "
+                                    "appliance's whole recorded history."))
+            if st.last_temp_c is not None:
+                adopted.observe(st.last_temp_c, 0.0, adopted.added_epoch)
+            created.append(adopted)
+        batch = StockBatch(
+            batch_id=batch_id, asset_id=asset_id, product_key=product_key,
+            added_epoch=added_epoch, doses=doses, vials=vials,
+            doses_are_estimated=estimated, lot=body.lot, expiry=body.expiry,
+            packaging=body.packaging, source=source,
+            consignment_id=body.consignment_id, note=body.note, prior=prior,
+            initial_temp_c=body.initial_temp_c)
+        created.append(batch)
+        try:
+            db = _db()
+            for b in created:
+                db.upsert_batch(b.record())
+            db.record_event("stock_added", {
+                "batch_id": batch.batch_id, "product": product_key,
+                "doses": doses, "vials": vials, "source": source,
+                "consignment_id": body.consignment_id,
+                "adopted_existing": adopted.batch_id if adopted else None},
+                asset_id=asset_id)
+        except Exception as exc:
+            raise HTTPException(503, f"The durable store is unavailable ({exc}); "
+                                     "the batch was not recorded.")
+        for b in created:
+            st.batches[b.batch_id] = b
+        # A back-dated delivery picks up the readings taken since it went in.
+        if added_epoch < time.time() - 60:
+            _replay_batch(batch)
+        elif st.last_temp_c is not None and batch.vial_temp_c is None:
+            batch.observe(st.last_temp_c, 0.0, added_epoch)
+
+    snap = _augment(st.snapshot(), st)
+    return {"asset_id": asset_id, "added": batch.as_dict(),
+            "adopted_existing": adopted.as_dict() if adopted else None,
+            "stock": snap["stock"], "stock_outlook": snap.get("stock_outlook")}
+
+
+@app.post("/v1/assets/{asset_id}/stock/{batch_id}/remove")
+def remove_stock(asset_id: str, batch_id: str, body: StockRemoveIn):
+    """Take stock out: all of a batch, or part of it."""
+    st = _stock_state(asset_id)
+    batch = st.batches.get(batch_id)
+    if batch is None:
+        raise HTTPException(404, f"No batch '{batch_id}' in {asset_id}.")
+    if not batch.active:
+        raise HTTPException(409, f"Batch '{batch_id}' was already removed.")
+    if body.reason not in REMOVAL_REASONS:
+        raise HTTPException(422, f"reason must be one of {', '.join(REMOVAL_REASONS)}.")
+    when = _when(body.removed_at, "removed_at")
+    if when < batch.added_epoch:
+        raise HTTPException(422, "A batch cannot be removed before it went in.")
+
+    product = batch.product
+    if body.vials is not None:
+        take_doses = product.doses_from_vials(body.vials)
+    elif body.doses is not None:
+        take_doses = int(body.doses)
+    else:
+        take_doses = int(batch.doses or 0)
+    partial = 0 < take_doses < int(batch.doses or 0)
+    # The verdict at the moment of removal travels with the record, so a
+    # discard can be justified later and a transfer carries its history.
+    at_removal = batch.as_dict()
+
+    with _lock:
+        if partial:
+            batch.doses = int(batch.doses) - take_doses
+            if batch.vials is not None:
+                batch.vials = max(0, batch.vials - (body.vials or
+                                  max(1, take_doses // max(1, product.doses_per_vial))))
+        else:
+            batch.remove(when, body.reason)
+        try:
+            db = _db()
+            db.upsert_batch(batch.record())
+            db.record_event("stock_removed", {
+                "batch_id": batch_id, "reason": body.reason, "doses": take_doses,
+                "partial": partial, "consignment_id": body.consignment_id,
+                "note": body.note, "disposition_at_removal": at_removal["disposition"],
+                "vvm_budget_used_at_removal": at_removal["vvm_budget_used_fraction"],
+                "freeze_event_at_removal": at_removal["freeze_event"]},
+                asset_id=asset_id)
+        except Exception as exc:
+            raise HTTPException(503, f"The durable store is unavailable ({exc}).")
+
+    snap = _augment(st.snapshot(), st)
+    return {"asset_id": asset_id, "batch_id": batch_id, "partial": partial,
+            "doses_removed": take_doses, "reason": body.reason,
+            "batch": batch.as_dict(),
+            "exposure_at_removal": {
+                "disposition": at_removal["disposition"],
+                "reason": at_removal["reason"],
+                "vvm_budget_used_fraction": at_removal["vvm_budget_used_fraction"],
+                "freeze_event": at_removal["freeze_event"],
+                "exposure": at_removal["exposure_at_probe"]},
+            "stock": snap["stock"], "disposition": snap["disposition"]}
+
+
+@app.get("/v1/stock/ageing")
+def stock_ageing(product: str, temp_c: float = Query(..., ge=-40.0, le=60.0),
+                 budget_used_fraction: float | None = Query(None, ge=0.0, le=5.0)):
+    """How fast a product ages at one temperature: the Arrhenius link on its own."""
+    if product not in EPI_PRODUCTS:
+        raise HTTPException(404, f"Unknown product '{product}'")
+    return {"product": product, **ageing_now(temp_c, EPI_PRODUCTS[product],
+                                                 budget_used_fraction)}
 
 
 def _forget_asset_in_memory(asset_id: str, archive_twin: bool = True) -> dict:
@@ -2298,7 +2697,55 @@ def _replay_stored_readings(state: "AssetState", db=None) -> int:
     # Replayed readings are history, not a live feed.
     if replayed:
         state.last_reading_ts = None
+    _attach_batches(state, db)
     return replayed
+
+
+def _replay_batch(batch: StockBatch, db=None) -> int:
+    """Rebuild one batch's exposure from the readings of its own time in the fridge.
+
+    Starts from what the batch carried in (`prior`) and folds in every stored
+    reading measured from when it went in until it came out. The interval
+    before the first reading is not counted, which is the same rule the pooled
+    record follows: exposure is never booked at a temperature nobody observed.
+    """
+    batch.reset_exposure()
+    try:
+        db = db or _db()
+        since = datetime.fromtimestamp(batch.added_epoch - 3600.0, timezone.utc).isoformat()
+        rows = db.readings_for(batch.asset_id, limit=BATCH_REPLAY_LIMIT, since=since)
+    except Exception:                                            # pragma: no cover
+        return 0
+    previous = None
+    for row in rows:
+        measured = _parse_iso_epoch(row["measured_at"])
+        if measured is None:
+            continue
+        if batch.removed_epoch is not None and measured > batch.removed_epoch + 3600.0:
+            break
+        elapsed_h = 0.0 if previous is None else min(max((measured - previous) / 3600.0, 0.0), 1.0)
+        previous = measured
+        batch.observe(row["temp_c"], elapsed_h, measured)
+    return batch.readings_counted
+
+
+def _attach_batches(state: "AssetState", db=None) -> int:
+    """Load an appliance's batches from the store and rebuild each one."""
+    try:
+        db = db or _db()
+        rows = db.batches_for(state.asset_id)
+    except Exception:                                            # pragma: no cover
+        return 0
+    state.batches = {}
+    for row in rows:
+        try:
+            batch = StockBatch.from_record(row)
+        except ValueError as exc:
+            logger.warning("Skipping stock batch %s (%s).", row.get("batch_id"), exc)
+            continue
+        _replay_batch(batch, db)
+        state.batches[batch.batch_id] = batch
+    return len(state.batches)
 
 
 @app.post("/v1/telemetry/incoming")
@@ -2782,6 +3229,23 @@ def storage_simulate(body: InterruptionIn):
         result["ambient_c_used"] = round(float(ambient), 2)
         if warning_effect is not None:
             result["warnings"] = warning_effect
+        if st.active_batches():
+            # The Monte Carlo above ages a fresh load, which is right for the
+            # appliance's breach risk. What the outage costs the stock actually
+            # inside depends on what each batch has already been through, so
+            # every batch is aged along the same fridge curve, for the duration
+            # an operator should plan against, from where it stands.
+            profile = _profile_for(st)
+            start = st.last_temp_c if st.last_temp_c is not None else profile.setpoint_c
+            plan_h = max(0.25, planning_horizon_minutes(result) / 60.0)
+            outlook = project_outage(profile, st.active_batches(), start, ambient,
+                                     hours=plan_h,
+                                     threshold_c=result["limits"]["upper_c"])
+            result["batches"] = outlook["batches"]
+            result["batches_note"] = (
+                "Each batch aged along the deterministic fridge curve at the mean "
+                "ambient for %.1f h (the 95th-percentile duration), starting from "
+                "its own recorded exposure." % plan_h)
         results.append(result)
 
     if not results:
@@ -4596,7 +5060,8 @@ def append_event(consignment_id: str, event_type: str, payload: dict):
 
 
 @app.post("/v1/consignments/{consignment_id}/seal")
-def seal_consignment(consignment_id: str, facility_id: str, asset_id: str | None = None):
+def seal_consignment(consignment_id: str, facility_id: str, asset_id: str | None = None,
+                     batch_id: str | None = None):
     """Close the chain, sign the head, and emit the EPI stock disposition."""
     chain = CHAINS.get(consignment_id)
     if chain is None:
@@ -4623,7 +5088,24 @@ def seal_consignment(consignment_id: str, facility_id: str, asset_id: str | None
 
     exposure = None
     if asset_id and asset_id in STATE:
-        exposure = STATE[asset_id].exposure.as_dict()
+        st = STATE[asset_id]
+        if batch_id:
+            batch = st.batches.get(batch_id)
+            if batch is None:
+                raise HTTPException(404, f"No batch '{batch_id}' in {asset_id}.")
+            # The batch's own history, not the appliance's: the stock being
+            # sealed is this batch, and other stock in the same fridge is not.
+            exposure = batch.governing_exposure().as_dict()
+            exposure["batch_id"] = batch_id
+            exposure["verdict_basis"] = batch.verdict()["basis"]
+        elif st.active_batches():
+            worst = st.snapshot()["stock"]["worst"]
+            exposure = st.batches[worst].governing_exposure().as_dict()
+            exposure["batch_id"] = worst
+            exposure["note"] = ("No batch was named, so the worst batch in the "
+                                "appliance was used.")
+        else:
+            exposure = st.exposure.as_dict()
         chain.append("storage_summary", exposure)
 
     if exposure is not None:

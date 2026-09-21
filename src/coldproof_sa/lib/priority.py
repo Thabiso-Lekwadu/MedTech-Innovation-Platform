@@ -146,6 +146,20 @@ def assess_appliance(asset: dict) -> dict:
         escalate(2, "Disposition is REVIEW — %s"
                  % (asset.get("reason") or "the verdict is qualified"))
 
+    # With stock tracked by batch, say what an outage would cost the stock
+    # itself. It never changes the tier: crossing a limit is still the thing
+    # to act on. It tells a person which batch to move first.
+    outlook = asset.get("stock_outlook") or {}
+    first = (outlook.get("batches") or [None])[0]
+    if first and tier <= 1:
+        review = first.get("minutes_to_review")
+        if review == 0:
+            reasons.append("Batch %s is already at review; move it first."
+                           % first.get("batch_id"))
+        elif review is not None:
+            reasons.append("If cooling stops, batch %s reaches review in about "
+                           "%.0f minutes; move it first." % (first.get("batch_id"), review))
+
     if not calibration.get("field_calibrated", False) and reporting:
         reasons.append("Thermal parameters are not field-calibrated, so the "
                        "margin above is an order-of-magnitude guide rather than "

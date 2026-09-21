@@ -66,7 +66,7 @@ In terminal 1's startup log, look for:
 
 ```
 Loaded N appliances from data/05_model_input/asset_register.json
-Durable store data/coldproof.sqlite3: ... schema v3
+Durable store data/coldproof.sqlite3: ... schema v4
 Rehydrated N custody chain(s)          <- once you have sealed one
 ```
 
@@ -315,7 +315,7 @@ uv run pytest
 uv run python tests/harness/run_dashboard.py .
 ```
 
-594 tests across 22 modules. The second one drives the whole interface against
+618 tests across 23 modules. The second one drives the whole interface against
 a stubbed backend with every control exercised, across eight scenarios, and
 reports thirteen checks. It catches the class of
 error that otherwise turns up when somebody clicks a tab in front of an
@@ -353,7 +353,7 @@ audience.
    value, generate a new one with `uv run coldproof-build --keygen` before any
    certificate is relied on.
 4. **One real Streamlit session.** On 18 September 2026 the full test suite
-   (594 passing), `kedro run --pipeline analysis` and every FastAPI endpoint were
+   (618 passing), `kedro run --pipeline analysis` and every FastAPI endpoint were
    run for real against a copy of this folder, including the national road
    graph. Streamlit itself was not, because it could not be installed there; the
    interface was driven through the project's own harness (13 of 13 checks

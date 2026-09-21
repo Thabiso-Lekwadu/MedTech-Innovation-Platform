@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-09-18T11:26:17.026804+00:00",
+ "generated_at": "2026-09-21T15:43:11.549658+00:00",
  "written_by": "coldproof_sa.lib.store",
  "by_asset": {
   "GIY-FRIDGE-01": [
@@ -31025,6 +31025,846 @@
     "ts": "2026-09-17T17:03:11.716374+00:00",
     "temp_c": 24.89,
     "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T07:52:25.382361+00:00",
+    "temp_c": 5.0,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T07:55:33.842361+00:00",
+    "temp_c": 5.06,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T07:58:38.072361+00:00",
+    "temp_c": 5.12,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:01:38.072361+00:00",
+    "temp_c": 5.18,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:04:39.422361+00:00",
+    "temp_c": 5.24,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:07:40.862361+00:00",
+    "temp_c": 5.29,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:10:46.442361+00:00",
+    "temp_c": 5.34,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:13:46.442361+00:00",
+    "temp_c": 5.39,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:16:47.882361+00:00",
+    "temp_c": 5.44,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:19:49.322361+00:00",
+    "temp_c": 5.47,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:22:50.672361+00:00",
+    "temp_c": 5.19,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:25:52.112361+00:00",
+    "temp_c": 6.53,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:28:53.552361+00:00",
+    "temp_c": 7.79,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:31:53.552361+00:00",
+    "temp_c": 8.97,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:34:54.902361+00:00",
+    "temp_c": 10.08,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:37:54.902361+00:00",
+    "temp_c": 11.13,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:40:56.342361+00:00",
+    "temp_c": 12.12,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:43:57.692361+00:00",
+    "temp_c": 13.05,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:46:59.132361+00:00",
+    "temp_c": 13.93,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:50:00.572361+00:00",
+    "temp_c": 14.75,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:53:10.382361+00:00",
+    "temp_c": 15.57,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:56:11.822361+00:00",
+    "temp_c": 16.3,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T08:59:13.172361+00:00",
+    "temp_c": 16.98,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:02:14.612361+00:00",
+    "temp_c": 17.63,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:05:16.052361+00:00",
+    "temp_c": 18.24,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:08:16.052361+00:00",
+    "temp_c": 18.81,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:11:17.402361+00:00",
+    "temp_c": 19.34,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:14:18.842361+00:00",
+    "temp_c": 19.85,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:17:20.192361+00:00",
+    "temp_c": 20.33,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:20:20.192361+00:00",
+    "temp_c": 20.78,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:23:21.632361+00:00",
+    "temp_c": 21.2,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:26:23.072361+00:00",
+    "temp_c": 21.6,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:29:24.422361+00:00",
+    "temp_c": 21.98,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:32:25.862361+00:00",
+    "temp_c": 22.33,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:35:27.302361+00:00",
+    "temp_c": 22.66,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:38:28.652361+00:00",
+    "temp_c": 22.98,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:41:28.652361+00:00",
+    "temp_c": 23.27,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:44:30.092361+00:00",
+    "temp_c": 23.55,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:47:31.442361+00:00",
+    "temp_c": 23.81,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:50:32.882361+00:00",
+    "temp_c": 24.05,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:53:44.132361+00:00",
+    "temp_c": 24.3,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:56:45.572361+00:00",
+    "temp_c": 24.51,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T09:59:46.922361+00:00",
+    "temp_c": 24.72,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:02:46.922361+00:00",
+    "temp_c": 24.91,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:05:48.362361+00:00",
+    "temp_c": 25.09,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:08:49.802361+00:00",
+    "temp_c": 25.26,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:11:51.152361+00:00",
+    "temp_c": 25.42,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:14:51.152361+00:00",
+    "temp_c": 25.57,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:17:52.592361+00:00",
+    "temp_c": 25.71,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:20:53.942361+00:00",
+    "temp_c": 25.85,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:23:55.382361+00:00",
+    "temp_c": 25.98,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:26:55.382361+00:00",
+    "temp_c": 26.09,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:29:56.822361+00:00",
+    "temp_c": 26.2,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:32:58.172361+00:00",
+    "temp_c": 26.31,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:35:59.612361+00:00",
+    "temp_c": 26.41,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:38:59.612361+00:00",
+    "temp_c": 26.5,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:42:01.052361+00:00",
+    "temp_c": 26.59,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:45:02.402361+00:00",
+    "temp_c": 26.67,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:48:03.842361+00:00",
+    "temp_c": 26.75,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:51:03.842361+00:00",
+    "temp_c": 26.82,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:54:16.442361+00:00",
+    "temp_c": 26.9,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T10:57:17.882361+00:00",
+    "temp_c": 26.96,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:00:19.322361+00:00",
+    "temp_c": 27.02,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:03:19.322361+00:00",
+    "temp_c": 27.08,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:06:20.672361+00:00",
+    "temp_c": 27.13,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:09:22.112361+00:00",
+    "temp_c": 27.18,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:12:23.552361+00:00",
+    "temp_c": 27.23,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:15:23.552361+00:00",
+    "temp_c": 27.28,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:18:26.342361+00:00",
+    "temp_c": 27.32,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:21:26.342361+00:00",
+    "temp_c": 27.36,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:24:27.692361+00:00",
+    "temp_c": 26.19,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:27:29.132361+00:00",
+    "temp_c": 24.55,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:30:33.362361+00:00",
+    "temp_c": 23.01,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:33:33.362361+00:00",
+    "temp_c": 21.63,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:36:34.802361+00:00",
+    "temp_c": 20.34,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:39:36.152361+00:00",
+    "temp_c": 19.15,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:42:36.152361+00:00",
+    "temp_c": 18.06,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:45:37.592361+00:00",
+    "temp_c": 17.05,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:48:38.942361+00:00",
+    "temp_c": 16.12,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:51:40.382361+00:00",
+    "temp_c": 15.26,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:54:58.652361+00:00",
+    "temp_c": 14.39,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T11:58:00.092361+00:00",
+    "temp_c": 13.66,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:01:01.442361+00:00",
+    "temp_c": 12.99,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:04:02.882361+00:00",
+    "temp_c": 12.37,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:07:04.322361+00:00",
+    "temp_c": 11.8,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:10:05.672361+00:00",
+    "temp_c": 11.27,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:13:12.692361+00:00",
+    "temp_c": 10.77,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:16:14.132361+00:00",
+    "temp_c": 10.33,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:19:15.572361+00:00",
+    "temp_c": 9.91,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:22:16.922361+00:00",
+    "temp_c": 9.53,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:25:16.922361+00:00",
+    "temp_c": 9.19,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:28:18.362361+00:00",
+    "temp_c": 8.86,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:31:19.802361+00:00",
+    "temp_c": 8.56,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:34:21.152361+00:00",
+    "temp_c": 8.29,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:37:22.592361+00:00",
+    "temp_c": 8.03,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:40:23.942361+00:00",
+    "temp_c": 7.8,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:43:25.382361+00:00",
+    "temp_c": 7.58,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:46:25.382361+00:00",
+    "temp_c": 7.38,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:49:28.172361+00:00",
+    "temp_c": 7.2,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:52:28.172361+00:00",
+    "temp_c": 7.03,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:55:47.882361+00:00",
+    "temp_c": 6.85,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T12:58:49.322361+00:00",
+    "temp_c": 6.71,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:01:50.672361+00:00",
+    "temp_c": 6.58,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:04:50.672361+00:00",
+    "temp_c": 6.46,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:07:52.112361+00:00",
+    "temp_c": 6.34,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:10:53.552361+00:00",
+    "temp_c": 6.24,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:13:54.902361+00:00",
+    "temp_c": 6.14,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:16:56.342361+00:00",
+    "temp_c": 6.06,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:19:56.342361+00:00",
+    "temp_c": 5.97,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:22:57.692361+00:00",
+    "temp_c": 4.6,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:25:59.132361+00:00",
+    "temp_c": 4.6,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:29:00.572361+00:00",
+    "temp_c": 4.61,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:32:01.922361+00:00",
+    "temp_c": 4.62,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:35:01.922361+00:00",
+    "temp_c": 4.64,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:38:03.362361+00:00",
+    "temp_c": 4.65,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:41:04.802361+00:00",
+    "temp_c": 4.68,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:44:18.842361+00:00",
+    "temp_c": 4.7,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:47:18.842361+00:00",
+    "temp_c": 4.73,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T13:50:20.192361+00:00",
+    "temp_c": 4.76,
+    "source": "local_sim",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:08+00:00",
+    "temp_c": 4.8,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:10+00:00",
+    "temp_c": 5.1,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:12+00:00",
+    "temp_c": 5.4,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:14+00:00",
+    "temp_c": 3.2,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:18+00:00",
+    "temp_c": 0.6,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:21+00:00",
+    "temp_c": -1.2,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:39:23+00:00",
+    "temp_c": -2.0,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:30+00:00",
+    "temp_c": 4.8,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:32+00:00",
+    "temp_c": 5.1,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:35+00:00",
+    "temp_c": 5.4,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:37+00:00",
+    "temp_c": 3.2,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:39+00:00",
+    "temp_c": 0.6,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:41+00:00",
+    "temp_c": -1.2,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:43+00:00",
+    "temp_c": -2.0,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:54+00:00",
+    "temp_c": 4.8,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:56+00:00",
+    "temp_c": 5.1,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:42:58+00:00",
+    "temp_c": 5.4,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:43:00+00:00",
+    "temp_c": 3.2,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:43:03+00:00",
+    "temp_c": 0.6,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:43:05+00:00",
+    "temp_c": -1.2,
+    "source": "wokwi",
+    "sensor": "dht22"
+   },
+   {
+    "ts": "2026-09-21T15:43:07+00:00",
+    "temp_c": -2.0,
+    "source": "wokwi",
     "sensor": "dht22"
    }
   ],

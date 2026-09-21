@@ -257,6 +257,7 @@ def _humanise_seconds(seconds: float) -> str:
 def disposition_tag(status: str) -> str:
     colour = {"usable": PALETTE["ok"], "review": PALETTE["warn"],
               "discard": PALETTE["bad"]}.get(status, PALETTE["muted"])
+    status = status or "—"
     return (f"<span class='cp-tag' style='background:{colour}22;color:{colour};"
             f"border:1px solid {colour}55'>{status.upper()}</span>")
 
@@ -717,7 +718,82 @@ def _asset_card(asset: dict) -> None:
                  "and a vaccine vial monitor would show nothing."
                  % exposure.get("minutes_below_freeze_point", 0))
 
+    _stock_panel(asset)
     _reading_chart(asset)
+
+
+def _minutes_text(minutes) -> str:
+    if minutes is None:
+        return "not within the horizon"
+    if minutes <= 0:
+        return "already"
+    if minutes < 120:
+        return "%.0f min" % minutes
+    return "%.1f h" % (minutes / 60.0)
+
+
+def _stock_panel(asset: dict) -> None:
+    """What is inside this appliance, batch by batch. Read-only; the forms that
+    change stock live outside the auto-refreshing panel (see _stock_form)."""
+    batches = [b for b in (asset.get("batches") or []) if b.get("active")]
+    if asset.get("stock_tracking") != "batches":
+        st.caption("Stock is judged as **one load** with this appliance's whole "
+                   "history. Record a delivery under *Stock in and out* below to "
+                   "track batches separately, so fresh stock does not inherit "
+                   "an old heat dose.")
+        return
+    stock = asset.get("stock") or {}
+    title = ("Stock: %d batch%s · %s doses"
+             % (len(batches), "" if len(batches) == 1 else "es",
+                format(stock.get("doses") or 0, ",")))
+    with st.expander(title, expanded=bool(stock.get("by_status", {}).get("review")
+                                          or stock.get("by_status", {}).get("discard"))):
+        if not batches:
+            st.caption("No stock is recorded in this appliance.")
+            return
+        rows = []
+        for b in batches:
+            ageing = b.get("ageing_now") or {}
+            used = b.get("vvm_budget_used_fraction")
+            rows.append({
+                "Batch": b["batch_id"],
+                "Product": b.get("product_label", b["product_key"]),
+                "Doses": b.get("doses"),
+                "Lot": b.get("lot") or "",
+                "Days in": b.get("days_in_fridge"),
+                "Air °C": b.get("air_temp_c"),
+                "Vials °C (est.)": b.get("vial_temp_c"),
+                "Ageing vs 5 °C": (None if ageing.get("rate_vs_5c") is None
+                                   else "%.1fx" % ageing["rate_vs_5c"]),
+                "Budget used": "n/a" if used is None else "%.1f%%" % (used * 100),
+                "Freeze": "YES" if b.get("freeze_event") else "",
+                "Status": (b.get("disposition") or "").upper(),
+            })
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+        worst = next((b for b in batches if b["batch_id"] == stock.get("worst")), None)
+        if worst and worst.get("disposition") != "usable":
+            st.warning("**%s**: %s" % (worst["batch_id"], worst.get("detail", "")))
+
+        outlook = asset.get("stock_outlook") or {}
+        if outlook.get("batches"):
+            fridge_m = outlook.get("fridge_minutes_to_limit")
+            st.markdown(
+                "**If cooling stops now** (room %.1f °C): the air crosses its "
+                "limit in **%s**. Each batch is then aged along that same curve "
+                "from where it stands:"
+                % (asset.get("ambient_c") or 0.0, _minutes_text(fridge_m)))
+            st.dataframe(pd.DataFrame([{
+                "Batch": o["batch_id"],
+                "Now": o["status_now"].upper(),
+                "Reaches REVIEW in": _minutes_text(o["minutes_to_review"]),
+                "Reaches DISCARD in": _minutes_text(o["minutes_to_discard"]),
+                "Budget used after %gh" % outlook["horizon_hours"]:
+                    "%.1f%%" % (o["budget_used_at_horizon"] * 100),
+            } for o in outlook["batches"]]), hide_index=True, use_container_width=True)
+            st.caption("Crossing the limit is not the same as losing the stock. "
+                       "Heat damage is a budget, so a fresh batch can ride out an "
+                       "outage that sends a half-spent one to review. Move the "
+                       "top row first.")
 
 
 def _monitor_body():
@@ -972,6 +1048,113 @@ def _register_form() -> None:
                     _facility_search.clear()
 
 
+def _stock_form() -> None:
+    """Record stock going into or coming out of an appliance."""
+    with st.expander("Stock in and out"):
+        assets = api_get("/v1/assets", silent=True) or {}
+        rows = assets.get("assets") or []
+        if not rows:
+            st.caption("No appliances in service.")
+            return
+        labels = {"%s  ·  %s" % (r["asset_id"], r.get("facility_id") or "—"):
+                  r["asset_id"] for r in rows}
+        asset_id = labels[st.selectbox("Appliance", list(labels), key="stock_asset")]
+        info = api_get("/v1/assets/%s/stock" % asset_id, silent=True) or {}
+        options = info.get("options") or {}
+        pooled = info.get("pooled_stock")
+        if pooled:
+            st.info("This appliance's stock is tracked as one load (%s doses). "
+                    "Recording a delivery turns that stock into its own batch, "
+                    "which keeps the appliance's whole history, and tracks the "
+                    "new stock from the moment it goes in."
+                    % format(pooled.get("doses") or 0, ","))
+
+        add_tab, remove_tab = st.tabs(["Put stock in", "Take stock out"])
+        with add_tab:
+            with st.form("stock_add_form", clear_on_submit=True):
+                c = st.columns(2)
+                current = next((r for r in rows if r["asset_id"] == asset_id), {})
+                product_key, _ = product_picker("Product", key="stock_product",
+                                                default=current.get("product"))
+                unit = c[0].radio("Count in", ["Vials", "Doses"], horizontal=True,
+                                  key="stock_unit")
+                qty = c[1].number_input("Quantity", min_value=1, value=10, step=1,
+                                        key="stock_qty")
+                c2 = st.columns(3)
+                lot = c2[0].text_input("Lot number", key="stock_lot")
+                expiry = c2[1].text_input("Expiry (as printed)", key="stock_expiry")
+                pack_opts = options.get("packaging") or [
+                    {"key": "as_probe", "label": "Same as probe"}]
+                pack_labels = [o["label"] for o in pack_opts]
+                pack = c2[2].selectbox(
+                    "Packaging", pack_labels, key="stock_pack",
+                    help=options.get("note", ""))
+                consignment = st.text_input(
+                    "Arrived on consignment (optional)", key="stock_consignment",
+                    help="A sealed consignment's recorded exposure is carried "
+                         "into the batch, so its transport history is not lost.")
+                prior = st.number_input(
+                    "Heat budget already used on arrival, % (optional)",
+                    min_value=0.0, max_value=200.0, value=0.0, step=1.0,
+                    key="stock_prior",
+                    help="Only if the stock arrived from outside the system and "
+                         "you know its history, e.g. from a logger download.")
+                note = st.text_input("Note", key="stock_note")
+                go = st.form_submit_button("Record delivery", type="primary")
+            if go:
+                body = {"product": product_key, "lot": lot, "expiry": expiry,
+                        "packaging": pack_opts[pack_labels.index(pack)]["key"],
+                        "note": note}
+                body["vials" if unit == "Vials" else "doses"] = int(qty)
+                if consignment.strip():
+                    body["consignment_id"] = consignment.strip()
+                if prior > 0:
+                    body["prior_budget_used_fraction"] = prior / 100.0
+                out = api_post("/v1/assets/%s/stock" % asset_id, body)
+                if out:
+                    added = out["added"]
+                    st.success("Recorded **%s**: %s doses, %s."
+                               % (added["batch_id"], format(added["doses"], ","),
+                                  added["disposition"].upper()))
+                    if out.get("adopted_existing"):
+                        st.info("The stock already in %s became batch **%s** and "
+                                "keeps its history."
+                                % (asset_id, out["adopted_existing"]["batch_id"]))
+
+        with remove_tab:
+            active = [b for b in (info.get("batches") or []) if b.get("active")]
+            if not active:
+                st.caption("No batches recorded in this appliance.")
+            else:
+                with st.form("stock_remove_form"):
+                    blabels = {"%s · %s · %s doses · %s"
+                               % (b["batch_id"], b.get("product_label"),
+                                  format(b.get("doses") or 0, ","),
+                                  (b.get("disposition") or "").upper()): b["batch_id"]
+                               for b in active}
+                    chosen = st.selectbox("Batch", list(blabels), key="stock_rm_batch")
+                    reason = st.selectbox(
+                        "Why", options.get("removal_reasons") or ["used", "discarded"],
+                        key="stock_rm_reason")
+                    part = st.number_input(
+                        "Doses taken out (0 = the whole batch)", min_value=0,
+                        value=0, step=1, key="stock_rm_qty")
+                    rnote = st.text_input("Note", key="stock_rm_note")
+                    gone = st.form_submit_button("Record removal")
+                if gone:
+                    body = {"reason": reason, "note": rnote}
+                    if part:
+                        body["doses"] = int(part)
+                    out = api_post("/v1/assets/%s/stock/%s/remove"
+                                   % (asset_id, blabels[chosen]), body)
+                    if out:
+                        at = out.get("exposure_at_removal") or {}
+                        st.success("Recorded: %s doses %s. At removal the batch "
+                                   "was %s." % (format(out["doses_removed"], ","),
+                                                out["reason"],
+                                                (at.get("disposition") or "").upper()))
+
+
 def _decommission_form() -> None:
     """Take an appliance out of service — the other half of registering one.
 
@@ -1135,6 +1318,7 @@ with tabs[0]:
                "reading carries its provenance — a simulated feed can never be "
                "mistaken for hardware.")
     _monitor_panel()
+    _stock_form()
     _register_form()
     _decommission_form()
 

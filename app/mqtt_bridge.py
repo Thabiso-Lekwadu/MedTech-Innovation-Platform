@@ -47,7 +47,7 @@ still accepted and combined, which is how a minimal sketch usually publishes.
 
 Reference firmware that speaks all of this: `hardware/esp32_coldproof/`.
 
-Run:  python -m app.mqtt_bridge --host broker.example.org --user probe01
+Run:  python -m app.mqtt_bridge
 """
 from __future__ import annotations
 

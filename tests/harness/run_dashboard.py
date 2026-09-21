@@ -445,6 +445,18 @@ def structural_checks(rec, backend) -> bool:
               for kind, _, a, _ in rec.calls if kind == "radio"),
           "the monitor must arrive in action order, not register order")
 
+    # Stock tracked by batch: the panel, the outage outlook and the forms.
+    check("stock panel shown for a batch-tracked appliance",
+          "Stock: 2 batches" in body, "expander title missing")
+    check("outage outlook per batch", "If cooling stops now" in body)
+    check("breach is not loss, explained",
+          "Crossing the limit is not the same as losing the stock" in body)
+    check("pooled appliances told how to start batches",
+          "judged as **one load**" in body)
+    check("stock in and out form offered", "Stock in and out" in body)
+    check("stock endpoint fetched",
+          any(p.endswith("/stock") for p in paths))
+
     # A chart per reporting appliance, and none for the silent ones.
     check("charts drawn only where there is data", rec.charts >= 3,
           "charts=%d" % rec.charts)

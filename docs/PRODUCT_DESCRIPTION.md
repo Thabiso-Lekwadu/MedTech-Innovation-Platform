@@ -187,7 +187,7 @@ later cannot double count an exposure.
 
 | Evidence | Status |
 |---|---|
-| Automated test suite | 594 tests across 22 modules, all passing (run for real on 18 September 2026) |
+| Automated test suite | 618 tests across 23 modules, all passing (run for real on 20 September 2026) |
 | Interface harness | Every tab rendered and every control exercised across eight scenarios |
 | Internal validation suite | 20 checks: 19 PASS, 1 SKIPPED (forecast accuracy against a physical probe), 0 FAIL, with the national road graph loaded. A skip is reported as a skip. |
 | Parameter recovery | Our fitter recovers a known decay constant to within 2 percent from a noisy curve |

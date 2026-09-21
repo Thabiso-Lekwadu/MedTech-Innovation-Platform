@@ -15,7 +15,7 @@ Everything runs through [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra app           # the pipeline, the service and the dashboard
 uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
-uv run pytest                 # 594 tests
+uv run pytest                 # 618 tests
 ```
 
 That first run completes **with no network and no downloads**, and tells you
@@ -90,7 +90,7 @@ src/coldchain_med/   LEGACY, the pre-Kedro tree. See the note below.
 app/                 FastAPI service, Streamlit dashboard + route map, MQTT bridge,
                      Traccar client, probe feed
 hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
-tests/               594 tests: domain library, digital twin, sensors
+tests/               618 tests: domain library, digital twin, sensors
                      & telematics, durable store, registration lifecycle,
                      route cost model, custody persistence, weather
                      providers, pipeline contracts, dashboard harness
@@ -189,6 +189,35 @@ than only in theory, and each one caught a real failure:
 | Sampling interval must be 5 s – 3 h | A bridge replaying a buffer after reconnect delivered 40 readings in milliseconds. R² = 0.999, answer `k = 82/h`. |
 | Fitted `k` must be 0.02 – 6 /h | Anything outside is a clock, sensor or labelling fault, not a property of a fridge. |
 | Leading plateau trimmed from an episode | Two hours at setpoint before an outage dragged a textbook curve to R² = 0.74, below the gate. Noisy loggers escaped it by accident. |
+
+---
+
+## Stock batches: what is in the fridge, and how the fridge ages it
+
+An appliance used to hold one pooled exposure, so fresh vials put in after
+damaged ones were taken out inherited the old heat dose, and a restart rebuilt
+the pooled history. Stock is now recorded batch by batch
+(`src/coldproof_sa/lib/stock.py`):
+
+```bash
+# stock in (the first batch also turns the stock already there into its own batch)
+curl -X POST localhost:8000/v1/assets/JOZ-FRIDGE-03/stock \
+     -H 'content-type: application/json' \
+     -d '{"vials": 10, "packaging": "carton", "lot": "L42"}'
+# what is in the fridge, and what a power cut now would cost each batch
+curl localhost:8000/v1/assets/JOZ-FRIDGE-03/stock
+# stock out, all or part
+curl -X POST localhost:8000/v1/assets/JOZ-FRIDGE-03/stock/<batch_id>/remove \
+     -H 'content-type: application/json' -d '{"reason": "discarded"}'
+```
+
+How the two models connect: the fridge model gives the **air** curve (learned
+`k`, ice reserve); vials follow the air with a packaging lag; Arrhenius kinetics
+turns vial temperature into ageing speed and budget burn; and every batch is
+aged along the fridge's outage curve from its own current state. The verdict is
+always the worse of the probe-based and vial-based figures, so the lag can never
+make stock look better than the probe says. Each batch's exposure is rebuilt at
+start-up from the readings taken while it was in the fridge.
 
 ---
 
@@ -654,7 +683,7 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing, 18 September 2026:** 594 tests across 22 modules, run
+**Tested and passing, 20 September 2026:** 618 tests across 23 modules, run
 with the real pytest, the real Kedro 0.19.15 and the real FastAPI against a
 copy of this folder with the national road graph loaded: 91 on the domain
 library, 57 on the legacy model tree, 50 on SAWS weather warnings, 46 pipeline

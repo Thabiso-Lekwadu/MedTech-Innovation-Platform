@@ -1,13 +1,32 @@
 {
-  "generated_at": "2026-09-17T22:28:26.886044+00:00",
-  "twins": 7,
+  "generated_at": "2026-09-20T11:09:00.118263+00:00",
+  "twins": 8,
   "by_calibration_status": {
     "synthetic_only": 4,
-    "uncalibrated": 3
+    "uncalibrated": 4
   },
   "field_calibrated": 0,
   "field_calibrated_fraction": 0.0,
-  "degrading_assets": [],
+  "degrading_assets": [
+    {
+      "asset_id": "JOZ-ILR-01",
+      "facility_id": "CLIN-KZN-01",
+      "change_pct": 385.1,
+      "detail": "k has risen 385% (z=5.3). This appliance is losing cold faster than it used to \u2014 the usual causes are a perishing door seal, lost thermal mass, or a failing compressor. Inspect it before it costs a batch."
+    },
+    {
+      "asset_id": "JOZ-FRIDGE-02",
+      "facility_id": "CLIN-KZN-01",
+      "change_pct": 126.2,
+      "detail": "k has risen 126% (z=4.9). This appliance is losing cold faster than it used to \u2014 the usual causes are a perishing door seal, lost thermal mass, or a failing compressor. Inspect it before it costs a batch."
+    },
+    {
+      "asset_id": "GIY-FRIDGE-01",
+      "facility_id": "CLIN-LP-01",
+      "change_pct": 56.2,
+      "detail": "k has risen 56% (z=3.3). This appliance is losing cold faster than it used to \u2014 the usual causes are a perishing door seal, lost thermal mass, or a failing compressor. Inspect it before it costs a batch."
+    }
+  ],
   "biased_residual_assets": [],
   "not_field_calibrated": [
     "JOZ-ILR-01",
@@ -16,7 +35,8 @@
     "GIY-FRIDGE-01",
     "MAN-ILR-01",
     "SPR-FRIDGE-01",
-    "NC-COOLER-01"
+    "NC-COOLER-01",
+    "NEW-FRIDGE-01"
   ],
   "last_calibration_run": {
     "episodes_detected": 11,
@@ -32,27 +52,27 @@
       "kind": "ice_lined_refrigerator",
       "doses": 600,
       "k": {
-        "value": 1.16711,
-        "ci95_low": 1.04701,
-        "ci95_high": 1.30099,
-        "relative_sd": 0.057,
-        "observations": 8,
+        "value": 1.22936,
+        "ci95_low": 1.13941,
+        "ci95_high": 1.3264,
+        "relative_sd": 0.0395,
+        "observations": 11,
         "last_updated": "2026-09-16T18:24:36.759982+00:00"
       },
       "latent_reserve_hours": 20.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 8,
-      "calibrations_rejected": 2,
+      "calibrations_accepted": 11,
+      "calibrations_rejected": 4,
       "drift": {
-        "status": "stable",
-        "calibrations": 8,
-        "k_early": 0.326,
-        "k_late": 0.623,
-        "change_pct": 91.1,
-        "z_score": 1.73,
-        "detail": "No statistically significant change in k."
+        "status": "degrading",
+        "calibrations": 11,
+        "k_early": 0.3303,
+        "k_late": 1.6023,
+        "change_pct": 385.1,
+        "z_score": 5.29,
+        "detail": "k has risen 385% (z=5.3). This appliance is losing cold faster than it used to \u2014 the usual causes are a perishing door seal, lost thermal mass, or a failing compressor. Inspect it before it costs a batch."
       },
       "residuals": {
         "count": 70,
@@ -71,27 +91,27 @@
       "kind": "domestic_refrigerator",
       "doses": 400,
       "k": {
-        "value": 1.14735,
-        "ci95_low": 1.00857,
-        "ci95_high": 1.30523,
-        "relative_sd": 0.068,
-        "observations": 8,
+        "value": 1.15799,
+        "ci95_low": 1.05658,
+        "ci95_high": 1.26914,
+        "relative_sd": 0.0479,
+        "observations": 10,
         "last_updated": "2026-09-16T18:25:18.188439+00:00"
       },
       "latent_reserve_hours": 1.5,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 8,
+      "calibrations_accepted": 10,
       "calibrations_rejected": 0,
       "drift": {
-        "status": "stable",
-        "calibrations": 8,
-        "k_early": 0.4595,
-        "k_late": 0.7241,
-        "change_pct": 57.6,
-        "z_score": 1.57,
-        "detail": "No statistically significant change in k."
+        "status": "degrading",
+        "calibrations": 10,
+        "k_early": 0.4417,
+        "k_late": 0.9993,
+        "change_pct": 126.2,
+        "z_score": 4.94,
+        "detail": "k has risen 126% (z=4.9). This appliance is losing cold faster than it used to \u2014 the usual causes are a perishing door seal, lost thermal mass, or a failing compressor. Inspect it before it costs a batch."
       },
       "residuals": {
         "count": 70,
@@ -108,24 +128,24 @@
       "facility_id": "CLIN-KZN-01",
       "product": "opv",
       "kind": "domestic_refrigerator",
-      "doses": 250,
+      "doses": 600,
       "k": {
-        "value": 1.13169,
-        "ci95_low": 1.0595,
-        "ci95_high": 1.20879,
+        "value": 1.11378,
+        "ci95_low": 1.04266,
+        "ci95_high": 1.18976,
         "relative_sd": 0.0342,
-        "observations": 117,
+        "observations": 133,
         "last_updated": "2026-09-17T16:13:17.776374+00:00"
       },
       "latent_reserve_hours": 0.0,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 117,
+      "calibrations_accepted": 133,
       "calibrations_rejected": 31,
       "drift": {
         "status": "stable",
-        "calibrations": 117,
+        "calibrations": 133,
         "k_early": 1.2403,
         "k_late": 0.8665,
         "change_pct": -30.1,
@@ -149,27 +169,27 @@
       "kind": "domestic_refrigerator",
       "doses": 320,
       "k": {
-        "value": 1.19017,
-        "ci95_low": 1.06982,
-        "ci95_high": 1.32406,
-        "relative_sd": 0.0559,
-        "observations": 8,
+        "value": 1.19474,
+        "ci95_low": 1.10769,
+        "ci95_high": 1.28863,
+        "relative_sd": 0.0394,
+        "observations": 10,
         "last_updated": "2026-09-16T18:25:35.644664+00:00"
       },
       "latent_reserve_hours": 0.5,
       "calibration_status": "synthetic_only",
       "is_field_calibrated": false,
       "confidence_note": "Calibrated from SIMULATED telemetry only. Usable for demonstration; not evidence about a physical asset.",
-      "calibrations_accepted": 8,
+      "calibrations_accepted": 10,
       "calibrations_rejected": 1,
       "drift": {
-        "status": "stable",
-        "calibrations": 8,
-        "k_early": 0.6965,
-        "k_late": 0.8836,
-        "change_pct": 26.9,
-        "z_score": 1.21,
-        "detail": "No statistically significant change in k."
+        "status": "degrading",
+        "calibrations": 10,
+        "k_early": 0.6833,
+        "k_late": 1.0674,
+        "change_pct": 56.2,
+        "z_score": 3.28,
+        "detail": "k has risen 56% (z=3.3). This appliance is losing cold faster than it used to \u2014 the usual causes are a perishing door seal, lost thermal mass, or a failing compressor. Inspect it before it costs a batch."
       },
       "residuals": {
         "count": 96,
@@ -186,14 +206,14 @@
       "facility_id": "CLIN-KZN-02",
       "product": "measles_rubella",
       "kind": "ice_lined_refrigerator",
-      "doses": 0,
+      "doses": 400,
       "k": {
         "value": 0.3,
         "ci95_low": 0.15108,
         "ci95_high": 0.59573,
         "relative_sd": 0.4191,
         "observations": 0,
-        "last_updated": "2026-09-17T22:28:20.664399+00:00"
+        "last_updated": "2026-09-20T11:08:54.961016+00:00"
       },
       "latent_reserve_hours": 18.0,
       "calibration_status": "uncalibrated",
@@ -221,14 +241,14 @@
       "facility_id": "CLIN-NC-01",
       "product": "bcg",
       "kind": "domestic_refrigerator",
-      "doses": 0,
+      "doses": 300,
       "k": {
         "value": 0.95,
         "ci95_low": 0.47841,
         "ci95_high": 1.88647,
         "relative_sd": 0.4191,
         "observations": 0,
-        "last_updated": "2026-09-17T22:28:20.664399+00:00"
+        "last_updated": "2026-09-20T11:08:54.961016+00:00"
       },
       "latent_reserve_hours": 0.0,
       "calibration_status": "uncalibrated",
@@ -263,7 +283,7 @@
         "ci95_high": 4.76582,
         "relative_sd": 0.4191,
         "observations": 0,
-        "last_updated": "2026-09-17T22:28:20.664399+00:00"
+        "last_updated": "2026-09-20T11:08:54.961016+00:00"
       },
       "latent_reserve_hours": 6.0,
       "calibration_status": "uncalibrated",
@@ -285,6 +305,41 @@
       },
       "created_at": "2026-09-17T16:36:24.286373+00:00",
       "updated_at": "2026-09-17T16:36:24.286373+00:00"
+    },
+    {
+      "asset_id": "NEW-FRIDGE-01",
+      "facility_id": "DEP-LP-01",
+      "product": "hepatitis_b",
+      "kind": "domestic_refrigerator",
+      "doses": 0,
+      "k": {
+        "value": 0.8,
+        "ci95_low": 0.40287,
+        "ci95_high": 1.58861,
+        "relative_sd": 0.4191,
+        "observations": 0,
+        "last_updated": "2026-09-18T15:52:18.202816+00:00"
+      },
+      "latent_reserve_hours": 0.0,
+      "calibration_status": "uncalibrated",
+      "is_field_calibrated": false,
+      "confidence_note": "Parameters are the configured indicative values. No measurement from this appliance has been folded in \u2014 treat every margin as an order-of-magnitude guide.",
+      "calibrations_accepted": 0,
+      "calibrations_rejected": 0,
+      "drift": {
+        "status": "insufficient_data",
+        "calibrations": 0,
+        "detail": "0 accepted calibration(s); at least 4 are needed before drift can be separated from noise."
+      },
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "biased": false,
+        "interpretation": "Too few predictions scored to judge bias."
+      },
+      "created_at": "2026-09-18T13:24:17.277259+00:00",
+      "updated_at": "2026-09-18T13:24:17.277259+00:00"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generated_at": "2026-09-17T22:28:20.664399+00:00",
+  "generated_at": "2026-09-20T11:08:54.964016+00:00",
   "twins": {
     "JOZ-ILR-01": {
       "asset_id": "JOZ-ILR-01",
@@ -10,9 +10,9 @@
       "setpoint_c": 5.0,
       "doses": 600,
       "k": {
-        "log_value": 0.1358039812028471,
-        "log_variance": 0.006049309846529352,
-        "observations": 7,
+        "log_value": 0.21686800817898438,
+        "log_variance": 0.001980136446122547,
+        "observations": 10,
         "last_updated": "2026-09-16T18:24:36.759982+00:00"
       },
       "latent_reserve_hours": 20.0,
@@ -131,6 +131,66 @@
           "k_after": 1.14546,
           "accepted": true,
           "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:24:36.759982+00:00",
+          "source": "local_sim",
+          "samples": 54,
+          "ambient_c": 28.0,
+          "k_measured": 1.18985,
+          "r_squared": 0.99686,
+          "k_before": 1.14546,
+          "k_after": 1.16711,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:24:36.759982+00:00",
+          "source": "local_sim",
+          "samples": 54,
+          "ambient_c": 19.88,
+          "k_measured": 5.9531419754227946,
+          "r_squared": 0.5861123841377194,
+          "k_before": 1.16711,
+          "k_after": 1.16711,
+          "accepted": false,
+          "reason": "fit quality R^2=0.586 below 0.9"
+        },
+        {
+          "timestamp": "2026-09-16T18:24:36.759982+00:00",
+          "source": "local_sim",
+          "samples": 54,
+          "ambient_c": 19.88,
+          "k_measured": 5.9531419754227946,
+          "r_squared": 0.5861123841377194,
+          "k_before": 1.16711,
+          "k_after": 1.16711,
+          "accepted": false,
+          "reason": "fit quality R^2=0.586 below 0.9"
+        },
+        {
+          "timestamp": "2026-09-16T18:24:36.759982+00:00",
+          "source": "local_sim",
+          "samples": 8,
+          "ambient_c": 18.24,
+          "k_measured": 5.27008,
+          "r_squared": 0.90578,
+          "k_before": 1.16711,
+          "k_after": 1.26732,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:24:36.759982+00:00",
+          "source": "local_sim",
+          "samples": 54,
+          "ambient_c": 28.0,
+          "k_measured": 1.18985,
+          "r_squared": 0.99686,
+          "k_before": 1.26732,
+          "k_after": 1.24218,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
         }
       ],
       "created_at": "2026-09-14T21:23:45.572027+00:00",
@@ -145,9 +205,9 @@
       "setpoint_c": 5.0,
       "doses": 400,
       "k": {
-        "log_value": 0.11957081181945506,
-        "log_variance": 0.008474595134393298,
-        "observations": 7,
+        "log_value": 0.14358984439440448,
+        "log_variance": 0.0029048903125347674,
+        "observations": 9,
         "last_updated": "2026-09-16T18:25:18.188439+00:00"
       },
       "latent_reserve_hours": 1.5,
@@ -242,6 +302,30 @@
           "k_after": 1.12701,
           "accepted": true,
           "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:25:18.188439+00:00",
+          "source": "local_sim",
+          "samples": 26,
+          "ambient_c": 28.0,
+          "k_measured": 1.16896,
+          "r_squared": 0.98154,
+          "k_before": 1.12701,
+          "k_after": 1.14735,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:25:18.188439+00:00",
+          "source": "local_sim",
+          "samples": 26,
+          "ambient_c": 28.0,
+          "k_measured": 1.16896,
+          "r_squared": 0.98154,
+          "k_before": 1.14735,
+          "k_after": 1.15441,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
         }
       ],
       "created_at": "2026-09-14T21:23:45.576054+00:00",
@@ -254,12 +338,12 @@
       "product": "opv",
       "kind": "domestic_refrigerator",
       "setpoint_c": 5.0,
-      "doses": 250,
+      "doses": 600,
       "k": {
-        "log_value": 0.17319492242763596,
-        "log_variance": 0.001089023969540276,
-        "observations": 109,
-        "last_updated": "2026-10-24T01:49:16.020073+00:00"
+        "log_value": 0.11093937582594099,
+        "log_variance": 0.0011334569210419922,
+        "observations": 125,
+        "last_updated": "2026-09-17T16:13:17.776374+00:00"
       },
       "latent_reserve_hours": 0.0,
       "latent_reference_ambient_c": 43.0,
@@ -1949,10 +2033,202 @@
           "k_after": 1.1891,
           "accepted": true,
           "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-15T04:39:37.333354+00:00",
+          "source": "local_sim",
+          "samples": 16,
+          "ambient_c": 28.0,
+          "k_measured": 0.89748,
+          "r_squared": 0.94327,
+          "k_before": 1.1891,
+          "k_after": 1.17209,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-15T14:09:53.520073+00:00",
+          "source": "local_sim",
+          "samples": 61,
+          "ambient_c": 28.0,
+          "k_measured": 1.17975,
+          "r_squared": 0.99964,
+          "k_before": 1.17209,
+          "k_after": 1.17349,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-15T20:10:28.710073+00:00",
+          "source": "local_sim",
+          "samples": 53,
+          "ambient_c": 28.0,
+          "k_measured": 1.16508,
+          "r_squared": 0.97684,
+          "k_before": 1.17349,
+          "k_after": 1.17228,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T05:37:50.673408+00:00",
+          "source": "local_sim",
+          "samples": 15,
+          "ambient_c": 28.0,
+          "k_measured": 0.18789,
+          "r_squared": 0.96723,
+          "k_before": 1.17228,
+          "k_after": 0.99696,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T00:22:52.966374+00:00",
+          "source": "local_sim",
+          "samples": 53,
+          "ambient_c": 28.0,
+          "k_measured": 1.48862,
+          "r_squared": 0.9407,
+          "k_before": 0.99696,
+          "k_after": 1.06109,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T06:22:09.316374+00:00",
+          "source": "local_sim",
+          "samples": 60,
+          "ambient_c": 28.0,
+          "k_measured": 1.20077,
+          "r_squared": 0.99997,
+          "k_before": 1.06109,
+          "k_after": 1.09218,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T12:22:38.836374+00:00",
+          "source": "local_sim",
+          "samples": 60,
+          "ambient_c": 28.0,
+          "k_measured": 1.20994,
+          "r_squared": 0.99975,
+          "k_before": 1.09218,
+          "k_after": 1.11595,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T16:13:17.776374+00:00",
+          "source": "local_sim",
+          "samples": 18,
+          "ambient_c": 28.0,
+          "k_measured": 1.2021,
+          "r_squared": 0.99998,
+          "k_before": 1.11595,
+          "k_after": 1.13169,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-15T04:39:37.333354+00:00",
+          "source": "local_sim",
+          "samples": 16,
+          "ambient_c": 28.0,
+          "k_measured": 0.89748,
+          "r_squared": 0.94327,
+          "k_before": 1.13169,
+          "k_after": 1.11785,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-15T14:09:53.520073+00:00",
+          "source": "local_sim",
+          "samples": 61,
+          "ambient_c": 28.0,
+          "k_measured": 1.17975,
+          "r_squared": 0.99964,
+          "k_before": 1.11785,
+          "k_after": 1.12919,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-15T20:10:28.710073+00:00",
+          "source": "local_sim",
+          "samples": 53,
+          "ambient_c": 28.0,
+          "k_measured": 1.16508,
+          "r_squared": 0.97684,
+          "k_before": 1.12919,
+          "k_after": 1.13437,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T05:37:50.673408+00:00",
+          "source": "local_sim",
+          "samples": 15,
+          "ambient_c": 28.0,
+          "k_measured": 0.18789,
+          "r_squared": 0.96723,
+          "k_before": 1.13437,
+          "k_after": 0.96574,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T00:22:52.966374+00:00",
+          "source": "local_sim",
+          "samples": 53,
+          "ambient_c": 28.0,
+          "k_measured": 1.48862,
+          "r_squared": 0.9407,
+          "k_before": 0.96574,
+          "k_after": 1.03343,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T06:22:09.316374+00:00",
+          "source": "local_sim",
+          "samples": 60,
+          "ambient_c": 28.0,
+          "k_measured": 1.20077,
+          "r_squared": 0.99997,
+          "k_before": 1.03343,
+          "k_after": 1.07046,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T12:22:38.836374+00:00",
+          "source": "local_sim",
+          "samples": 60,
+          "ambient_c": 28.0,
+          "k_measured": 1.20994,
+          "r_squared": 0.99975,
+          "k_before": 1.07046,
+          "k_after": 1.09848,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-17T16:13:17.776374+00:00",
+          "source": "local_sim",
+          "samples": 18,
+          "ambient_c": 28.0,
+          "k_measured": 1.2021,
+          "r_squared": 0.99998,
+          "k_before": 1.09848,
+          "k_after": 1.11733,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
         }
       ],
       "created_at": "2026-09-14T21:23:45.576054+00:00",
-      "updated_at": "2026-10-24T01:49:16.020073+00:00",
+      "updated_at": "2026-09-17T16:13:17.776374+00:00",
       "process_noise_per_day": 0.0008
     },
     "GIY-FRIDGE-01": {
@@ -1963,9 +2239,9 @@
       "setpoint_c": 5.0,
       "doses": 320,
       "k": {
-        "log_value": 0.16659931371092962,
-        "log_variance": 0.005832528378755208,
-        "observations": 7,
+        "log_value": 0.17664552764460406,
+        "log_variance": 0.001981646198736762,
+        "observations": 9,
         "last_updated": "2026-09-16T18:25:35.644664+00:00"
       },
       "latent_reserve_hours": 0.5,
@@ -2072,6 +2348,30 @@
           "k_after": 1.18128,
           "accepted": true,
           "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:25:35.644664+00:00",
+          "source": "local_sim",
+          "samples": 53,
+          "ambient_c": 28.0,
+          "k_measured": 1.19939,
+          "r_squared": 0.99996,
+          "k_before": 1.18128,
+          "k_after": 1.19017,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
+        },
+        {
+          "timestamp": "2026-09-16T18:25:35.644664+00:00",
+          "source": "local_sim",
+          "samples": 53,
+          "ambient_c": 28.0,
+          "k_measured": 1.19939,
+          "r_squared": 0.99996,
+          "k_before": 1.19017,
+          "k_after": 1.19321,
+          "accepted": true,
+          "reason": "accepted (local_sim)"
         }
       ],
       "created_at": "2026-09-14T21:23:45.578069+00:00",
@@ -2084,12 +2384,12 @@
       "product": "measles_rubella",
       "kind": "ice_lined_refrigerator",
       "setpoint_c": 5.0,
-      "doses": 0,
+      "doses": 400,
       "k": {
         "log_value": -1.2039728043259361,
         "log_variance": 0.12249999999999998,
         "observations": 0,
-        "last_updated": "2026-09-17T22:28:20.664399+00:00"
+        "last_updated": "2026-09-20T11:08:54.961016+00:00"
       },
       "latent_reserve_hours": 18.0,
       "latent_reference_ambient_c": 43.0,
@@ -2110,12 +2410,12 @@
       "product": "bcg",
       "kind": "domestic_refrigerator",
       "setpoint_c": 5.0,
-      "doses": 0,
+      "doses": 300,
       "k": {
         "log_value": -0.05129329438755058,
         "log_variance": 0.12249999999999998,
         "observations": 0,
-        "last_updated": "2026-09-17T22:28:20.664399+00:00"
+        "last_updated": "2026-09-20T11:08:54.961016+00:00"
       },
       "latent_reserve_hours": 0.0,
       "latent_reference_ambient_c": 43.0,
@@ -2141,7 +2441,7 @@
         "log_value": 0.8754687373538999,
         "log_variance": 0.12249999999999998,
         "observations": 0,
-        "last_updated": "2026-09-17T22:28:20.664399+00:00"
+        "last_updated": "2026-09-20T11:08:54.961016+00:00"
       },
       "latent_reserve_hours": 6.0,
       "latent_reference_ambient_c": 43.0,
@@ -2154,6 +2454,32 @@
       "calibration_history": [],
       "created_at": "2026-09-17T16:36:24.286373+00:00",
       "updated_at": "2026-09-17T16:36:24.286373+00:00",
+      "process_noise_per_day": 0.0008
+    },
+    "NEW-FRIDGE-01": {
+      "asset_id": "NEW-FRIDGE-01",
+      "facility_id": "DEP-LP-01",
+      "product": "hepatitis_b",
+      "kind": "domestic_refrigerator",
+      "setpoint_c": 5.0,
+      "doses": 0,
+      "k": {
+        "log_value": -0.2231435513142097,
+        "log_variance": 0.12249999999999998,
+        "observations": 0,
+        "last_updated": "2026-09-18T15:52:18.202816+00:00"
+      },
+      "latent_reserve_hours": 0.0,
+      "latent_reference_ambient_c": 43.0,
+      "residuals": {
+        "count": 0,
+        "mean_error_c": 0.0,
+        "mean_abs_error_c": 0.0,
+        "decay": 0.9
+      },
+      "calibration_history": [],
+      "created_at": "2026-09-18T13:24:17.277259+00:00",
+      "updated_at": "2026-09-18T13:24:17.277259+00:00",
       "process_noise_per_day": 0.0008
     }
   }

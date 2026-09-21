@@ -142,7 +142,7 @@ def _asset_snapshot(row, calibrated: bool):
                        "conservative_bound_applied": False,
                        "confidence_note": "Using the indicative value."}
 
-    return {
+    snap = {
         "asset_id": asset_id, "facility_id": facility, "kind": "fridge",
         "product": product_key, "doses": doses,
         "last_temp_c": last, "last_humidity_pct": 48.0 if history else None,
@@ -171,7 +171,18 @@ def _asset_snapshot(row, calibrated: bool):
         "freeze_detection": assessment.freeze_detection,
         "downgraded_by_sensor": verdict.get("downgraded_by_sensor", False),
         "calibration": calibration,
+        "stock_tracking": "pooled", "stock": None, "batches": [],
     }
+    # One appliance tracks its stock by batch, so the stock panel renders.
+    if asset_id == "JOZ-ILR-01":
+        extra = _stock_for(snap, profile)
+        extra.pop("_outlook", None)
+        snap.update(extra)
+        snap["doses"] = extra["stock"]["doses"]
+        snap["disposition"] = extra["stock"]["disposition"]
+        snap["reason"] = extra["stock"]["reason"]
+        snap["detail"] = extra["stock"]["detail"]
+    return snap
 
 
 FACILITIES = [
@@ -182,6 +193,33 @@ FACILITIES = [
     ("DEP-NC-01", "Northern Cape Provincial Depot (Kimberley)", "depot", "Northern Cape", 24.762, -28.742),
     ("DEP-KZN-01", "KwaZulu-Natal Provincial Depot", "depot", "KwaZulu-Natal", 30.413, -29.658),
 ]
+
+
+def _stock_for(snap: dict, profile, ambient_c: float = 30.0) -> dict:
+    """Give an appliance two real batches: the old stock and a fresh delivery.
+
+    Built from the REAL StockBatch and project_outage, so the panel renders the
+    same shapes the service returns.
+    """
+    from coldproof_sa.lib.stock import StockBatch, project_outage, stock_summary
+    t0 = NOW.timestamp() - 5 * 86400
+    old = StockBatch(f"{snap['asset_id']}-EXISTING", snap["asset_id"], snap["product"],
+                     added_epoch=t0, doses=snap["doses"], source="adopted",
+                     prior={"vvm_budget_used_fraction": 0.52})
+    new = StockBatch(f"{snap['asset_id']}-NEW", snap["asset_id"], snap["product"],
+                     added_epoch=NOW.timestamp() - 3600, doses=60, packaging="carton",
+                     lot="L-42")
+    for b in (old, new):
+        b.observe(snap["last_temp_c"] or 5.0, 0.0, NOW.timestamp())
+    batches = [old.as_dict(), new.as_dict()]
+    summary = stock_summary([old, new])
+    outlook = project_outage(profile, [old, new], snap["last_temp_c"] or 5.0,
+                             ambient_c, hours=24.0)
+    return {"stock_tracking": "batches", "stock": summary, "batches": batches,
+            "stock_outlook": {"horizon_hours": 24.0,
+                              "fridge_minutes_to_limit": outlook["fridge_minutes_to_limit"],
+                              "batches": outlook["batches"]},
+            "_outlook": outlook}
 
 
 def _facility(row):
@@ -747,6 +785,54 @@ class FakeBackend:
             snap = _asset_snapshot(row, self.calibrated)
             snap["priority"] = rank_appliances([snap])[0]
             return snap
+
+        # --- stock batches -------------------------------------------------
+        if path == "/v1/stock/options":
+            from coldproof_sa.lib.stock import (DEFAULT_PACKAGING, PACKAGING_LABELS,
+                                                PACKAGING_TAU_HOURS, REMOVAL_REASONS)
+            return {"packaging": [{"key": k, "label": PACKAGING_LABELS[k],
+                                   "tau_hours": PACKAGING_TAU_HOURS[k],
+                                   "indicative": k != "as_probe"}
+                                  for k in PACKAGING_TAU_HOURS],
+                    "removal_reasons": list(REMOVAL_REASONS),
+                    "default_packaging": DEFAULT_PACKAGING, "note": "Fake."}
+
+        if path.startswith("/v1/assets/") and "/stock" in path:
+            parts = path.split("/")
+            asset_id = parts[3]
+            row = next((r for r in FLEET if r[0] == asset_id), None)
+            if row is None:
+                raise _HTTPError(404)
+            snap = _asset_snapshot(row, self.calibrated)
+            options = self._route("GET", "/v1/stock/options", {}, {})
+            if method == "GET":
+                tracked = snap["stock_tracking"] == "batches"
+                return {"asset_id": asset_id,
+                        "stock_tracking": snap["stock_tracking"],
+                        "summary": snap.get("stock"), "batches": snap["batches"],
+                        "outage_outlook": snap.get("stock_outlook"),
+                        "pooled_stock": None if tracked else {
+                            "doses": snap["doses"], "vials": None,
+                            "product": snap["product"], "note": "Fake pooled."},
+                        "options": options}
+            if path.endswith("/remove"):
+                batch = next((b for b in snap["batches"] if b["batch_id"] == parts[5]), None)
+                if batch is None:
+                    raise _HTTPError(404)
+                return {"asset_id": asset_id, "batch_id": parts[5], "partial": False,
+                        "doses_removed": batch["doses"], "reason": body.get("reason"),
+                        "batch": batch,
+                        "exposure_at_removal": {"disposition": batch["disposition"]},
+                        "stock": snap.get("stock"), "disposition": snap["disposition"]}
+            from coldproof_sa.lib.stock import StockBatch
+            added = StockBatch(body.get("batch_id") or f"{asset_id}-FAKE", asset_id,
+                               body.get("product") or snap["product"],
+                               added_epoch=NOW.timestamp(),
+                               doses=int(body.get("doses") or body.get("vials") or 0),
+                               packaging=body.get("packaging") or "as_probe")
+            return {"asset_id": asset_id, "added": added.as_dict(),
+                    "adopted_existing": None, "stock": snap.get("stock"),
+                    "stock_outlook": snap.get("stock_outlook")}
 
         if path.startswith("/v1/assets/") and path.endswith("/history"):
             asset_id = path.split("/")[3]

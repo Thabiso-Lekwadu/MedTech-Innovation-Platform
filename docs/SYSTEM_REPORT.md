@@ -7,9 +7,10 @@
 | Product | ColdProof SA, a predictive cold-chain integrity system for vaccines and temperature-sensitive medicines |
 | Competition | 2026 South Africa MedTech Innovation Challenge (Department of Science, Technology and Innovation / Innovation Bridge), closing 25 September 2026, 23:59 SAST |
 | Entry | **Category A, TRL 4. Primary track: Track 3, Secure Workflow and Referral Systems**, with Track 1 (device capability) and Track 2 (AI decision support) integrated |
-| Status | Working, tested prototype. 536 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere |
-| Report date | 18 September 2026 |
-| Purpose | The presentation source document. Section 18 is a slide-by-slide outline built from it |
+| Status | Working, tested prototype. 618 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
+| Applicant | Thabiso Lekwadu, founder, Tech Trail Digital Solutions (Johannesburg). Self-funded. Incubation and mentorship: mLab Northern Cape |
+| Report date | 18 September 2026, updated 20 September 2026 (team, partners, funding, pricing and growth plan) |
+| Purpose | The presentation source document. Section 19 is a slide-by-slide outline built from it. Companion documents: the Technical Architecture Report (Part B holds the deployment, compliance and growth specifications), the Application Form Responses and the Comprehensive Application Report |
 
 ---
 
@@ -31,10 +32,11 @@
 14. Market, impact and cost
 15. Security, privacy and regulation
 16. Risks and how we handle them
-17. Roadmap and what is needed next
-18. Suggested slide deck
-19. Anticipated questions and answers
-20. Key numbers at a glance
+17. Team, partners and funding
+18. Growth plan and what is needed next
+19. Suggested slide deck
+20. Anticipated questions and answers
+21. Key numbers at a glance
 
 ---
 
@@ -165,6 +167,13 @@ the wastage are highest.
   weighted score, which would let 6,000 comfortable doses outrank 120 doses
   twelve minutes from a limit. Every card says why it sits where it does.
 - An appliance with no probe is never shown as healthy.
+- **Stock by batch.** Each delivery into a fridge is recorded as its own batch
+  (product, quantity, lot, expiry, packaging, when it went in). Each batch only
+  counts the readings from its own time in the fridge, so fresh vials put in
+  after damaged ones are taken out start clean. The card lists every batch with
+  its estimated vial temperature, how fast it is ageing, its heat budget used and
+  its status, and shows what a power cut now would cost each batch. The
+  appliance's status is its worst batch.
 - Register, decommission (reversible, deletes nothing), restore and purge
   (confirmed, reports exactly what it destroyed).
 
@@ -176,7 +185,10 @@ load-reduction window lasts its stated length; a distribution fault has a long
 tail; a compressor failure is longer still and cooling does not come back with
 the power. A Monte Carlo simulation plays the interruption out thousands of
 times and shows **likelihood beside severity**, with the planning horizon set at
-the 95th percentile of duration.
+the 95th percentile of duration. Tick **Apply SAWS weather warnings** and a heat
+or cold warning naming an appliance's municipality raises or lowers that
+facility's ambient for the share of the outage it covers; a storm warning is
+flagged as making an unplanned distribution fault more likely.
 
 ### 6.3 🧬 Digital Twins: what we have learned
 
@@ -196,6 +208,11 @@ a batch.
 - **Departure planning**: ranks departure slots across a 16-day hourly forecast,
   under conditions from "as forecast" to "worst case". This is where the value
   is: timing moves peak cargo temperature by degrees.
+- **SAWS warnings, slot by slot**: every official warning that names a stop on
+  the route, or a road it uses, is applied only to the departure slots whose
+  hours it overlaps. A heat wave warms those hours; orange or red rain,
+  flooding or snow makes a slot **not advised**, so a clean slot is always
+  recommended first when one exists. Each slot says which warning touched it.
 - A map coloured by the predicted cargo temperature, with a hover readout of the
   road name and temperature at that point.
 - **Live vehicle** progress, deviation, ETA from observed speed, and predicted
@@ -206,9 +223,12 @@ a batch.
 ### 6.5 🌤️ Weather & Ambient
 
 Current conditions and a route profile, always naming the provider that actually
-answered. Chain: South African Weather Service (built, awaiting credentials) →
-OpenWeatherMap → Open-Meteo → labelled climatology. Warnings are never
-simulated.
+answered: OpenWeatherMap, then Open-Meteo, then a labelled climatology curve.
+Above them, the **official SAWS severe-weather warnings** for the chosen
+facility: event, impact level and colour band (yellow, orange, red), area, the
+reason it applies, and the public instruction. Warnings are never invented.
+Until the SAWS key arrives they can be demonstrated from a file of simulated
+warnings, and every screen then says SIMULATED.
 
 ### 6.6 🤖 AI Advisory
 
@@ -234,6 +254,28 @@ counting real instruments only.
 | Learning from outages | Every power cut and long door-opening is a free measurement of k | Folded in with a Kalman filter, so one odd afternoon cannot throw the estimate |
 | Arrhenius kinetics | Heat damage speeds up with temperature in a known way | Gives Mean Kinetic Temperature and a **heat budget** calibrated to WHO VVM categories |
 | Freezing | A threshold, not a budget: 15 minutes at or below −0.5 °C destroys a freeze-sensitive product | Tracked separately, never reset |
+| Vials lag the air | Vials in a carton warm and cool more slowly than the air the probe measures | Shown as an estimated vial temperature; the verdict is always the worse of the probe-based and vial-based figures |
+
+### How the fridge model and the vial model connect
+
+The fridge model and the vial model answer different questions, and the system
+keeps them separate on purpose:
+
+1. **The fridge model** (its learned warming rate and ice reserve) says what the
+   **air** inside will do: how fast it warms in an outage and when it crosses
+   8 °C.
+2. **The vials** follow the air with a delay that depends on packaging.
+3. **Arrhenius kinetics** turns each vial temperature into a speed of ageing.
+   At 12 °C a vaccine ages about 2.4 times as fast as at 5 °C; above 8 °C that
+   ageing is taken from its heat budget, and at 37 °C oral polio vaccine spends
+   about 2% of its budget every hour.
+4. **Each batch** is aged along the fridge's curve **from where it already
+   stands**. So in the same fridge and the same outage, a fresh batch may come
+   through untouched while a batch that has already used 45% of its budget
+   reaches review a few hours after the air breach. The system ranks batches so
+   the one to move first is at the top.
+
+Crossing the limit is when to act. It is not the moment the stock is lost.
 
 **Why mixed loads are hard:** oral polio vaccine is VVM2 (endpoint after 2 days
 at 37 °C); hepatitis B is VVM30. The same trip costs polio vaccine about fifteen
@@ -430,13 +472,33 @@ Auckland Park (Gauteng depot) to Manguzi: **581.7 km** by road against a 480.5 k
 straight line. An earlier graph returned an impossible 446 km; the system's own
 straight-line check caught it, and the graph was rebuilt.
 
+### Weather warnings in the plan (simulated warnings, until the key arrives)
+
+Run against the fixture of simulated SAWS warnings in the exact AfriGIS format
+(a level-4 heat wave at Jozini and Manguzi from 20 hours ahead, a level-5
+orange disruptive-rain warning over Pietermaritzburg for the next 6 to 18
+hours naming the N3 and N2, and level-4 snow at Mount Frere from 36 hours), on
+the national road graph, three days ahead in three-hour slots:
+
+| Trip | Warnings matched, and why | Slots touched | Not advised | Recommended |
+|---|---|---|---|---|
+| KZN depot (Mkondeni) → Jozini Clinic | Rain: origin area (Msunduzi). Heat: destination area (Jozini) | 22 of 24 | 5 | A night slot after the rain; the heat wave still covers it, but night ambient keeps peak cargo at 5.9 °C; spread 2.7 °C |
+| Gauteng depot → Manguzi Hospital Clinic | Rain: the route uses a road the warning names. Heat: destination area | 23 of 24 | 6 | A night slot after the rain, peak cargo 6.0 °C; spread 3.3 °C |
+| Eastern Cape depot (Mthatha) → Mount Frere Clinic | Snow: destination area. Rain: named road on the route | 12 of 24 | 12 | A slot before the snow; spread 5.7 °C |
+
+In the Interruption Simulator, a 30-hour interruption with warnings applied ran
+the Jozini and Manguzi appliances 3.4 °C warmer (the heat wave covers a third of
+the outage) and left every other facility unchanged. These runs used simulated
+warnings and, in the test environment, a climatology ambient in place of a live
+forecast; they demonstrate the mechanism, not a real week.
+
 ---
 
 ## 12. Evidence: testing, validation and the pre-deployment audit
 
 ### Automated testing
 
-**536 tests across 21 modules, all passing**, run for real on 18 September 2026
+**618 tests across 23 modules, all passing**, run for real on 20 September 2026
 with the national road graph loaded. Covered: the degradation science, the fridge
 learning, sensor capability, the durable record, the route cost model, the
 custody record and certificate, the weather providers, the appliance lifecycle,
@@ -445,9 +507,9 @@ through HTTP.
 
 ### The interface harness
 
-Executes the entire dashboard with every button pressed across seven scenarios
-(healthy, interactive, removal, custody, uncalibrated, degraded, no backend).
-**11 of 11 checks pass.**
+Executes the entire dashboard with every button pressed across eight scenarios
+(healthy, interactive, removal, custody, SAWS warnings, uncalibrated, degraded,
+no backend). **13 of 13 checks pass.**
 
 ### The validation suite
 
@@ -469,7 +531,7 @@ duration from 4.3 to 18.5 hours.
 
 ### The pre-deployment audit (18 September 2026)
 
-A full test of the system before deployment found and fixed **18 issues**, each
+A full test of the system before deployment found and fixed **22 issues**, each
 now covered by a test. The most important:
 
 | Issue found | Why it mattered | Now |
@@ -483,6 +545,9 @@ now covered by a test. The most important:
 | A mistyped probe id created a phantom fridge | False entries in the priority list | Reading kept, not invented into an appliance |
 | The pipeline still routed on the fish-era road-roughness cost | Pipeline and service could disagree | Both route on vaccine heat damage |
 | Real keys in the example configuration file | Keys must be treated as disclosed | Removed; rotation required |
+| A failed weather request logged the OpenWeatherMap key | Anyone with the log had the key | Keys redacted from every weather log line |
+| Any SAWS warning in the country would have driven every facility's plan | A Potchefstroom flood changing a Jozini trip | Warnings matched by municipality, road or province |
+| The warnings client used parameter names the API does not accept | It would have failed on the first live call | Rewritten to the published specification |
 
 Documentation claims were corrected in the same pass (test counts, validation
 totals, primary track, graph status).
@@ -528,9 +593,9 @@ prediction nobody can check, or a certificate over data nobody can trust.
 | Innovation and value addition | Section 9; `docs/INNOVATION.md` |
 | Clinical utility and usability | Sections 5 and 6; `docs/PRODUCT_DESCRIPTION.md`, `docs/PLAIN_ENGLISH.md` |
 | Technical support and security robustness | Sections 8, 12 and 15; `docs/SECURITY_AND_COMPLIANCE.md`, `docs/CERTIFICATE.md`; the Technical Architecture Report |
-| Scalability and health system integration | Section 14; `docs/IMPACT_AND_READINESS.md` |
-| Team capability | To be completed by the applicant |
-| Overall quality, clarity and completeness | The documentation set, 536 tests, and a validation report that publishes its own skip |
+| Scalability and health system integration | Sections 14 and 18; `docs/IMPACT_AND_READINESS.md`; Technical Architecture Report, sections 26 to 28 |
+| Team capability | Section 17; the Comprehensive Application Report, section 27 |
+| Overall quality, clarity and completeness | The documentation set, 618 tests, and a validation report that publishes its own skip |
 
 ---
 
@@ -556,9 +621,24 @@ children given stock that looks fine and is not.
 
 | Item | Cost |
 |---|---|
-| Probe node per appliance | about R400 to R800 |
+| Probe node components per appliance | about R400 to R800 |
 | District of fifty appliances | about R40,000 of hardware plus one ordinary computer |
 | Licences, cloud, per-message fees | none |
+
+**Proposed pilot pricing** (not yet agreed with any customer):
+
+| Item | Price |
+|---|---|
+| Once-off per monitored fridge (probe, assembly, calibration, installation) | R1,500 |
+| Monthly per fridge (software, support, updates) | R150 |
+| Licence fee during the pilot | none |
+| Five-year cost per fridge | R10,500 |
+
+**Indicative pilot budget:** about R233,200 for a three-month district pilot
+(50 calibrated nodes, reference logger, district computer, routers and data,
+travel and training, regulatory advice, an independent security review, legal
+review and 10% contingency). These are planning figures, not quotes; the line
+items are in the Comprehensive Application Report, section 11.
 
 One ice-lined refrigerator's worth of spoiled vaccine usually costs more than
 instrumenting the whole facility. The case does not rest on an optimistic
@@ -572,9 +652,13 @@ resource-limited settings is the second year, when a subscription lapses.
 
 ### Commercial position
 
-No revenue, customers or letters of intent. Intended model: a per-site support
-and maintenance agreement with a province. Honestly: a working prototype looking
-for a pilot site.
+No revenue, customers, contracts or letters of intent, and no deployments.
+Intended model: a once-off fee per monitored fridge plus a monthly support
+agreement per fridge, sold to a province, with no per-user licence. Channels
+as the product grows: direct to provincial Departments of Health, then
+cold-chain equipment suppliers and integrators, NGOs and donor programmes,
+private pharmacy groups and SADC neighbours. Today it is a working prototype
+looking for a pilot site.
 
 ---
 
@@ -608,7 +692,20 @@ assesses stored medicine and recommends a disposition, which suggests quality
 infrastructure and not a medical device, but a formal **SAHPRA opinion** is
 needed. The deterministic engine is fully separable and auditable, and the
 language model is architecturally excluded from every decision, which would be
-the basis of any submission. SAHPRA registration is a roadmap item, not a claim.
+the basis of any submission. If it is classified as a device, the path is
+SAHPRA's classification guidance and its 2025 guidance on AI and
+machine-learning enabled devices, an ISO 13485 quality system and a section 22C
+establishment licence. SAHPRA registration is a roadmap item, not a claim.
+
+### POPIA and other standards
+
+The founder will act as Information Officer and register with the Information
+Regulator before the first pilot. A breach would be reported under section 22.
+The system also works to WHO PQS temperature-monitoring accuracy (plus or minus
+0.5 °C), ICH Q1A and USP chapter 1079 for mean kinetic temperature, the ECT Act
+for signed electronic records, and, for integration, the National Health
+Normative Standards Framework for Interoperability. The full compliance matrix
+is in the Technical Architecture Report, section 25.
 
 ---
 
@@ -623,10 +720,64 @@ the basis of any submission. SAHPRA registration is a roadmap item, not a claim.
 | Regulatory pathway | Formal SAHPRA opinion sought before deployment |
 | Scale | District scale runs today on SQLite; the same schema runs on PostgreSQL for provincial scale |
 | Adoption | Designed for a nurse with thirty seconds; not yet tested with real users in a clinic |
+| Single-founder team | Documentation, tests and run order written so another engineer can take over; advisory board and early hires in the growth plan |
+| No pilot site yet | Approach several districts in parallel through the mLab Northern Cape network |
+
+Incidents are graded in four levels (stock at risk, service down, degraded,
+minor). For the most serious, the facility and district pharmacist are told
+within one hour and fall back to the paper chart; every incident ends with a
+written review and a new test. The full risk register and procedure are in the
+Technical Architecture Report, section 23.
 
 ---
 
-## 17. Roadmap and what is needed next
+## 17. Team, partners and funding
+
+### Team
+
+**Thabiso Lekwadu**, founder and CEO of Tech Trail Digital Solutions, a
+Johannesburg technology company offering data and AI solutions, web
+development, business intelligence, compliance and business systems work to
+South African small businesses and organisations. He designed and built the
+whole of ColdProof SA: sensor firmware, data pipeline, prediction models,
+dashboard, routing and custody records. ColdProof SA grew out of EcoTransit NC,
+his cold-chain platform for the MICT SETA hackathon. Earlier data science work
+includes a crime hotspot prediction system built with the same pipeline tools.
+
+It is a single-founder team. Nothing has yet been scaled to many sites and no
+investment has been raised.
+
+### Planned governance and hires
+
+| Planned | Purpose |
+|---|---|
+| Advisory board: clinical pharmacist, cold-chain logistics specialist, regulatory and quality adviser, information security adviser | Clinical safety sign-off, operational fit, SAHPRA and ISO 13485, security and POPIA |
+| Field support technician | Installation, probe swaps, support during the district pilot |
+| Hardware and quality lead | Contract manufacturer and calibration records |
+| Part-time clinical pharmacist | Clinical input |
+| Software engineer | Reduce single-founder dependency at provincial scale |
+
+### Partners
+
+| Organisation | Relationship |
+|---|---|
+| mLab Northern Cape (Galeshewe, Kimberley) | **Current**: incubation and mentorship |
+| South African Weather Service via AfriGIS | Supplier: official warnings (access being set up) |
+| OpenStreetMap, Humanitarian Data Exchange, OpenWeatherMap, Open-Meteo, Traccar | Open data and software the system builds on |
+| Provincial Department of Health, university research group, electronics contract manufacturer, regulatory adviser | Sought |
+
+Only mLab Northern Cape is a confirmed collaboration.
+
+### Funding
+
+Self-funded to date through the founder's time and Tech Trail Digital
+Solutions. No grants, prizes, loans or equity, and no investors. The ask is
+funding for field validation: the holdover study, a pilot batch of calibrated
+probes and a three-month district pilot.
+
+---
+
+## 18. Growth plan and what is needed next
 
 | Step | Duration | What it proves |
 |---|---|---|
@@ -639,6 +790,29 @@ the basis of any submission. SAHPRA registration is a roadmap item, not a claim.
 indicative ones by more than about a factor of two, the margins are not usable
 and the model is rebuilt before anything is deployed.
 
+### Timeline
+
+| When | Milestones |
+|---|---|
+| Q4 2026 | Verify SAWS warnings on the live feed; rotate disclosed keys; step 1 holdover test; register Information Officer; approach pilot districts through mLab Northern Cape |
+| Q1 2027 | Step 2 single clinic; user login, roles, HTTPS and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
+| Q2 to Q3 2027 | Step 3 district pilot (preferred: Northern Cape); usability study; independent security review; first hire |
+| Q4 2027 | Publish pilot results and cost-effectiveness analysis; first paid support agreement; custom circuit board; select contract manufacturer |
+| 2028 | Provincial rollout; PostgreSQL; SVS / RxSolution connection; FHIR and district indicators; blood and other medicines |
+| 2029 onward | Further provinces; private sector; SADC neighbours |
+
+### Support and operations once deployed (planned)
+
+Three support levels: a trained facility champion, the district pharmacist,
+then Tech Trail by phone, email and remote session with a four-hour response
+for critical issues in working hours. Daily automatic backups, monthly updates
+tested at one site first, quarterly probe checks against a reference
+thermometer, a district spare-probe pool, and a monthly service report. Pilot
+targets: at least 99.5% availability, at least 98% of readings received, a
+silent probe flagged within 30 minutes. Staff time: about five minutes twice a
+day for a nurse, about 30 minutes a day for the district pharmacist; training
+takes 45 minutes for facility staff and half a day for district and depot staff.
+
 ### Before deployment (action list)
 
 1. Rotate the OpenWeatherMap key ending `a947` and delete the old one from the
@@ -650,12 +824,18 @@ and the model is rebuilt before anything is deployed.
 4. After the first restart, check each appliance card shows its configured
    product.
 5. Walk through every dashboard tab once in a real Streamlit session.
-6. Secure a provincial pilot partner (critical path), a hardware assembly
+6. When the SAWS key arrives: set `SAWS_CLIENT_ID`, `SAWS_CLIENT_SECRET` and
+   `SAWS_API_KEY`, keep `SAWS_PRODUCTS=warnings`, run
+   `uv run coldproof-build --check-keys` (it makes one real feed call and says
+   which stage failed if any), then mark the warnings adapter verified.
+7. Secure a provincial pilot partner (critical path), a hardware assembly
    partner, and a SAHPRA opinion.
+8. Register the Information Officer with the Information Regulator and set the
+   vehicle position retention period with the pilot province.
 
 ---
 
-## 18. Suggested slide deck
+## 19. Suggested slide deck
 
 | # | Slide | Key message | Visual |
 |---|---|---|---|
@@ -672,32 +852,42 @@ and the model is rebuilt before anything is deployed.
 | 11 | The cause matters | Same four hours, different tails; p95 4.3 to 18.5 h | Four duration curves |
 | 12 | Moving stock | Mixed loads judged by the weakest product; route priced in vaccine damage | Route map coloured by cargo temperature |
 | 13 | Timing beats routing | About 2 °C from departure time; a fraction of a degree from road choice | Departure-window bars |
+| 13b | Official warnings, hour by hour | SAWS warnings for the route change only the slots they overlap; orange rain makes a slot not advised | Slot table with the SAWS warnings and Advised columns |
 | 14 | Proof of cold | Chain, depot seal, clinic countersignature; provisional to final | Two-state certificate |
 | 15 | Safeguards | Wrong key, wrong clinic, second seal, edited copy: all refused | Checklist |
 | 16 | Honesty by design | Real vs simulated, and the rules that keep them apart | Two-column table |
 | 17 | Three tracks, one system | Device → AI → secure workflow | Integration diagram |
 | 18 | Architecture | Offline-first, one computer, SQLite, FastAPI, Kedro, Streamlit | Layer diagram (Technical Architecture Report, section 4) |
-| 19 | Evidence | 536 tests, 19 of 20 checks pass with 1 honest skip, 18 audit fixes | Numbers panel |
+| 19 | Evidence | 618 tests, 19 of 20 checks pass with 1 honest skip, 22 audit fixes | Numbers panel |
 | 20 | Security and POPIA | No patient data, hashed handlers, TLS, gaps stated | Icons |
 | 21 | Impact and cost | R400 to R800 per appliance, no licences, keeps running unfunded | Cost table |
-| 22 | Roadmap | Afternoon → two weeks → three months → province, with a stop condition | Four-step path |
-| 23 | The ask | A provincial pilot district, a hardware partner, a SAHPRA opinion | Three asks |
+| 21b | Pricing | R1,500 once-off plus R150 a month per fridge (proposed); five-year cost R10,500 | Price card |
+| 22 | Growth plan | Afternoon → two weeks → three months → province, with a stop condition; dated timeline to 2029 | Four-step path and timeline |
+| 22b | Team and partners | Solo founder, mLab Northern Cape incubation, planned advisory board and hires | Team card and partner list |
+| 23 | The ask | Funding for field validation (about R233,200 pilot estimate), a provincial pilot district, a hardware partner, a SAHPRA opinion | Four asks |
 
 Demonstration flow for a live session (about seven minutes): Cold Chain Monitor
 with the feed running → start an outage on JOZ-FRIDGE-03 and watch it climb the
 ranking → Interruption Simulator, switch the cause → Digital Twins → Plan a move
-from the red panel → evaluate a mixed load, show the map and departure windows →
+from the red panel → evaluate a mixed load, show the map and departure windows
+(with SAWS warnings: the not-advised slots and the warmed ones) →
 raise, seal, download the provisional PDF, confirm delivery, download the final
 PDF, verify → Validation tab.
 
 ---
 
-## 19. Anticipated questions and answers
+## 20. Anticipated questions and answers
 
 **Is any of this real data?** The facilities, road network, boundary, weather and
 science are real. The fridge readings are simulated and labelled as such
 everywhere; `/health` reports that none of the stored readings came from a real
 instrument. The next step is one real fridge.
+
+**What happens when damaged vials are taken out and fresh ones put in?**
+Each delivery is recorded as its own batch, and each batch only counts the
+readings from its own time in the fridge. The fresh vials start clean, the
+removed ones keep the record of what they went through (so a discard can be
+justified later), and a restart rebuilds every batch the same way.
 
 **Does it actually find the best road?** It finds the road with the least
 predicted vaccine damage for that product. For a refrigerated van that is the
@@ -730,12 +920,33 @@ A formal SAHPRA opinion is on the roadmap.
 **Why Track 3?** The unsolved problem is turning a temperature into a defensible,
 signed, shareable decision. The device and the AI serve that.
 
+**What happens when SAWS issues a warning?** It is matched to the places it
+names, with the basis shown (municipality, a road on the route, or only the
+province, which is not applied by default). It then changes only the hours it
+covers: a heat wave warms those hours of a trip or an outage, orange or red rain,
+flooding or snow makes a departure not advised. The temperature offsets are the
+system's own stress cases, because a warning carries a category and not a
+temperature; the weather service decides which case applies, where and when.
+
 **What does it cost to run?** Hardware of R400 to R800 per appliance and one
 computer. No licences or subscriptions, so it keeps running if funding stops.
+The proposed pilot price is R1,500 once-off plus R150 a month per fridge.
+
+**Where is it deployed?** Nowhere yet. The demonstration attaches simulated
+readings to real facility records (Jozini, Manguzi, the Northern Cape depot);
+none of those facilities has equipment installed or is involved.
+
+**Who is behind it and how is it funded?** Thabiso Lekwadu through Tech Trail
+Digital Solutions, self-funded, with incubation and mentorship from mLab
+Northern Cape. There are no investors.
+
+**How will you support it in the field?** Three support levels, a district
+spare-probe pool and a four-hour response for critical issues, first run in
+the pilot. See section 18.
 
 ---
 
-## 20. Key numbers at a glance
+## 21. Key numbers at a glance
 
 | Number | What it is |
 |---|---|
@@ -744,15 +955,19 @@ computer. No licences or subscriptions, so it keeps running if funding stops.
 | 271,549 km | National road length in the graph |
 | 10 | Products modelled (9 vaccines plus blood) |
 | 7 | Dashboard screens |
-| 61 | Service endpoints |
-| 536 | Automated tests, all passing |
+| 66 | Service endpoints |
+| 618 | Automated tests, all passing |
 | 19 / 0 / 1 | Validation checks passed / failed / skipped (of 20) |
-| 11 of 11 | Interface harness checks |
-| 18 | Issues found and fixed in the pre-deployment audit |
+| 13 of 13 | Interface harness checks |
+| 22 | Issues found and fixed in the pre-deployment audit |
 | 2.1% | Error recovering a known warming rate from a noisy curve |
 | 18 vs 2,090 min | Holdover of a plain fridge against an ice-lined one |
+| 2.4x | How much faster vaccine ages at 12 °C than at 5 °C |
 | ~2 °C | Peak cargo temperature moved by departure timing |
 | 0.4% | Gain from road choice alone (earlier measurement) |
 | 6.5 / 160 / 2,080 min | Margins of three fridges in one Jozini room |
 | R400 to R800 | Probe node per appliance |
+| R1,500 + R150 a month | Proposed pilot price per fridge |
+| about R233,200 | Indicative three-month district pilot budget |
+| 0 | Sites deployed today |
 | TRL 4, Category A, Track 3 | The entry |

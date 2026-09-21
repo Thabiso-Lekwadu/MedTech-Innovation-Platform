@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-17T22:28:20.991164+00:00",
+  "generated_at": "2026-09-20T11:08:55.246776+00:00",
   "telemetry_available": true,
   "telemetry_source": "field",
   "ambient_c": 28.0,
@@ -16,8 +16,8 @@
       "accepted": 1,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.19017,
-      "k_relative_sd": 0.0559,
+      "k_after": 1.19474,
+      "k_relative_sd": 0.0394,
       "calibration_status": "synthetic_only"
     },
     "JOZ-FRIDGE-02": {
@@ -29,8 +29,8 @@
       "accepted": 1,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.14735,
-      "k_relative_sd": 0.068,
+      "k_after": 1.15799,
+      "k_relative_sd": 0.0479,
       "calibration_status": "synthetic_only"
     },
     "JOZ-FRIDGE-03": {
@@ -42,7 +42,7 @@
       "accepted": 8,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.13169,
+      "k_after": 1.11378,
       "k_relative_sd": 0.0342,
       "calibration_status": "synthetic_only"
     },
@@ -55,8 +55,8 @@
       "accepted": 1,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": 1.16711,
-      "k_relative_sd": 0.057,
+      "k_after": 1.22936,
+      "k_relative_sd": 0.0395,
       "calibration_status": "synthetic_only"
     },
     "NEW-FRIDGE-01": {
@@ -68,9 +68,9 @@
       "accepted": 0,
       "rejected": 0,
       "rejection_reasons": [],
-      "k_after": null,
-      "k_relative_sd": null,
-      "calibration_status": null
+      "k_after": 0.8,
+      "k_relative_sd": 0.4191,
+      "calibration_status": "uncalibrated"
     }
   }
 }

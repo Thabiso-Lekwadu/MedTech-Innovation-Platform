@@ -166,7 +166,7 @@ known `k`, adds noise, fits, and recovers that `k` to within 2%. That proves the
 fitter works. It proves nothing whatsoever about any physical refrigerator,
 because no physical refrigerator was involved.
 
-### 3.2 The wider automated suite (594 tests, 22 modules, all passing on 18 September 2026)
+### 3.2 The wider automated suite (618 tests, 23 modules, all passing on 20 September 2026)
 
 | Module | Tests | Focus |
 |---|---|---|

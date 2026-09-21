@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-09-17T22:28:20.392482+00:00",
+  "generated_at": "2026-09-20T11:08:54.733343+00:00",
   "product": "hexavalent_dtp_hepb_hib_ipv",
-  "weighting": "spoilage",
+  "weighting": "thermal",
   "ambient_source": "configured",
   "estimated_legs": 0,
   "evaluations": [
@@ -12,30 +12,42 @@
         "destination_id": "CLIN-KZN-01",
         "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
         "destination_name": "Jozini Clinic (uMkhanyakude)",
-        "distance_km": 357.98,
+        "distance_km": 357.57,
         "drive_hours": 3.365,
         "method": "road",
-        "weighting": "spoilage",
+        "weighting": "thermal",
         "estimated": false,
         "surface_profile": {
-          "trunk": 230.45,
-          "motorway": 99.95,
+          "trunk": 230.12,
+          "motorway": 99.54,
           "secondary": 18.54,
           "motorway_link": 3.7,
-          "trunk_link": 2.2,
-          "tertiary": 1.42,
+          "trunk_link": 2.34,
+          "tertiary": 1.5,
           "primary": 0.81,
-          "unclassified": 0.12
+          "unclassified": 0.24
         },
         "note": "0.8 km of unmapped local approach included.",
         "straight_line_km": 295.17,
         "distance_is_impossible": false,
         "cost_model": {
-          "weighting": "spoilage",
-          "deprecated": true,
-          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          "weighting": "thermal",
+          "product": null,
+          "vvm_class": "VVM7",
+          "heat_budget_hours_at_37c": 168.0,
+          "heat_accrual_threshold_c": 8.0,
+          "detour_hours_per_pct_budget": 1.0,
+          "ambient_field": {
+            "samples": 1,
+            "source": "single figure",
+            "min_c": 27.0,
+            "max_c": 27.0,
+            "is_constant": true,
+            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+          },
+          "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
-        "hop_count": 2366
+        "hop_count": 2370
       },
       "ambient_c": 27.0,
       "idle_hours": 0.5,
@@ -51,6 +63,7 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "hours_above_threshold": 0.0,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -139,31 +152,43 @@
         "destination_id": "CLIN-KZN-02",
         "origin_name": "KwaZulu-Natal Provincial Pharmaceutical Supply Depot (Mkondeni)",
         "destination_name": "Manguzi Hospital Clinic (uMhlabuyalingana)",
-        "distance_km": 431.09,
-        "drive_hours": 4.255,
+        "distance_km": 426.49,
+        "drive_hours": 4.25,
         "method": "road",
-        "weighting": "spoilage",
+        "weighting": "thermal",
         "estimated": false,
         "surface_profile": {
-          "trunk": 172.59,
-          "primary": 148.22,
-          "motorway": 99.95,
+          "trunk": 165.44,
+          "primary": 143.28,
+          "motorway": 99.54,
+          "tertiary": 9.51,
           "motorway_link": 3.7,
-          "trunk_link": 2.18,
-          "tertiary": 1.81,
+          "trunk_link": 1.92,
+          "unclassified": 1.27,
           "secondary": 1.08,
-          "unclassified": 0.81,
           "primary_link": 0.02
         },
         "note": "0.7 km of unmapped local approach included.",
         "straight_line_km": 374.59,
         "distance_is_impossible": false,
         "cost_model": {
-          "weighting": "spoilage",
-          "deprecated": true,
-          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          "weighting": "thermal",
+          "product": null,
+          "vvm_class": "VVM7",
+          "heat_budget_hours_at_37c": 168.0,
+          "heat_accrual_threshold_c": 8.0,
+          "detour_hours_per_pct_budget": 1.0,
+          "ambient_field": {
+            "samples": 1,
+            "source": "single figure",
+            "min_c": 27.0,
+            "max_c": 27.0,
+            "is_constant": true,
+            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+          },
+          "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
-        "hop_count": 2852
+        "hop_count": 2835
       },
       "ambient_c": 27.0,
       "idle_hours": 0.5,
@@ -179,6 +204,7 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "hours_above_threshold": 0.0,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -272,26 +298,38 @@
         "distance_km": 183.09,
         "drive_hours": 1.653,
         "method": "road",
-        "weighting": "spoilage",
+        "weighting": "thermal",
         "estimated": false,
         "surface_profile": {
           "secondary": 102.5,
-          "trunk": 65.58,
+          "trunk": 65.63,
           "motorway": 6.33,
-          "tertiary": 3.96,
+          "tertiary": 4.01,
           "primary": 3.88,
           "motorway_link": 0.32,
-          "trunk_link": 0.16,
           "primary_link": 0.11,
-          "unclassified": 0.08
+          "unclassified": 0.08,
+          "trunk_link": 0.07
         },
         "note": "",
         "straight_line_km": 143.87,
         "distance_is_impossible": false,
         "cost_model": {
-          "weighting": "spoilage",
-          "deprecated": true,
-          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          "weighting": "thermal",
+          "product": null,
+          "vvm_class": "VVM7",
+          "heat_budget_hours_at_37c": 168.0,
+          "heat_accrual_threshold_c": 8.0,
+          "detour_hours_per_pct_budget": 1.0,
+          "ambient_field": {
+            "samples": 1,
+            "source": "single figure",
+            "min_c": 27.0,
+            "max_c": 27.0,
+            "is_constant": true,
+            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+          },
+          "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
         "hop_count": 995
       },
@@ -309,6 +347,7 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "hours_above_threshold": 0.0,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -402,7 +441,7 @@
         "distance_km": 115.87,
         "drive_hours": 1.293,
         "method": "road",
-        "weighting": "spoilage",
+        "weighting": "thermal",
         "estimated": false,
         "surface_profile": {
           "primary": 115.31,
@@ -413,9 +452,21 @@
         "straight_line_km": 78.14,
         "distance_is_impossible": false,
         "cost_model": {
-          "weighting": "spoilage",
-          "deprecated": true,
-          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          "weighting": "thermal",
+          "product": null,
+          "vvm_class": "VVM7",
+          "heat_budget_hours_at_37c": 168.0,
+          "heat_accrual_threshold_c": 8.0,
+          "detour_hours_per_pct_budget": 1.0,
+          "ambient_field": {
+            "samples": 1,
+            "source": "single figure",
+            "min_c": 27.0,
+            "max_c": 27.0,
+            "is_constant": true,
+            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+          },
+          "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
         "hop_count": 973
       },
@@ -433,6 +484,7 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "hours_above_threshold": 0.0,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -514,7 +566,7 @@
         "distance_km": 765.83,
         "drive_hours": 7.243,
         "method": "road",
-        "weighting": "spoilage",
+        "weighting": "thermal",
         "estimated": false,
         "surface_profile": {
           "trunk": 764.32,
@@ -527,9 +579,21 @@
         "straight_line_km": 675.22,
         "distance_is_impossible": false,
         "cost_model": {
-          "weighting": "spoilage",
-          "deprecated": true,
-          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          "weighting": "thermal",
+          "product": null,
+          "vvm_class": "VVM7",
+          "heat_budget_hours_at_37c": 168.0,
+          "heat_accrual_threshold_c": 8.0,
+          "detour_hours_per_pct_budget": 1.0,
+          "ambient_field": {
+            "samples": 1,
+            "source": "single figure",
+            "min_c": 27.0,
+            "max_c": 27.0,
+            "is_constant": true,
+            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+          },
+          "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
         "hop_count": 3455
       },
@@ -547,6 +611,7 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "hours_above_threshold": 0.0,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -629,30 +694,42 @@
         "destination_id": "CLIN-WC-01",
         "origin_name": "Western Cape Medical Depot (Cape Medical Depot, Milnerton)",
         "destination_name": "Beaufort West Clinic (Central Karoo)",
-        "distance_km": 426.65,
-        "drive_hours": 3.802,
+        "distance_km": 426.11,
+        "drive_hours": 3.8,
         "method": "road",
-        "weighting": "spoilage",
+        "weighting": "thermal",
         "estimated": false,
         "surface_profile": {
-          "trunk": 378.38,
-          "motorway": 44.45,
-          "motorway_link": 1.12,
+          "trunk": 378.18,
+          "motorway": 43.91,
+          "secondary": 1.13,
           "trunk_link": 1.05,
-          "secondary": 0.93,
-          "primary": 0.23,
-          "tertiary": 0.2,
+          "motorway_link": 0.98,
+          "tertiary": 0.51,
           "unclassified": 0.11,
-          "primary_link": 0.05,
+          "primary": 0.1,
+          "primary_link": 0.02,
           "tertiary_link": 0.02
         },
         "note": "",
         "straight_line_km": 414.55,
         "distance_is_impossible": false,
         "cost_model": {
-          "weighting": "spoilage",
-          "deprecated": true,
-          "explanation": "LEGACY. Minimises travel time scaled by a per-road-class surface-roughness constant inherited from a seafood cold chain. Road surface has no causal link to vaccine potency; this is retained only for comparison."
+          "weighting": "thermal",
+          "product": null,
+          "vvm_class": "VVM7",
+          "heat_budget_hours_at_37c": 168.0,
+          "heat_accrual_threshold_c": 8.0,
+          "detour_hours_per_pct_budget": 1.0,
+          "ambient_field": {
+            "samples": 1,
+            "source": "single figure",
+            "min_c": 27.0,
+            "max_c": 27.0,
+            "is_constant": true,
+            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+          },
+          "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
         "hop_count": 2230
       },
@@ -664,26 +741,27 @@
       "min_temp_c": 5.0,
       "exposure": {
         "product": "hexavalent_dtp_hepb_hib_ipv",
-        "total_hours": 4.3,
-        "mkt_c": 5.09,
+        "total_hours": 4.25,
+        "mkt_c": 5.091,
         "heat_dose_equiv_hours_37c": 0.0,
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "hours_above_threshold": 0.0,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
           "status": "usable",
           "reason": "within_specification",
-          "detail": "MKT 5.09 degC over 4.3 h",
+          "detail": "MKT 5.09 degC over 4.2 h",
           "potency_recoverable": true,
-          "mkt_c": 5.089975843707123,
+          "mkt_c": 5.091028526418427,
           "vvm_budget_used": 0.0
         }
       },
       "disposition": "usable",
       "reason": "within_specification",
-      "detail": "MKT 5.09 degC over 4.3 h",
+      "detail": "MKT 5.09 degC over 4.2 h",
       "in_spec_on_arrival": true,
       "weighting_comparison": {
         "time_optimal": {

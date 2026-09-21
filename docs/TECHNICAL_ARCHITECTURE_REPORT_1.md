@@ -7,9 +7,9 @@
 | Product | ColdProof SA |
 | Competition | 2026 South Africa MedTech Innovation Challenge (DSTI / Innovation Bridge) |
 | Entry | Category A, TRL 4, **Track 3 primary** (Secure Workflow and Referral Systems), with Track 1 (device) and Track 2 (AI) integrated |
-| Report date | 18 September 2026 |
+| Report date | 18 September 2026 (Part B added 20 September 2026) |
 | Code base | `MedTech-Innovation` (Kedro project `coldproof_sa`, version 0.1.0) |
-| Verification state | 536 automated tests passing; dashboard harness 11 of 11; `kedro run --pipeline analysis` 15 of 15 nodes; all 61 HTTP endpoints exercised with no server errors |
+| Verification state | 618 automated tests passing; dashboard harness 13 of 13; `kedro run --pipeline analysis` 15 of 15 nodes; all 66 HTTP endpoints exercised with no server errors |
 | Audience | Technical judges, engineering reviewers, deployment partners |
 
 ---
@@ -37,6 +37,19 @@
 19. Technical roadmap
 20. Appendix: glossary and key constants
 
+**Part B: specifications for deployment, operation and growth**
+
+21. Hardware specification and bill of materials
+22. Reliability and performance specification
+23. Risk management and incident response
+24. Maintenance, support and release specification
+25. Regulatory and POPIA compliance matrix
+26. Health-system integration specification
+27. Deployment and operational requirements
+28. Manufacturing and production plan
+29. KPIs and measurement
+30. Growth plan and organisation
+
 ---
 
 ## 1. Executive technical summary
@@ -54,10 +67,10 @@ framework-free domain library:
 |---|---|---|
 | Edge | ESP32 + TMP117 / SHT4x / DHT22 probe; Traccar Client on a phone | Produce temperature readings and vehicle positions, each with its provenance |
 | Ingest | MQTT bridge (TLS, per-device credentials); OsmAnd HTTP endpoint | Carry readings and positions into the service |
-| Service | FastAPI (61 endpoints) | Real-time state, prediction, learning, planning, custody, verification |
-| Domain library | Pure Python on NumPy, pandas, NetworkX (21 modules, about 12,100 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
+| Service | FastAPI (66 endpoints) | Real-time state, prediction, learning, planning, custody, verification |
+| Domain library | Pure Python on NumPy, pandas, NetworkX (23 modules, about 13,600 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
 | Batch pipeline | Kedro 0.19.15 (7 pipelines, 27 nodes) | Reproducible national data layer and offline analysis |
-| Persistence | SQLite in WAL mode (schema v3, 10 tables) plus Kedro catalog artefacts | Durable record of readings, forecasts, calibrations, custody chains |
+| Persistence | SQLite in WAL mode (schema v4, 12 tables) plus Kedro catalog artefacts | Durable record of readings, forecasts, calibrations, custody chains |
 | Presentation | Streamlit (7 tabs) with a hand-built Leaflet route map | Operator interface |
 | Explanation | Optional local LLM (Qwen2.5-1.5B-Instruct, CPU) with deterministic fallback | Writes briefings about decisions it never makes |
 
@@ -100,7 +113,7 @@ flowchart LR
         NOM[Nominatim boundary]
         OWM[OpenWeatherMap]
         OM[Open-Meteo]
-        SAWS[SAWS via AfriGIS<br/>built, parked]
+        SAWS[SAWS weather warnings<br/>via AfriGIS]
     end
     subgraph ColdProof SA
         MB[MQTT bridge]
@@ -262,7 +275,7 @@ conf/base/            parameters.yml, catalog.yml, logging.yml, credentials.yml
 conf/local/           real credentials (git-ignored)
 data/01_raw … 09_reporting, coldproof.sqlite3
 src/coldproof_sa/
-  lib/                the domain science (21 modules), no framework imports
+  lib/                the domain science (23 modules), no framework imports
   pipelines/          7 Kedro pipelines, thin wrappers over lib/
   cli.py              coldproof-build: every network-touching stage, reports, keygen
   hooks.py            stage banners, lineage log, credential injection
@@ -271,7 +284,7 @@ src/coldchain_med/    LEGACY pre-Kedro tree (used only by one build script and o
 app/                  backend.py, dashboard.py, route_map.py, mqtt_bridge.py,
                       traccar_client.py, local_probe_feed.py
 hardware/             ESP32 firmware, Wokwi diagram, wiring notes
-tests/                21 test modules, a dashboard render harness
+tests/                22 test modules, a dashboard render harness
 docs/                 12 submission documents
 reports/              this report and the system report
 ```
@@ -433,7 +446,11 @@ unmonitored appliance sorts into `watch`, never `nominal`.
   cold snap, refrigeration fails, three-hour delay, worst case (+10 °C, no
   cooling, 3 h delay).
 - **Departure planning** over up to 16 days, in 1 to 12 hour slots, inside an
-  optional working window. A live SAWS warning selects which condition to run.
+  optional working window.
+- **SAWS warnings per slot**: `plan_departures(warnings=...)` scores each slot
+  against the warnings matched to the route whose window overlaps that slot's
+  drive and wait (section 7.10a). A plan with no warnings is identical to one
+  made without them.
 
 ### 7.8 `telematics.py`: vehicles against the plan
 
@@ -463,10 +480,54 @@ Every reading names the provider that actually served it. Horizon decides the
 forecast provider: OpenWeatherMap within 5 days (3-hourly points interpolated to
 hourly and labelled as interpolated; rain not interpolated), Open-Meteo to 16
 days. 5-minute current and 30-minute forecast caches, 5 s timeouts. Vaccine
-thresholds: extreme heat 35 °C, elevated 28 °C, freeze risk 4 °C. SAWS (OAuth2
-via AfriGIS, 14 warning types split into thermal and logistical) is built and
-parked behind paid tiers; its response adapters fail closed and report
-`ADAPTERS_VERIFIED = False` until checked against a live payload.
+thresholds: extreme heat 35 °C, elevated 28 °C, freeze risk 4 °C. A logging
+filter redacts `appid`, `api_key`, `x-api-key` and bearer values from every
+weather and SAWS log line (a failed request used to log the OpenWeatherMap key).
+
+SAWS is used for **weather warnings only** (`SAWS_PRODUCTS=warnings`, the
+account's subscription), so no forecast request is ever sent to AfriGIS and
+ambient stays on OpenWeatherMap and Open-Meteo. Authentication matches AfriGIS's
+published OAuth2 documentation: client-credentials grant with Basic auth to
+`https://auth.afrigis.services/oauth2/token`, one-hour tokens refreshed two
+minutes early, then `Authorization: Bearer` and `x-api-key` on every call, with a
+single retry on a 401.
+
+### 7.10a `weather_warnings.py` and the SAWS warnings adapter
+
+Written to the published `weather-warnings` v1.0.0 OpenAPI description:
+
+| Endpoint | Parameters | Used for |
+|---|---|---|
+| `GET /weather-warnings/v1/feed` | `timeLastRequest` (UTC, filters on `sent`, minimum midnight UTC yesterday) | The live picture, read every 5 minutes, incrementally after the first read |
+| `GET /weather-warnings/v1/history` | `startTime`, `endTime` (active window, at most 31 days) | Replaying past conditions |
+
+The adapter reads `id, sent, messageType, event, alertType, certainty, urgency,
+description, instruction, startTime, expires, affectedAreas[{province, area}]`
+from the `result` list, rejects an error body (`code` ≥ 400), and keeps a few
+older spellings so nothing readable is discarded. It reports
+`warnings_adapter_verified: false` until a live response has been read.
+
+| Step | Rule |
+|---|---|
+| Reduce | Latest `sent` per warning `id` wins; `Cancel` removes it; past `expires` is inactive |
+| Classify | Keyword classes: road (rain, flood, snow, wind, thunderstorm, dust, cyclonic), hot (heat), warm (high discomfort, fire danger), cold, marine (seas, waves), advisory. Impact-based names such as "Disruptive Rain" classify correctly. Unclassified events are shown and flagged |
+| Severity | `alertType` "Warning Level N" parsed to N; colour band yellow 1 to 4, orange 5 to 8, red 9 to 10; no level is `None`, never a guess |
+| Provinces | Abbreviations mapped (FS, GP, KZN, LP, MP, NC, NW, WC, EC and variants) |
+| Match a facility | `area`: the warning names the facility's configured municipality or town (`weather_warnings.facility_areas`, all 35 seed facilities configured) or a place in its own name or address; `province`: same province only, reported and applied only on request |
+| Match a route | `area` at either end or at any registered facility within 5 km of the drawn route; `road` when a road warning's text names an N or R road the route uses (from the road-name index); `province` along the route on request |
+| Planner effect per slot | Thermal warnings shift the ambient of the sampled hours they cover (+10 heat, +5 warm, −8 cold); road warnings add 3 h of delay; orange or red road warnings, flooding and snow make the slot `not_advised`, ranked after every advised slot. Marine and advisory warnings are listed with the route and change no slot |
+| Storage effect | Thermal warnings shift the facility ambient by offset × share of the outage covered; storm-type warnings suggest `distribution_fault` without changing the chosen cause |
+| Keep | Every message written to the `weather_warning` table on receipt |
+
+**Fixture mode.** `SAWS_WARNINGS_FIXTURE` loads a file in the exact AfriGIS shape
+(times may be relative, `+20h`), marks every record `simulated: true`,
+`source: saws_fixture`, and every screen and response says SIMULATED. It is
+ignored once live credentials exist. `data/01_raw/weather/saws_warnings_sample.json`
+holds eight messages covering an update, a cancel, orange rain naming the N3 and
+N2, a heat wave, snow, wind and high seas.
+
+`coldproof-build --check-keys` makes one real feed call and names the stage that
+failed (token, feed, or schema) and any unclassified event names.
 
 ### 7.11 `custody_record.py`, `certificate_pdf.py`, `pdf.py`: proof of cold
 
@@ -498,7 +559,7 @@ parked behind paid tiers; its response adapters fail closed and report
 
 ### 7.12 `store.py`: the durable record
 
-SQLite, WAL mode, one connection per thread, schema v3 with additive column
+SQLite, WAL mode, one connection per thread, schema v4 with additive column
 migrations applied on every open. Idempotent replay (`UNIQUE (asset_id,
 measured_at, temp_c)`), forecast recording and scoring (nearest reading within
 7.5 minutes of the target; only excursion forecasts scored by default; only real
@@ -527,6 +588,50 @@ model changes no disposition.
 
 HDX, Nominatim and Geofabrik, all keyless. Each function takes an explicit
 destination, never raises on a network failure, and reuses what is on disk.
+
+### 7.16 `stock.py`: stock batches, and how the fridge ages them
+
+**The problem it fixes.** Each appliance used to hold one pooled
+`ExposureState`. Everything that was ever in the fridge was treated as one load
+with one history, so fresh vials put in after damaged ones were taken out
+inherited the old heat dose. A restart rebuilt that pooled history from the
+stored readings, so even a manual reset would not have survived.
+
+**The model.** Each delivery into an appliance is a `StockBatch`: product,
+doses or vials, lot, expiry, packaging, the time it went in and (later) the
+time it came out and why. A reading is applied to every batch that was in the
+appliance at that moment and to none that was not. An interval that straddles
+the moment a batch went in or out is split, so only the overlapping part
+counts. A batch can carry history in (`prior`): from a sealed consignment's
+custody record, from a stated budget fraction, or, for the stock already in the
+appliance when batch tracking starts, the appliance's whole pooled record.
+
+**How the fridge model drives the vial model.** Three explicit links:
+
+| Link | Model | Where it comes from |
+|---|---|---|
+| Air to vial | First-order lag, `dT_vial/dt = (T_air - T_vial) / tau`, exact update per interval | `tau` by packaging: as probe 0 h, loose vials 0.25 h, carton 0.75 h, closed box 2 h. Indicative constants, labelled as such |
+| Temperature to rate | Arrhenius factor `exp(Ea/R (1/T_ref - 1/T))` against 5 degC (ageing speed) and 37 degC (VVM budget burn per hour) | The product's own `ProductProfile`; the same activation energy the potency engine uses |
+| Fridge forecast to batch forecast | The appliance's `temp_after` curve (calibrated `k` and latent reserve from the twin) through an outage; every batch integrated along it from its own current state | `project_outage`, reused by the appliance card, the stock endpoint and the storage simulation |
+
+**The conservative rule.** Each batch keeps two exposures, `at_probe` (the
+reading as measured, which is what was validated) and `in_vial` (the lagged
+estimate). The verdict is the worse of the two, and freezing is judged on
+both. The lag is there to explain and to forecast; it can never make stock
+look better than the probe says it is.
+
+**What it answers that the fridge alone could not.** The appliance's margin
+says when the air crosses its limit. The batch outlook says what that costs
+each batch: minutes until it reaches review (half its budget) and discard, and
+its budget at the end of the horizon. Crossing a limit is not the same as
+losing the stock; a fresh batch can ride out an outage that sends a half-spent
+one to review, and the outlook ranks batches so the one to move first is on top.
+
+**Persistence.** `stock_batch` table (schema v4). The exposure is not stored:
+it is rebuilt at start-up from `prior` plus the readings measured while the
+batch was in the appliance (`_replay_batch`, up to 200,000 readings per batch),
+so a restart cannot reset it and cannot double count it. An appliance with no
+batches behaves exactly as before (`stock_tracking: pooled`).
 
 ---
 
@@ -585,7 +690,7 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 
 ## 9. The service layer (FastAPI)
 
-### 9.1 Endpoint catalogue (61 routes)
+### 9.1 Endpoint catalogue (66 routes)
 
 | Group | Endpoints |
 |---|---|
@@ -593,14 +698,15 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 | Products | `GET /v1/products`, `GET /v1/products/{key}` |
 | Facilities and geography | `GET /v1/facilities`, `GET /v1/facilities/geojson`, `GET /v1/facilities/nearest`, `GET /v1/geo/validate` |
 | Appliances | `GET /v1/assets`, `GET /v1/assets/priority`, `POST /v1/assets`, `GET /v1/assets/decommissioned`, `GET /v1/assets/{id}`, `GET /v1/assets/{id}/history`, `DELETE /v1/assets/{id}` (decommission or `?mode=purge&confirm=<id>`), `POST /v1/assets/{id}/restore` |
+| Stock batches | `GET /v1/assets/{id}/stock` (batches, summary, outage outlook; `hours`, `ambient_c`, `include_removed`), `POST /v1/assets/{id}/stock` (stock in; adopts existing pooled stock on first use), `POST /v1/assets/{id}/stock/{batch_id}/remove` (all or part; reason used, discarded, transferred, returned, correction), `GET /v1/stock/options`, `GET /v1/stock/ageing` |
 | Telemetry | `POST /v1/telemetry/incoming` |
 | Digital twins | `POST /v1/assets/fit`, `GET /v1/twins`, `GET /v1/twins/{id}`, `GET /v1/twins/{id}/forecast`, `POST /v1/twins/calibrate`, `GET /v1/twins/{id}/episodes`, `GET /v1/twins/{id}/autocalibration` |
 | Storage risk | `POST /v1/storage/simulate`, `GET /v1/storage/causes`, `GET /v1/storage/triage` |
 | Trips and dispatch | `POST /v1/trip/evaluate`, `GET /v1/trip/conditions`, `POST /v1/trip/plan`, `GET /v1/dispatch/candidates`, `GET /v1/trip/compare-weightings`, `POST /v1/trip/departure-windows` |
 | Fleet | `GET/POST /v1/telematics/incoming` (OsmAnd), `POST /v1/fleet/position`, `GET /v1/fleet`, `GET /v1/fleet/{id}`, `POST /v1/fleet/progress` |
 | Sensors | `GET /v1/sensors`, `GET /v1/sensors/assess` |
-| Weather | `GET /v1/weather`, `GET /v1/weather/facility/{id}`, `GET /v1/weather/route`, `GET /v1/weather/forecast`, `GET /v1/weather/warnings` |
-| Custody | `POST /v1/consignments`, `GET /v1/consignments`, `GET /v1/consignments/{id}`, `POST .../event`, `POST .../seal`, `GET .../verify`, `POST .../confirm`, `GET .../certificate.pdf` |
+| Weather | `GET /v1/weather`, `GET /v1/weather/facility/{id}`, `GET /v1/weather/route`, `GET /v1/weather/forecast`, `GET /v1/weather/warnings` (feed; `facility_id`; `origin_id` + `destination_id`; `start` + `end` history up to 31 days; `since`; `include_province`; `refresh`) |
+| Custody | `POST /v1/consignments`, `GET /v1/consignments`, `GET /v1/consignments/{id}`, `POST .../event`, `POST .../seal` (optional `batch_id` seals that batch's own exposure), `GET .../verify`, `POST .../confirm`, `GET .../certificate.pdf` |
 | AI | `GET /v1/ai/status`, `POST /v1/ai/advisory` |
 | Validation | `GET /v1/validation/run`, `GET /v1/validation/markdown`, `GET /v1/validation/forecasts` |
 
@@ -644,11 +750,11 @@ certificates rehydrated and re-verified.
 
 | Tab | Question it answers | Key elements |
 |---|---|---|
-| 🌡️ Cold Chain Monitor | Which appliance first? | Banner naming the first action; cards in priority order refreshing every 5 s as a fragment; register, decommission, purge and restore forms |
-| ⚡ Interruption Simulator | If cooling stopped now? | Duration, cause, condition presets; Monte Carlo likelihood beside severity; triage table |
+| 🌡️ Cold Chain Monitor | Which appliance first? | Banner naming the first action; cards in priority order refreshing every 5 s as a fragment; per-appliance stock panel (batches with vial temperature, ageing speed, budget used, and what an outage now would cost each batch); stock in and out form; register, decommission, purge and restore forms |
+| ⚡ Interruption Simulator | If cooling stopped now? | Duration, cause, condition presets, optional SAWS warnings per facility; Monte Carlo likelihood beside severity; triage table |
 | 🧬 Digital Twins | Do we know this appliance? | Learned `k` with uncertainty, calibration history, auto-detected episodes, drift |
-| 🚚 Dispatch & Routing | What to move, where, when? | Act-now / at-risk panel with Plan a move; whole-estate list; mixed consignments; route map coloured by predicted cargo temperature; departure planner; live vehicle; Proof of cold panel |
-| 🌤️ Weather & Ambient | What is the ambient doing? | Named source, route profile, forecast provenance, warnings (unavailable without SAWS) |
+| 🚚 Dispatch & Routing | What to move, where, when? | Act-now / at-risk panel with Plan a move; whole-estate list; mixed consignments; route map coloured by predicted cargo temperature; departure planner with per-slot SAWS warnings (SAWS warnings and Advised columns, matched-warnings expander); live vehicle; Proof of cold panel |
+| 🌤️ Weather & Ambient | What is the ambient doing? | Named source, route profile, forecast provenance, SAWS warnings for the facility with level, colour band, match basis and instruction (a SIMULATED banner in fixture mode; unavailable without credentials) |
 | 🤖 AI Advisory | Can I have that as a paragraph? | Briefing with the boundary stated on screen |
 | 🧪 Validation | Why believe any of this? | The 20-check suite and predict-then-check accuracy (MAE, bias, 95% interval coverage) |
 
@@ -683,7 +789,7 @@ along), estimates drawn dashed and red, and no permanent overlays.
 
 ## 12. Data architecture
 
-### 12.1 The durable store (SQLite schema v3)
+### 12.1 The durable store (SQLite schema v4)
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -697,6 +803,8 @@ along), estimates drawn dashed and red, and no permanent overlays.
 | `consignment` | consignment_id PK, product, schema, origin, destination, doses | |
 | `custody_entry` | (consignment_id, seq) PK, timestamp, event_type, payload, prev_hash, entry_hash | One row per chain entry, so verification walks what was stored |
 | `certificate` | consignment_id PK, facility, sealed_at, head_hash, entry_count, algorithm, signature, document | `document` is the certificate byte for byte |
+| `stock_batch` | batch_id PK, asset_id, product_key, doses, vials, lot, expiry, packaging, tau_hours, source, consignment_id, prior, initial_temp_c, added_at, removed_at, removal_reason | Added in schema v4. Exposure is rebuilt from readings, never stored, so there is one record of it |
+| `weather_warning` | (warning_id, sent, simulated) PK, message_type, event, class, alert_type, level, start_time, expires, provinces, area, received_at, document | Every SAWS warning message received, so a warning that shaped a decision is producible after the feed has moved on |
 
 The live instance on this machine held 8 appliances, 7,573 readings (all
 `local_sim`), 10 positions, 29 calibrations, 1,964 forecasts and 3 consignments
@@ -734,7 +842,9 @@ sequenceDiagram
     N->>B: coldproof/<id>/telemetry (JSON)
     B->>A: POST /v1/telemetry/incoming
     A->>A: refuse if future-dated; 202 if unregistered
-    A->>A: exposure.observe(temp, dt) → verdict, qualified by sensor
+    A->>A: exposure.observe(temp, dt) → appliance environment record
+    A->>A: each batch in the fridge at that moment: observe(air, overlap, lagged vial temp)
+    A->>A: verdict = worst active batch (or pooled record), qualified by sensor
     A->>T: score previous prediction
     A->>S: record_reading (durable first)
     A->>T: every 12 readings: detect episodes → Kalman update (provenance-gated)
@@ -773,8 +883,11 @@ sequenceDiagram
 - **Trip evaluation**: facilities → graph path on the thermal cost → cargo
   temperature integrated along the leg per product → consignment verdict and
   limiting product → map geometry and road names.
-- **Departure planning**: hourly forecast at both ends averaged → every slot
-  evaluated under the chosen condition → ranked by peak cargo temperature.
+- **Departure planning**: hourly forecast at both ends averaged → SAWS
+  warnings in force matched to the route (area, road, optionally province) →
+  every slot evaluated under the chosen condition plus the warnings overlapping
+  its own hours → ranked by doses lost, then advised before not advised, then
+  review, road-warning level and peak cargo temperature.
 - **Appliance lifecycle**: register (twin created on the prior, earlier readings
   attached) → decommission (out of the estate, nothing deleted, twin archived)
   → restore (readings replayed, twin restored) → purge (confirmed, row counts
@@ -826,7 +939,7 @@ sat in `.env.example` must be treated as disclosed and rotated.
 
 ## 15. Quality engineering and verification
 
-### 15.1 Test suite: 536 tests, 21 modules, all passing
+### 15.1 Test suite: 618 tests, 23 modules, all passing
 
 | Module | Tests | Focus |
 |---|---|---|
@@ -843,7 +956,9 @@ sat in `.env.example` must be treated as disclosed and rotated.
 | `test_forecast_scoring.py` | 15 | Accuracy arithmetic and the three ways it can lie |
 | `test_fleet_progress.py` | 13 | Stale or diverted vehicles get no ETA |
 | `test_route_speed.py` | 13 | Drive time from road class and observed speed |
-| `test_api_contract.py` | 13 | The FastAPI service through HTTP (added in the audit) |
+| `test_stock_batches.py` | 24 | Stock batches: lag, Arrhenius link, worse-of rule, time windows, outage outlook, API end to end, rebuild from the store |
+| `test_saws_warnings.py` | 50 | SAWS warnings: published payload, request parameters, warnings-only account, fixture labelling, update and cancel, matching, planner and storage effects, key redaction |
+| `test_api_contract.py` | 21 | The FastAPI service through HTTP, including the warnings path end to end |
 | `test_route_cost.py` | 12 | Potency-weighted routing |
 | `test_audit_fixes.py` | 12 | Audit regressions (added in the audit) |
 | `test_dashboard_renders.py` | 11 | The render harness inside pytest |
@@ -859,9 +974,10 @@ the FastAPI tests when FastAPI is absent, and blocks network access.
 
 `tests/harness/run_dashboard.py` executes the whole 3,200-line Streamlit script
 against a stubbed widget layer and a fake backend that builds its payloads with
-the real library, with every button pressed. Seven scenarios (healthy,
-interactive, removal, custody, uncalibrated, degraded, no backend), eleven
-checks, all passing on 18 September 2026.
+the real library, with every button pressed. Eight scenarios (healthy,
+interactive, removal, custody, warnings from the simulated SAWS fixture,
+uncalibrated, degraded, no backend), thirteen checks, all passing on
+18 September 2026.
 
 ### 15.3 Validation suite (20 checks)
 
@@ -895,8 +1011,8 @@ against a copy of the project folder with the national road graph loaded:
 
 | Check | Result |
 |---|---|
-| `pytest` | 536 passed |
-| Dashboard harness | 11 of 11 |
+| `pytest` | 618 passed |
+| Dashboard harness | 13 of 13 |
 | `kedro run --pipeline analysis` | 15 of 15 nodes, about 30 s |
 | Smoke test of every endpoint (about 70 requests, happy and error paths) | No 5xx, nothing over 3 s |
 | Custody flow end to end, including wrong key, wrong facility, second seal | Refused correctly after the fixes |
@@ -908,7 +1024,7 @@ already built and cached).
 
 ---
 
-## 16. Pre-deployment audit: defects found and fixed
+## 16. Pre-deployment audit: defects found and fixed (22)
 
 | # | Severity | Defect | Root cause | Fix | Test |
 |---|---|---|---|---|---|
@@ -930,9 +1046,16 @@ already built and cached).
 | 16 | Low | A route ambient field of identical fallback samples was reported as a field | `is_constant` checked the count only | Constant when the values do not vary | `test_audit_fixes` |
 | 17 | Low | Unknown custody event types, including a second `dispatch`, were accepted | No validation | 400 outside the six allowed types | `test_api_contract` |
 | 18 | Low | The dashboard said "Seal on arrival" for a seal made at dispatch | Wording left from the one-signature design | "Seal at dispatch", "Consigned to" | Harness |
+| 19 | High | A failed weather request wrote the OpenWeatherMap key to the service log | The exception text carries the URL, and the key rides in it as `appid` | Redacting filter on the weather and SAWS loggers and on probe messages | `test_saws_warnings` |
+| 20 | High | Any SAWS warning anywhere in the country would have chosen the scenario for any facility | The feed has no location filter; the code passed `lat`/`lon`, which the API ignores | Warnings matched to facilities and routes by area, road or (on request) province | `test_saws_warnings`, `test_api_contract` |
+| 21 | High | The warnings client used parameter names the API does not accept (`since`, `start`, `end`, `lat`, `lon`) and read `area` as a string | Written before the OpenAPI description was available | `timeLastRequest`, `startTime`, `endTime`; `affectedAreas` list; exact schema | `test_saws_warnings` |
+| 22 | Medium | A warnings-only AfriGIS account would have been asked for forecasts on every weather lookup | Any SAWS credential enabled the SAWS forecast path | `SAWS_PRODUCTS`, default `warnings` | `test_saws_warnings` |
+
+Items 19 to 22 were found while integrating the SAWS warnings API
+specification, before live credentials exist.
 
 Documentation corrected in the same pass: test counts (519 claimed, 511 actual,
-536 now), validation totals (18 / 2 claimed, 19 / 1 actual), the primary track
+594 now), validation totals (18 / 2 claimed, 19 / 1 actual), the primary track
 (Track 3 throughout), the road-graph rebuild marked done, the DHT22 scenario in
 the data dictionary, the `uv sync --extra app` trap, and the certificate and
 security documents.
@@ -958,6 +1081,9 @@ security documents.
 | `COLDPROOF_AI_MODEL`, `_AI_MAX_TOKENS` | Qwen2.5-1.5B-Instruct, 700 | Local model |
 | `OPENWEATHERMAP_API_KEY` (or `OWM_API_KEY`) | none | Optional; Open-Meteo otherwise |
 | `SAWS_CLIENT_ID`, `_CLIENT_SECRET`, `_API_KEY` | none | All three together, or treated as absent |
+| `SAWS_PRODUCTS` | warnings | AfriGIS products the account holds; `forecast` is never called unless listed |
+| `SAWS_WARNINGS_FIXTURE` (`_FORCE`) | none | File of simulated warnings in the AfriGIS shape, labelled SIMULATED; ignored once credentials exist |
+| `COLDPROOF_WARNINGS_REFRESH_S` | 300 | How often the warnings feed is re-read |
 | `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | 8883 | Bridge |
 | `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | none | Polling mode only |
 
@@ -986,7 +1112,10 @@ noise 0.0008 per day; telematics off-route 2 km, stale 300 s.
 | Province by nearest centroid | 98% of HDX facilities have an approximate province | Supply the province boundary file for a spatial join |
 | No vehicle-to-consignment binding | The live vehicle panel compares against the route selected on screen | Bind a device to a consignment at dispatch |
 | No position retention limit | POPIA exposure for driver movements | Retention policy and pruning job |
-| SAWS adapters unverified | Warnings unavailable | Verify against a live payload when credentials are granted |
+| SAWS warnings adapter unverified against a live response | Written to the published schema; credentials arrive the week of 21 September 2026 | Run `--check-keys`, confirm nothing discarded and every event classified, set `WARNINGS_ADAPTER_VERIFIED = True` |
+| Vial lag constants are indicative | `tau` per packaging is an engineering estimate, not a measurement; it affects the vial temperature shown and the outlook, never the verdict (worse-of rule) | Measure with a logger in a vial of water inside each packaging type during the Step 1 holdover test |
+| Batch tracking starts when a batch is recorded | Stock already in a fridge is adopted as one batch carrying the whole pooled history, which is conservative but cannot split stock that was really delivered at different times | Record deliveries from the start of a pilot |
+| Warning offsets are stress cases | A warning carries a category, not an anomaly, so +10 / +5 / −8 °C are this system's own named cases | Calibrate against observed temperatures during past warnings using the 31-day history |
 | Streamlit not executed in the audit environment | Layout and Streamlit behaviour unverified there | One manual walkthrough before the demonstration |
 | Single-file dashboard (about 3,200 lines) | Maintainability | Split by tab after the submission |
 | Stock-system mapping specified, not implemented | No live SVS / RxSolution integration | Needs a provincial instance |
@@ -998,15 +1127,20 @@ noise 0.0008 per day; telematics off-route 2 km, stale 300 s.
 1. **Before the demonstration**: rotate both disclosed keys, set real signing and
    receiver keys, run one manual Streamlit walkthrough, confirm each appliance
    card shows its configured product after the first restart.
-2. **Step 1, one afternoon**: one logger in one real fridge, unplugged for three
+2. **When the SAWS key arrives**: set the three credentials, keep
+   `SAWS_PRODUCTS=warnings`, run `--check-keys`, verify the adapter against the
+   live feed, and add any municipality spellings SAWS uses to
+   `weather_warnings.facility_areas`. Then use the 31-day history to compare
+   the stress offsets with observed temperatures during real warnings.
+3. **Step 1, one afternoon**: one logger in one real fridge, unplugged for three
    hours, posted to `/v1/assets/fit` or streamed. Stop condition: if measured
    decay constants differ from the indicative ones by more than about a factor
    of two, rebuild the model before deploying anything.
-3. **Step 2, two weeks**: one ESP32 + TMP117 node in one clinic; the forecast
+4. **Step 2, two weeks**: one ESP32 + TMP117 node in one clinic; the forecast
    accuracy check turns from SKIP to a result.
-4. **Step 3, three months**: one district, 10 to 20 appliances, depot-held keys,
+5. **Step 3, three months**: one district, 10 to 20 appliances, depot-held keys,
    authentication, Ed25519.
-5. **Step 4, provincial**: PostgreSQL, stock-system integration, SAHPRA opinion.
+6. **Step 4, provincial**: PostgreSQL, stock-system integration, SAHPRA opinion.
 
 ---
 
@@ -1036,3 +1170,488 @@ only.
 | Forecast scoring | horizons 0.5 h and 2 h, match within 7.5 min |
 | Route fallback | ×1.30 detour, 70 km/h |
 | Telematics | off route > 2 km, live fix ≤ 15 min |
+
+---
+
+<!-- PART B -->
+
+# Part B: Specifications for deployment, operation and growth
+
+Part A (sections 1 to 20) describes the system as it is built today. Part B
+adds the specifications a funder, a province or a regulator asks for: the
+hardware, reliability, risk, support, compliance, integration, deployment,
+manufacturing, measurement and growth plan. Part B was added on 20 September
+2026.
+
+> **Status rule for Part B.** ColdProof SA is not deployed anywhere. Every
+> table below marks each item as in place, built, planned or an estimate.
+> Nothing planned is described as done. Measured figures come from the test
+> environment described in section 15.
+
+---
+
+## 21. Hardware specification and bill of materials
+
+### 21.1 Probe node specification
+
+| Item | Prototype (today) | Field unit (planned) |
+|---|---|---|
+| Microcontroller | ESP32 (Wi-Fi) | ESP32 (Wi-Fi) |
+| Sensor | DHT22 | TMP117 (plus or minus 0.1 °C class) or SHT4x |
+| Range needed | 2 to 8 °C storage, freeze detection below −0.5 °C | Same; the sensor must read below 0 °C or it cannot certify freeze-free stock |
+| Reading interval | Configurable, a few minutes | Same |
+| Transport | MQTT, TLS switch in firmware | MQTT over TLS, per-device credentials |
+| Offline behaviour | Buffer and replay with original timestamps and sequence numbers | Same, plus battery backup |
+| Power | USB supply | USB supply and Li-ion cell with charge module |
+| Enclosure | Bench | Sealed enclosure, probe lead through the door seal |
+| Identity | `asset_id` in firmware | Serial number and calibration record in the store |
+
+The sensor capability rules in `sensors.py` (section 7.9) decide what a given
+sensor is allowed to certify. The DHT22 reads down to −40 °C and its
+plus or minus 0.5 °C accuracy only just meets the WHO PQS bar, with no margin for
+drift and no traceable calibration, so it is used to develop and demonstrate,
+not to certify a batch. The TMP117 (plus or minus 0.1 °C, traceable) is the
+field choice.
+
+### 21.2 Bill of materials (per node, indicative)
+
+| Part | Qty | Indicative cost (R) | Notes |
+|---|---|---|---|
+| ESP32 development board | 1 | 90 to 160 | Wi-Fi microcontroller |
+| TMP117 or SHT4x sensor board | 1 | 120 to 230 | Plus or minus 0.1 to 0.2 °C class; replaces the prototype DHT22 |
+| Sealed enclosure and cable gland | 1 | 60 to 120 | Probe lead passes through the fridge seal |
+| Probe lead and connectors | 1 | 30 to 60 |  |
+| Li-ion cell and charge module | 1 | 60 to 130 | Keeps the node reporting during a power cut |
+| USB power supply | 1 | 40 to 100 |  |
+| **Total components** |  | **400 to 800** | Supplier list prices, September 2026; not quotes |
+
+### 21.3 Vehicle tracking
+
+No custom hardware. Drivers run the free Traccar Client app, which posts to
+`/v1/telematics/incoming`, or an existing Traccar server is polled (section 11).
+
+---
+
+## 22. Reliability and performance specification
+
+### 22.1 Measured in the test environment
+
+| Measure | Result | Date and basis |
+|---|---|---|
+| Automated test suite | 618 of 618 pass (23 modules) | 20 Sep 2026, test environment |
+| Internal validation suite | 19 pass, 0 fail, 1 skip of 20 | 18 Sep 2026; the skip needs a physical probe |
+| Dashboard interface harness | 13 of 13 checks across 8 scenarios | 20 Sep 2026, includes backend-down case |
+| Analysis pipeline | 15 of 15 steps in about 26 to 31 s | 18 Sep 2026 |
+| Live API smoke test | About 70 calls, 0 server errors, all under 3 s | 18 Sep 2026, normal and error paths |
+| Trip plan on the national graph | 1 to 6 s per plan | 18 Sep 2026 |
+| Service start-up with national graph | About 16 s, about 2.5 GB memory | 18 Sep 2026 |
+| Pre-deployment audit | 22 defects found and fixed, each now tested | 18 to 20 Sep 2026 |
+| Field uptime | Not available | Not deployed |
+
+### 22.2 Pilot service levels (targets)
+
+| Metric | Pilot target | How it is measured |
+|---|---|---|
+| Service availability | At least 99.5% per month | Health endpoint polled every 5 minutes |
+| Reading completeness | At least 98% per appliance per day | Readings received against readings expected |
+| Reading loss after buffering | Zero | Probe sequence numbers checked for gaps |
+| Silent probe detection | Within 30 minutes | Stale-feed flag time against last reading |
+| Critical incident restore | Within 4 working hours | Incident log |
+| Probe hardware failure rate | Under 5% per year | Failed nodes against installed nodes |
+| Prediction error (30 min horizon) | To be set after the Step 1 holdover test | Built-in forecast scoring |
+
+### 22.3 Mechanisms behind the targets
+
+- **No lost readings**: node buffer with sequence numbers; idempotent ingest
+  (a repeated delivery is recognised, section 9.3).
+- **Survives power loss**: SQLite in WAL mode (section 12.1).
+- **Degrades visibly**: stale feeds raise priority; weather fallback is
+  labelled; a validation check that cannot run is a SKIP, never a PASS.
+- **Measurable**: `/health` and the system tab expose state; forecast scoring
+  (section 7.3) produces the prediction-error KPIs automatically once real
+  readings exist.
+
+---
+
+## 23. Risk management and incident response
+
+### 23.1 Risk register (current version)
+
+| Risk | Likelihood | Impact | Control |
+|---|---|---|---|
+| Wrong usable verdict on damaged stock | Low | High | Verdicts from published pharmaceutical science with inputs recorded; language model cannot change a verdict; predictions scored against outcomes |
+| Freeze damage not detected | Medium | High | Separate freeze rule; sensors that cannot read below 0 °C cannot certify freeze-free stock |
+| Thermal model constants wrong for real fridges | Medium | High | Step 1 holdover test with a stop condition; twins learn per appliance; uncertainty shown |
+| Simulated data mistaken for real | Low | High | Permanent source tag on every reading; simulated readings excluded from evidence and calibration |
+| Probe goes silent or fails | Medium | Medium | Stale feed raises priority; spare-probe pool; paper chart as fallback |
+| Power or network outage at facility | High | Medium | Node battery and buffer; offline service; readings replayed later |
+| Tampered custody record | Low | High | Hash chain and two signatures; tampering shown, never hidden |
+| Key disclosure | Medium | High | Fingerprints only in status; log redaction; rotation procedure; Ed25519 planned |
+| Unauthorised access to the service | Medium | Medium | Closed network today; login and roles before pilot |
+| Weather feed unavailable | Medium | Low | Labelled fallback; the system reports the fallback and never invents a value |
+| Regulatory classification as a medical device | Medium | Medium | SAHPRA opinion before deployment; ISO 13485 path prepared |
+| Single-founder dependency | High | High | Documentation, tests and run order written so another engineer can take over; early hire and advisory board in growth plan |
+| Pilot site not secured | Medium | High | mLab Northern Cape network; approach several districts in parallel |
+
+### 23.2 Incident severity
+
+| Level | Definition | Example | Response |
+|---|---|---|---|
+| 1 | Stock at risk or data integrity in doubt | Wrong verdict suspected; custody chain broken | Facility and district pharmacist told within 1 hour; manual fallback; fix within 4 working hours |
+| 2 | Service down | Backend not reachable | Restore within 4 working hours; probes keep buffering |
+| 3 | Degraded | Weather fallback in use; one probe silent | Fix within 2 working days |
+| 4 | Minor | Display or report issue | Next planned release |
+
+### 23.3 Response procedure
+
+1. **Detect** through health checks, stale-feed alerts and user reports.
+2. **Classify** with the severity table.
+3. **Contain and communicate.** Severity 1: facility and district pharmacist
+   told within one hour; fall back to the paper temperature chart.
+4. **Recover and verify.** Restore, then re-run custody verification
+   (`/v1/consignments/{consignment_id}/verify`) and the validation suite.
+5. **Review** within five working days, adding an automated test for the cause
+   (the same rule used for the 22 audit fixes in section 16).
+
+A breach of personal information is reported to the Information Regulator and
+affected people under POPIA section 22. The procedure is written and has not
+yet been run in the field.
+
+---
+
+## 24. Maintenance, support and release specification
+
+### 24.1 Support levels (planned)
+
+| Level | Who | Role |
+|---|---|---|
+| 1 | Facility champion (trained staff member) | First questions, probe checks, reboots, reporting a fault |
+| 2 | District pharmacist or district IT | Priority list questions, spare-probe swaps, escalation |
+| 3 | Tech Trail Digital Solutions | Software faults, data questions, updates; phone, email and remote session; 4-hour response for critical issues in working hours |
+
+### 24.2 Maintenance schedule (planned)
+
+| Task | Frequency | Detail |
+|---|---|---|
+| Database backup | Daily, automatic | Single-file SQLite copy kept off the machine |
+| Health and completeness check | Continuous | Stale feeds, fallbacks and missing readings reported by the service itself |
+| Software update | Monthly window | Passes full test suite, tested at one site first, can be rolled back |
+| Probe accuracy check | Quarterly | Against a reference thermometer; drift beyond 0.5 °C means recalibrate or replace |
+| Credential rotation | Every 6 months or on disclosure | Signing keys, broker credentials and API keys |
+| Service report to district | Monthly | Uptime, completeness, incidents, prediction accuracy |
+| Risk register review | Monthly (quarterly with advisory board) | New risks, control status, incident causes |
+
+### 24.3 Release process
+
+1. Change made on a branch; full test suite (618 tests) and dashboard harness
+   (13 checks) must pass.
+2. `kedro run --pipeline analysis` and the validation suite re-run.
+3. Installed at one site first; watched for one working day.
+4. Rolled out; the previous build is kept for rollback.
+
+### 24.4 Tools already in place
+
+`--check-keys` credential check, `/health`, the stale-feed and fallback flags,
+appliance retire and restore without losing history, and a single-file
+database that can be copied as a backup.
+
+---
+
+## 25. Regulatory and POPIA compliance matrix
+
+### 25.1 Requirements
+
+| Requirement | How ColdProof SA addresses it | Status | Next step |
+|---|---|---|---|
+| POPIA (Act 4 of 2013) | Minimal personal information; staff hashed; no patient data; positions tied to assets | By design | Register Information Officer; set retention period |
+| POPIA section 22 (breach notification) | Incident process includes notifying the Information Regulator and affected people | Process defined | Test during pilot |
+| Medicines and Related Substances Act / SAHPRA device regulation | No patient-level decision; our reading is that it is not a medical device | Our view only | Request SAHPRA opinion; ISO 13485 and s22C licence if classified |
+| SAHPRA guidance on AI/ML-enabled devices (2025) | Deterministic engine separated from the language model; model has no decision role | Designed for it | Use in SAHPRA discussion |
+| WHO PQS temperature monitoring | Sensor rules enforce plus or minus 0.5 °C accuracy; freeze rule | In software | Field units use TMP117 or SHT4x |
+| ICH Q1A, USP chapter 1079 | Mean kinetic temperature computed to these definitions | In software | None |
+| National Health Normative Standards Framework for Interoperability | Guides the stock-system and reporting interfaces | Planned | Agree profile with pilot province |
+| HL7 FHIR | Device, Observation and SupplyDelivery resources | Planned | Implement after pilot |
+| ECT Act (Act 25 of 2002) | Signed, hash-chained electronic records designed to stand as evidence | By design | Legal review in growth plan |
+| ISO 13485 quality management | Only needed if classified as a device | Not started | Depends on SAHPRA opinion |
+
+### 25.2 POPIA conditions
+
+| POPIA condition | Application |
+|---|---|
+| Accountability | Founder acts as Information Officer; registration before the first pilot |
+| Processing limitation | Only what cold-chain monitoring needs; no patient data |
+| Purpose specification | Stock integrity and custody evidence only; retention period set with the province |
+| Further processing limitation | Data not used for any other purpose |
+| Information quality | Validation on ingest; source tag on every reading |
+| Openness | Plain-language notice for staff and drivers at pilot sites |
+| Security safeguards | See security controls table |
+| Data subject participation | Staff and drivers can ask what is held about them |
+
+### 25.3 Personal information held
+
+| Data | Personal? | Handling |
+|---|---|---|
+| Patient data | Not held | No fields exist |
+| Staff who dispatch or receive | Pseudonymised | Salted one-way hash of the staff number |
+| Vehicle positions | Linked to a driver indirectly | Tied to an asset id; retention limit planned |
+| Facility and appliance data | No | Public register and configuration |
+
+### 25.4 Medical device position
+
+The system assesses stored stock and makes no decision about a patient. Our
+reading is that it is not a medical device. That is our view only; a SAHPRA
+opinion will be requested before deployment. If it is classified as a device,
+the path is SAHPRA's classification guidance, its 2025 guidance on AI and
+machine-learning enabled devices, an ISO 13485 quality system and a section
+22C establishment licence. The separation in section 7.14 (the language model
+explains, the deterministic engine decides) is the key design fact for that
+discussion.
+
+---
+
+## 26. Health-system integration specification
+
+### 26.1 Interfaces
+
+| Interface | Status | Detail |
+|---|---|---|
+| REST API (JSON) | Built | 66 documented routes for every function |
+| MQTT sensor ingest | Built | Per-device topics, TLS |
+| HTTP sensor ingest and logger CSV import | Built | Lets existing loggers feed the system |
+| Traccar vehicle positions | Built | Direct from phones or by polling an existing Traccar server |
+| SAWS warnings (AfriGIS API) | Built, live verification pending | OAuth2; feed and 31-day history |
+| Weather forecasts (OpenWeatherMap, Open-Meteo) | Built | With labelled fallback |
+| Stock disposition message for SVS / RxSolution | Message built, not connected | Needs a provincial test instance |
+| HL7 FHIR resources | Planned | Device, Observation, SupplyDelivery |
+| District health information system indicators | Planned | Monthly excursions, doses at risk, completeness |
+
+### 26.2 Stock disposition message
+
+Built by `to_epi_stock_event` in `custody_record.py` (section 7.11) from a
+sealed certificate. It carries the consignment, product and facility, the
+disposition (usable, review or discard) with its reason code and detail, the
+mean kinetic temperature, the share of the VVM budget used, whether a freeze
+event occurred, the evidence head hash and signature, and the seal time. Field
+names follow a generic stock-adjustment message and have to be mapped to
+whichever system the province runs (Stock Visibility System or RxSolution)
+when a provincial test instance is available.
+
+### 26.3 Planned standards work
+
+- National Health Normative Standards Framework for Interoperability as the
+  governing profile.
+- HL7 FHIR: `Device` (probe and appliance), `Observation` (temperature
+  reading), `SupplyDelivery` (consignment with verdict).
+- Monthly district indicators: excursions, freeze events, doses at risk,
+  reading completeness.
+
+### 26.4 Workflow integration
+
+| Role | Today | With ColdProof SA |
+|---|---|---|
+| Facility nurse | Reads the fridge thermometer twice a day and writes it on a paper chart | Checks a screen that says which fridge to deal with first and how long it has |
+| District pharmacist | Hears about problems after stock is lost | Plans stock moves from a ranked list, with departure times checked against weather warnings |
+| Depot | Paper dispatch note | Seals a signed custody record; the clinic countersigns on arrival |
+| Quality manager | Relies on one person's note to justify a discard | Has a verifiable certificate with the full temperature history |
+
+---
+
+## 27. Deployment and operational requirements
+
+### 27.1 Infrastructure
+
+| Where | Requirement | Notes |
+|---|---|---|
+| Each fridge or cooler | One probe node and a power outlet | Battery keeps it reporting during a power cut |
+| Each facility | Wi-Fi or a small mobile data router | Readings buffered on the node if the link drops |
+| District or depot | One computer: modern processor, 8 GB memory or more, 10 GB disk, Windows or Linux | National road map uses about 2.5 GB of memory |
+| District or depot | Internet optional | Needed for forecasts, warnings and remote support |
+| Province (later) | PostgreSQL server | Same schema; one database for many districts |
+
+### 27.2 Staffing
+
+| Role | Time | Notes |
+|---|---|---|
+| Facility nurse or pharmacy assistant | About 5 minutes, twice a day | Replaces most paper chart time |
+| District pharmacist | About 30 minutes a day | Priority review and stock moves |
+| Depot staff | A few minutes per consignment | Create, seal and hand over the custody record |
+| Facility champion | As needed | First-line support |
+| Tech Trail support technician (growth) | One per 150 to 200 fridges | Installation, swaps, level 3 support |
+| Clinical pharmacist adviser (growth) | Part-time | Clinical safety sign-off |
+
+### 27.3 Current deployment status
+
+Not deployed at any site. Demonstration data is simulated (`local_sim`) and
+attached to real register entries such as Jozini Clinic, Manguzi Hospital
+Clinic and the Northern Cape Provincial Depot. None of these facilities has
+equipment installed or is involved.
+
+### 27.4 Staged rollout
+
+| Step | Duration | Scope | Exit condition |
+|---|---|---|---|
+| 1. Holdover test | One afternoon | One logger in one real fridge, unplugged for three hours | If measured warming rates differ from our starting values by more than about double, rebuild the model before going further |
+| 2. Single clinic | Two weeks | One ESP32 + TMP117 node in one clinic | Forecast accuracy check turns from skip to a result; completeness at least 98% |
+| 3. District pilot | Three months | 10 to 20 fridges in one district; preferred Northern Cape | Pilot KPIs met; login, roles and Ed25519 in place; user acceptance measured |
+| 4. Provincial rollout | 12 months+ | All facilities in a province | SAHPRA opinion received; stock-system integration live; PostgreSQL |
+
+### 27.5 Pre-pilot hardening checklist
+
+- [ ] Rotate both disclosed keys (section 19).
+- [ ] User login and role-based access on the service.
+- [ ] Restrict CORS to the district network.
+- [ ] HTTPS reverse proxy for HTTP ingest and telematics.
+- [ ] Ed25519 signatures for certificates.
+- [ ] Vehicle position retention period and pruning job.
+- [ ] Information Officer registered with the Information Regulator.
+- [ ] SAWS warnings adapter verified against the live feed.
+
+---
+
+## 28. Manufacturing and production plan
+
+### 28.1 Production stages
+
+| Stage | Volume | Who builds | Notes |
+|---|---|---|---|
+| Pilot batch | 20 to 50 nodes | In-house | About 8 to 10 nodes per person-day including flashing, two-point calibration and a 24-hour soak test |
+| District scale | 100 to 500 nodes | South African contract manufacturer (not yet selected) | Simple custom board to cut wiring and cost |
+| Provincial scale | 500+ nodes | Contract manufacturer | Batch quality control, serial numbers, traceable calibration record per node |
+
+### 28.2 Per-unit quality steps
+
+1. Flash firmware and run the built-in self-test.
+2. Compare against a reference thermometer at two temperatures (about 5 °C and about 25 °C).
+3. Log for 24 hours and check for gaps and drift.
+4. Register the unit with its serial number and calibration record in the system.
+
+### 28.3 Cost and pricing
+
+| Item | Amount (R) | Basis |
+|---|---|---|
+| Once-off per monitored fridge | 1,500 | Proposed pilot price |
+| of which components | 400 to 800 | Bill of materials |
+| of which assembly, calibration and test | about 250 | Labour estimate |
+| of which installation and travel share | about 200 | Estimate for a clustered district |
+| Monthly per fridge (software, support, updates) | 150 | Proposed pilot price |
+| Licence fee during the pilot | 0 |  |
+| **Five-year cost per fridge** | **10,500** | 1,500 + 60 months x 150 |
+| Cloud or per-message fees | 0 | Runs on one district computer, offline |
+
+Prices are a proposal for the pilot and have not been agreed with a customer.
+
+### 28.4 Indicative pilot budget
+
+| Item | Estimate (R) | Notes |
+|---|---|---|
+| 50 calibrated probe nodes (20 installed, spares, test units) | 40,000 | At upper component cost |
+| Reference logger and calibration equipment | 15,000 |  |
+| District computer | 15,000 | If the district cannot provide one |
+| Mobile data routers and three months of data | 22,000 | Where clinic Wi-Fi is not available |
+| Travel, installation and on-site training (Northern Cape) | 40,000 |  |
+| Regulatory advice for the SAHPRA opinion | 30,000 |  |
+| Independent security review | 40,000 |  |
+| POPIA and legal review | 10,000 |  |
+| Contingency (10%) | 21,200 |  |
+| **Total** | **233,200** | Planning estimate, not quotes |
+
+---
+
+## 29. KPIs and measurement
+
+| KPI | Definition | Target | Status |
+|---|---|---|---|
+| Prediction error | Mean absolute error, predicted against actual, at 30 min and 2 h | Set after Step 1 | Built in, test data only |
+| Prediction bias | Average signed error | Close to 0 | Built in, test data only |
+| Interval coverage | Share of outcomes inside the stated 95% range | About 95% | Built in, test data only |
+| Real-instrument share | Share of readings from real probes | 100% in pilot | Built in |
+| Service availability | Monthly uptime | At least 99.5% | Pilot |
+| Reading completeness | Received against expected per fridge per day | At least 98% | Pilot |
+| Silent probe detection | Time to flag | Under 30 min | Pilot |
+| Doses discarded for temperature | Per facility per quarter, against previous year | Reduction | Pilot |
+| Excursions caught early | Caught before stock was lost | Increase | Pilot |
+| Freeze events detected | Count per quarter | All | Pilot |
+| Time to action | Excursion to response | Reduction | Pilot |
+| Custody completeness | Movements with a countersigned record | At least 90% | Pilot |
+| Staff time on temperature recording | Minutes per week | Reduction | Pilot |
+| System Usability Scale | Standard 10-question score | Above 70 | Pilot |
+
+### 29.1 Studies done and planned
+
+| Study | Status | Result |
+|---|---|---|
+| System validation suite (20 checks) | Done, internal, unpublished | 19 pass, 0 fail, 1 skip (needs a probe) |
+| Parameter recovery | Done, internal | 2.1% error, R² 0.99 |
+| End-to-end calibration | Done, internal | 1.20 to 0.64 per hour (true 0.62); simulated curve correctly not counted as evidence |
+| Departure timing (6 routes, 6 provinces) | Done, internal | About 2 °C spread from timing alone |
+| Weather warnings (simulated SAWS feed) | Done, internal | 5 to 12 of 24 slots marked not advised; up to 5.7 °C spread |
+| Custody tamper tests | Done, internal | All tampering detected or refused |
+| Pre-deployment audit | Done, internal | 22 defects found and fixed |
+| Fridge holdover study | Planned | Step 1 of the growth plan |
+| Single-clinic study (2 weeks) | Planned | Scores real predictions |
+| District pilot (3 months) | Planned | Impact KPIs; ideally led by a university group |
+| Usability study | Planned | Nurses and pharmacists; SUS and interviews |
+| Cost-effectiveness study | Planned | Cost per dose saved, break-even, five-year comparison |
+
+---
+
+## 30. Growth plan and organisation
+
+### 30.1 Timeline
+
+| When | Milestones |
+|---|---|
+| Q4 2026 | Verify SAWS warnings against the live feed; rotate disclosed keys; Step 1 holdover test; register Information Officer; approach pilot districts through mLab Northern Cape |
+| Q1 2027 | Step 2 single clinic; user login, roles, HTTPS and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
+| Q2 to Q3 2027 | Step 3 district pilot (10 to 20 fridges, three months); usability study; independent security review; first hire |
+| Q4 2027 | Publish pilot results and cost-effectiveness analysis; first paid support agreement; custom circuit board; select contract manufacturer |
+| 2028 | Provincial rollout; PostgreSQL; SVS / RxSolution connection; FHIR and district indicators; blood and other medicines |
+| 2029 onward | Further provinces; private sector; neighbouring SADC countries |
+
+### 30.2 Partners
+
+| Organisation | Relationship | Role |
+|---|---|---|
+| mLab Northern Cape (Galeshewe, Kimberley) | Current: incubation and mentorship | Business development mentorship; link to Northern Cape pilot |
+| South African Weather Service via AfriGIS | Supplier (data access) | Official severe weather warnings |
+| OpenStreetMap, Humanitarian Data Exchange | Open data | National road network, health facility register |
+| OpenWeatherMap, Open-Meteo | Supplier (data access) | Weather forecasts |
+| Traccar | Open-source software | Vehicle tracking |
+| Provincial Department of Health | Sought | Host a district pilot |
+| University research group | Sought | Independent validation study |
+| Electronics contract manufacturer | Sought | Hardware at district scale |
+| Regulatory adviser | Sought | SAHPRA opinion |
+| Cold-chain equipment suppliers, NGOs | Sought | Distribution and installation |
+
+### 30.3 Governance and team
+
+Today: one founder (Thabiso Lekwadu, Tech Trail Digital Solutions) with
+incubation and mentorship from mLab Northern Cape. Every change passes the
+test suite and harness; thresholds are version-controlled; open risks are
+listed in section 18.
+
+| Planned role | Purpose |
+|---|---|
+| Clinical pharmacist (immunisation programme experience) | Clinical safety sign-off for changes that affect a verdict |
+| Cold-chain logistics specialist | Operational fit and distribution |
+| Regulatory and quality adviser | SAHPRA opinion; ISO 13485 if required |
+| Information security adviser | Security review and POPIA |
+
+| Hire | When | Why |
+|---|---|---|
+| Field support technician | District pilot | Installation, swaps, level 3 support in the field |
+| Hardware and quality lead | Before district-scale production | Contract manufacturer management, calibration records |
+| Part-time clinical pharmacist | District pilot | Clinical input and sign-off |
+| Software engineer | Provincial rollout | Reduce single-founder dependency; integration work |
+
+### 30.4 Not yet done
+
+- Not deployed anywhere; no field uptime or outcome data.
+- No customers, contracts, revenue or external funding.
+- Thermal constants are indicative until the Step 1 holdover test.
+- No user login or role-based access yet; closed network only.
+- Signatures are symmetric (HMAC); Ed25519 is planned.
+- SAWS warnings adapter not yet verified against a live response.
+- Stock-system message built but not connected to a live system.
+- No regulatory opinion, POPIA registration or independent security review yet.
+- Single-founder team.

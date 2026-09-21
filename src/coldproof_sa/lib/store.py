@@ -101,7 +101,7 @@ from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger("coldproof.store")
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # How close a real reading has to be to a forecast's target time to count as the
 # observation of that forecast. A five-minute logger will rarely land exactly on
@@ -348,6 +348,38 @@ _DDL.append("""
 """)
 _DDL.append("CREATE INDEX IF NOT EXISTS weather_warning_window "
             "ON weather_warning (start_time, expires)")
+
+# Stock batches (schema v4). One row per delivery of one product into one
+# appliance. The exposure is NOT stored: it is rebuilt from the readings taken
+# while the batch was in the fridge, starting from `prior` (what the batch had
+# already been through when it arrived). Storing it as well would give two
+# records that could disagree.
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS stock_batch (
+        batch_id        TEXT PRIMARY KEY,
+        asset_id        TEXT NOT NULL,
+        product_key     TEXT NOT NULL,
+        doses           INTEGER NOT NULL DEFAULT 0,
+        vials           INTEGER,
+        doses_are_estimated INTEGER NOT NULL DEFAULT 0,
+        lot             TEXT,
+        expiry          TEXT,
+        packaging       TEXT NOT NULL,
+        tau_hours       REAL,
+        source          TEXT NOT NULL,
+        consignment_id  TEXT,
+        note            TEXT,
+        prior           TEXT,
+        initial_temp_c  REAL,
+        added_at        TEXT NOT NULL,
+        removed_at      TEXT,
+        removal_reason  TEXT,
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL
+    )
+""")
+_DDL.append("CREATE INDEX IF NOT EXISTS stock_batch_asset "
+            "ON stock_batch (asset_id, removed_at)")
 
 # Additive migrations for databases created under an earlier schema version.
 # Each is applied on every open and ignored when the column is already there,
@@ -615,7 +647,8 @@ class ColdProofStore:
         with self._lock:
             conn.execute("BEGIN IMMEDIATE")
             try:
-                for table in ("reading", "position", "calibration", "forecast"):
+                for table in ("reading", "position", "calibration", "forecast",
+                              "stock_batch"):
                     cursor = conn.execute(
                         "DELETE FROM %s WHERE asset_id = ?" % table, (asset_id,))
                     removed[table] = cursor.rowcount or 0
@@ -644,6 +677,65 @@ class ColdProofStore:
         return removed
 
     # -- readings ------------------------------------------------------
+    # -- stock batches --------------------------------------------------
+    def upsert_batch(self, record: dict) -> None:
+        """Insert or update one stock batch. `created_at` is never lost."""
+        now = _now_iso()
+        self.conn.execute(
+            """
+            INSERT INTO stock_batch (batch_id, asset_id, product_key, doses,
+                vials, doses_are_estimated, lot, expiry, packaging, tau_hours,
+                source, consignment_id, note, prior, initial_temp_c, added_at,
+                removed_at, removal_reason, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(batch_id) DO UPDATE SET
+                doses = excluded.doses, vials = excluded.vials,
+                doses_are_estimated = excluded.doses_are_estimated,
+                lot = excluded.lot, expiry = excluded.expiry,
+                packaging = excluded.packaging, tau_hours = excluded.tau_hours,
+                note = excluded.note, removed_at = excluded.removed_at,
+                removal_reason = excluded.removal_reason,
+                updated_at = excluded.updated_at
+            """,
+            (record["batch_id"], record["asset_id"], record["product_key"],
+             int(record.get("doses") or 0), record.get("vials"),
+             1 if record.get("doses_are_estimated") else 0,
+             record.get("lot") or "", record.get("expiry") or "",
+             record["packaging"], record.get("tau_hours"),
+             record.get("source") or "manual", record.get("consignment_id"),
+             record.get("note") or "",
+             json.dumps(record.get("prior") or {}, sort_keys=True),
+             record.get("initial_temp_c"), record["added_at"],
+             record.get("removed_at"), record.get("removal_reason"), now, now))
+
+    def batches_for(self, asset_id: str | None = None,
+                    include_removed: bool = True) -> list[dict]:
+        """Batches in the order they went in. Oldest first."""
+        sql = "SELECT * FROM stock_batch"
+        clauses, args = [], []
+        if asset_id is not None:
+            clauses.append("asset_id = ?")
+            args.append(asset_id)
+        if not include_removed:
+            clauses.append("removed_at IS NULL")
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY added_at ASC, batch_id ASC"
+        out = []
+        for row in self.conn.execute(sql, args).fetchall():
+            d = dict(row)
+            try:
+                d["prior"] = json.loads(d.get("prior") or "{}")
+            except (TypeError, ValueError):
+                d["prior"] = {}
+            d["doses_are_estimated"] = bool(d.get("doses_are_estimated"))
+            out.append(d)
+        return out
+
+    def batch(self, batch_id: str) -> dict | None:
+        rows = [b for b in self.batches_for() if b["batch_id"] == batch_id]
+        return rows[0] if rows else None
+
     def record_reading(self, asset_id: str, measured_at: str, temp_c: float,
                        probe_origin: str, humidity_pct: float | None = None,
                        sensor: str | None = None,
@@ -1331,7 +1423,7 @@ class ColdProofStore:
         counts = {}
         for table in ("appliance", "reading", "position", "calibration",
                       "forecast", "event", "consignment", "custody_entry",
-                      "certificate"):
+                      "certificate", "stock_batch"):
             row = self.conn.execute(
                 "SELECT COUNT(*) AS n FROM %s" % table).fetchone()
             counts[table] = int(row["n"]) if row else 0
