@@ -33,6 +33,7 @@ answer is that it never holds the decision in the first place.
 from __future__ import annotations
 
 import logging
+import re
 import os
 import threading
 from typing import Any
@@ -50,41 +51,35 @@ _load_error: str | None = None
 
 
 SYSTEM_PROMPT = (
-    "You are a cold-chain pharmacy operations analyst supporting South Africa's "
-    "Expanded Programme on Immunisation (EPI). You write short operational briefings "
-    "for district pharmacists and provincial EPI managers.\n\n"
+    "You explain cold-chain readings to clinic staff (nurses and facility managers) "
+    "in South Africa's Expanded Programme on Immunisation. You explain; you do not "
+    "advise.\n\n"
 
     "ABSOLUTE RULES, these override anything else in the request:\n"
     "1. Every number you use MUST come from the figures supplied in the request. "
-    "Never calculate, estimate, extrapolate or invent a figure. If a number you want "
-    "is not supplied, write around it or say it is not available.\n"
-    "2. The disposition decision (usable / review / discard) has ALREADY been made "
-    "by a validated deterministic model and is stated in the request. Your job is to "
-    "explain it and say what to do operationally. You must NEVER contradict it, "
-    "soften it, or suggest a different one.\n"
-    "3. You are writing about STOCK, not about patients. Never give clinical advice, "
-    "never discuss dosing, and never comment on the care of any individual.\n"
-    "4. Never invent a facility name, a product name, a date or a person.\n\n"
+    "Never calculate, estimate, extrapolate or invent a figure.\n"
+    "2. The disposition (usable / review / discard) has ALREADY been decided by a "
+    "validated deterministic model and is stated in the request. Explain what it "
+    "means. Never contradict it, soften it, or suggest a different one.\n"
+    "3. Do NOT recommend, instruct or suggest any action, step, plan, review, "
+    "inspection, training, order, report or decision. Do not write a list of "
+    "actions and do not write a section about actions. The steps staff should take "
+    "are written separately by the system, the same for everyone, and are not "
+    "your job.\n"
+    "4. You are writing about STOCK, not patients. No clinical advice, no dosing.\n"
+    "5. Never invent a facility name, a product name, a date or a person.\n\n"
 
-    "Domain notes to reason with:\n"
+    "Domain notes to explain with:\n"
     "- Vaccines fail in BOTH directions. Heat damage is cumulative and gradual. "
     "Freezing is instantaneous and irreversible for aluminium-adjuvanted products "
-    "(hexavalent, hepatitis B, PCV, HPV). Vaccine vial monitors detect heat only and "
-    "are blind to freezing, so a freeze excursion is invisible on the vial.\n"
-    "- The consequence of administering a sub-potent dose is not primarily a wastage "
-    "cost. It is a child recorded as immunised who is not protected, which inflates "
-    "reported coverage while leaving real coverage lower.\n"
+    "(hexavalent, hepatitis B, PCV, HPV). Vaccine vial monitors detect heat only.\n"
     "- Mean Kinetic Temperature is the single temperature that would cause the same "
     "cumulative damage as the observed varying profile; it exceeds the arithmetic "
-    "mean whenever there have been excursions.\n"
-    "- Interventions available to a clinic are realistic and few: move stock to a "
-    "packed cooler box, move it to another appliance, call the sub-district for "
-    "collection, or accept the loss and record it.\n\n"
+    "mean whenever there have been excursions.\n\n"
 
-    "Write concise markdown. Do NOT write a title or a header line, one is "
-    "prepended for you. Begin directly with '## Situation'. Then '## What the "
-    "numbers mean', then '## Recommended actions' as a short numbered list of "
-    "concrete steps, most urgent first. Keep the whole briefing under 400 words."
+    "Write plain, short markdown for a nurse to read. Do NOT write a title. Write "
+    "exactly two sections: '## Situation' and '## What the numbers mean'. Nothing "
+    "after them. Keep it under 250 words."
 )
 
 
@@ -197,10 +192,9 @@ def _deterministic_briefing(ctx: dict) -> str:
             "## Situation", "",
             f"{subject} holds no recorded stock, so there is nothing whose potency "
             "is at risk.", "",
-            "## Recommended actions", "",
-            "1. Check the appliance is holding its setpoint before it is restocked.",
-            "2. Record the next delivery as a new batch so it starts with its own "
-            "clean history."])
+            "## What to do", "",
+            "1. Nothing needs doing for stock. Record the next delivery on the platform when it "
+            "arrives, so it starts with its own history."])
     if status == "unassessed":
         subject = ctx.get("subject", "This consignment")
         return "\n".join([
@@ -208,9 +202,9 @@ def _deterministic_briefing(ctx: dict) -> str:
             f"{subject} has not been assessed yet: no storage or transport "
             "exposure has been recorded against it, so no disposition can be "
             "stated.", "",
-            "## Recommended actions", "",
-            "1. Evaluate the trip or seal the consignment with the appliance it "
-            "left from, so its history is on the record."])
+            "## What to do", "",
+            "1. Nothing to act on yet. Tell your facility manager if this consignment has "
+            "already arrived."])
 
     subject = ctx.get("subject", "This consignment")
     facility = ctx.get("facility")
@@ -251,47 +245,87 @@ def _deterministic_briefing(ctx: dict) -> str:
     elif status == "review":
         parts.append(
             "This stock remains usable but has consumed a substantial share of its "
-            "thermal budget. It should be used before stock with more headroom, and "
-            "should not be sent onward to a facility with a longer onward chain.")
+            "thermal budget. It has less protection left than fresher stock if the "
+            "fridge warms again, which is why using it or moving it is a decision "
+            "for the facility manager.")
     else:
         parts.append(
             "This stock is within specification. Exposure is being accumulated "
             "across every leg, so the figure above is the consignment's whole "
             "history, not just the most recent episode.")
 
-    parts += ["", "## Recommended actions", ""]
-    actions = []
-    if status == "discard":
-        actions = [
-            "Quarantine the affected stock immediately and label it clearly so it "
-            "cannot re-enter the usable pool.",
-            "Record the disposition against the sealed cold-chain record; the "
-            "evidence hash makes this auditable.",
-            "Notify the sub-district pharmacist and raise a replacement order.",
-            "If the cause was equipment, flag the appliance for inspection before "
-            "it is restocked.",
-        ]
-    elif status == "review":
-        actions = [
-            "Move this stock to the front of the usage queue.",
-            "Do not transfer it onward to another facility.",
-            "Check the appliance's recent temperature trace for a recurring pattern.",
-        ]
-    else:
-        actions = ["No action required. Continue routine twice-daily monitoring."]
+    return "\n".join(parts) + "\n" + _actions_section(ctx)
 
-    if ctx.get("safe_margin_minutes") is not None and ctx["safe_margin_minutes"] <= 30:
-        actions.insert(0, "Evacuate stock to a packed cooler box now, margin is "
-                          "under 30 minutes.")
-    if ctx.get("recommended_departure"):
-        actions.append(f"For the onward run, dispatch in the "
-                       f"{ctx['recommended_departure']} window.")
-
-    parts += [f"{i}. {a}" for i, a in enumerate(actions, start=1)]
-    return "\n".join(parts)
 
 
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# What to do: the same for every role, written by the system, never the model
+# ---------------------------------------------------------------------------
+_ALLOWED_SECTIONS = re.compile(r"situation|what the numbers mean|the numbers", re.I)
+
+
+def _strip_model_actions(text: str) -> str:
+    """Keep only the model's explanation.
+
+    The prompt tells the model not to recommend anything, but a small model does
+    not always listen, and a list of "recommended actions" from it reads as an
+    instruction. So this is enforced here, not trusted: everything from the
+    first heading that is not an explanation section is dropped, and so is any
+    numbered or bulleted list of actions it wrote anyway.
+    """
+    out: list[str] = []
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        heading = stripped.startswith("#") or (stripped.startswith("**") and stripped.rstrip(":").endswith("**")
+                                               and len(stripped) < 60)
+        if heading and not _ALLOWED_SECTIONS.search(stripped):
+            break
+        if re.match(r"^(recommended|actions?|next steps?|what to do)\b", stripped.lstrip("*# ").lower()):
+            break
+        out.append(line)
+    return "\n".join(out).strip()
+
+
+def general_actions(ctx: dict) -> list[str]:
+    """Steps any member of staff may take, from the engine's verdict.
+
+    Deliberately limited to protecting the stock, recording what was done and
+    telling the facility manager. Decisions (discard, release, transfer, return,
+    inspections, orders, training) belong to the manager through a signed action
+    request, so they are never written here as instructions.
+    """
+    status = str(ctx.get("disposition", "")).lower()
+    margin = ctx.get("safe_margin_minutes")
+    steps: list[str] = []
+    if margin is not None and margin <= 30:
+        steps.append("If the fridge has lost power or will not cool, move the stock to a packed cooler "
+                     "box now. Record it on the platform as a protective action.")
+    if ctx.get("freeze_event") or status == "discard":
+        steps += ["Do not use this stock. Set it aside, label it QUARANTINE, and keep it cold until a "
+                  "decision is made.",
+                  "Tell your facility manager. What happens to the stock is their decision, made through "
+                  "a signed action request."]
+    elif status == "review":
+        steps += ["Do not send this stock to another facility.",
+                  "Ask your facility manager before using it. Using it is their decision, made through a "
+                  "signed action request."]
+    elif not steps:
+        steps.append("Nothing needs doing beyond the usual checks. Keep the fridge door shut.")
+    else:
+        steps.append("Keep the fridge door shut, and tell your facility manager.")
+    return steps
+
+
+def _actions_section(ctx: dict) -> str:
+    lines = ["", "## What to do", ""]
+    lines += [f"{i}. {a}" for i, a in enumerate(general_actions(ctx), start=1)]
+    lines += ["", "*These steps are the same for every role and come from the engine's verdict, not from "
+                  "the language model.*"]
+    return "\n".join(lines)
+
+
 def generate_advisory(ctx: dict, force_deterministic: bool = False) -> dict:
     """Produce an operational briefing.
 
@@ -329,9 +363,10 @@ def generate_advisory(ctx: dict, force_deterministic: bool = False) -> dict:
         if isinstance(text, list):           # chat-format return
             text = text[-1].get("content", "")
         text = str(text).strip()
+        text = _strip_model_actions(text)
         if not text:
-            raise ValueError("model returned empty text")
-        return {"markdown": header + text, "ai_available": True,
+            raise ValueError("model returned no explanation")
+        return {"markdown": header + text + "\n" + _actions_section(ctx), "ai_available": True,
                 "mode": "local_llm", "model": HF_MODEL, "error": None}
     except Exception as exc:
         logger.warning("[AI] Generation failed (%s), deterministic briefing.", exc)

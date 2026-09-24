@@ -57,7 +57,7 @@ tamper-evident certificate proving a consignment stayed cold.
 It is a working prototype at TRL 4. Our sensor readings in the demonstration are
 simulated and labelled as such everywhere they appear. The science, the
 software, the cryptography and the self-validation are real and tested across
-715 automated tests.
+719 automated tests.
 
 The single most valuable next step is one afternoon with one real refrigerator
 and one logger, which turns our thermal model from principled into measured.

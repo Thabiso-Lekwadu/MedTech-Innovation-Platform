@@ -230,11 +230,20 @@ USE_I18N = False
 USE_TZ = True
 
 # --- logging ----------------------------------------------------------------------
+# Errors also go to logs/platform-errors.log with the full traceback, so a
+# "Something went wrong" page leaves a record someone can read after the
+# terminal has scrolled away. Kept to 5 files of 1 MB.
+LOG_DIR = Path(_env("COLDPROOF_LOG_DIR") or (ROOT / "logs"))
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"json": {"()": "portal.logging.JsonFormatter"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
-    "root": {"handlers": ["console"], "level": _env("COLDPROOF_WEB_LOG_LEVEL", "INFO")},
+    "formatters": {"json": {"()": "portal.logging.JsonFormatter"},
+                   "plain": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"},
+                 "errors_file": {"class": "logging.handlers.RotatingFileHandler", "level": "ERROR",
+                                 "filename": str(LOG_DIR / "platform-errors.log"), "maxBytes": 1_000_000,
+                                 "backupCount": 5, "encoding": "utf-8", "formatter": "plain", "delay": True}},
+    "root": {"handlers": ["console", "errors_file"], "level": _env("COLDPROOF_WEB_LOG_LEVEL", "INFO")},
     "loggers": {"django.server": {"level": "WARNING"}},
 }

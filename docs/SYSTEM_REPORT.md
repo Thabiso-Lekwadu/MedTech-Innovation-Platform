@@ -7,7 +7,7 @@
 | Product | ColdProof SA, a predictive cold-chain integrity system for vaccines and temperature-sensitive medicines |
 | Competition | 2026 South Africa MedTech Innovation Challenge (Department of Science, Technology and Innovation / Innovation Bridge), closing 25 September 2026, 23:59 SAST |
 | Entry | **Category A, TRL 4. Primary track: Track 3, Secure Workflow and Referral Systems**, with Track 1 (device capability) and Track 2 (AI decision support) integrated |
-| Status | Working, tested prototype. 715 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
+| Status | Working, tested prototype. 719 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
 | Applicant | Thabiso Lekwadu, founder, Tech Trail Digital Solutions (Johannesburg). Self-funded. Incubation and mentorship: mLab Northern Cape |
 | Report date | 18 September 2026, updated 24 September 2026 (stock batches, the live estate, the second audit, team, partners, funding, pricing and growth plan) |
 | Purpose | The presentation source document. Section 19 is a slide-by-slide outline built from it. Companion documents: the Technical Architecture Report (Part B holds the deployment, compliance and growth specifications), the Application Form Responses and the Comprehensive Application Report |
@@ -512,7 +512,7 @@ forecast; they demonstrate the mechanism, not a real week.
 
 ### Automated testing
 
-**715 tests across 33 modules, all passing**, run for real on 24 September 2026
+**719 tests across 33 modules, all passing**, run for real on 24 September 2026
 with the national road graph loaded. Covered: the degradation science, the fridge
 learning, sensor capability, the durable record, the route cost model, the
 custody record and certificate, the weather providers, the appliance lifecycle,
@@ -623,7 +623,7 @@ prediction nobody can check, or a certificate over data nobody can trust.
 | Technical support and security robustness | Sections 8, 12 and 15; `docs/SECURITY_AND_COMPLIANCE.md`, `docs/CERTIFICATE.md`; the Technical Architecture Report |
 | Scalability and health system integration | Sections 14 and 18; `docs/IMPACT_AND_READINESS.md`; Technical Architecture Report, sections 26 to 28 |
 | Team capability | Section 17; the Comprehensive Application Report, section 27 |
-| Overall quality, clarity and completeness | The documentation set, 715 tests, and a validation report that publishes its own skip |
+| Overall quality, clarity and completeness | The documentation set, 719 tests, and a validation report that publishes its own skip |
 
 ---
 
@@ -886,7 +886,7 @@ takes 45 minutes for facility staff and half a day for district and depot staff.
 | 16 | Honesty by design | Real vs simulated, and the rules that keep them apart | Two-column table |
 | 17 | Three tracks, one system | Device → AI → secure workflow | Integration diagram |
 | 18 | Architecture | Offline-first, one computer, SQLite, FastAPI, Kedro, Streamlit | Layer diagram (Technical Architecture Report, section 4) |
-| 19 | Evidence | 715 tests, 19 of 20 checks pass with 1 honest skip, 51 audit fixes | Numbers panel |
+| 19 | Evidence | 719 tests, 19 of 20 checks pass with 1 honest skip, 51 audit fixes | Numbers panel |
 | 20 | Security and POPIA | No patient data, hashed handlers, TLS, gaps stated | Icons |
 | 21 | Impact and cost | R400 to R800 per appliance, no licences, keeps running unfunded | Cost table |
 | 21b | Pricing | R1,500 once-off plus R150 a month per fridge (proposed); five-year cost R10,500 | Price card |
@@ -984,7 +984,7 @@ the pilot. See section 18.
 | 10 | Products modelled (9 vaccines plus blood) |
 | 7 | Dashboard screens |
 | 66 | Service endpoints |
-| 715 | Automated tests, all passing |
+| 719 | Automated tests, all passing |
 | 19 / 0 / 1 | Validation checks passed / failed / skipped (of 20) |
 | 8 + 32 | Interface harness scenarios and structural checks |
 | 51 | Issues found and fixed across two audits |

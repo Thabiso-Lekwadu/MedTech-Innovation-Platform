@@ -541,9 +541,43 @@ def test_short_margin_promotes_evacuation_to_the_first_action():
         {"subject": "A", "disposition": "review", "reason": "interruption_risk",
          "safe_margin_minutes": 12, "ambient_c": 31.0, "k_per_hour": 1.4},
         force_deterministic=True)
-    actions = out["markdown"].split("## Recommended actions")[1]
+    actions = out["markdown"].split("## What to do")[1]
     first = next(line for line in actions.splitlines() if line.strip().startswith("1."))
-    assert "Evacuate" in first
+    assert "cooler box" in first
+
+
+MANAGERIAL = ("training", "inspection", "inventory", "order", "schedule", "notify the sub-district",
+              "raise a replacement", "flag the appliance")
+
+
+@pytest.mark.parametrize("ctx", [
+    {"subject": "A", "disposition": "discard", "reason": "freeze_excursion", "freeze_event": True},
+    {"subject": "A", "disposition": "review", "reason": "r", "safe_margin_minutes": 12},
+    {"subject": "A", "disposition": "usable", "reason": "r"},
+])
+def test_briefing_steps_are_general_not_managerial(ctx):
+    """The same steps for a nurse and a manager: protect, record, tell the manager.
+    Decisions stay with the manager, through a signed action request."""
+    md = generate_advisory(ctx, force_deterministic=True)["markdown"].lower()
+    steps = md.split("## what to do")[1]
+    assert not any(word in steps for word in MANAGERIAL), steps
+    assert "recommended actions" not in md
+
+
+def test_model_action_lists_are_removed_and_replaced(monkeypatch):
+    """A model that writes its own 'Recommended actions' anyway does not get them shown."""
+    from coldproof_sa.lib import ai_advisor
+
+    model_text = ("## Situation\nThe OPV is warm.\n\n## What the numbers mean\nMKT is high.\n\n"
+                  "## Recommended Actions\n1. **Review Next Batch**: Schedule an inspection of the "
+                  "entire inventory.\n2. **Training and Awareness**: Conduct training.\n")
+    monkeypatch.setattr(ai_advisor, "_load_pipeline",
+                        lambda: (lambda *a, **k: [{"generated_text": model_text}]))
+    out = ai_advisor.generate_advisory({"subject": "A", "disposition": "review", "reason": "r"})
+    md = out["markdown"]
+    assert out["ai_available"] and "MKT is high." in md
+    assert "Recommended Actions" not in md and "Training and Awareness" not in md
+    assert "## What to do" in md and "facility manager" in md
 
 
 def test_context_from_storage_result_carries_the_verdict():

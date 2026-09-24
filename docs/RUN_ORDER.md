@@ -356,7 +356,7 @@ own tracker can be added later without changing the service.
 uv run pytest
 ```
 
-715 tests across 33 modules, including every platform page for every role.
+719 tests across 33 modules, including every platform page for every role.
 Then sign in and click through every tab once, as each of the three roles.
 
 ---

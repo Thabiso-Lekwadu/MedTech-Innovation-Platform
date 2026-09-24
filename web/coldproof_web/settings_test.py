@@ -12,6 +12,7 @@ os.environ.update({
     "COLDPROOF_WEB_HOSTS": "127.0.0.1,localhost,testserver",
     "COLDPROOF_WEB_HTTPS": "",
     "COLDPROOF_WEB_DB": ":memory:",
+    "COLDPROOF_LOG_DIR": __import__("tempfile").mkdtemp(prefix="cp-logs-"),
 })
 
 from .settings import *  # noqa: E402,F403

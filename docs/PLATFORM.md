@@ -330,9 +330,17 @@ to do, not only what the numbers are. The tab now has two parts, kept apart:
   DISCARD verdict, an Act-now or At-risk tier, a REVIEW verdict, a cold room.
   Deterministic, the same with or without a language model, and covered by
   tests.
-* **Explain it in plain language.** The same briefing as before: the local
-  model when installed, otherwise the template. The platform sends only the
-  appliance id. It explains a decision already made and never changes one.
+* **Explain it in plain language.** The local model when installed, otherwise
+  the template. The platform sends only the appliance id. The model writes only
+  two sections, "Situation" and "What the numbers mean". It is told not to
+  recommend anything, and because a small model does not always listen, that is
+  enforced in code (`_strip_model_actions` in `src/coldproof_sa/lib/ai_advisor.py`):
+  anything it writes after those sections, such as its own "Recommended actions",
+  is removed. The briefing then ends with **What to do**, written by the system
+  from the engine's verdict and the same for every role: protect the stock,
+  record it, tell the facility manager. Decisions such as discarding, inventory
+  reviews or staff training are never phrased as instructions to a nurse; they
+  belong to the manager, through a signed action request.
 
 Every appliance card on the monitor has a **What should I do?** button that
 opens the tab for that appliance.
@@ -503,7 +511,7 @@ so run it once while online.
 
 ## 13. Verification on this build
 
-* `pytest`: **715 passed** (582 service and domain, 6 service lock-down, 87
+* `pytest`: **719 passed** (582 service and domain, 6 service lock-down, 87
   platform, 32 physics reference, 5 real-data validation, 3 `.env` loading).
   The 17 tests of the retired Streamlit console went with it.
 * **Silent refresh under a slow service** (24 September, after a report that

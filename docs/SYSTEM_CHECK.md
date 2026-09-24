@@ -7,7 +7,7 @@ a risk. Written for the person who has to decide whether to rely on it.
 
 | Area | Result |
 |---|---|
-| Automated tests | 715 passed, 0 failed |
+| Automated tests | 719 passed, 0 failed |
 | Physics and mathematics against independent references | 32 of 32 agree |
 | Validation suite | 19 PASS, 1 SKIP (accuracy against real hardware: no real probe data yet) |
 | Real data through the validation loop | Works end to end, after two fixes below |
@@ -140,7 +140,7 @@ uv run python web/manage.py check                      # the platform's own chec
 ## Follow-up, later on 24 September
 
 All seven defects above were re-checked after the next round of changes and
-remain fixed; each has its own test, and all 715 tests pass. That round also:
+remain fixed; each has its own test, and all 719 tests pass. That round also:
 
 - removed the AI Advisory tab (service endpoints kept) and retired the
   Streamlit console from this copy, with its 17 tests and its dependency;
@@ -187,3 +187,13 @@ the panel, the page shrank and the browser jumped up; fields that had lost
 focus were reset by the next refresh; "Working…" labels flashed on every
 automatic refresh. All fixed in `web/static/portal/app.js` and the stylesheet,
 and re-tested under the same conditions. See `docs/PLATFORM.md`, section 13.
+
+## Follow-up, AI briefing scope and error log (24 September)
+
+The local model was writing its own "Recommended actions", some of them a
+manager's decisions (inventory inspections, staff training). The model now
+writes only an explanation; its action lists are removed in code; every
+briefing ends with the same general steps for every role. Tests:
+`tests/test_lib.py` (steps never managerial; a model's own action list is
+removed). Server errors are now also written, with the traceback, to
+`logs/platform-errors.log`.

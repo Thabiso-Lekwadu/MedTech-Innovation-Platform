@@ -47,7 +47,7 @@ data.
 
 ## 2. Which elements we have already developed and validated
 
-**Developed and tested:** 715 automated tests across 33 modules, covering the
+**Developed and tested:** 719 automated tests across 33 modules, covering the
 degradation science, the fridge learning, stock batches and the fridge-to-vial
 link, sensor capability, the durable record, the routing cost model, the custody
 record, the weather providers, the registration lifecycle, the vehicle tracking
