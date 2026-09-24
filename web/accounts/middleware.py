@@ -38,12 +38,30 @@ class SessionPolicyMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:
+            now = time.time()
             started = request.session.get("cp_auth_at")
-            if started is None or time.time() - float(started) > settings.COLDPROOF_SESSION_ABSOLUTE_S:
-                record("session_expired", request=request,
-                       detail={"reason": "absolute lifetime" if started else "no start time"})
+            last = request.session.get("cp_last_activity", started)
+            reason = None
+            if started is None:
+                reason = "no start time"
+            elif now - float(started) > settings.COLDPROOF_SESSION_ABSOLUTE_S:
+                reason = "absolute lifetime"
+            elif now - float(last) > settings.SESSION_COOKIE_AGE:
+                # The pages refresh themselves every few seconds, and each
+                # refresh renews the session cookie. Only what a person does
+                # counts as activity here, so a screen left open still signs out.
+                reason = "idle"
+            if reason:
+                record("session_expired", request=request, detail={"reason": reason})
                 logout(request)
+                if request.headers.get("HX-Request"):
+                    from django.http import HttpResponse
+                    resp = HttpResponse(status=204)
+                    resp["HX-Redirect"] = reverse("accounts:login")
+                    return resp
                 return redirect("accounts:login")
+            if request.headers.get("X-CP-Background") != "1":
+                request.session["cp_last_activity"] = now
         return self.get_response(request)
 
 

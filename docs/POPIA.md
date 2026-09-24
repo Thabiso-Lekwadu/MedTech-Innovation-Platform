@@ -69,7 +69,7 @@ notice and what they consented to.
 **Access and correction (s23, s24).** **My information** (top right) shows
 everything the platform database holds about the person: account, roles,
 consents, training confirmations, action requests made and signed, and their
-audit trail. They can download it as JSON; the download is itself audited.
+audit trail. They can download it as a PDF they can read and print; the download is itself audited.
 They change their own email and staff number there; an Administrator corrects
 names.
 

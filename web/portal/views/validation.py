@@ -1,7 +1,6 @@
 """Validation & Evidence, ported from the retired Streamlit console."""
 from __future__ import annotations
 
-import csv
 import io
 import re
 from datetime import datetime
@@ -15,6 +14,7 @@ from audit.service import record
 
 from .. import backend
 from ..charts import scatter_chart
+from ..csvsafe import SafeWriter
 from ..decorators import area
 from .common import SERVICE_ERRORS, error_text, estate
 
@@ -104,7 +104,7 @@ def forecasts_csv(request):
     if not data:
         raise Http404
     out = io.StringIO()
-    w = csv.writer(out)
+    w = SafeWriter(out)
     w.writerow(["Appliance", "Made at", "Horizon (h)", "Predicted (°C)", "Band low (°C)", "Band high (°C)",
                 "Observed (°C)", "Error (°C)", "In band", "Observed by", "Calibrated twin"])
     for r in data.get("recent") or []:

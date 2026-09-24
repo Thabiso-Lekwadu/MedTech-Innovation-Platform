@@ -107,4 +107,4 @@ Section 7 of the Guidelines lists six criteria.
 | Technical support and security robustness | [SECURITY_AND_COMPLIANCE.md](SECURITY_AND_COMPLIANCE.md); [CERTIFICATE.md](CERTIFICATE.md) |
 | Scalability and health system integration | [IMPACT_AND_READINESS.md](IMPACT_AND_READINESS.md) |
 | Team capability | To be completed by the applicant |
-| Overall quality, clarity and completeness | This documentation set, our 719-test suite, and a validation report that publishes its own skips |
+| Overall quality, clarity and completeness | This documentation set, our 777-test suite, and a validation report that publishes its own skips |

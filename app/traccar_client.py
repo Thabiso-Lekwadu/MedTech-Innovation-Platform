@@ -243,7 +243,6 @@ def main(argv=None) -> int:
                     "forwarded under that name and attached to no vehicle, map "
                     "it rather than letting it be guessed at.", name)
 
-            key = position.get("id")
             signature = f"{position.get('fixTime')}"
             if seen.get(position.get("deviceId")) == signature:
                 continue                      # nothing new from this device

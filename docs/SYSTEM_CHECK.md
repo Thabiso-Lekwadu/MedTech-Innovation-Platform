@@ -7,8 +7,9 @@ a risk. Written for the person who has to decide whether to rely on it.
 
 | Area | Result |
 |---|---|
-| Automated tests | 719 passed, 0 failed |
+| Automated tests | 777 passed, 0 failed (after the final round below; 719 at the time of this check) |
 | Physics and mathematics against independent references | 32 of 32 agree |
+| Monte Carlo simulation against closed-form statistics | 30 of 30 agree (final round) |
 | Validation suite | 19 PASS, 1 SKIP (accuracy against real hardware: no real probe data yet) |
 | Real data through the validation loop | Works end to end, after two fixes below |
 | Django system check | No issues. With the production flags on, one advisory about HSTS preload, which only matters once a public domain exists |
@@ -197,3 +198,19 @@ briefing ends with the same general steps for every role. Tests:
 `tests/test_lib.py` (steps never managerial; a model's own action list is
 removed). Server errors are now also written, with the traceback, to
 `logs/platform-errors.log`.
+
+## Final round: production readiness (24 September, evening)
+
+Everything above was re-run, a Monte Carlo test file was added
+(`tests/test_simulation_reference.py`, 30 tests against closed-form
+statistics), and an independent security review read every view, template,
+export and service route. It found 17 things, none giving access without an
+account. The fixes (an approval bound to its batch and dose count and usable
+once, corrections for Managers only, an idle sign-out that automatic refreshes
+no longer defeat, a service that refuses to run without a token, escaping on
+the trip map, a lockout on approval codes, and eight smaller ones) each have a
+test in `web/tests/test_web_hardening.py`. Also in this round: "My information"
+downloads a readable PDF, and the Change password rules no longer overflow.
+
+All 777 tests pass. The full account, including what still blocks a real
+deployment and who closes each item, is in `docs/PRODUCTION_READINESS.md`.

@@ -133,8 +133,8 @@ def _header(ctx: dict) -> str:
         f"# {icon} Cold-chain briefing, {ctx.get('subject', 'consignment')}",
         "",
         f"**Disposition: {status}**, {ctx.get('reason', 'n/a')}  ",
-        f"*Determined by the deterministic potency model. "
-        f"The narrative below explains this decision; it does not make it.*",
+        "*Determined by the deterministic potency model. "
+        "The narrative below explains this decision; it does not make it.*",
         "",
     ]
     return "\n".join(lines)

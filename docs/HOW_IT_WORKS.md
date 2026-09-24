@@ -1,11 +1,12 @@
 # ColdProof SA, how it works, and how to use it
 
-> **Note, 24 September 2026.** Parts of this walkthrough describe the original
-> Streamlit console. The same screens now live in the signed-in web platform
-> (`docs/PLATFORM.md`, section 3a maps each one), with two exceptions: the AI
-> Advisory tab and the live vehicle panel were removed on request. The science,
-> the numbers and the reasoning below are unchanged. To start the system, follow
-> `docs/RUN_ORDER.md`, not the Streamlit commands further down.
+> **Note, 24 September 2026.** This walkthrough was first written for the
+> Streamlit console, which has since been retired and removed. The same screens
+> now live in the signed-in web platform (`docs/PLATFORM.md`, section 3a maps
+> each one), with one exception: the live vehicle panel was removed on request.
+> The AI Advisory tab is back, with deterministic "What to do now" steps and
+> action requests. The science, the numbers and the reasoning below are
+> unchanged. To start the system, follow `docs/RUN_ORDER.md` or Part 6 below.
 
 **Written for someone who knows nothing about vaccines, refrigeration or
 software.** We assume no prior knowledge. We explain every technical term the
@@ -21,7 +22,7 @@ argument.
 1. [The problem, in plain words](#part-1--the-problem-in-plain-words)
 2. [What our system actually does](#part-2--what-our-system-actually-does)
 3. [The science, without the mathematics](#part-3--the-science-without-the-mathematics)
-4. [The seven screens, one by one](#part-4--the-seven-screens-one-by-one)
+4. [The screens, one by one](#part-4--the-screens-one-by-one)
 5. [Every number on the screen, explained](#part-5--every-number-on-the-screen-explained)
 6. [How to run it](#part-6--how-to-run-it)
 7. [How the parts fit together](#part-7--how-the-parts-fit-together)
@@ -394,10 +395,22 @@ is commissioned for, which is the only thing it can do and is stated as such.
 
 ---
 
-## Part 4, The seven screens, one by one
+## Part 4, The screens, one by one
 
-The dashboard has seven tabs. Here is what each is for, who would use it, and
-what to do on it.
+The platform has twelve tabs, and each person sees only the tabs their role
+allows:
+
+| Role | Tabs |
+|---|---|
+| Clinical User | Cold Chain Monitor, AI Advisory, Action Requests (their own requests) |
+| Manager | The above, plus approving action requests, Interruption Simulator, Dispatch & Routing, Weather & Ambient |
+| Administrator | Everything, including Digital Twins, Validation, Audit Trail, System, Data and Users |
+
+Some actions inside a tab need more than the tab: for example, only a Manager or
+Administrator registers or decommissions an appliance, and only an Administrator
+purges one or drives the simulated feed. `docs/PLATFORM.md`, section 3, has the
+full matrix. The seven tabs that carry the cold chain work are described below,
+followed by the tabs that run the platform itself.
 
 ### 1. 🌡️ Cold Chain Monitor, *what is happening now*
 
@@ -805,13 +818,17 @@ AfriGIS shape can be switched on with `SAWS_WARNINGS_FIXTURE`. Every warning
 from it is labelled SIMULATED on every screen, and it is ignored once real
 credentials are set.
 
-### 6. 🤖 AI Advisory, *the same numbers, in sentences*
+### 6. 🤖 AI Advisory, *what to do now, and the same numbers in sentences*
 
-**The question it answers:** can I have that as a paragraph I can send to
-someone?
+**The question it answers:** this fridge is alarming, what do I do, and can I
+have it as a paragraph I can send to someone?
 
-This turns a disposition into readable operational text. The boundary is stated
-on the screen and enforced in code:
+The tab has two parts, kept apart. **What to do now** is a list of numbered
+steps built by the deterministic engine from its own verdicts on the appliance
+(a freeze excursion, a DISCARD verdict, an Act-now or At-risk tier, a REVIEW
+verdict). It is the same with or without a language model. Below it, **Explain
+it in plain language** turns the disposition into readable operational text.
+The boundary is stated on the screen and enforced in code:
 
 > **The deterministic engine makes every decision. The language model only
 > explains a decision already made, from figures it is passed, and never
@@ -819,7 +836,20 @@ on the screen and enforced in code:
 
 If no language model is installed, we write the briefing from templates instead
 and lose nothing. This is deliberately a presentation layer, not
-a decision layer.
+a decision layer. Every appliance card on the monitor has a **What should I
+do?** button that opens this tab for that appliance, and the tab links to an
+action request for the steps that need one.
+
+**Action requests.** Protective actions (move stock to a cooler box,
+quarantine it, prepare backup cooling, report a faulty appliance) are done at
+once and reviewed by a Manager afterwards, because a fridge with four minutes of
+margin cannot wait for a signature. Executive decisions (discard stock, release
+REVIEW stock, transfer it, return it to the depot, take an appliance out of
+service) need a Manager's signed approval, given with an authenticator code,
+before they happen. A Clinical User cannot record stock as discarded,
+transferred or returned without the number of an approved request. Requests
+live on the **Action Requests** tab, where Managers see a count of those
+waiting.
 
 ### 7. 🧪 Validation, *why you should believe any of this*
 
@@ -854,6 +884,21 @@ Three defaults there are deliberate: only observations from **real probes**
 count, only **excursion** forecasts count (predicting a working fridge will
 still be 5 °C in half an hour is right almost by default), and coverage is
 always shown next to error.
+
+### The tabs that run the platform itself
+
+These are for an Administrator.
+
+- **Audit Trail.** Every sign-in, page opened and change made, written out as a
+  plain sentence. The entries are hash-chained and HMAC-signed, a **Check the
+  chain** button reports the first entry that does not verify, and the trail
+  exports to CSV.
+- **System.** Which keys and settings the system has actually loaded, and a
+  test for each.
+- **Data.** Both database files, read-only, with secrets hidden.
+  `docs/DATABASE.md` explains the tables.
+- **Users.** Create users with a one-time password, assign roles, unlock and
+  deactivate accounts.
 
 ---
 
@@ -890,7 +935,7 @@ You need two processes running. Open two terminals in the project folder.
 **1. Install** (once)
 
 ```powershell
-uv sync --extra app --extra geo
+uv sync --extra app --extra web --extra geo
 ```
 
 **2. Build the national data layer** (once, the road graph takes about 25
@@ -916,13 +961,25 @@ uv run kedro run
 uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000
 ```
 
-**5. Start the dashboard**
+**5. Set up and start the platform**
+
+Once, before the first start (full detail in `docs/RUN_ORDER.md`):
 
 ```powershell
-uv run streamlit run app/dashboard.py
+uv run python web/init_platform.py
+uv run python web/manage.py migrate
+uv run python web/manage.py create_platform_user <your-name> --role Administrator
 ```
 
-Open the address Streamlit prints. That is the whole system.
+Then, in the second terminal:
+
+```powershell
+uv run python web/serve.py
+```
+
+Open http://127.0.0.1:8080 and sign in. That is the whole system. Restart the
+API after `init_platform.py`, because the API reads the service token it wrote
+to `.env` and refuses every request without it.
 
 ### To see it do something
 
@@ -976,13 +1033,12 @@ scenario. It is no longer how you start a feed.
 
 ```powershell
 uv run pytest
-uv run python tests/harness/run_dashboard.py .
 ```
 
-719 tests across 33 modules. The second one executes the whole dashboard against
-a stubbed interface with every button pressed, across eight scenarios. It catches
-the class of error that otherwise appears when somebody clicks a tab in front of
-an audience.
+777 tests across 36 modules, including every platform page requested as every
+role. Then sign in and click through every tab once, as each of the three roles.
+That catches the class of error that otherwise appears when somebody clicks a
+tab in front of an audience.
 
 ---
 
@@ -1011,8 +1067,9 @@ an audience.
         │  what actually happened            │
         ▼                                   ▼
   ┌──────────────────────────────────────────────────┐
-  │              Streamlit dashboard                 │
-  │   monitor · simulate · twins · dispatch · plan   │
+  │   Web platform (Django), sign-in and roles       │
+  │   monitor · advisory · simulate · twins ·        │
+  │   dispatch · weather · validation · audit        │
   └──────────────────────────────────────────────────┘
 ```
 
@@ -1055,6 +1112,10 @@ Readings, positions, calibrations, stock batches and predictions live in a singl
 The same schema is plain SQL and runs on PostgreSQL for a provincial or national
 instance, where monthly partitioning becomes worthwhile at around 385 million
 rows a year. One data model, two deployment targets.
+
+The web platform keeps its own, separate SQLite file (`data/platform.sqlite3`):
+user accounts, roles, sessions, action requests and the audit trail. Its
+PostgreSQL settings are written but have not been tested.
 
 ---
 

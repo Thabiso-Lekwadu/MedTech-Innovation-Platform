@@ -25,13 +25,15 @@ The first time you sign in, the platform shows its **privacy notice**: what it
 keeps about you and why. Read it and tick the box to confirm. Two things are
 optional and kept only if you agree: your email address and your staff number.
 You can change your mind at any time under **My information** (top right),
-where you can also see and download everything the platform keeps about you.
+where you can also see everything the platform keeps about you and download it
+as a PDF you can read and print.
 
 Keep your password to yourself. Everything you do is recorded under your name
 in the audit trail.
 
 After 15 minutes without activity you are signed out automatically, and after
-8 hours in any case. Five wrong passwords in a row lock the account for 15
+8 hours in any case. The monitor refreshing itself does not count as activity,
+so a screen left open on a shared computer signs itself out. Five wrong passwords in a row lock the account for 15
 minutes; ask your facility manager if you need it unlocked sooner.
 
 ## What you can see
@@ -110,10 +112,13 @@ on. It does not inherit heat damage the fridge's older stock went through.
 
 1. In **Stock in and out**, choose the appliance and press **Take stock out**.
 2. Choose the **Batch**.
-3. Choose **Why**: used, discarded, transferred, returned or correction.
+3. Choose **Why**: used, discarded, transferred or returned. (A **correction**
+   to a wrong count is recorded by your facility manager: tell them the batch
+   and the right number.)
 4. Type the **Doses taken out**, and a note if it helps.
 5. For discarded, transferred or returned, type the **Approved request number**
-   (see Action requests above).
+   (see Action requests below). The approval covers the batch and the number of
+   doses on your request, so enter that batch and no more than that number.
 6. Press **Record removal**.
 
 ## "What should I do?": the AI Advisory tab
@@ -152,13 +157,14 @@ facility, returning it to the depot, taking a fridge out of service. For these:
 3. **Do not carry it out yet.** The request shows "Awaiting approval".
 4. A Manager approves or rejects it, signing with their authenticator code.
    If rejected, their reason is shown; do what it says instead.
-5. Once approved, carry it out. When you record the stock removal (below), type
+5. Once approved, carry it out. When you record the stock removal (above), type
    the request number in **Approved request number**. That links the two and
    marks the request as carried out.
 
 The platform will not let you record stock as **discarded**, **transferred** or
-**returned** without an approved request number. **Used** and **correction** do
-not need one.
+**returned** without an approved request number. **Used** does not need one.
+Name the batch and the number of doses on the request when you know them: the
+approval then covers exactly that.
 
 **Printable form** on each request gives a paper copy with signature lines for
 the facility's file. If the platform is down, use the paper **Action request

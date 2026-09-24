@@ -13,9 +13,9 @@ Hackathon) for the 2026 South Africa MedTech Innovation Challenge.
 Everything runs through [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --extra app --extra web   # the pipeline, the service, the platform and the console
+uv sync --extra app --extra web   # the pipeline, the service and the platform
 uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
-uv run pytest                 # 719 tests
+uv run pytest                 # 777 tests
 ```
 
 **The platform (24 September 2026).** People now use ColdProof SA through a
@@ -65,6 +65,13 @@ uv run python web/serve.py                                    # terminal 2, http
 The Streamlit console that used to be the interface was retired from this copy
 on 24 September 2026; the platform in `web/` carries every one of its screens.
 
+The service refuses every request without a token. Once `init_platform.py` has
+written `COLDPROOF_SERVICE_TOKEN` to `.env`, the `curl` examples further down
+need `-H "Authorization: Bearer <token>"`; probes use the narrower
+`COLDPROOF_INGEST_TOKEN`, which opens the ingest routes only. With no token set
+at all the service answers only if `COLDPROOF_ALLOW_OPEN_SERVICE=1`, which is for
+a closed development machine.
+
 To check every credential, one real call per provider, no secret printed:
 
 ```bash
@@ -84,8 +91,8 @@ deterministic briefing and the system is fully functional, which is the point.
 
 | Document | What it is |
 |---|---|
-| **[`reports/SYSTEM_REPORT.md`](reports/SYSTEM_REPORT.md)** | What the system is, for a reader who is not going to open the code. The presentation source. |
-| **[`reports/TECHNICAL_ARCHITECTURE_REPORT.md`](reports/TECHNICAL_ARCHITECTURE_REPORT.md)** | The architecture, module by module, and Part B: the deployment, compliance and growth specifications. |
+| **[`docs/SYSTEM_REPORT.md`](docs/SYSTEM_REPORT.md)** | What the system is, for a reader who is not going to open the code. The presentation source. |
+| **[`docs/TECHNICAL_ARCHITECTURE_REPORT_1.md`](docs/TECHNICAL_ARCHITECTURE_REPORT_1.md)** | The architecture, module by module, and Part B: the deployment, compliance and growth specifications. |
 | **[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md)** | Every number the system uses, where it came from, and whether anyone has checked it against reality. **Read §1 and §6.** |
 | [`hardware/README.md`](hardware/README.md) | Probe firmware, sensor choice, Traccar setup. |
 | `data/09_reporting/validation_report.md` | Generated evidence. Failures and skips included. |
@@ -110,11 +117,14 @@ app/                 FastAPI service, route map, MQTT bridge, Traccar client,
 web/                 the signed-in platform (Django): accounts, roles, audit
                      trail, and one module per tab under web/portal/views/
 hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
-tests/               719 tests across 33 modules: domain library, stock
-                     batches, digital twin, sensors & telematics, durable
-                     store, registration lifecycle, route cost model, custody
-                     persistence, weather providers, pipeline contracts, the
-                     estate simulator, physics references, the platform
+tests/               28 test modules: domain library, stock batches, digital
+                     twin, sensors & telematics, durable store, registration
+                     lifecycle, route cost model, custody persistence, weather
+                     providers, pipeline contracts, the estate simulator,
+                     physics and Monte Carlo references, service auth
+web/tests/           8 test modules for the platform: accounts, roles, audit
+                     trail, action requests, privacy, hardening
+                     (777 tests across the 36 modules in total)
 ```
 
 **`lib/` holds no Kedro import.** The science stays runnable in a notebook, a
@@ -416,7 +426,7 @@ decisions that do pay:
   where vaccines spend more than 99% of their life, through each appliance's own
   digital twin.
 
-The dashboard draws the chosen road on an OpenStreetMap basemap, coloured by the
+The platform's Dispatch and Routing tab draws the chosen road on an OpenStreetMap basemap, coloured by the
 cargo temperature predicted at each point, with the vehicle running along it, from the same integration that produced the disposition, so the picture and the
 verdict cannot disagree. A leg with no road path is drawn dashed and red with a
 banner saying it is an estimate, because a straight line rendered like a route is
@@ -599,7 +609,7 @@ Wiring and firmware are in [`hardware/README.md`](hardware/README.md).
 > **The web platform no longer shows live vehicles** (removed 24 September 2026
 > on request: hospitals use their own trackers). Dispatch and Routing now gives
 > the driver road-by-road directions instead. The service routes below remain
-> for integrations and for the Streamlit console.
+> for integrations with a hospital's own tracker.
 
 A dot on a map is not an answer. `POST /v1/fleet/progress` projects a fix onto
 the planned polyline and returns progress along the plan, deviation from it, an
@@ -610,7 +620,7 @@ arrival rather than at the door.
 Two ways in, alternatives rather than a primary and a fallback:
 
 ```
-A phone:   Traccar Client → Server URL <backend>/v1/telematics/incoming
+A phone:   Traccar Client → Server URL <backend>/v1/telematics/incoming?token=<ingest token>
                             Identifier  the asset id
 A server:  python -m app.traccar_client --server https://traccar.example.org
 ```
@@ -659,7 +669,7 @@ the bbox was written down three times; here it is written once.
 **A degraded run says so.** No road graph means every route is returned as a
 flagged straight-line estimate with its reason attached, never as a road route.
 `graph_metrics.available` and `system_status.degraded` carry it, the API reports
-it, and the dashboard shows it. Set `runtime.strict: true` to turn every
+it, and the platform shows it. Set `runtime.strict: true` to turn every
 degradation into a hard failure instead.
 
 **A SKIP is never a PASS.** The validation suite reports skipped checks
@@ -722,7 +732,7 @@ because a destroyed record and one that never existed must not look identical.
 **The store is the register, not a copy of it.** Startup used to seed `STATE`
 from `conf/base/parameters.yml` alone and never read the appliance table back,
 which quietly broke both ends of the lifecycle: an appliance registered through
-the dashboard was written to the database and vanished on the next restart, and a
+the dashboard (since retired) was written to the database and vanished on the next restart, and a
 deleted one would have come back. Configuration is now the base layer, the store
 is overlaid on top of it, and anything the store marks decommissioned is not
 loaded at all.
@@ -761,28 +771,32 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing, 24 September 2026:** 719 tests across 33 modules, run
-with the real pytest, the real Kedro 0.19.15 and the real FastAPI against a
-copy of this folder with the national road graph loaded: 91 on the domain
-library, 50 on SAWS weather warnings, 46 pipeline contract tests, 44 on the
-digital twin, 43 on the readable certificate, 38 on sensor capability and
-telematics, 31 on planning, 27 second-audit regressions (the VVM kinetics, the
-freeze run, the vial curve, the restart paths), 24 on stock batches, 23 on the
-weather providers, 22 on the durable store, 21 on the FastAPI service itself,
-18 on road-name matching, 15 on forecast scoring, 13 on vehicle tracking, 13 on
-route speed, 12 on the route cost model, 12 first-audit regressions, 11 on the
-estate simulator and the live feed, 11 on the dashboard render harness, 10 on
-the registration lifecycle, 10 on road distance, 8 on custody persistence and 6
-on layout rules. The pipeline contract tests execute every node in dependency
+**Tested and passing, 24 September 2026:** 777 tests across 36 modules. They
+cover the domain library, SAWS weather warnings, the pipeline contracts, the
+digital twin, the readable certificate, sensor capability and telematics,
+planning, the first and second audit regressions (the VVM kinetics, the freeze
+run, the vial curve, the restart paths), stock batches, the weather providers,
+the durable store, the FastAPI service and its service token, road names, road
+distance and route speed, forecast scoring, vehicle tracking, the route cost
+model, the estate simulator and the live feed, the registration lifecycle and
+custody persistence. They include 32 physics and maths reference tests
+(`tests/test_physics_reference.py`), 30 Monte Carlo tests checked against
+closed-form statistics (`tests/test_simulation_reference.py`) and 5 real-data
+validation-loop tests. The platform's own tests in `web/tests/` cover sign-in,
+the second factor, lockout, sessions, the role matrix on every route, the audit
+trail chain, action request approvals, the privacy features, and a hardening
+suite (`web/tests/test_web_hardening.py`). The pipeline contract tests execute every node in dependency
 order against the real `parameters.yml` and check each output actually
 serialises as its catalog entry declares, which catches the tuple-keys-in-JSON
 class of bug before the expensive stages run.
 
 Also run for real on that date: `kedro run --pipeline analysis` (15 of 15
 nodes, 26 seconds), every one of the service's endpoints through a smoke script
-(no 5xx responses, nothing slower than 3 seconds), and the dashboard harness
-(eight scenarios including simulated SAWS warnings, and 32 structural checks on
-the rendered page).
+(no 5xx responses, nothing slower than 3 seconds), and the dashboard harness,
+since retired with the dashboard (eight scenarios including simulated SAWS
+warnings, and 32 structural checks on the rendered page). The validation suite
+reads 19 PASS, 0 FAIL and 1 SKIP of 20; the skip is forecast accuracy against a
+real probe, because there is no real probe data yet.
 
 Verified end to end in earlier passes, in a separate process each time: the twin
 registry **accumulates** across runs (6 → 12 observations over two runs, never

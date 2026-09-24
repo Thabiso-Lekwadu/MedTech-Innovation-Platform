@@ -318,14 +318,21 @@ def stock_in(request, asset_id: str):
 REMOVAL_REASONS = {"used", "discarded", "transferred", "returned", "correction"}
 
 
-def _needs_approval(request, asset_id: str, reason: str):
+def _needs_approval(request, asset_id: str, batch_id: str, reason: str, doses: int):
     """Discarding, transferring or returning stock is an executive decision.
     Anyone without approval rights must quote an approved action request for
-    this appliance; Managers act on their own authority and are audited."""
+    this appliance; Managers act on their own authority and are audited. A
+    correction changes the record itself, so only a Manager records one.
+
+    On success the approval is claimed (it cannot be used twice) and left on
+    the request for `stock_out` to complete or release."""
     from ..actions_policy import REMOVAL_NEEDS_APPROVAL
-    from .actions import approved_request_for
+    from .actions import approval_covers, approved_request_for, claim
 
     request._cp_approval = None
+    if reason == "correction" and not can(request.user, "approve_action"):
+        return ("error", "A stock correction changes the record, so a Manager records it. "
+                         "Ask your facility manager, and tell them the batch and the right count.")
     wanted = REMOVAL_NEEDS_APPROVAL.get(reason)
     if not wanted:
         return None
@@ -337,12 +344,17 @@ def _needs_approval(request, asset_id: str, reason: str):
         return ("error", f"Recording stock as {reason} needs an approved action request for "
                          f"{asset_id}. Ask for one on the AI Advisory or Action Requests tab, and type "
                          "its number (for example AR-2026-0001) here once a Manager has approved it.")
+    problem = approval_covers(approval, request.user, batch_id, doses)
+    if problem:
+        return ("error", problem)
+    if not claim(approval):
+        return ("error", f"{approval.ref} has just been used for another removal.")
     request._cp_approval = approval
     return None
 
 
 def _complete_approval(request, approval, batch_id: str, doses: int) -> None:
-
+    approval.refresh_from_db()
     approval.status = "completed"
     approval.completed_by, approval.completed_at = request.user, timezone.now()
     approval.outcome_note = f"Recorded on the Cold Chain Monitor: {doses:,} doses removed from batch {batch_id}."
@@ -367,7 +379,7 @@ def stock_out(request, asset_id: str, batch_id: str):
         result = ("error", "Choose a reason and a whole, non-negative number of doses.")
     else:
         result = (("error", ID_MESSAGE) if contains_id_number(note)
-                  else _needs_approval(request, asset_id, reason))
+                  else _needs_approval(request, asset_id, batch_id, reason, part))
     if result is None:
         approval = getattr(request, "_cp_approval", None)
         if approval is not None:
@@ -388,6 +400,9 @@ def stock_out(request, asset_id: str, batch_id: str):
                                  f"{out.get('reason')}. At removal the batch was "
                                  f"{(at.get('disposition') or '').upper()}.")
         except SERVICE_ERRORS as exc:
+            if approval is not None:
+                from .actions import release
+                release(approval)
             result = ("error", error_text(exc))
     ctx = _stock_context(request, asset_id, "out")
     ctx.update(perms(request, "record_stock"))

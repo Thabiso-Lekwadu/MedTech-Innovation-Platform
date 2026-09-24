@@ -16,7 +16,9 @@ services:
 
   backend:
     build: .
-    ports: ["8000:8000"]
+    # Published on this computer only. Put a TLS proxy in front before
+    # opening it to a network.
+    ports: ["127.0.0.1:8000:8000"]
     # Read-write. The service writes the durable store (coldproof.sqlite3),
     # the twin registry and the telemetry stream under data/. Mounted
     # read-only, every reading, calibration and custody record fails to

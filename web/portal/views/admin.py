@@ -61,10 +61,11 @@ def audit(request):
                else "failure", detail={"entries": verification["entries"],
                                        "first_bad_seq": verification["first_bad_seq"]})
     try:
-        page = max(1, int(request.GET.get("page", "1")))
+        page = max(1, int(request.GET.get("page", "1")[:9]))
     except ValueError:
         page = 1
     total = qs.count()
+    page = min(page, max(1, -(-total // PAGE)))
     events = list(qs[(page - 1) * PAGE: page * PAGE])
     rows = [{"e": e, "sentence": describe(e)} for e in events]
     since_day = timezone.now() - datetime.timedelta(days=1)
@@ -106,10 +107,10 @@ def audit_export(request):
     return resp
 
 
-def _csv_safe(value) -> str:
+def _csv_safe(value):
     """Stop a spreadsheet treating a cell as a formula (CSV injection)."""
-    text = "" if value is None else str(value)
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+    from ..csvsafe import csv_safe
+    return csv_safe(value)
 
 
 # --- User management ---------------------------------------------------------------------------

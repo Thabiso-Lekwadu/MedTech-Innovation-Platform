@@ -17,6 +17,23 @@ from .models import AuditEvent
 
 logger = logging.getLogger("coldproof.audit")
 _append_lock = threading.Lock()
+_current = threading.local()
+
+
+class CurrentRequestMiddleware:
+    """Remembers the request being served on this thread, so events written
+    from model signals (a user created, a role changed) name the person who
+    did it instead of appearing as done by nobody."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        _current.request = request
+        try:
+            return self.get_response(request)
+        finally:
+            _current.request = None
 
 #: Actions the platform records. A fixed vocabulary keeps the trail searchable
 #: and stops free text drifting into it.
@@ -54,7 +71,9 @@ def client_ip(request) -> str | None:
     if getattr(settings, "COLDPROOF_TRUST_PROXY", False):
         forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
         if forwarded:
-            return forwarded.split(",")[0].strip() or None
+            # The proxy appends the address it saw; anything to the left of
+            # that was written by the client and can be anything.
+            return forwarded.split(",")[-1].strip() or None
     return request.META.get("REMOTE_ADDR") or None
 
 
@@ -88,6 +107,8 @@ def record(action: str, *, request=None, user=None, outcome: str = "success",
         raise ValueError(f"Unknown audit action {action!r}")
     from portal.rbac import primary_role
 
+    if request is None and user is None:
+        request = getattr(_current, "request", None)
     if user is None and request is not None:
         user = getattr(request, "user", None)
     authenticated = bool(user is not None and getattr(user, "is_authenticated", False))

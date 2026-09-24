@@ -107,7 +107,7 @@ def test_lockout_after_repeated_failures(client, make_user, settings):
     for _ in range(settings.COLDPROOF_LOCKOUT_THRESHOLD):
         assert _login(client, "nurse", "wrong-password").status_code == 401
     # Even the right password is refused while locked.
-    assert _login(client, "nurse").status_code == 403
+    assert _login(client, "nurse").status_code == 401     # same as a wrong password
     assert AuditEvent.objects.filter(action="account_locked").count() == 1
     prof = Profile.objects.get(user__username="nurse")
     prof.locked_until = None

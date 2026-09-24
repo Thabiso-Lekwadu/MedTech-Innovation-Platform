@@ -302,6 +302,13 @@
     var region = evt.detail.target || elt;
     if (document.hidden || busyIn(region)) { evt.preventDefault(); }
   });
+  // Automatic refreshes say so, so that the server does not count them as the
+  // person being at the computer: the idle sign-out must still happen on a
+  // monitor left open on a shared clinic PC.
+  document.addEventListener("htmx:configRequest", function (evt) {
+    if (isLive(evt.detail.elt)) { evt.detail.headers["X-CP-Background"] = "1"; }
+  });
+
   document.addEventListener("htmx:beforeSwap", function (evt) {
     if (isLive(evt.detail.elt)) {
       var status = evt.detail.xhr ? evt.detail.xhr.status : 200;

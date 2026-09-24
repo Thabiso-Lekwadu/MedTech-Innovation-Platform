@@ -51,6 +51,17 @@ def test_open_mode_is_reported_as_degraded(api):
     assert any("COLDPROOF_SERVICE_TOKEN" in note for note in h["degraded"])
 
 
+def test_without_a_token_the_service_refuses_unless_open_mode_was_chosen(api):
+    api.mp.delenv("COLDPROOF_SERVICE_TOKEN", raising=False)
+    api.mp.delenv("COLDPROOF_ALLOW_OPEN_SERVICE", raising=False)
+    assert api.get("/health").status_code == 200
+    for path in ("/v1/assets", "/v1/consignments", "/docs"):
+        r = api.get(path)
+        assert r.status_code == 503 and "COLDPROOF_SERVICE_TOKEN" in r.json()["detail"], path
+    api.mp.setenv("COLDPROOF_ALLOW_OPEN_SERVICE", "1")
+    assert api.get("/v1/assets").status_code == 200
+
+
 def test_with_a_token_every_route_but_health_refuses_an_anonymous_call(api):
     api.mp.setenv("COLDPROOF_SERVICE_TOKEN", SERVICE)
     assert api.get("/health").status_code == 200

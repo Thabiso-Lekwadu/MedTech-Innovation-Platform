@@ -95,15 +95,26 @@ Rules the platform enforces:
 
 - You cannot sign your own request. Another Manager or an Administrator must.
 - A wrong code signs nothing, and the failed attempt is written to the audit
-  trail.
+  trail. Five wrong codes in a row lock your account for 15 minutes, the same
+  as five wrong passwords, and sign you out.
 - Each signature covers a fingerprint of the request. If the stored request is
   ever changed afterwards, the page says the signature no longer verifies.
 - An approved discard, transfer or return is used once: the stock removal that
   quotes its number marks it as carried out.
+- An approval covers what was asked for: the batch named on the request, and
+  no more than the number of doses on it. If the request names neither, it
+  covers any batch in that appliance. So when you approve, check the batch and
+  the number; ask the nurse to submit a corrected request if either is wrong.
+- Only the person who asked, or a Manager, can quote the approval. A colleague
+  on the next shift asks you to record it, or submits their own request.
 
 Managers can record a discard, transfer or return directly, on their own
 authority; it is audited under their name. Quote a request number anyway when
 there is one.
+
+**Stock corrections** (fixing a count that was recorded wrongly) are recorded
+by Managers only, because they change the record itself. A nurse who finds a
+wrong count tells you the batch and the right number.
 
 Print the **Printable form** for the facility's file when your policy needs a
 wet signature as well.

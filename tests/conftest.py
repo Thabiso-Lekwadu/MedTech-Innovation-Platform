@@ -30,6 +30,8 @@ import yaml
 import os  # noqa: E402
 
 os.environ["COLDPROOF_NO_DOTENV"] = "1"
+# Most service tests run without a token, which a real service refuses.
+os.environ.setdefault("COLDPROOF_ALLOW_OPEN_SERVICE", "1")
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"

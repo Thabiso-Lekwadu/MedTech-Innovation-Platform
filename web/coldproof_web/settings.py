@@ -29,7 +29,11 @@ if str(SRC) not in sys.path:
 # file two different ways. Real environment variables win over `.env`.
 from coldproof_sa.lib.weather_engine import load_dotenv  # noqa: E402
 
-load_dotenv(ROOT / ".env")
+# COLDPROOF_NO_DOTENV=1 (set by the test settings) turns this off as well: the
+# explicit path used to bypass it, so a workstation's real service token leaked
+# into the service's own tests and they failed with 401.
+if os.environ.get("COLDPROOF_NO_DOTENV") != "1":
+    load_dotenv(ROOT / ".env")
 
 
 def _env(name: str, default: str = "") -> str:
@@ -102,6 +106,7 @@ MIDDLEWARE = [
     # Every route needs a signed-in user unless it is explicitly marked
     # @login_not_required (only sign-in itself and the static files).
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "audit.service.CurrentRequestMiddleware",
     "accounts.middleware.SessionPolicyMiddleware",
     "accounts.middleware.SecondFactorMiddleware",
     "accounts.middleware.PrivacyNoticeMiddleware",

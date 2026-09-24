@@ -34,6 +34,7 @@ class FakeService:
     def __init__(self):
         self.calls: list[tuple[str, str, dict | None, dict | None]] = []
         self.down = False
+        self.fail_remove = False
 
     def __call__(self, method, path, *, params=None, json=None, timeout=None):
         from portal import backend
@@ -56,6 +57,8 @@ class FakeService:
                               "disposition": "usable"}}
         if method == "POST" and path.startswith("/v1/assets/TEST-FRIDGE-01/stock/") and path.endswith("/remove"):
             body = json or {}
+            if self.fail_remove:
+                raise backend.BackendError(409, "The batch has already been removed.")
             return {"doses_removed": body.get("doses", 10), "reason": body.get("reason"),
                     "exposure_at_removal": {"disposition": "usable"}}
         if path.startswith("/v1/assets/"):

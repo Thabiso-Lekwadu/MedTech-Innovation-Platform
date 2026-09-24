@@ -28,7 +28,7 @@ from audit.service import record
 
 from accounts.privacy import ID_MESSAGE, contains_id_number
 
-from ..actions_policy import ACTIONS, EXECUTIVE, PROTECTIVE, guidance, kind_of, label_of
+from ..actions_policy import ACTIONS, PROTECTIVE, guidance, kind_of, label_of
 from ..decorators import area
 from ..models import ActionRequest
 from ..rbac import can
@@ -261,13 +261,24 @@ def action_detail(request, ref: str):
                     profile = profile_for(request.user)
                     secret = security.decrypt(profile.totp_secret_enc) if profile.totp_secret_enc else None
                     step_ok = security.verify_totp(secret, d["code"], profile.totp_last_step) if secret else None
-                    if step_ok is None:
+                    if step_ok is None or not security.accept_totp_step(profile, step_ok):
                         record("action_signature_failed", request=request, outcome="failure",
                                target_type="action_request", target_id=req.ref)
+                        # The code is a second factor: guessing it is limited
+                        # exactly as guessing it at sign-in is.
+                        if security.register_failure(profile):
+                            record("account_locked", request=request, outcome="success",
+                                   target_type="user", target_id=request.user.pk,
+                                   detail={"minutes": settings.COLDPROOF_LOCKOUT_MINUTES,
+                                           "reason": "wrong approval codes"})
+                            from django.contrib.auth import logout
+                            logout(request)
+                            messages.error(request, "Too many wrong codes. The account is locked for "
+                                                    f"{settings.COLDPROOF_LOCKOUT_MINUTES} minutes.")
+                            return redirect("accounts:login")
                         decide_form.add_error("code", "That code did not match. Use the current code from your authenticator app.")
                     else:
-                        profile.totp_last_step = step_ok
-                        profile.save(update_fields=["totp_last_step"])
+                        security.clear_failures(profile)
                         now = timezone.now()
                         note = (d.get("note") or "").strip()
                         with transaction.atomic():
@@ -332,3 +343,35 @@ def approved_request_for(ref: str, asset_id: str, allowed_actions: set[str]) -> 
     if req is None or signature_valid(req) is not True:
         return None
     return req
+
+
+def approval_covers(req: ActionRequest, user, batch_id: str, doses: int) -> str | None:
+    """Why this approval does not cover this removal, or None if it does.
+
+    An approval is for what was asked for: the batch named on the request (if
+    one was), no more doses than were approved (if a number was), carried out
+    by the person who asked or by someone who could have approved it."""
+    if req.batch_id and req.batch_id != batch_id:
+        return f"{req.ref} approved batch {req.batch_id}, not {batch_id}."
+    if req.doses:
+        if doses <= 0:
+            return (f"{req.ref} approved {req.doses:,} doses. Type the number of doses, "
+                    "not 0 for the whole batch.")
+        if doses > req.doses:
+            return f"{req.ref} approved {req.doses:,} doses; you entered {doses:,}."
+    if req.requested_by_id != user.pk and not can(user, "approve_action"):
+        return (f"{req.ref} was requested by someone else. The person who asked, or a "
+                "Manager, records it.")
+    return None
+
+
+def claim(req: ActionRequest) -> bool:
+    """Take the approval for this removal, once. A conditional update, so two
+    removals posted at the same moment cannot both use it."""
+    return ActionRequest.objects.filter(pk=req.pk, status="approved").update(status="completed") == 1
+
+
+def release(req: ActionRequest) -> None:
+    """Give the approval back when the removal did not happen."""
+    ActionRequest.objects.filter(pk=req.pk, status="completed", completed_at__isnull=True
+                                 ).update(status="approved")

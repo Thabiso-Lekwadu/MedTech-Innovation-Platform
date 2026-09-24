@@ -96,7 +96,11 @@ def route_map_html(geometry: dict,
         "roadsIndexed": bool(geometry.get("roads_indexed")),
         "roadsNote": geometry.get("roads_note", ""),
     }
-    return _PAGE.replace("__PAYLOAD__", json.dumps(payload)) \
+    # Escaped as Django's json_script does, so a name containing "</script>"
+    # cannot end the script block.
+    safe_json = (json.dumps(payload).replace("<", "\\u003c").replace(">", "\\u003e")
+                 .replace("&", "\\u0026"))
+    return _PAGE.replace("__PAYLOAD__", safe_json) \
                 .replace("__HEIGHT__", str(height)) \
                 .replace("__LEAFLET_CSS__", LEAFLET_CSS) \
                 .replace("__LEAFLET_JS__", LEAFLET_JS)
@@ -145,6 +149,13 @@ _PAGE = """
 </div>
 <script>
 const D = __PAYLOAD__;
+// Road and facility names come from OpenStreetMap and the national register,
+// which anyone can edit. They are text, never markup.
+function esc(v) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 
 // An initial view is set immediately, before anything is added. Leaflet needs
 // a centre and a zoom before it will accept a layer, and a payload with no
@@ -245,7 +256,7 @@ if (D.pointRoads && D.pointRoads.length) {
                  || 'unnamed road';
     const frac = (cum[Math.min(i, cum.length - 1)] || 0) / total;
     const t = tempAt(frac);
-    let html = '<b>' + road + '</b>';
+    let html = '<b>' + esc(road) + '</b>';
     if (t !== null && t !== undefined) {
       // The verdict travels with the number. With no legend on the map, a
       // bare "9.4 °C" would leave the reader to remember this product's
@@ -296,16 +307,16 @@ if (D.pointRoads && D.pointRoads.length) {
 // indexed the map cannot silently pretend otherwise.
 const noteBox = document.getElementById('note');
 if (!D.roadsIndexed && !D.estimated && !(D.roads && D.roads.length)) {
-  noteBox.innerHTML = '<b>Road names not indexed</b><br>' + (D.roadsNote ||
+  noteBox.innerHTML = '<b>Road names not indexed</b><br>' + esc(D.roadsNote ||
     'Build the index with: uv run coldproof-build --road-names');
   noteBox.style.display = 'block';
 }
 
 L.marker([D.origin.lat, D.origin.lon]).addTo(map)
- .bindPopup('<b>' + D.origin.name + '</b><br>' + D.origin.id + '<br>Depot / origin');
+ .bindPopup('<b>' + esc(D.origin.name) + '</b><br>' + esc(D.origin.id) + '<br>Depot / origin');
 L.circleMarker([D.destination.lat, D.destination.lon],
   {radius:8, color:'#111', weight:2, fillColor:'#fff', fillOpacity:1}).addTo(map)
- .bindPopup('<b>' + D.destination.name + '</b><br>' + D.destination.id + '<br>Drop point');
+ .bindPopup('<b>' + esc(D.destination.name) + '</b><br>' + esc(D.destination.id) + '<br>Drop point');
 
 // --- a real fix, if there is one ------------------------------------------
 if (D.live && D.live.lat !== undefined) {
@@ -375,7 +386,7 @@ if (D.estimated) {
   const b = document.createElement('div');
   b.className = 'chip'; b.id = 'banner';
   b.innerHTML = '<b>Straight-line estimate</b><br>' +
-     (D.note || 'No road path was found, so this line is not a route anyone can drive.');
+     esc(D.note || 'No road path was found, so this line is not a route anyone can drive.');
   document.getElementById('wrap').appendChild(b);
 }
 
@@ -385,7 +396,7 @@ function render(frac) {
   const t = tempAt(frac);
   const hrs = D.driveHours * frac;
   hud.innerHTML =
-    (D.title ? '<div style="color:#6b7280;font-size:11px">' + D.title + '</div>' : '') +
+    (D.title ? '<div style="color:#6b7280;font-size:11px">' + esc(D.title) + '</div>' : '') +
     '<b style="color:' + colourFor(t) + '">' +
       (t === null ? ', ' : t.toFixed(2) + ' °C') + '</b>' +
     '<div style="color:#4b5563">' + (D.distanceKm * frac).toFixed(0) + ' / ' +

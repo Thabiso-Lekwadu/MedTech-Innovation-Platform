@@ -99,6 +99,16 @@ def decrypt(token: str) -> str | None:
 
 
 # --- lockout ------------------------------------------------------------------------
+def accept_totp_step(profile, step: int) -> bool:
+    """Record `step` as used, once. A conditional update, so two requests
+    carrying the same code at the same moment cannot both succeed."""
+    updated = type(profile).objects.filter(pk=profile.pk, totp_last_step__lt=step
+                                           ).update(totp_last_step=step)
+    if updated:
+        profile.totp_last_step = step
+    return updated == 1
+
+
 def register_failure(profile) -> bool:
     """Count a failed attempt; returns True when this one locked the account."""
     profile.failed_attempts += 1

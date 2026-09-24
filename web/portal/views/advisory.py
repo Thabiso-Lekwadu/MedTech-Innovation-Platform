@@ -16,6 +16,7 @@ signed approval first.
 from __future__ import annotations
 
 import re
+import threading
 from datetime import datetime
 
 from django import forms
@@ -52,6 +53,10 @@ def _ranked(assets: list[dict]) -> list[dict]:
                                          a.get("asset_id", "")))
 
 
+_MODEL_SLOTS = threading.BoundedSemaphore(2)
+_MODEL_TIMEOUT_S = 600
+
+
 @area("advisory")
 @require_http_methods(["GET", "POST"])
 def advisory(request):
@@ -73,16 +78,35 @@ def advisory(request):
             ctx["error"] = "Choose an appliance from the list."
         else:
             asset_id = form.cleaned_data["asset_id"]
-            # Only the identifier crosses to the service. The service builds the
-            # figures from its own record; the engine has already decided.
-            try:
-                out = backend.post("/v1/ai/advisory", {
-                    "asset_id": asset_id,
-                    "force_deterministic": bool(form.cleaned_data["force_deterministic"])},
-                    timeout=600)
-            except SERVICE_ERRORS as exc:
-                ctx["error"] = error_text(exc)
+            template_only = bool(form.cleaned_data["force_deterministic"])
+            # A local model can take minutes on a clinic computer, and every
+            # one of those minutes holds a platform thread. So: one explanation
+            # at a time per person, and at most MODEL_SLOTS being written at
+            # once for everybody. The written template is cheap and never waits.
+            user_key = f"cp-adv-busy:{request.user.pk}"
+            slot = template_only or _MODEL_SLOTS.acquire(blocking=False)
+            mine = slot and (template_only or cache.add(user_key, 1, timeout=_MODEL_TIMEOUT_S))
+            if not mine:
+                if slot and not template_only:
+                    _MODEL_SLOTS.release()
+                ctx["error"] = ("An explanation is already being written. Try again in a minute; "
+                                "the What to do now steps above do not need it.")
+                out = None
             else:
+                try:
+                    # Only the identifier crosses to the service. The service builds the
+                    # figures from its own record; the engine has already decided.
+                    out = backend.post("/v1/ai/advisory", {
+                        "asset_id": asset_id, "force_deterministic": template_only},
+                        timeout=_MODEL_TIMEOUT_S)
+                except SERVICE_ERRORS as exc:
+                    ctx["error"] = error_text(exc)
+                    out = None
+                finally:
+                    if not template_only:
+                        cache.delete(user_key)
+                        _MODEL_SLOTS.release()
+            if out is not None:
                 record("advisory_requested", request=request, target_type="asset", target_id=asset_id,
                        detail={"mode": out.get("mode", "")})
                 cache.set(_key(request), {"asset_id": asset_id, "markdown": out.get("markdown", "")}, 3600)

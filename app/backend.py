@@ -40,7 +40,6 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -385,8 +384,19 @@ def service_auth_mode() -> str:
 @app.middleware("http")
 async def _require_service_token(request, call_next):
     service = os.environ.get("COLDPROOF_SERVICE_TOKEN", "").strip()
-    if not service or request.url.path in _OPEN_PATHS or request.method == "OPTIONS":
+    if request.url.path in _OPEN_PATHS or request.method == "OPTIONS":
         return await call_next(request)
+    if not service:
+        # No token means anything that can reach the port can read and change
+        # the custody record. That is allowed only when someone has said so on
+        # purpose (a developer's machine, the test suite), never by omission.
+        if os.environ.get("COLDPROOF_ALLOW_OPEN_SERVICE", "").strip() == "1":
+            return await call_next(request)
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "The service has no COLDPROOF_SERVICE_TOKEN set, so it refuses "
+                                       "every request. Run `uv run python web/init_platform.py` and "
+                                       "restart, or set COLDPROOF_ALLOW_OPEN_SERVICE=1 for a closed "
+                                       "development machine only."}, status_code=503)
     presented = _presented_token(request)
     ok = bool(presented) and hmac.compare_digest(presented.encode(), service.encode())
     if not ok and request.url.path in _INGEST_PATHS:
@@ -1610,8 +1620,13 @@ def _require(obj, label: str):
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
+#: The same rule the platform applies to appliance identifiers. Anything else
+#: in an identifier (spaces, slashes, markup) is refused at the door.
+ASSET_ID_PATTERN = r"^[A-Za-z0-9_.\-]{1,64}$"
+
+
 class TelemetryIn(BaseModel):
-    asset_id: str
+    asset_id: str = Field(..., pattern=ASSET_ID_PATTERN)
     temperature: float = Field(..., ge=-60.0, le=80.0)
     humidity: float | None = Field(None, ge=0.0, le=100.0)
     # Unix epoch seconds at which the reading was MEASURED, from the device's
@@ -1619,7 +1634,7 @@ class TelemetryIn(BaseModel):
     # replayed buffer on the time axis it was recorded on, rather than the one
     # it happened to arrive on.
     timestamp: float | None = None
-    probe_origin: str = "unspecified"
+    probe_origin: str = Field("unspecified", max_length=40)
     # The instrument model, e.g. "dht22", "tmp117", "sht4x". The backend's
     # capability registry uses it to decide what this reading can support: a
     # probe that cannot read below 0 degC may not certify "no freeze excursion".
@@ -1630,7 +1645,7 @@ class TelemetryIn(BaseModel):
 
 
 class AssetIn(BaseModel):
-    asset_id: str
+    asset_id: str = Field(..., pattern=ASSET_ID_PATTERN)
     facility_id: str
     kind: str = "fridge"
     # What this unit is commissioned to hold. A fridge in a clinic holds
@@ -5970,5 +5985,5 @@ def map_centre():
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host=os.environ.get("COLDPROOF_HOST", "0.0.0.0"),
+    uvicorn.run(app, host=os.environ.get("COLDPROOF_HOST", "127.0.0.1"),
                 port=int(os.environ.get("COLDPROOF_PORT", "8000")))

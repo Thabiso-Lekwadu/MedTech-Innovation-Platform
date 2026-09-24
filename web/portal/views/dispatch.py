@@ -4,7 +4,6 @@ vehicle. The route map is the console's own map builder (app/route_map.py),
 served in a frame, so the picture is drawn by exactly the same code."""
 from __future__ import annotations
 
-import csv
 import io
 import json
 import re
@@ -25,6 +24,7 @@ from audit.service import record
 from accounts.privacy import ID_MESSAGE, contains_id_number
 from .. import backend
 from ..charts import bar_chart, line_chart
+from ..csvsafe import SafeWriter
 from ..decorators import area
 from .common import SERVICE_ERRORS, error_text, perms, products
 from .monitor import _check_id, facility_matches
@@ -436,7 +436,7 @@ def plan_csv(request):
         raise Http404
     slots = cached["result"].get("slots") or []
     out = io.StringIO()
-    w = csv.writer(out)
+    w = SafeWriter(out)
     w.writerow(["Rank", "Depart", "Days ahead", "Mean ambient (°C)", "Max ambient (°C)", "Peak cargo (°C)",
                 "Arrival (°C)", "Disposition", "Limited by", "Doses lost", "Heat budget", "Freeze risk",
                 "SAWS warnings", "Advised"])

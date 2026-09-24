@@ -67,8 +67,7 @@ class Area:
     needs_training: bool = False
 
 
-#: Same tabs, same order, as the Streamlit console, plus the two the console
-#: never had (it had no users and no audit trail).
+#: The platform's tabs, in the order they appear.
 AREAS: tuple[Area, ...] = (
     Area("monitor", "Cold Chain Monitor", "portal:monitor", "view_monitor", "live",
          ("GET /v1/assets", "GET /v1/assets/{id}", "GET /v1/assets/{id}/history",

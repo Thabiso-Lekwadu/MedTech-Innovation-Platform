@@ -2,7 +2,6 @@
 access to one's own information, no ID numbers in free text, erasure."""
 from __future__ import annotations
 
-import json
 
 import pytest
 from django.core.management import call_command
@@ -73,14 +72,47 @@ def test_optional_data_only_with_consent_and_withdrawal_deletes_it(make_user, se
     assert PrivacyDecision.objects.filter(user=user).count() == 3
 
 
+def _pdf_text(raw: bytes) -> str:
+    """The text drawn on every page of a PDF made by coldproof_sa.lib.pdf."""
+    import re
+    import zlib
+    out = []
+    for m in re.finditer(rb"stream\n(.*?)\nendstream", raw, re.S):
+        body = zlib.decompress(m.group(1)).decode("latin-1")
+        out += [t.replace("\\(", "(").replace("\\)", ")") for t in re.findall(r"\((.*?)(?<!\\)\) Tj", body)]
+    return "\n".join(out)
+
+
 @pytest.mark.django_db
-def test_people_can_download_their_own_information(make_user, service):
+def test_people_can_download_their_own_information_as_a_readable_pdf(make_user, service):
     c = signed_in(Client(), make_user("nurse", CLINICAL, first_name="Thandi"))
+    c.get(reverse("portal:monitor"))
     r = c.post(reverse("accounts:my_information"), {"download": "1"})
-    data = json.loads(r.content)
-    assert data["account"]["username"] == "nurse" and data["account"]["first_name"] == "Thandi"
-    assert "audit_trail" in data and "privacy_decisions" in data
-    assert "password" not in r.content.decode().lower().replace("password_changed", "")
+    assert r.status_code == 200 and r["Content-Type"] == "application/pdf"
+    assert r["Content-Disposition"].endswith('my-information-nurse.pdf"')
+    assert r.content.startswith(b"%PDF-1.4") and r.content.rstrip().endswith(b"%%EOF")
+    text = _pdf_text(r.content)
+    for expected in ("My information", "nurse", "Thandi", "Your privacy choices",
+                     "What the audit trail records about you", "opened the Cold Chain Monitor",
+                     "Your rights"):
+        assert expected in text, expected
+    assert "pbkdf2" not in text and "argon2" not in text and "scrypt" not in text
+    from audit.models import AuditEvent
+    ev = AuditEvent.objects.filter(action="personal_data_exported").order_by("seq").last()
+    assert ev and ev.detail.get("format") == "pdf"
+
+
+@pytest.mark.django_db
+def test_the_pdf_copy_survives_a_long_history_and_odd_characters(make_user, service):
+    user = make_user("nurse2", CLINICAL, first_name="Nomsa", last_name="O'Brien (Ndlovu) \u2013 \u00e9")
+    c = signed_in(Client(), user)
+    for _ in range(260):
+        c.get(reverse("portal:monitor"))
+    r = c.post(reverse("accounts:my_information"), {"download": "1"})
+    assert r.status_code == 200
+    text = _pdf_text(r.content)
+    assert "Page 2" in text and "O'Brien (Ndlovu)" in text
+    assert text.count("opened the Cold Chain Monitor") == 200
 
 
 @pytest.mark.django_db

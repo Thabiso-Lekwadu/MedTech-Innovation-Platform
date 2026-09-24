@@ -214,10 +214,13 @@ def data(request):
         if src.key == "service":
             where = where.replace("%s", "?")
         try:
-            page = max(1, int(request.GET.get("page", "1")))
+            page = max(1, min(int(request.GET.get("page", "1")[:9]), 10**6))
         except ValueError:
             page = 1
         total, rows = src.rows(table, names, where, params, PAGE, (page - 1) * PAGE)
+        if rows == [] and total and page > 1:
+            page = max(1, -(-total // PAGE))
+            total, rows = src.rows(table, names, where, params, PAGE, (page - 1) * PAGE)
         cells = [[_cell(n, v) for n, v in zip(names, r)] for r in rows]
         ctx.update({"columns": columns, "rows": cells, "total": total, "page": page,
                     "pages": max(1, -(-total // PAGE)), "col": col, "q": text,
@@ -227,13 +230,9 @@ def data(request):
     return render(request, "portal/data.html", ctx)
 
 
-def _csv_cell(value) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, (int, float)):
-        return str(value)
-    text = str(value)
-    return "'" + text if text[:1] in ("=", "+", "-", "@") else text
+def _csv_cell(value):
+    from ..csvsafe import csv_safe
+    return csv_safe(value)
 
 
 @area("data", audit_view=False)

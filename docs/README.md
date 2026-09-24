@@ -22,6 +22,7 @@ Read in this order:
 | [TRL_AND_TRACK.md](TRL_AND_TRACK.md) | Why TRL 4, why Category A, why Track 3, and how we address the other tracks | 2.1, 3 |
 | [SECURITY_AND_COMPLIANCE.md](SECURITY_AND_COMPLIANCE.md) | POPIA position, record integrity, credential handling, gaps | 7 |
 | [PLATFORM.md](PLATFORM.md) | The signed-in, role-based platform: stack choice, role matrix, audit trail, offline decision, what is not built yet | 7, Track 3 |
+| [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) | The final check: tests, physics and simulation checks, the security review and its fixes, and what still blocks a real deployment | 7 |
 
 **If you read one thing to decide whether to trust the rest**, read
 [SIMULATION_DISCLOSURE.md](SIMULATION_DISCLOSURE.md). It states what we cannot
@@ -38,6 +39,8 @@ yet demonstrate, in the same terms the system uses to report on itself.
 | [DATABASE.md](DATABASE.md) | The two databases, their schema, and reading them with and without SQL |
 | [training/](training/README.md) | Role manuals (Clinical User, Manager, Administrator), training guides for the Interruption Simulator and Dispatch & Routing, and printable training forms. Also on screen under **Help & training** |
 | [POPIA.md](POPIA.md) | Personal information: what is kept, on what ground, for how long, and what the organisation must do |
+| [SYSTEM_CHECK.md](SYSTEM_CHECK.md) and [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) | What was tested, what was fixed, and the steps before the first real site |
+| `ColdProof_SA_Application_Form_Responses.docx`, `ColdProof_SA_Comprehensive_Application_Report.docx` | The application answers and the supporting report, updated to this build |
 | [SYSTEM_CHECK.md](SYSTEM_CHECK.md) | What was tested on this build, what was fixed, and the risks that remain |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The full technical walkthrough, tab by tab |
 
@@ -57,7 +60,7 @@ tamper-evident certificate proving a consignment stayed cold.
 It is a working prototype at TRL 4. Our sensor readings in the demonstration are
 simulated and labelled as such everywhere they appear. The science, the
 software, the cryptography and the self-validation are real and tested across
-719 automated tests.
+777 automated tests.
 
 The single most valuable next step is one afternoon with one real refrigerator
 and one logger, which turns our thermal model from principled into measured.

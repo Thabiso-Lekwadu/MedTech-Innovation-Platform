@@ -5,7 +5,7 @@ There are two database files, and they hold different things.
 | File | Written by | Holds |
 |---|---|---|
 | `data/coldproof.sqlite3` (or `COLDPROOF_DB`) | The service | Appliances, every reading, stock batches, calibrations, forecasts, custody chains, certificates |
-| `data/platform.sqlite3` (or `COLDPROOF_WEB_DB`) | The web platform | User accounts, roles, sessions, authenticator secrets (encrypted), and the audit trail |
+| `data/platform.sqlite3` (or `COLDPROOF_WEB_DB`) | The web platform | User accounts, roles, sessions, authenticator secrets (encrypted), privacy decisions, training acknowledgements, action requests, and the audit trail |
 
 **You do not need to write SQL.** There are four ways in, in increasing order
 of effort.
@@ -266,8 +266,10 @@ over. We always verify against the stored document.
 
 `data/platform.sqlite3` is Django's database. The tables you are likely to want
 are `auth_user` (accounts), `auth_group` (the three roles), `accounts_profile`
-(lockout state and the encrypted authenticator secret), and `audit_auditevent`
-(the audit trail).
+(lockout state and the encrypted authenticator secret), `accounts_privacydecision`
+(privacy notice and consent), `accounts_trainingacknowledgement`,
+`portal_actionrequest` (action requests and their signed approvals), and
+`audit_auditevent` (the audit trail).
 
 Do not edit `audit_auditevent` by hand. Triggers refuse any UPDATE or DELETE on
 it, and every row is chained to the one before and signed, so a change made

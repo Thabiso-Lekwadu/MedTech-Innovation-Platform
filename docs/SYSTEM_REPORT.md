@@ -7,7 +7,7 @@
 | Product | ColdProof SA, a predictive cold-chain integrity system for vaccines and temperature-sensitive medicines |
 | Competition | 2026 South Africa MedTech Innovation Challenge (Department of Science, Technology and Innovation / Innovation Bridge), closing 25 September 2026, 23:59 SAST |
 | Entry | **Category A, TRL 4. Primary track: Track 3, Secure Workflow and Referral Systems**, with Track 1 (device capability) and Track 2 (AI decision support) integrated |
-| Status | Working, tested prototype. 719 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
+| Status | Working, tested prototype. 777 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
 | Applicant | Thabiso Lekwadu, founder, Tech Trail Digital Solutions (Johannesburg). Self-funded. Incubation and mentorship: mLab Northern Cape |
 | Report date | 18 September 2026, updated 24 September 2026 (stock batches, the live estate, the second audit, team, partners, funding, pricing and growth plan) |
 | Purpose | The presentation source document. Section 19 is a slide-by-slide outline built from it. Companion documents: the Technical Architecture Report (Part B holds the deployment, compliance and growth specifications), the Application Form Responses and the Comprehensive Application Report |
@@ -154,6 +154,13 @@ the wastage are highest.
 
 ## 6. How it works, screen by screen
 
+People use ColdProof SA through a signed-in web platform with twelve tabs, shown
+by role. A Clinical User sees the Cold Chain Monitor, AI Advisory and Action
+Requests. A Manager also approves action requests and sees the Interruption
+Simulator, Dispatch & Routing and Weather & Ambient. An Administrator sees
+everything, including Digital Twins, Validation, Audit Trail, System, Data and
+Users.
+
 ### 6.1 🌡️ Cold Chain Monitor: what is happening now
 
 - A banner names the single appliance to go to first, or says nothing needs
@@ -229,8 +236,10 @@ a batch.
   recommended first when one exists. Each slot says which warning touched it.
 - A map coloured by the predicted cargo temperature, with a hover readout of the
   road name and temperature at that point.
-- **Live vehicle** progress, deviation, ETA from observed speed, and predicted
-  against measured cargo temperature.
+- **Directions for the driver**: the route one road at a time in travel order,
+  with distances, and a printable page. The live vehicle panel was removed on
+  request, because hospitals track vehicles with their own systems; the service
+  still accepts position fixes for an integration.
 - **Proof of cold**: raise a consignment, record events, seal at dispatch,
   confirm on delivery, verify, download (section 8).
 
@@ -244,18 +253,38 @@ reason it applies, and the public instruction. Warnings are never invented.
 Until the SAWS key arrives they can be demonstrated from a file of simulated
 warnings, and every screen then says SIMULATED.
 
-### 6.6 🤖 AI Advisory
+### 6.6 🤖 AI Advisory and action requests
 
-Turns a decision into a paragraph for a report or a message. **The deterministic
-engine makes every decision; the language model only explains a decision already
-made, from figures it is given.** It runs locally on a CPU with no cloud, and if
-it is not installed the same briefing is written from templates.
+**What to do now**: numbered steps built by the deterministic engine from its
+own verdict on the appliance, the same with or without a language model. Below
+them, an optional plain-language briefing for a report or a message. **The
+deterministic engine makes every decision; the language model only explains a
+decision already made, from figures it is given.** It runs locally on a CPU with
+no cloud, and if it is not installed the same briefing is written from
+templates.
+
+**Action requests.** Protective actions (move to a cooler box, quarantine,
+backup cooling, report a fault) are done at once and reviewed by a Manager
+afterwards. Executive decisions (discard, release REVIEW stock, transfer, return
+to the depot, take an appliance out of service) need a Manager's signed
+approval, given with an authenticator code, before they happen. A Clinical User
+cannot record stock as discarded, transferred or returned without an approved
+request number.
 
 ### 6.7 🧪 Validation
 
 A 20-check evidence suite that publishes its own failures and skips, and
 "predict, then check": mean absolute error, bias and 95% interval coverage,
 counting real instruments only.
+
+### 6.8 Running the platform
+
+**Audit Trail**: every sign-in, page opened and change, as plain sentences,
+hash-chained and HMAC-signed, with a chain check and CSV export. **System**:
+which keys and settings were actually loaded. **Data**: both databases,
+read-only. **Users**: accounts and roles. Role manuals, training guides and
+printable forms (training record and sign-off, competency checklist, attendance
+register, action request form) are in `docs/training/`.
 
 ---
 
@@ -512,18 +541,22 @@ forecast; they demonstrate the mechanism, not a real week.
 
 ### Automated testing
 
-**719 tests across 33 modules, all passing**, run for real on 24 September 2026
-with the national road graph loaded. Covered: the degradation science, the fridge
-learning, sensor capability, the durable record, the route cost model, the
-custody record and certificate, the weather providers, the appliance lifecycle,
-vehicle tracking, forecast scoring, every pipeline node, and the service itself
-through HTTP.
+**777 tests across 36 modules, all passing**, run for real on 24 September 2026.
+Covered: the degradation science, the fridge learning, sensor capability, the
+durable record, the route cost model, the custody record and certificate, the
+weather providers, the appliance lifecycle, vehicle tracking, forecast scoring,
+every pipeline node, and the service itself through HTTP, including its service
+token. They include 32 physics and maths reference tests, 30 Monte Carlo tests
+checked against closed-form statistics, and 5 real-data validation-loop tests.
 
-### The interface harness
+### The platform tests
 
-Executes the entire dashboard with every button pressed across eight scenarios
-(healthy, interactive, removal, custody, SAWS warnings, uncalibrated, degraded,
-no backend), with **32 structural checks on the rendered page. All pass.**
+Every platform page is requested as every role, and every route must either
+check the role or be on a short, explicit public list. Further tests cover
+sign-in, the second factor, lockout, the rate limit, session limits, action
+request approvals, the audit trail chain, the privacy features and a hardening
+suite. The earlier interface harness for the Streamlit dashboard (eight
+scenarios, 32 structural checks) was retired with the dashboard.
 
 ### The validation suite
 
@@ -623,7 +656,7 @@ prediction nobody can check, or a certificate over data nobody can trust.
 | Technical support and security robustness | Sections 8, 12 and 15; `docs/SECURITY_AND_COMPLIANCE.md`, `docs/CERTIFICATE.md`; the Technical Architecture Report |
 | Scalability and health system integration | Sections 14 and 18; `docs/IMPACT_AND_READINESS.md`; Technical Architecture Report, sections 26 to 28 |
 | Team capability | Section 17; the Comprehensive Application Report, section 27 |
-| Overall quality, clarity and completeness | The documentation set, 719 tests, and a validation report that publishes its own skip |
+| Overall quality, clarity and completeness | The documentation set, 777 tests, and a validation report that publishes its own skip |
 
 ---
 
@@ -698,6 +731,13 @@ Almost none, by design. No patient data at all. Handler identity is never stored
 a salted one-way hash of a staff number instead. Vehicle positions are held
 against an asset, not a person (a retention limit is still to be set).
 
+The platform holds staff accounts, and the POPIA features for them are built: a
+privacy notice confirmed at first sign-in; email and staff number only on the
+person's own withdrawable consent; a "My information" page where a person sees
+their information and downloads it as a PDF; South African ID numbers refused in
+free-text notes; an erasure command (`manage.py erase_personal_data`); and POPIA
+notices on the paper forms. Details are in `docs/POPIA.md`.
+
 ### Integrity
 
 Hash-chained, append-only custody records; two signatures under two keys held by
@@ -708,10 +748,25 @@ mode survives a power cut mid-write; repeated deliveries never double-count.
 ### Transport and credentials
 
 MQTT over TLS with per-device credentials; public test brokers refused. Credential
-checks report fingerprints, never keys. **Gaps stated:** no authentication on the
-service yet and plain HTTP in the prototype (local network only); a device
-identity scheme is designed, not built; the signing key is the published
-demonstration key until one is set, and the certificate says so.
+checks report fingerprints, never keys.
+
+**In place since 24 September 2026:** sign-in with role-based access; Argon2
+password hashing; an authenticator-app second factor for Managers and
+Administrators; lockout after 5 failures and a per-address sign-in rate limit;
+15-minute idle and 8-hour absolute sessions; a hash-chained, HMAC-signed audit
+trail of every sign-in, page and change, with a chain check and CSV export. The
+service needs a token on every route and refuses to answer without one unless
+`COLDPROOF_ALLOW_OPEN_SERVICE=1` is set; probes get a narrower ingest token.
+CORS is off by default, the service listens on 127.0.0.1, and every page carries
+security headers and a content security policy.
+
+**Gaps stated:** no TLS/HTTPS hosting yet (a reverse proxy is needed; today
+both processes listen only on the local machine); custody seals use HMAC-SHA256,
+and Ed25519 public-key signatures are not built; no independent security review
+or penetration test; PostgreSQL for production is written but untested; no
+automated backups; probes share one ingest token rather than one per device; the
+signing key is the published demonstration key until one is set, and the
+certificate says so.
 
 ### Regulation
 
@@ -768,7 +823,7 @@ Johannesburg technology company offering data and AI solutions, web
 development, business intelligence, compliance and business systems work to
 South African small businesses and organisations. He designed and built the
 whole of ColdProof SA: sensor firmware, data pipeline, prediction models,
-dashboard, routing and custody records. ColdProof SA grew out of EcoTransit NC,
+web platform, routing and custody records. ColdProof SA grew out of EcoTransit NC,
 his cold-chain platform for the MICT SETA hackathon. Earlier data science work
 includes a crime hotspot prediction system built with the same pipeline tools.
 
@@ -823,7 +878,7 @@ and the model is rebuilt before anything is deployed.
 | When | Milestones |
 |---|---|
 | Q4 2026 | Verify SAWS warnings on the live feed; rotate disclosed keys; step 1 holdover test; register Information Officer; approach pilot districts through mLab Northern Cape |
-| Q1 2027 | Step 2 single clinic; user login, roles, HTTPS and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
+| Q1 2027 | Step 2 single clinic; HTTPS hosting and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
 | Q2 to Q3 2027 | Step 3 district pilot (preferred: Northern Cape); usability study; independent security review; first hire |
 | Q4 2027 | Publish pilot results and cost-effectiveness analysis; first paid support agreement; custom circuit board; select contract manufacturer |
 | 2028 | Provincial rollout; PostgreSQL; SVS / RxSolution connection; FHIR and district indicators; blood and other medicines |
@@ -848,10 +903,12 @@ takes 45 minutes for facility staff and half a day for district and depot staff.
 2. Generate a real depot signing key (`uv run coldproof-build --keygen`) and
    receiver keys per clinic; treat the value that was in `.env.example` as
    disclosed.
-3. Install with `uv sync --extra app` (a bare `uv sync` removes Streamlit).
+3. Install with `uv sync --extra app --extra web` (a bare `uv sync` removes the
+   service and platform packages).
 4. After the first restart, check each appliance card shows its configured
    product.
-5. Walk through every dashboard tab once in a real Streamlit session.
+5. Sign in to the platform and walk through every tab once, as each of the three
+   roles.
 6. When the SAWS key arrives: set `SAWS_CLIENT_ID`, `SAWS_CLIENT_SECRET` and
    `SAWS_API_KEY`, keep `SAWS_PRODUCTS=warnings`, run
    `uv run coldproof-build --check-keys` (it makes one real feed call and says
@@ -885,9 +942,9 @@ takes 45 minutes for facility staff and half a day for district and depot staff.
 | 15 | Safeguards | Wrong key, wrong clinic, second seal, edited copy: all refused | Checklist |
 | 16 | Honesty by design | Real vs simulated, and the rules that keep them apart | Two-column table |
 | 17 | Three tracks, one system | Device → AI → secure workflow | Integration diagram |
-| 18 | Architecture | Offline-first, one computer, SQLite, FastAPI, Kedro, Streamlit | Layer diagram (Technical Architecture Report, section 4) |
-| 19 | Evidence | 719 tests, 19 of 20 checks pass with 1 honest skip, 51 audit fixes | Numbers panel |
-| 20 | Security and POPIA | No patient data, hashed handlers, TLS, gaps stated | Icons |
+| 18 | Architecture | Offline-first, one computer, SQLite, FastAPI, Kedro, Django web platform | Layer diagram (Technical Architecture Report, section 4) |
+| 19 | Evidence | 777 tests, 19 of 20 checks pass with 1 honest skip, 51 audit fixes | Numbers panel |
+| 20 | Security and POPIA | No patient data, hashed handlers, sign-in with roles and a second factor, signed audit trail, gaps stated (no HTTPS hosting, no independent review yet) | Icons |
 | 21 | Impact and cost | R400 to R800 per appliance, no licences, keeps running unfunded | Cost table |
 | 21b | Pricing | R1,500 once-off plus R150 a month per fridge (proposed); five-year cost R10,500 | Price card |
 | 22 | Growth plan | Afternoon → two weeks → three months → province, with a stop condition; dated timeline to 2029 | Four-step path and timeline |
@@ -982,11 +1039,10 @@ the pilot. See section 18.
 | 1.6 million / 1.66 million | Road graph nodes / edges |
 | 271,549 km | National road length in the graph |
 | 10 | Products modelled (9 vaccines plus blood) |
-| 7 | Dashboard screens |
-| 66 | Service endpoints |
-| 719 | Automated tests, all passing |
+| 12 | Platform tabs, shown by role |
+| 71 | Service endpoints |
+| 777 | Automated tests across 36 modules, all passing |
 | 19 / 0 / 1 | Validation checks passed / failed / skipped (of 20) |
-| 8 + 32 | Interface harness scenarios and structural checks |
 | 51 | Issues found and fixed across two audits |
 | 2.1% | Error recovering a known warming rate from a noisy curve |
 | 18 vs 2,090 min | Holdover of a plain fridge against an ice-lined one |

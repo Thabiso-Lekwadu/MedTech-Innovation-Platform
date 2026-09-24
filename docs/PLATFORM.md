@@ -168,7 +168,8 @@ dispatch?" has a recorded answer. When the statement changes, raising
 
 ## 3a. Parity with the Streamlit console
 
-Every panel of `app/dashboard.py`, where it now lives. Nothing was dropped.
+Every panel of the retired Streamlit console (`app/dashboard.py`, removed on
+24 September 2026), and where it lives on the platform. Nothing was dropped.
 
 | Console (tab: panel) | Platform |
 |---|---|
@@ -204,9 +205,9 @@ Every panel of `app/dashboard.py`, where it now lives. Nothing was dropped.
 | Password rules | At least 12 characters; not a common password; not all digits; not similar to the username. |
 | First sign-in | Accounts are created with a one-time password shown once to the administrator. The user must change it before anything else opens. |
 | Second factor | TOTP (RFC 6238) is required for Manager and Administrator, and for any Clinical User who sets one up. It is written in about 30 lines of standard-library code and tested against the RFC's own vectors. A code cannot be used twice. The secret is Fernet-encrypted in the database. |
-| Lockout | 5 failures (password or code) lock the account for 15 minutes. An administrator can unlock it early. Both numbers are configurable. |
+| Lockout | 5 failures (password, sign-in code, or the code used to sign an action request) lock the account for 15 minutes. A locked account gets the same answer as a wrong password, so a lock does not reveal that a username exists. An administrator can unlock it early. Both numbers are configurable. |
 | Rate limit | 20 sign-in attempts per client address per 5 minutes, whatever the account. This slows password spraying, which per-account lockout cannot see. |
-| Sessions | 15 minutes idle, 8 hours absolute, ended when the browser closes. HttpOnly, SameSite=Strict. The session key changes at sign-in and again after the second factor. Sign-out is POST only. |
+| Sessions | 15 minutes idle, 8 hours absolute, ended when the browser closes. The automatic refreshes carry an `X-CP-Background` header and do not count as activity, so a monitor left open still signs out. HttpOnly, SameSite=Strict. The session key changes at sign-in and again after the second factor, and nothing from an earlier sign-in in the same browser (second factor, privacy confirmation) carries over. Sign-out is POST only. |
 | Messages | A failed sign-in gets one generic message, whatever the cause. Unknown usernames are recorded without the text typed, because people type passwords into the username box. |
 
 ---
@@ -308,7 +309,9 @@ is on. The pages use no JavaScript at all, so the CSP costs nothing.
 | `COLDPROOF_SERVICE_TOKEN` | Once set, every route except `/health` needs `Authorization: Bearer <token>`. Written by `web/init_platform.py`. The platform, the MQTT bridge and the local probe feed all read it from `.env`. |
 | `COLDPROOF_INGEST_TOKEN` | Accepted on `/v1/telemetry/incoming`, `/v1/fleet/position`, `/v1/fleet/progress` and `/v1/telematics/incoming` only. A probe or phone never holds the token that reads the whole estate. A phone tracker using the OsmAnd protocol cannot send a header, so on `/v1/telematics/incoming` alone the ingest token may be given as `?token=` in the server URL set in the phone app. A query string can end up in proxy logs, which is why only the narrow ingest token is accepted there. |
 | `COLDPROOF_CORS_ORIGINS` | Comma-separated allow-list. Empty by default, meaning no cross-origin access. It was `*`. |
-| Unset token | The service runs in the old open mode, and `/health` says so under `degraded`. Nobody can mistake it for a secured install. |
+| Unset token | The service refuses every request except `/health` with HTTP 503 and says how to fix it. Open mode needs `COLDPROOF_ALLOW_OPEN_SERVICE=1` as well, set on purpose, and `/health` then reports it under `degraded`. |
+| Listening address | `127.0.0.1` by default, also when started as `python app/backend.py`. The Docker compose file publishes the port on 127.0.0.1 only, and `.dockerignore` keeps `.env`, `conf/local/`, `data/` and `logs/` out of the image. |
+| Identifiers | Appliance ids on ingest and registration must match `[A-Za-z0-9_.-]{1,64}`, the same rule the platform uses. |
 
 **Vehicle tracking.** The platform no longer shows a live vehicle; hospitals
 use their own trackers. The service's fleet routes remain for integrations, and
@@ -364,11 +367,17 @@ How it is enforced:
   audit key. If the stored request is edited afterwards, the page and the
   printable form say the signature no longer verifies.
 * Nobody signs their own request. A rejection needs a reason. A wrong code
-  signs nothing and is audited.
+  signs nothing, is audited, and counts towards the lockout; a code already
+  used cannot be used again, even by two requests sent at once.
 * **The stock gate.** A Clinical User cannot record stock as discarded,
   transferred or returned without quoting an approved, unused request for that
-  appliance and that action. The removal marks the request as carried out and
-  carries its number into the batch's note. Managers act on their own
+  appliance and that action. The approval covers the batch named on the request
+  and no more doses than it states, and only the requester (or a Manager) can
+  quote it. It is claimed with a conditional update before the service is
+  called, so two removals sent at the same moment cannot both use it, and it is
+  given back if the service refuses the removal. The removal marks the request
+  as carried out and carries its number into the batch's note. A stock
+  correction is recorded by a Manager only. Managers act on their own
   authority, audited.
 * Every step is in the audit trail as a sentence ("mgr approved and signed
   request AR-2026-0001 (Discard stock on JOZ-FRIDGE-03)").
@@ -424,8 +433,8 @@ not until a partner tells us what their environment is.
 |---|---|---|
 | **0. Secure slice** | Sign-in, second factor, lockout, sessions, server-side role checks, hash-chained audit trail, user management, service token, CORS closed, Manager training gate | **Done** |
 | **1. Full parity** | Every tab and panel of the Streamlit console, live, on the platform (section 3a) | **Done** |
-| 2. Retire the console | Remove `app/dashboard.py` once the platform has been used in a real session or two | Next, a one-line change |
-| 3. Deployment hardening | TLS proxy (Caddy or IIS), secrets out of `.env`, PostgreSQL, backups, containers, CI pipeline, head-hash anchoring, per-facility scoping | Only once a hosting partner is known |
+| 2. Retire the console | Remove `app/dashboard.py` and its test harness | **Done** (24 Sep 2026) |
+| 3. Deployment hardening | TLS proxy (Caddy or IIS), secrets out of `.env`, PostgreSQL, backups, containers, CI pipeline, head-hash anchoring, per-facility scoping | Only once a hosting partner is known. The list with owners is in `docs/PRODUCTION_READINESS.md` |
 | 4. Networked explanation | Claude Haiku swap with the fallback in section 8 | When an API key is available |
 
 ---
@@ -511,9 +520,12 @@ so run it once while online.
 
 ## 13. Verification on this build
 
-* `pytest`: **719 passed** (582 service and domain, 6 service lock-down, 87
-  platform, 32 physics reference, 5 real-data validation, 3 `.env` loading).
-  The 17 tests of the retired Streamlit console went with it.
+* `pytest`: **777 passed** on 24 September after the production-readiness
+  review (`docs/PRODUCTION_READINESS.md`). New since the previous count: 30
+  simulation tests against closed-form statistics
+  (`tests/test_simulation_reference.py`), 25 tests pinning the security fixes in
+  `web/tests/test_web_hardening.py`, the PDF copy of "My information", the
+  service's refusal to run open, and the trip map's escaping.
 * **Silent refresh under a slow service** (24 September, after a report that
   the page still blinked, jumped to the top and lost typed text on the Windows
   machine). Reproduced by slowing every refresh by 1.5 s and failing every third

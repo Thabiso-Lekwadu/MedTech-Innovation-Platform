@@ -133,6 +133,12 @@ where stock should go and when a van should leave.
 batch stayed cold", and our accuracy figures to judge how much to trust our
 predictions.
 
+Everyone signs in, and each person sees only what their role needs. A nurse can
+act at once to protect stock, for example by moving it to a cooler box, but a
+decision such as throwing stock away needs a manager's signed approval first.
+Every sign-in and every change is written to a record that shows if anyone has
+tampered with it.
+
 ---
 
 ## What it runs on
@@ -141,7 +147,7 @@ Ordinary equipment, deliberately:
 
 - a temperature sensor in each fridge, a few hundred rand each
 - any computer that can run the software, including a cheap laptop
-- a phone with a free app, if you want to track a vehicle
+- a phone with a free app, if you want to send a vehicle's position to the system
 - no internet needed, since it works offline and catches up later
 
 That last point is not a nice-to-have. A rural clinic is where the network is

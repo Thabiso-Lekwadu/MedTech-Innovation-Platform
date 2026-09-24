@@ -9,7 +9,7 @@
 | Entry | Category A, TRL 4, **Track 3 primary** (Secure Workflow and Referral Systems), with Track 1 (device) and Track 2 (AI) integrated |
 | Report date | 18 September 2026 (Part B added 20 September; stock batches, the live estate and the second audit added 24 September 2026) |
 | Code base | `MedTech-Innovation` (Kedro project `coldproof_sa`, version 0.1.0) |
-| Verification state | 719 automated tests across 33 modules passing; dashboard harness 8 scenarios and 32 structural checks; `kedro run --pipeline analysis` 15 of 15 nodes; all 72 HTTP endpoints exercised with no server errors |
+| Verification state | 777 automated tests across 36 modules passing (24 September 2026); validation suite 19 PASS, 0 FAIL, 1 SKIP of 20; `kedro run --pipeline analysis` 15 of 15 nodes; the service's HTTP endpoints exercised with no server errors. The Streamlit dashboard and its render harness have since been retired |
 | Audience | Technical judges, engineering reviewers, deployment partners |
 
 ---
@@ -25,7 +25,7 @@
 7. The domain library, module by module
 8. The data pipeline (Kedro)
 9. The service layer (FastAPI)
-10. The operator interface (Streamlit)
+10. The operator interface (web platform)
 11. Field and edge components
 12. Data architecture
 13. Key runtime flows
@@ -67,11 +67,11 @@ framework-free domain library:
 |---|---|---|
 | Edge | ESP32 + TMP117 / SHT4x / DHT22 probe; Traccar Client on a phone | Produce temperature readings and vehicle positions, each with its provenance |
 | Ingest | MQTT bridge (TLS, per-device credentials); OsmAnd HTTP endpoint | Carry readings and positions into the service |
-| Service | FastAPI (72 endpoints) | Real-time state, prediction, learning, planning, custody, verification |
-| Domain library | Pure Python on NumPy, pandas, NetworkX (29 modules, about 14,000 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
+| Service | FastAPI (71 endpoints, token required on every route but `/health`) | Real-time state, prediction, learning, planning, custody, verification |
+| Domain library | Pure Python on NumPy, pandas, NetworkX (24 modules, about 14,000 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
 | Batch pipeline | Kedro 0.19.15 (7 pipelines, 27 nodes) | Reproducible national data layer and offline analysis |
 | Persistence | SQLite in WAL mode (schema v5, 12 tables) plus Kedro catalog artefacts | Durable record of readings, forecasts, calibrations, custody chains |
-| Presentation | Streamlit (7 tabs) with a hand-built Leaflet route map | Operator interface |
+| Presentation | Django 5.2 web platform (12 tabs shown by role, served by Waitress on 127.0.0.1:8080) with a hand-built Leaflet route map | Signed-in, role-based operator interface with an audit trail |
 | Explanation | Optional local LLM (Qwen2.5-1.5B-Instruct, CPU) with deterministic fallback | Writes briefings about decisions it never makes |
 
 Scale of the real data it runs on:
@@ -120,7 +120,7 @@ flowchart LR
         API[FastAPI service]
         DB[(SQLite record)]
         K[Kedro pipeline]
-        UI[Streamlit dashboard]
+        UI[Web platform<br/>Django, sign-in and roles]
     end
     subgraph Consumers
         NURSE[Nurse / pharmacy assistant]
@@ -176,7 +176,7 @@ These are enforced in code and in tests, not stated as intentions.
 ```mermaid
 flowchart TB
     subgraph Presentation
-        D[dashboard.py<br/>7 tabs]
+        D[web/ platform<br/>12 tabs, by role]
         RM[route_map.py<br/>Leaflet]
     end
     subgraph Service["Service (app/backend.py)"]
@@ -232,13 +232,13 @@ or district office with unreliable power and connectivity.
 | Process | Command | Port |
 |---|---|---|
 | Service | `uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000` | 8000 |
-| Dashboard | `uv run streamlit run app/dashboard.py` | 8501 |
+| Web platform | `uv run python web/serve.py` (Waitress) | 8080 |
 | Probe feed (demo) | `uv run python -m app.local_probe_feed --all` | none |
 | MQTT bridge (field) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
 | Traccar poller (optional) | `uv run python -m app.traccar_client --server <url>` | none |
 
 Environment: Python 3.11 managed by `uv` (`requires-python >=3.10,<3.14`).
-Install with `uv sync --extra app` for the service and dashboard,
+Install with `uv sync --extra app --extra web` for the service and platform,
 `--extra geo` to build the road graph, `--extra ai` for the local model. A bare
 `uv sync` removes the extras, which is a documented trap (section 16).
 
@@ -251,7 +251,6 @@ for the geo extra) and `docker-compose.yml`:
 |---|---|---|
 | `pipeline` | One `kedro run` | Mounts `./data`, `./conf/local` read-only, `./logs` |
 | `backend` | FastAPI on 8000 | Health check on `/health`; mounts `./data` **read-write** (corrected in the audit) and `./conf/local` read-only |
-| `dashboard` | Streamlit on 8501 | Starts after the backend is healthy; `COLDPROOF_BACKEND_URL=http://backend:8000` |
 | `mqtt-bridge` | Telemetry profile | `docker compose --profile telemetry up` |
 
 ### 5.3 Scaling path
@@ -275,25 +274,29 @@ conf/base/            parameters.yml, catalog.yml, logging.yml, credentials.yml
 conf/local/           real credentials (git-ignored)
 data/01_raw … 09_reporting, coldproof.sqlite3
 src/coldproof_sa/
-  lib/                the domain science (29 modules), no framework imports
+  lib/                the domain science (24 modules), no framework imports
   pipelines/          7 Kedro pipelines, thin wrappers over lib/
   cli.py              coldproof-build: every network-touching stage, reports, keygen
   hooks.py            stage banners, lineage log, credential injection
   pipeline_registry.py, settings.py
-app/                  backend.py, dashboard.py, route_map.py, mqtt_bridge.py,
+app/                  backend.py, route_map.py, mqtt_bridge.py,
                       traccar_client.py, local_probe_feed.py
+web/                  the Django platform: accounts, audit, portal (one view
+                      module per tab), serve.py, manage.py
 hardware/             ESP32 firmware, Wokwi diagram, wiring notes
-tests/                22 test modules, a dashboard render harness
-docs/                 12 submission documents
-reports/              this report and the system report
+tests/, web/tests/    36 test modules (28 and 8)
+docs/                 submission documents, including this report and the
+                      system report; docs/training/ holds role manuals and
+                      printable forms
 ```
 
 | Area | Lines of Python |
 |---|---|
-| Domain library (`src/coldproof_sa/lib`) | about 12,100 |
+| Domain library (`src/coldproof_sa/lib`) | about 14,200 |
 | Pipelines, CLI, hooks, settings | about 3,050 |
-| Service, dashboard and field apps (`app/`) | about 9,250 (backend about 4,600, dashboard about 3,200) |
-| Tests and harness | about 10,000 |
+| Service and field apps (`app/`) | about 7,400 (backend about 6,000) |
+| Web platform (`web/`, excluding tests and migrations) | about 6,200 |
+| Tests (`tests/`, `web/tests/`) | about 10,750 |
 | Firmware (`.ino`) | 415 |
 
 ---
@@ -725,7 +728,7 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 
 ## 9. The service layer (FastAPI)
 
-### 9.1 Endpoint catalogue (72 routes)
+### 9.1 Endpoint catalogue (71 routes)
 
 | Group | Endpoints |
 |---|---|
@@ -782,17 +785,29 @@ certificates rehydrated and re-verified.
 
 ---
 
-## 10. The operator interface (Streamlit)
+## 10. The operator interface (web platform)
 
-| Tab | Question it answers | Key elements |
-|---|---|---|
-| 🌡️ Cold Chain Monitor | Which appliance first? | Banner naming the first action; cards in priority order refreshing every 5 s as a fragment; per-appliance stock panel (batches with vial temperature, ageing speed, budget used, and what an outage now would cost each batch); stock in and out form; register, decommission, purge and restore forms |
-| ⚡ Interruption Simulator | If cooling stopped now? | Duration, cause, condition presets, optional SAWS warnings per facility; Monte Carlo likelihood beside severity; triage table |
-| 🧬 Digital Twins | Do we know this appliance? | Learned `k` with uncertainty, calibration history, auto-detected episodes, drift |
-| 🚚 Dispatch & Routing | What to move, where, when? | Act-now / at-risk panel with Plan a move; whole-estate list; mixed consignments; route map coloured by predicted cargo temperature; departure planner with per-slot SAWS warnings (SAWS warnings and Advised columns, matched-warnings expander); live vehicle; Proof of cold panel |
-| 🌤️ Weather & Ambient | What is the ambient doing? | Named source, route profile, forecast provenance, SAWS warnings for the facility with level, colour band, match basis and instruction (a SIMULATED banner in fixture mode; unavailable without credentials) |
-| 🤖 AI Advisory | Can I have that as a paragraph? | Briefing with the boundary stated on screen |
-| 🧪 Validation | Why believe any of this? | The 20-check suite and predict-then-check accuracy (MAE, bias, 95% interval coverage) |
+The operator interface is a Django 5.2 web platform in `web/`, served by
+Waitress on 127.0.0.1:8080 (`uv run python web/serve.py`). It replaced the
+Streamlit dashboard (`app/dashboard.py`), which has been retired and removed.
+The platform calls the service with a service token and holds no cold chain
+logic of its own. Each tab is shown only to the roles allowed to use it, and
+every route checks the role on the server (`web/portal/rbac.py`).
+
+| Tab | Roles | Question it answers | Key elements |
+|---|---|---|---|
+| 🌡️ Cold Chain Monitor | All | Which appliance first? | Banner naming the first action; cards in priority order refreshing every 5 s; per-appliance stock panel (batches with vial temperature, ageing speed, budget used, and what an outage now would cost each batch); stock in and out form; register, decommission, restore (Manager) and purge (Administrator) forms |
+| 🤖 AI Advisory | All | What do I do now? | Deterministic "What to do now" steps from the engine's verdict; optional plain-language briefing with the boundary stated on screen; links to action requests |
+| Action Requests | All (Clinical Users see their own) | Who decided, and was it approved? | Protective actions done at once and reviewed after; executive decisions approved and signed by a Manager with an authenticator code before they happen; printable form |
+| ⚡ Interruption Simulator | Manager, Administrator | If cooling stopped now? | Duration, cause, condition presets, optional SAWS warnings per facility; Monte Carlo likelihood beside severity; triage table |
+| 🚚 Dispatch & Routing | Manager, Administrator | What to move, where, when? | Act-now / at-risk panel with Plan a move; whole-estate list; mixed consignments; route map coloured by predicted cargo temperature; departure planner with per-slot SAWS warnings; directions for the driver (the live vehicle panel was removed on request); Proof of cold panel |
+| 🌤️ Weather & Ambient | Manager, Administrator | What is the ambient doing? | Named source, route profile, forecast provenance, SAWS warnings for the facility with level, colour band, match basis and instruction (a SIMULATED banner in fixture mode; unavailable without credentials) |
+| 🧬 Digital Twins | Administrator | Do we know this appliance? | Learned `k` with uncertainty, calibration history, auto-detected episodes, drift |
+| 🧪 Validation | Administrator | Why believe any of this? | The 20-check suite and predict-then-check accuracy (MAE, bias, 95% interval coverage) |
+| Audit Trail | Administrator | Who did what? | Every sign-in, page and change as a sentence; hash-chained, HMAC-signed; chain check; CSV export |
+| System | Administrator | What did the system load? | Keys and settings actually loaded, with a test for each |
+| Data | Administrator | What is in the databases? | Both database files, read-only, secrets hidden |
+| Users | Administrator | Who can sign in? | Create users with a one-time password, assign roles, unlock, deactivate |
 
 `route_map.py` hand-builds the Leaflet map: polyline coloured by the cargo
 temperature the risk engine predicted, a vehicle marker with its temperature, a
@@ -961,55 +976,89 @@ deployment spanning two organisations.
   quarantined in the store.
 - `/health` publishes file names only, no absolute paths.
 - Providers fail closed; warnings never simulated.
+- **Platform (since 24 September 2026):** sign-in with role-based access checked
+  on the server for every route; Argon2 password hashing; TOTP second factor for
+  Managers and Administrators; account lockout after 5 failures and a
+  per-address sign-in rate limit; 15-minute idle and 8-hour absolute sessions;
+  a hash-chained, HMAC-signed audit trail of every sign-in, page and change,
+  with a chain check and CSV export; security headers and a content security
+  policy on every response; errors written to `logs/platform-errors.log`.
+- **Service lock-down:** a service token is required on every route except
+  `/health`, and the service refuses to answer without one unless
+  `COLDPROOF_ALLOW_OPEN_SERVICE=1` is set; probes use a narrower ingest token
+  that opens the ingest routes only; CORS is off by default; the service listens
+  on 127.0.0.1.
+- **Action requests:** executive stock decisions (discard, release REVIEW
+  stock, transfer, return, take out of service) need a Manager's signed approval
+  before they happen, and a Clinical User cannot record stock as discarded,
+  transferred or returned without an approved request number.
 
 ### 14.3 Gaps, stated
 
-No authentication on the service and CORS open to all origins (prototype on a
-local network); sensor-to-service HTTP and OsmAnd are plain HTTP in the
-prototype; no automatic retention limit on position history; device identity
-and certificate scheme designed, not implemented; key distribution to depots not
-performed. The OpenWeatherMap key ending `a947` and the signing key value that
+No TLS/HTTPS hosting yet: both processes listen only on 127.0.0.1, and a
+reverse proxy is needed before any networked use; sensor-to-service HTTP and
+OsmAnd are plain HTTP in the prototype; custody seals use HMAC-SHA256, and
+Ed25519 public-key signatures are not built; no independent security review or
+penetration test; PostgreSQL for production is written but untested; no
+automated backups; probes share one ingest token, not one per device; no
+automatic retention limit on position history; device identity and certificate
+scheme designed, not implemented; key distribution to depots not performed. The OpenWeatherMap key ending `a947` and the signing key value that
 sat in `.env.example` must be treated as disclosed and rotated.
 
 ---
 
 ## 15. Quality engineering and verification
 
-### 15.1 Test suite: 719 tests, 33 modules, all passing
+### 15.1 Test suite: 777 tests, 36 modules, all passing (24 September 2026)
 
-| Module | Tests | Focus |
-|---|---|---|
-| `test_lib.py` | 91 | Potency, storage risk, custody, routing, facilities, boundary |
-| `test_pipeline_contract.py` | 46 | Every node in dependency order against the real parameters; every output serialises as its catalog type |
-| `test_digital_twin.py` | 44 | Calibration, uncertainty, drift, provenance, plausibility guards |
-| `test_certificate_pdf.py` | 43 | Both certificate states, withheld verdict, two-party seal |
-| `test_sensors_telematics.py` | 38 | Capability gating, position and route reconciliation, credentials |
-| `test_planning.py` | 31 | Departure ranking, conditions, consignment evaluation |
-| `test_weather_providers.py` | 23 | Fail-closed providers, warning split |
-| `test_store.py` | 22 | Persistence, replay idempotence, forecast scoring honesty |
-| `test_road_names.py` | 18 | Named-segment matching and refusing to guess |
-| `test_forecast_scoring.py` | 15 | Accuracy arithmetic and the three ways it can lie |
-| `test_fleet_progress.py` | 13 | Stale or diverted vehicles get no ETA |
-| `test_route_speed.py` | 13 | Drive time from road class and observed speed |
-| `test_stock_batches.py` | 24 | Stock batches: lag, Arrhenius link, worse-of rule, time windows, outage outlook, API end to end, rebuild from the store |
-| `test_second_audit.py` | 27 | Second-audit regressions: WHO VVM budget kinetics, the unbroken freeze run, the integrated vial curve, restart and removal paths, the shared reserve cap, cold-start breaches, drift with a noise floor, empty appliances, seal validation |
-| `test_estate_and_feed.py` | 11 | The estate starts empty, the demonstration estate loads on request, registration puts no stock in a fridge, stock in and out increments and decrements, the live feed publishes through the ordinary ingest path |
-| `test_saws_warnings.py` | 50 | SAWS warnings: published payload, request parameters, warnings-only account, fixture labelling, update and cancel, matching, planner and storage effects, key redaction |
-| `test_api_contract.py` | 21 | The FastAPI service through HTTP, including the warnings path end to end |
-| `test_route_cost.py` | 12 | Potency-weighted routing |
-| `test_audit_fixes.py` | 12 | Audit regressions (added in the audit) |
-| `test_dashboard_renders.py` | 11 | The render harness inside pytest |
-| `test_registration_lifecycle.py` | 10 | Decommission, restore, purge |
-| `test_road_distance.py` | 10 | Leg length against the straight line |
-| `test_custody_persistence.py` | 8 | Chains survive a restart; tampering on disk detected |
-| `test_layout_rules.py` | 6 | Interface layout rules |
+`tests/` holds 28 modules and `web/tests/` holds 8.
+
+| Module | Focus |
+|---|---|
+| `test_lib.py` | Potency, storage risk, custody, routing, facilities, boundary |
+| `test_physics_reference.py` | 32 physics and maths reference tests |
+| `test_simulation_reference.py` | 30 Monte Carlo tests checked against closed-form statistics |
+| `test_real_data_validation.py` | 5 real-data validation-loop tests |
+| `test_pipeline_contract.py` | Every node in dependency order against the real parameters; every output serialises as its catalog type |
+| `test_digital_twin.py` | Calibration, uncertainty, drift, provenance, plausibility guards |
+| `test_certificate_pdf.py` | Both certificate states, withheld verdict, two-party seal |
+| `test_sensors_telematics.py` | Capability gating, position and route reconciliation, credentials |
+| `test_planning.py` | Departure ranking, conditions, consignment evaluation |
+| `test_weather_providers.py` | Fail-closed providers, warning split |
+| `test_store.py` | Persistence, replay idempotence, forecast scoring honesty |
+| `test_road_names.py` | Named-segment matching and refusing to guess |
+| `test_forecast_scoring.py` | Accuracy arithmetic and the three ways it can lie |
+| `test_fleet_progress.py` | Stale or diverted vehicles get no ETA |
+| `test_route_speed.py` | Drive time from road class and observed speed |
+| `test_stock_batches.py` | Stock batches: lag, Arrhenius link, worse-of rule, time windows, outage outlook, API end to end, rebuild from the store |
+| `test_second_audit.py` | Second-audit regressions: WHO VVM budget kinetics, the unbroken freeze run, the integrated vial curve, restart and removal paths, the shared reserve cap, cold-start breaches, drift with a noise floor, empty appliances, seal validation |
+| `test_estate_and_feed.py` | The estate starts empty, the demonstration estate loads on request, registration puts no stock in a fridge, stock in and out increments and decrements, the live feed publishes through the ordinary ingest path |
+| `test_saws_warnings.py` | SAWS warnings: published payload, request parameters, warnings-only account, fixture labelling, update and cancel, matching, planner and storage effects, key redaction |
+| `test_api_contract.py` | The FastAPI service through HTTP, including the warnings path end to end |
+| `test_service_auth.py` | Service token, ingest token, open mode refused unless set on purpose |
+| `test_route_cost.py` | Potency-weighted routing |
+| `test_audit_fixes.py` | Audit regressions (added in the audit) |
+| `test_registration_lifecycle.py` | Decommission, restore, purge |
+| `test_road_distance.py` | Leg length against the straight line |
+| `test_custody_persistence.py` | Chains survive a restart; tampering on disk detected |
+| `test_dotenv.py`, `test_route_map_escaping.py` | `.env` reading; escaping in the route map page |
+| `web/tests/test_web_accounts.py` | Sign-in, TOTP against the RFC vectors, lockout, rate limit, session limits |
+| `web/tests/test_web_rbac.py` | The role matrix; every route either checked or public by design; every area as every role |
+| `web/tests/test_web_audit.py` | Audit chain verification; edited, removed and rebuilt rows found; safe CSV export |
+| `web/tests/test_web_actions.py` | What to do now, protective and executive actions, signed approvals, the stock gate |
+| `web/tests/test_web_portal.py` | Every tab's pages, service errors, security headers, the data browser |
+| `web/tests/test_web_privacy.py` | Privacy notice, consent, "My information" PDF, ID numbers refused, erasure |
+| `web/tests/test_web_hardening.py` | Hardening suite: approval scope and single use, TOTP replay, session refresh, CSV formulas |
+| `web/tests/test_web_directions.py` | Driver directions |
 
 The suite runs with or without Kedro (a faithful stub in `conftest.py`), skips
 the FastAPI tests when FastAPI is absent, and blocks network access.
 
-### 15.2 Dashboard render harness
+### 15.2 Dashboard render harness (retired)
 
-`tests/harness/run_dashboard.py` executes the whole 3,200-line Streamlit script
+Kept as a record. The harness was removed with the Streamlit dashboard on
+24 September 2026; the platform tests in `web/tests/` replace it.
+`tests/harness/run_dashboard.py` executed the whole 3,200-line Streamlit script
 against a stubbed widget layer and a fake backend that builds its payloads with
 the real library, with every button pressed. Eight scenarios (healthy,
 interactive, removal, custody, warnings from the simulated SAWS fixture,
@@ -1048,15 +1097,15 @@ against a copy of the project folder with the national road graph loaded:
 
 | Check | Result |
 |---|---|
-| `pytest` | 719 passed |
-| Dashboard harness | 13 of 13 |
+| `pytest` | All passed (the suite has since grown to 777 tests, all passing on 24 September 2026) |
+| Dashboard harness (since retired) | 13 of 13 |
 | `kedro run --pipeline analysis` | 15 of 15 nodes, about 30 s |
 | Smoke test of every endpoint (about 70 requests, happy and error paths) | No 5xx, nothing over 3 s |
 | Custody flow end to end, including wrong key, wrong facility, second seal | Refused correctly after the fixes |
 | Auckland Park to Manguzi | 581.7 km by road against 480.5 km straight line (the old graph returned an impossible 446 km) |
 
 Not run: Streamlit itself (not installable in that environment; covered by the
-harness), and a full `kedro run` including the graph build stage (the graph is
+harness; both since retired), and a full `kedro run` including the graph build stage (the graph is
 already built and cached).
 
 ---
@@ -1122,6 +1171,10 @@ security documents.
 | `SAWS_WARNINGS_FIXTURE` (`_FORCE`) | none | File of simulated warnings in the AfriGIS shape, labelled SIMULATED; ignored once credentials exist |
 | `COLDPROOF_WARNINGS_REFRESH_S` | 300 | How often the warnings feed is re-read |
 | `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | 8883 | Bridge |
+| `COLDPROOF_SERVICE_TOKEN` | none | Required on every route but `/health`; written by `web/init_platform.py` |
+| `COLDPROOF_INGEST_TOKEN` | none | Narrower token for probes; opens the ingest routes only |
+| `COLDPROOF_ALLOW_OPEN_SERVICE` | off | With no service token set, the service refuses every request unless this is `1` (closed development machine only) |
+| `COLDPROOF_CORS_ORIGINS` | empty | Cross-origin allow-list; empty means none |
 | `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | none | Polling mode only |
 
 ### 17.2 Key parameters (`conf/base/parameters.yml`)
@@ -1142,17 +1195,19 @@ noise 0.0008 per day; telematics off-route 2 km, stale 300 s.
 | Item | Impact | Plan |
 |---|---|---|
 | No field calibration | Every constant is indicative; no twin is `field_calibrated` | One holdover test on one real fridge, then one node in one clinic |
-| No service authentication, open CORS | Acceptable on a local network only | Add auth and restrict origins before any networked deployment |
+| No TLS/HTTPS hosting | Both processes listen on 127.0.0.1 only; sign-in, roles, service token and closed CORS are in place | Put a TLS reverse proxy in front before any networked deployment |
+| No independent security review or penetration test | The controls are tested by the project's own suite only | Commission one before a pilot |
+| PostgreSQL for production written, untested; no automated backups | SQLite on one machine is what has been run | Test PostgreSQL and set up backups before a pilot |
+| One shared ingest token for probes | A leaked probe token opens the ingest routes for every device | Per-device probe tokens |
 | HMAC (symmetric) signatures | A verifier must hold the key | Ed25519 before any inter-organisation deployment |
 | Province by nearest centroid | 98% of HDX facilities have an approximate province | Supply the province boundary file for a spatial join |
-| No vehicle-to-consignment binding | The live vehicle panel compares against the route selected on screen | Bind a device to a consignment at dispatch |
+| No vehicle-to-consignment binding | Fleet progress compares a fix against whichever route it is given (the platform's live vehicle panel was removed on request) | Bind a device to a consignment at dispatch |
 | No position retention limit | POPIA exposure for driver movements | Retention policy and pruning job |
 | SAWS warnings adapter unverified against a live response | Written to the published schema; credentials arrive the week of 21 September 2026 | Run `--check-keys`, confirm nothing discarded and every event classified, set `WARNINGS_ADAPTER_VERIFIED = True` |
 | Vial lag constants are indicative | `tau` per packaging is an engineering estimate, not a measurement; it affects the vial temperature shown and the outlook, never the verdict (worse-of rule) | Measure with a logger in a vial of water inside each packaging type during the Step 1 holdover test |
 | Batch tracking starts when a batch is recorded | Stock already in a fridge is adopted as one batch carrying the whole pooled history, which is conservative but cannot split stock that was really delivered at different times | Record deliveries from the start of a pilot |
 | Warning offsets are stress cases | A warning carries a category, not an anomaly, so +10 / +5 / −8 °C are this system's own named cases | Calibrate against observed temperatures during past warnings using the 31-day history |
-| Streamlit not executed in the audit environment | Layout and Streamlit behaviour unverified there | One manual walkthrough before the demonstration |
-| Single-file dashboard (about 3,200 lines) | Maintainability | Split by tab after the submission |
+| Platform not clicked through on Windows | It was driven in a headless browser on Linux | One manual walkthrough as each role before the demonstration |
 | Stock-system mapping specified, not implemented | No live SVS / RxSolution integration | Needs a provincial instance |
 
 ---
@@ -1160,7 +1215,7 @@ noise 0.0008 per day; telematics off-route 2 km, stale 300 s.
 ## 19. Technical roadmap
 
 1. **Before the demonstration**: rotate both disclosed keys, set real signing and
-   receiver keys, run one manual Streamlit walkthrough, confirm each appliance
+   receiver keys, click through the platform once as each role, confirm each appliance
    card shows its configured product after the first restart.
 2. **When the SAWS key arrives**: set the three credentials, keep
    `SAWS_PRODUCTS=warnings`, run `--check-keys`, verify the adapter against the
@@ -1174,7 +1229,7 @@ noise 0.0008 per day; telematics off-route 2 km, stale 300 s.
 4. **Step 2, two weeks**: one ESP32 + TMP117 node in one clinic; the forecast
    accuracy check turns from SKIP to a result.
 5. **Step 3, three months**: one district, 10 to 20 appliances, depot-held keys,
-   authentication, Ed25519.
+   HTTPS hosting, Ed25519, per-device probe tokens.
 6. **Step 4, provincial**: PostgreSQL, stock-system integration, SAHPRA opinion.
 
 ---
@@ -1273,9 +1328,9 @@ No custom hardware. Drivers run the free Traccar Client app, which posts to
 
 | Measure | Result | Date and basis |
 |---|---|---|
-| Automated test suite | 719 of 719 pass (33 modules) | 24 Sep 2026, test environment |
+| Automated test suite | 777 of 777 pass (36 modules) | 24 Sep 2026, test environment |
 | Internal validation suite | 19 pass, 0 fail, 1 skip of 20 | 18 Sep 2026; the skip needs a physical probe |
-| Dashboard interface harness | 8 scenarios and 32 structural checks | 24 Sep 2026, includes a backend-down case |
+| Platform tests | Every platform page requested as every role; sign-in, roles, audit chain, action requests, privacy, hardening | 24 Sep 2026, part of the 777 (the earlier dashboard harness was retired with the dashboard) |
 | Analysis pipeline | 15 of 15 steps in about 26 to 31 s | 18 Sep 2026 |
 | Live API smoke test | About 70 calls, 0 server errors, all under 3 s | 18 Sep 2026, normal and error paths |
 | Trip plan on the national graph | 1 to 6 s per plan | 18 Sep 2026 |
@@ -1322,7 +1377,7 @@ No custom hardware. Drivers run the free Traccar Client app, which posts to
 | Power or network outage at facility | High | Medium | Node battery and buffer; offline service; readings replayed later |
 | Tampered custody record | Low | High | Hash chain and two signatures; tampering shown, never hidden |
 | Key disclosure | Medium | High | Fingerprints only in status; log redaction; rotation procedure; Ed25519 planned |
-| Unauthorised access to the service | Medium | Medium | Closed network today; login and roles before pilot |
+| Unauthorised access to the service | Medium | Medium | Sign-in with roles, a second factor for Managers and Administrators, lockout and a signed audit trail on the platform; a token on every service route; both processes on 127.0.0.1. HTTPS hosting and an independent security review still to come before a pilot |
 | Weather feed unavailable | Medium | Low | Labelled fallback; the system reports the fallback and never invents a value |
 | Regulatory classification as a medical device | Medium | Medium | SAHPRA opinion before deployment; ISO 13485 path prepared |
 | Single-founder dependency | High | High | Documentation, tests and run order written so another engineer can take over; early hire and advisory board in growth plan |
@@ -1378,8 +1433,8 @@ yet been run in the field.
 
 ### 24.3 Release process
 
-1. Change made on a branch; full test suite (719 tests) and dashboard harness
-   (8 scenarios, 32 structural checks) must pass.
+1. Change made on a branch; the full test suite (777 tests, including the
+   platform tests for every role) must pass.
 2. `kedro run --pipeline analysis` and the validation suite re-run.
 3. Installed at one site first; watched for one working day.
 4. Rolled out; the previous build is kept for rollback.
@@ -1418,9 +1473,9 @@ database that can be copied as a backup.
 | Purpose specification | Stock integrity and custody evidence only; retention period set with the province |
 | Further processing limitation | Data not used for any other purpose |
 | Information quality | Validation on ingest; source tag on every reading |
-| Openness | Plain-language notice for staff and drivers at pilot sites |
+| Openness | Privacy notice every platform user confirms at first sign-in; POPIA notices on the paper forms; a plain-language notice for drivers at pilot sites |
 | Security safeguards | See security controls table |
-| Data subject participation | Staff and drivers can ask what is held about them |
+| Data subject participation | A "My information" page where a platform user sees their information and downloads it as a PDF; an erasure command (`manage.py erase_personal_data`); drivers can ask what is held about them |
 
 ### 25.3 Personal information held
 
@@ -1428,6 +1483,7 @@ database that can be copied as a backup.
 |---|---|---|
 | Patient data | Not held | No fields exist |
 | Staff who dispatch or receive | Pseudonymised | Salted one-way hash of the staff number |
+| Platform users | Yes | Username, role, sign-in and audit records; email and staff number only on the person's own withdrawable consent; South African ID numbers refused in free-text notes. See `docs/POPIA.md` |
 | Vehicle positions | Linked to a driver indirectly | Tied to an asset id; retention limit planned |
 | Facility and appliance data | No | Public register and configuration |
 
@@ -1450,7 +1506,7 @@ discussion.
 
 | Interface | Status | Detail |
 |---|---|---|
-| REST API (JSON) | Built | 72 documented endpoints for every function |
+| REST API (JSON) | Built | 71 documented endpoints for every function, behind a service token |
 | MQTT sensor ingest | Built | Per-device topics, TLS |
 | HTTP sensor ingest and logger CSV import | Built | Lets existing loggers feed the system |
 | Traccar vehicle positions | Built | Direct from phones or by polling an existing Traccar server |
@@ -1527,16 +1583,19 @@ equipment installed or is involved.
 |---|---|---|---|
 | 1. Holdover test | One afternoon | One logger in one real fridge, unplugged for three hours | If measured warming rates differ from our starting values by more than about double, rebuild the model before going further |
 | 2. Single clinic | Two weeks | One ESP32 + TMP117 node in one clinic | Forecast accuracy check turns from skip to a result; completeness at least 98% |
-| 3. District pilot | Three months | 10 to 20 fridges in one district; preferred Northern Cape | Pilot KPIs met; login, roles and Ed25519 in place; user acceptance measured |
+| 3. District pilot | Three months | 10 to 20 fridges in one district; preferred Northern Cape | Pilot KPIs met; HTTPS hosting and Ed25519 in place; user acceptance measured |
 | 4. Provincial rollout | 12 months+ | All facilities in a province | SAHPRA opinion received; stock-system integration live; PostgreSQL |
 
 ### 27.5 Pre-pilot hardening checklist
 
 - [ ] Rotate both disclosed keys (section 19).
-- [ ] User login and role-based access on the service.
-- [ ] Restrict CORS to the district network.
+- [x] User login and role-based access (the web platform, 24 September 2026).
+- [x] Service token on every route; CORS closed by default.
 - [ ] HTTPS reverse proxy for HTTP ingest and telematics.
 - [ ] Ed25519 signatures for certificates.
+- [ ] Independent security review or penetration test.
+- [ ] PostgreSQL tested for production; automated backups.
+- [ ] Per-device probe tokens.
 - [ ] Vehicle position retention period and pruning job.
 - [ ] Information Officer registered with the Information Regulator.
 - [ ] SAWS warnings adapter verified against the live feed.
@@ -1637,7 +1696,7 @@ Prices are a proposal for the pilot and have not been agreed with a customer.
 | When | Milestones |
 |---|---|
 | Q4 2026 | Verify SAWS warnings against the live feed; rotate disclosed keys; Step 1 holdover test; register Information Officer; approach pilot districts through mLab Northern Cape |
-| Q1 2027 | Step 2 single clinic; user login, roles, HTTPS and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
+| Q1 2027 | Step 2 single clinic; HTTPS hosting and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
 | Q2 to Q3 2027 | Step 3 district pilot (10 to 20 fridges, three months); usability study; independent security review; first hire |
 | Q4 2027 | Publish pilot results and cost-effectiveness analysis; first paid support agreement; custom circuit board; select contract manufacturer |
 | 2028 | Provincial rollout; PostgreSQL; SVS / RxSolution connection; FHIR and district indicators; blood and other medicines |
@@ -1662,7 +1721,7 @@ Prices are a proposal for the pilot and have not been agreed with a customer.
 
 Today: one founder (Thabiso Lekwadu, Tech Trail Digital Solutions) with
 incubation and mentorship from mLab Northern Cape. Every change passes the
-test suite and harness; thresholds are version-controlled; open risks are
+test suite; thresholds are version-controlled; open risks are
 listed in section 18.
 
 | Planned role | Purpose |
@@ -1684,7 +1743,7 @@ listed in section 18.
 - Not deployed anywhere; no field uptime or outcome data.
 - No customers, contracts, revenue or external funding.
 - Thermal constants are indicative until the Step 1 holdover test.
-- No user login or role-based access yet; closed network only.
+- No HTTPS hosting yet; both processes listen on the local machine only.
 - Signatures are symmetric (HMAC); Ed25519 is planned.
 - SAWS warnings adapter not yet verified against a live response.
 - Stock-system message built but not connected to a live system.

@@ -77,7 +77,9 @@ def login_view(request):
                        outcome="denied", target_type="user", target_id=existing.pk,
                        detail={"reason": "account locked"})
                 messages.error(request, _failure_message())
-                return render(request, "accounts/login.html", {"form": LoginForm()}, status=403)
+                # Same status as a wrong password, so a lock cannot be used to
+                # find out whether a username exists.
+                return render(request, "accounts/login.html", {"form": LoginForm()}, status=401)
             user = authenticate(request, username=existing.username if existing else username,
                                 password=form.cleaned_data["password"])
             if user is None or user.is_superuser:
@@ -101,6 +103,10 @@ def login_view(request):
             else:
                 security.clear_failures(profile)
                 login(request, user)   # rotates the session key
+                # login() keeps the session of a returning user, so nothing from
+                # an earlier sign-in may count towards this one.
+                for key in ("cp_mfa_method", "cp_mfa_ok", "cp_privacy_ok", "cp_last_activity"):
+                    request.session.pop(key, None)
                 request.session["cp_auth_at"] = time.time()
                 request.session["cp_mfa_ok"] = False
                 record("login", request=request, user=user,
@@ -132,9 +138,7 @@ def mfa_verify(request):
         secret = security.decrypt(profile.totp_secret_enc)
         step = security.verify_totp(secret, form.cleaned_data["code"],
                                     profile.totp_last_step) if secret else None
-        if step is not None:
-            profile.totp_last_step = step
-            profile.save(update_fields=["totp_last_step"])
+        if step is not None and security.accept_totp_step(profile, step):
             security.clear_failures(profile)
             request.session.cycle_key()
             request.session["cp_mfa_ok"] = True
@@ -305,6 +309,7 @@ def privacy_confirm(request):
 def _my_data(user) -> dict:
     """Everything the platform database holds that is about this person (s23)."""
     from audit.models import AuditEvent
+    from portal.actions_policy import label_of
     from portal.models import ActionRequest
 
     profile = profile_for(user)
@@ -325,10 +330,11 @@ def _my_data(user) -> dict:
         "training_confirmations": [{"area": t.area, "statement_version": t.statement_version,
                                     "at": t.acknowledged_at.isoformat()}
                                    for t in TrainingAcknowledgement.objects.filter(user=user)],
-        "action_requests_made": [{"ref": r.ref, "action": r.action, "status": r.status,
+        "action_requests_made": [{"ref": r.ref, "action": label_of(r.action),
+                                  "status": r.get_status_display(),
                                   "created_at": r.created_at.isoformat()}
                                  for r in ActionRequest.objects.filter(requested_by=user)],
-        "action_requests_signed": [{"ref": r.ref, "decision": r.status,
+        "action_requests_signed": [{"ref": r.ref, "decision": r.get_status_display(),
                                     "at": r.decided_at.isoformat() if r.decided_at else None}
                                    for r in ActionRequest.objects.filter(decided_by=user)],
         "audit_trail": {"entries": audit.count(),
@@ -350,13 +356,21 @@ def my_information(request):
     form = PrivacyForm(request.POST if request.method == "POST" else None, initial=initial, has_staff_hash=bool(profile.staff_ref_hash))
     if request.method == "POST":
         if request.POST.get("download") == "1":
-            import json
-
+            from audit.describe import describe
+            from audit.models import AuditEvent
             from django.http import HttpResponse
-            record("personal_data_exported", request=request, target_type="user", target_id=request.user.pk)
-            resp = HttpResponse(json.dumps(_my_data(request.user), indent=2),
-                                content_type="application/json; charset=utf-8")
-            resp["Content-Disposition"] = f'attachment; filename="my-information-{request.user.get_username()}.json"'
+
+            from .my_information_pdf import RECENT_AUDIT, build
+
+            info = _privacy.officer()
+            events = [(e.ts, describe(e), e.outcome) for e in
+                      AuditEvent.objects.filter(actor_id=request.user.pk).order_by("-seq")[:RECENT_AUDIT]]
+            pdf = build(_my_data(request.user), info.get("org") or "", info, events)
+            record("personal_data_exported", request=request, target_type="user",
+                   target_id=request.user.pk, detail={"format": "pdf"})
+            resp = HttpResponse(pdf, content_type="application/pdf")
+            safe = "".join(c for c in request.user.get_username() if c.isalnum() or c in "-_.") or "user"
+            resp["Content-Disposition"] = f'attachment; filename="my-information-{safe}.pdf"'
             return resp
         if form.is_valid():
             _apply_choices(request, form.cleaned_data, require_ack=False)

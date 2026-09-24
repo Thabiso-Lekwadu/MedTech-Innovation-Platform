@@ -117,6 +117,10 @@ Stock goes in and out through dated, attributable movements. Each delivery is it
 own batch with the time it went in, and leaving is a `removed_at` and a reason
 from a fixed list: `used`, `discarded`, `transferred`, `returned`, `correction`.
 Nothing is deleted, so a batch discarded in March is still answerable in June.
+On the platform, a Clinical User cannot record stock as discarded, transferred
+or returned without the number of an action request a Manager has approved and
+signed with an authenticator code, and each approval covers one batch and dose
+count and can be used once. A correction is recorded by a Manager only.
 
 A batch's accumulated exposure is deliberately **not stored**. It is recomputed
 at start-up by replaying the readings taken while that batch was actually in the
@@ -140,7 +144,7 @@ conservative reading, and an appliance holding no stock is refused outright.
 | Sensor to service, MQTT | TLS supported, per-device credentials supported. Our bridge **refuses** public test brokers unless explicitly overridden, because telemetry on a public broker is world readable and world writable. | A full device identity and certificate scheme is designed, not implemented. |
 | Sensor to service, HTTP | Works, and is plain HTTP by default in the prototype | Must be TLS in any deployment. |
 | Vehicle to service | OsmAnd protocol over HTTP | Same. |
-| Person to platform | **Closed on 24 Sep 2026.** Sign-in with Argon2id passwords, lockout, a per-address rate limit and 15-minute idle sessions. Managers and Administrators also use an authenticator app. Server-side role checks on every route. See [PLATFORM.md](PLATFORM.md). | Plain HTTP, but only on the computer's loopback address. The platform refuses to start for any other host name until HTTPS is switched on. The TLS proxy itself is not set up. |
+| Person to platform | **Closed on 24 Sep 2026.** Sign-in with Argon2id passwords, lockout, a per-address rate limit, 15-minute idle sessions and an 8-hour absolute session limit. Managers and Administrators also use an authenticator app. Server-side role checks on every route. See [PLATFORM.md](PLATFORM.md). | Plain HTTP, but only on the computer's loopback address. The platform refuses to start for any other host name until HTTPS is switched on. The TLS proxy itself is not set up. |
 | Platform and tools to service | **Closed on 24 Sep 2026.** With `COLDPROOF_SERVICE_TOKEN` set, every route except `/health` needs the token. Probes get a separate ingest token that opens the four ingest routes and nothing else. CORS is closed by default (it was open to every origin). | Loopback only, same as above. The Streamlit console, which had no sign-in, was retired from this copy on 24 Sep 2026. |
 
 We state these as gaps because they are gaps. The prototype is meant to run on a
@@ -177,8 +181,9 @@ are in `docs/POPIA.md`.
 **Gaps:** no retention limit on the audit trail yet (POPIA section 14 needs one
 to be set and justified by the responsible party, see `docs/POPIA.md`); the head hash is not anchored outside the database;
 keys sit in `.env` beside the database on the demonstration machine. One page
-is allowed inline script: the route map, which is the console's own Leaflet page
-served in a frame. It gets its own policy (itself, OpenStreetMap tiles, framed
+is allowed inline script: the route map, a Leaflet page built by
+`app/route_map.py` (carried over from the retired console) and served in a
+frame. It gets its own policy (itself, OpenStreetMap tiles, framed
 only by the platform). Every other page runs no inline script at all. Full
 detail is in [PLATFORM.md](PLATFORM.md), sections 5 and 6.
 

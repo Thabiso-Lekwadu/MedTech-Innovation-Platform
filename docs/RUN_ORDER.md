@@ -53,7 +53,7 @@ values. `create_platform_user` prints a one-time password. You change it at
 first sign-in, straight after setting up your authenticator app.
 
 **Once `.env` holds `COLDPROOF_SERVICE_TOKEN`, the service refuses every call
-without it.** The platform, the console, the MQTT bridge and the local probe
+without it.** The platform, the MQTT bridge and the local probe
 feed all read the token from `.env`. A tool started with a different
 environment gets `401`.
 
@@ -356,7 +356,7 @@ own tracker can be added later without changing the service.
 uv run pytest
 ```
 
-719 tests across 33 modules, including every platform page for every role.
+777 tests across 36 modules, including every platform page for every role.
 Then sign in and click through every tab once, as each of the three roles.
 
 ---

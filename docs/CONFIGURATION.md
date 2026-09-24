@@ -49,7 +49,7 @@ values. It never overwrites a key that already has a value.
 | Setting | What it does | If it is missing |
 |---|---|---|
 | `COLDPROOF_WEB_SECRET_KEY` | Signs sign-in sessions and form tokens | The platform refuses to start |
-| `COLDPROOF_SERVICE_TOKEN` | The password the platform and the tools use to call the service. Must be the same for both, which it is when both read the same `.env` | The service runs open to anything on this computer, and says so on `/health` |
+| `COLDPROOF_SERVICE_TOKEN` | The password the platform and the tools use to call the service. Must be the same for both, which it is when both read the same `.env` | The service refuses every request except `/health` (HTTP 503), unless `COLDPROOF_ALLOW_OPEN_SERVICE=1` is also set |
 | `COLDPROOF_INGEST_TOKEN` | A narrower password for probes and the MQTT bridge. It opens only the four "post a reading" routes | Probes use the service token instead |
 | `COLDPROOF_AUDIT_KEY` | Signs every audit-trail entry | The platform refuses to start |
 | `COLDPROOF_FIELD_KEY` | Encrypts authenticator-app secrets in the database | The platform refuses to start |
@@ -106,7 +106,7 @@ See `docs/POPIA.md` for what the organisation must do before real use.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `COLDPROOF_SESSION_IDLE_S` | `900` (15 min) | Signed out after this long with no activity |
+| `COLDPROOF_SESSION_IDLE_S` | `900` (15 min) | Signed out after this long with no activity. The automatic refreshes of the monitor do not count as activity, so a screen left open signs out too. For a wall-mounted monitor that nobody touches, raise this for that installation only |
 | `COLDPROOF_SESSION_ABSOLUTE_S` | `28800` (8 h) | Signed out after this long regardless |
 | `COLDPROOF_LOCKOUT_THRESHOLD` | `5` | Failed attempts before an account locks |
 | `COLDPROOF_LOCKOUT_MINUTES` | `15` | How long the lock lasts |
@@ -122,6 +122,10 @@ See `docs/POPIA.md` for what the organisation must do before real use.
 | `COLDPROOF_WEB_DB` | `data/platform.sqlite3` | The platform's own database (users, roles, audit) |
 | `COLDPROOF_DB` | `data/coldproof.sqlite3` | The service's database (readings, stock, forecasts, certificates) |
 | `COLDPROOF_CORS_ORIGINS` | empty | Other web origins allowed to call the service. Leave empty |
+| `COLDPROOF_HOST` | `127.0.0.1` | Where `python app/backend.py` listens. Leave it; put a TLS proxy in front instead of opening the port |
+| `COLDPROOF_ALLOW_OPEN_SERVICE` | off | Lets the service answer without a token. Only for a closed development machine; never on a clinic or depot computer |
+| `COLDPROOF_WEB_TRUST_PROXY` | off | Take the client address from the last `X-Forwarded-For` entry. Only behind a proxy that writes that header |
+| `COLDPROOF_LOG_DIR` | `logs/` | Where `platform-errors.log` is written (errors with their traceback; no keys or passwords) |
 
 ### Forecast validation
 

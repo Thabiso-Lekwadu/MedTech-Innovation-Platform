@@ -47,13 +47,14 @@ data.
 
 ## 2. Which elements we have already developed and validated
 
-**Developed and tested:** 719 automated tests across 33 modules, covering the
+**Developed and tested:** 777 automated tests across 36 modules, covering the
 degradation science, the fridge learning, stock batches and the fridge-to-vial
 link, sensor capability, the durable record, the routing cost model, the custody
 record, the weather providers, the registration lifecycle, the vehicle tracking
 and the forecast scoring, and, since 24 September, the platform's sign-in, role
-checks and audit trail. A separate harness drives the entire operator interface
-across eight scenarios with every button pressed.
+checks, action request approvals and audit trail. They include 32 physics and
+maths reference tests, 30 Monte Carlo tests checked against closed-form
+statistics, and every platform page checked for every role.
 
 **Validated internally:** a 20-check evidence suite that reports its own
 failures and skips. With the national road graph loaded it reads 19 PASS, 0
@@ -133,7 +134,7 @@ Stated as risks, not as solved problems.
 | **The packaging lag constants are unmeasured** | The time constant from air to vial is an engineering estimate per packaging type, not a measurement on a real carton of vials. We contain it by always taking the worse of the probe-based and vial-based verdicts, and by judging freezing on both, so the lag explains and forecasts and never softens a verdict. Measuring it needs a logger inside a carton alongside the probe, which is the same afternoon as the holdover test above. |
 | **Sensor accuracy in the field** | Cheap sensors drift. We already model each sensor's stated accuracy and hold back verdicts a sensor cannot support. A reference check per unit at commissioning is planned and not done. |
 | **Signing keys** | We currently seal with a demonstration key published in our own source, and say so on every certificate. Key generation is built. Distributing keys to provincial depots is an operational task we have not performed. |
-| **Sensor ingest security** | Readings arrive over HTTP. MQTT over TLS with per-device credentials is supported and our bridge refuses public brokers, but a full device identity scheme is designed and not implemented. |
+| **Sensor ingest security** | Readings arrive over HTTP, and a probe needs an ingest token that opens the ingest routes and nothing else, but that token is shared, not per device. MQTT over TLS with per-device credentials is supported and our bridge refuses public brokers, but a full device identity scheme is designed and not implemented. |
 | **Regulatory pathway** | We do not yet know whether SAHPRA would classify this as a medical device accessory. It makes no clinical decision about a patient, which suggests not, but we need a formal opinion. |
 | **Scale** | Tested at district scale. National scale, roughly 385 million readings a year, would need the PostgreSQL deployment above. The schema supports it. We have not run it at that volume. |
 | **Adoption** | Our most under-tested risk. We designed this for a nurse with thirty seconds, not a data analyst, but we have not tested that with real users in a real clinic. |
