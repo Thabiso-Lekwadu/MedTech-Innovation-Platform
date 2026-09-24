@@ -111,6 +111,26 @@ Replays are idempotent. A node that buffers through a network outage and
 re-delivers readings it already sent cannot double count an exposure, because a
 custody record that double counts is as wrong as one that misses.
 
+### Stock movements are a record, not a field
+
+Stock goes in and out through dated, attributable movements. Each delivery is its
+own batch with the time it went in, and leaving is a `removed_at` and a reason
+from a fixed list: `used`, `discarded`, `transferred`, `returned`, `correction`.
+Nothing is deleted, so a batch discarded in March is still answerable in June.
+
+A batch's accumulated exposure is deliberately **not stored**. It is recomputed
+at start-up by replaying the readings taken while that batch was actually in the
+fridge, from whatever history it carried in with it. Two stored records of the
+same quantity can drift apart, and the one that should win an argument is the one
+derivable from the underlying evidence. It also means a certificate's storage
+history can be re-derived by anybody holding the readings, which is the property
+that makes it evidence.
+
+A certificate can be sealed against a named batch, so what it attests to is that
+batch's own history and not that of other stock that happened to share a fridge.
+Sealed without a named batch, it uses the worst batch present, which is the
+conservative reading, and an appliance holding no stock is refused outright.
+
 ---
 
 ## Transport and device security
@@ -120,11 +140,40 @@ custody record that double counts is as wrong as one that misses.
 | Sensor to service, MQTT | TLS supported, per-device credentials supported. Our bridge **refuses** public test brokers unless explicitly overridden, because telemetry on a public broker is world readable and world writable. | A full device identity and certificate scheme is designed, not implemented. |
 | Sensor to service, HTTP | Works, and is plain HTTP by default in the prototype | Must be TLS in any deployment. |
 | Vehicle to service | OsmAnd protocol over HTTP | Same. |
-| Operator to service | Local network | No authentication on the service in the prototype, and CORS is open to every origin. A deployment needs both closed. |
+| Person to platform | **Closed on 24 Sep 2026.** Sign-in with Argon2id passwords, lockout, a per-address rate limit and 15-minute idle sessions. Managers and Administrators also use an authenticator app. Server-side role checks on every route. See [PLATFORM.md](PLATFORM.md). | Plain HTTP, but only on the computer's loopback address. The platform refuses to start for any other host name until HTTPS is switched on. The TLS proxy itself is not set up. |
+| Platform and tools to service | **Closed on 24 Sep 2026.** With `COLDPROOF_SERVICE_TOKEN` set, every route except `/health` needs the token. Probes get a separate ingest token that opens the four ingest routes and nothing else. CORS is closed by default (it was open to every origin). | Loopback only, same as above. The Streamlit console, which had no sign-in, was retired from this copy on 24 Sep 2026. |
 
 We state these as gaps because they are gaps. The prototype is meant to run on a
 laptop or a clinic machine on a local network, and hardening it for a provincial
 deployment is scoped work we have not done.
+
+---
+
+## People and accountability (the platform)
+
+Who did what is now recorded, not assumed. Every sign-in, failed sign-in,
+sign-out, page view, explanation request, export, role change and account change
+goes into an append-only audit trail. Each entry is hash-chained to the one
+before it with the same construction as the custody record, and signed with a
+key that is not stored in the database. Database triggers refuse edits and
+deletions. A one-click check reports the first entry that does not verify.
+This is how we meet POPIA's accountability condition (section 8) and its
+security safeguards condition (section 19) in practice, not only in a policy.
+
+What the platform adds to the personal information we hold: a username, an
+optional name and email, a role, and optionally a staff number. The staff
+number is stored only as the same salted one-way hash the custody record uses.
+We also hold client IP addresses and browser descriptions in the audit trail,
+second-factor secrets (encrypted at rest), and sign-in failure counters. There
+is still no patient data anywhere in the system.
+
+**Gaps:** no retention limit on the audit trail yet (POPIA section 14 needs one
+to be set and justified); the head hash is not anchored outside the database;
+keys sit in `.env` beside the database on the demonstration machine. One page
+is allowed inline script: the route map, which is the console's own Leaflet page
+served in a frame. It gets its own policy (itself, OpenStreetMap tiles, framed
+only by the platform). Every other page runs no inline script at all. Full
+detail is in [PLATFORM.md](PLATFORM.md), sections 5 and 6.
 
 ---
 

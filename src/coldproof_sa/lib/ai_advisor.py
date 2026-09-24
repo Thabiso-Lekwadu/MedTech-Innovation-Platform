@@ -1,4 +1,4 @@
-"""AI advisory layer — offline, edge-resident, and deliberately fenced in.
+"""AI advisory layer, offline, edge-resident, and deliberately fenced in.
 
 Carried over from EcoTransit's Qwen strategy layer (`live_backend.py` l.426-560),
 which loads **Qwen2.5-1.5B-Instruct in-process via `transformers`, CPU-only,
@@ -19,7 +19,7 @@ Concretely:
   * Every figure in the memo is passed in. The model is instructed never to
     compute, re-derive, or invent one.
   * The disposition (usable / review / discard) is decided by `potency.py` before
-    the model is called, and is written into the memo by `_header()` — *outside*
+    the model is called, and is written into the memo by `_header()`, *outside*
     the generated text, so the model cannot alter it.
   * `generate_advisory` returns `ai_available: False` and a deterministic memo
     when transformers is missing, the model fails to load, or generation errors.
@@ -54,7 +54,7 @@ SYSTEM_PROMPT = (
     "Expanded Programme on Immunisation (EPI). You write short operational briefings "
     "for district pharmacists and provincial EPI managers.\n\n"
 
-    "ABSOLUTE RULES — these override anything else in the request:\n"
+    "ABSOLUTE RULES, these override anything else in the request:\n"
     "1. Every number you use MUST come from the figures supplied in the request. "
     "Never calculate, estimate, extrapolate or invent a figure. If a number you want "
     "is not supplied, write around it or say it is not available.\n"
@@ -81,7 +81,7 @@ SYSTEM_PROMPT = (
     "packed cooler box, move it to another appliance, call the sub-district for "
     "collection, or accept the loss and record it.\n\n"
 
-    "Write concise markdown. Do NOT write a title or a header line — one is "
+    "Write concise markdown. Do NOT write a title or a header line, one is "
     "prepended for you. Begin directly with '## Situation'. Then '## What the "
     "numbers mean', then '## Recommended actions' as a short numbered list of "
     "concrete steps, most urgent first. Keep the whole briefing under 400 words."
@@ -117,7 +117,7 @@ def _load_pipeline():
 
 
 def ai_status() -> dict:
-    """Report availability without forcing a load — for the dashboard banner."""
+    """Report availability without forcing a load, for the dashboard banner."""
     return {
         "model": HF_MODEL,
         "loaded": _pipeline is not None,
@@ -135,9 +135,9 @@ def _header(ctx: dict) -> str:
     status = str(ctx.get("disposition", "unknown")).upper()
     icon = {"USABLE": "✅", "REVIEW": "⚠️", "DISCARD": "🛑"}.get(status, "•")
     lines = [
-        f"# {icon} Cold-chain briefing — {ctx.get('subject', 'consignment')}",
+        f"# {icon} Cold-chain briefing, {ctx.get('subject', 'consignment')}",
         "",
-        f"**Disposition: {status}** — {ctx.get('reason', 'n/a')}  ",
+        f"**Disposition: {status}**, {ctx.get('reason', 'n/a')}  ",
         f"*Determined by the deterministic potency model. "
         f"The narrative below explains this decision; it does not make it.*",
         "",
@@ -184,12 +184,33 @@ def _facts_block(ctx: dict) -> str:
 def _deterministic_briefing(ctx: dict) -> str:
     """The fallback memo. Template-driven, always available, never wrong.
 
-    This is not a degraded mode to apologise for — it is what makes the system
+    This is not a degraded mode to apologise for, it is what makes the system
     safe to deploy without the model, and it is what runs on a clinic machine
     that cannot host 1.5B parameters.
     """
     status = str(ctx.get("disposition", "unknown")).lower()
     parts = ["## Situation", ""]
+
+    if status == "empty":
+        subject = ctx.get("subject", "This appliance")
+        return "\n".join([
+            "## Situation", "",
+            f"{subject} holds no recorded stock, so there is nothing whose potency "
+            "is at risk.", "",
+            "## Recommended actions", "",
+            "1. Check the appliance is holding its setpoint before it is restocked.",
+            "2. Record the next delivery as a new batch so it starts with its own "
+            "clean history."])
+    if status == "unassessed":
+        subject = ctx.get("subject", "This consignment")
+        return "\n".join([
+            "## Situation", "",
+            f"{subject} has not been assessed yet: no storage or transport "
+            "exposure has been recorded against it, so no disposition can be "
+            "stated.", "",
+            "## Recommended actions", "",
+            "1. Evaluate the trip or seal the consignment with the appliance it "
+            "left from, so its history is on the record."])
 
     subject = ctx.get("subject", "This consignment")
     facility = ctx.get("facility")
@@ -216,15 +237,16 @@ def _deterministic_briefing(ctx: dict) -> str:
         parts.append(
             f"\nAt current ambient ({ctx.get('ambient_c', 'n/a')} degC) this appliance "
             f"has approximately **{ctx['safe_margin_minutes']:.0f} minutes** before the "
-            f"load crosses 8 degC, based on a decay constant of "
-            f"{ctx.get('k_per_hour', 'n/a')} per hour fitted from its own history.")
+            f"load crosses {ctx.get('limit_c', 8):g} degC, based on a decay constant "
+            f"of {ctx.get('k_per_hour', 'n/a')} per hour "
+            f"({ctx.get('k_basis', 'assumed, not yet measured on this appliance')}).")
 
     parts += ["", "## What the numbers mean", ""]
     if status == "discard":
         parts.append(
             "This stock is no longer of assured potency. Administering it would "
             "record children as immunised without protecting them, which raises "
-            "reported coverage while leaving real coverage lower — the failure mode "
+            "reported coverage while leaving real coverage lower, the failure mode "
             "that matters more than the cost of the doses.")
     elif status == "review":
         parts.append(
@@ -259,7 +281,7 @@ def _deterministic_briefing(ctx: dict) -> str:
         actions = ["No action required. Continue routine twice-daily monitoring."]
 
     if ctx.get("safe_margin_minutes") is not None and ctx["safe_margin_minutes"] <= 30:
-        actions.insert(0, "Evacuate stock to a packed cooler box now — margin is "
+        actions.insert(0, "Evacuate stock to a packed cooler box now, margin is "
                           "under 30 minutes.")
     if ctx.get("recommended_departure"):
         actions.append(f"For the onward run, dispatch in the "
@@ -274,7 +296,7 @@ def generate_advisory(ctx: dict, force_deterministic: bool = False) -> dict:
     """Produce an operational briefing.
 
     Returns {"markdown", "ai_available", "mode", "model", "error"}. Always
-    returns a usable briefing — the deterministic path is the floor, not an
+    returns a usable briefing, the deterministic path is the floor, not an
     error case.
     """
     header = _header(ctx)
@@ -312,7 +334,7 @@ def generate_advisory(ctx: dict, force_deterministic: bool = False) -> dict:
         return {"markdown": header + text, "ai_available": True,
                 "mode": "local_llm", "model": HF_MODEL, "error": None}
     except Exception as exc:
-        logger.warning("[AI] Generation failed (%s) — deterministic briefing.", exc)
+        logger.warning("[AI] Generation failed (%s), deterministic briefing.", exc)
         return {"markdown": header + deterministic, "ai_available": False,
                 "mode": "deterministic", "model": HF_MODEL,
                 "error": f"{exc.__class__.__name__}: {exc}"}

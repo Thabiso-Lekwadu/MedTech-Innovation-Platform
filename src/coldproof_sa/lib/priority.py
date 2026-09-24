@@ -5,14 +5,14 @@
 A district pharmacist with one cooler box, one generator and forty minutes does
 not need forty temperature readings; they need an order. The monitor used to
 list appliances in whatever order the register happened to hold them, which is
-fine with three appliances and useless with thirty — the one that matters is
+fine with three appliances and useless with thirty, the one that matters is
 somewhere in the middle of the page, looking exactly like the twenty-nine that
 do not.
 
 The obvious fix is a weighted score: `0.4 * urgency + 0.3 * consequence + …`.
 That is rejected here. A weighted sum lets a large consequence quietly outrank
-an immediate danger — six hundred doses sitting comfortably at 5 °C can float
-above a small load that is actively freezing — and when somebody asks "why is
+an immediate danger, six hundred doses sitting comfortably at 5 °C can float
+above a small load that is actively freezing, and when somebody asks "why is
 this one third?" the honest answer is "because 0.4 times something plus 0.3
 times something else". That is not an answer a person can check.
 
@@ -29,7 +29,7 @@ Within a tier, the order is **least time first, then most doses**. Time first
 because urgency is what a tier is about; doses only to break ties, where two
 appliances are equally urgent and one holds twice the stock.
 
-Every entry carries `reasons` — the specific findings that put it where it is —
+Every entry carries `reasons`, the specific findings that put it where it is , 
 so the ranking can be argued with rather than merely obeyed. A ranking a person
 cannot interrogate is one they will stop trusting the first time it surprises
 them.
@@ -46,7 +46,7 @@ from __future__ import annotations
 from typing import Sequence
 
 # Tier boundaries, in minutes of remaining margin. These mirror the triage
-# thresholds in `storage_risk.triage_assets` on purpose — an appliance that the
+# thresholds in `storage_risk.triage_assets` on purpose, an appliance that the
 # simulator would tell you to evacuate must not be sitting fourth on the
 # monitor.
 ACT_NOW_MINUTES = 30.0
@@ -102,7 +102,7 @@ def assess_appliance(asset: dict) -> dict:
 
     # --- already damaged ------------------------------------------------
     if disposition == "discard":
-        escalate(0, "Disposition is DISCARD — this stock is already lost and "
+        escalate(0, "Disposition is DISCARD, this stock is already lost and "
                     "the record has to be closed out, not watched.")
     if exposure.get("freeze_event"):
         escalate(0, "A freeze excursion is on record (%.0f minutes below the "
@@ -131,7 +131,7 @@ def assess_appliance(asset: dict) -> dict:
     # --- can we even see it ---------------------------------------------
     if not reporting:
         escalate(2, "No probe has ever reported against this appliance. It is "
-                    "modelled, not measured — unmonitored is a finding, not a "
+                    "modelled, not measured, unmonitored is a finding, not a "
                     "clean bill of health.")
     elif not fresh:
         escalate(2, "The feed has gone quiet; the last reading is stale and the "
@@ -143,7 +143,7 @@ def assess_appliance(asset: dict) -> dict:
                     "spoils anything." % asset["device_alarm"])
 
     if disposition == "review":
-        escalate(2, "Disposition is REVIEW — %s"
+        escalate(2, "Disposition is REVIEW, %s"
                  % (asset.get("reason") or "the verdict is qualified"))
 
     # With stock tracked by batch, say what an outage would cost the stock
@@ -159,6 +159,17 @@ def assess_appliance(asset: dict) -> dict:
         elif review is not None:
             reasons.append("If cooling stops, batch %s reaches review in about "
                            "%.0f minutes; move it first." % (first.get("batch_id"), review))
+
+    # An appliance whose stock has all been taken out has nothing at risk. The
+    # appliance findings above still stand (a failing unit is worth knowing
+    # about before it is restocked), but it is never "act now".
+    if disposition == "empty":
+        if tier < 2:
+            tier = 2
+        reasons.insert(0, "No stock is recorded in this appliance, so nothing "
+                          "is at risk. Findings about the unit itself still apply "
+                          "before it is restocked.")
+        doses = 0
 
     if not calibration.get("field_calibrated", False) and reporting:
         reasons.append("Thermal parameters are not field-calibrated, so the "
@@ -190,7 +201,7 @@ def rank_appliances(assets: Sequence[dict]) -> list[dict]:
 
     Lexicographic: tier, then least remaining time, then most doses. An
     appliance with no margin figure sorts after those that have one within its
-    tier — "unknown" is not the same as "plenty", and putting it last inside an
+    tier, "unknown" is not the same as "plenty", and putting it last inside an
     urgent tier would be wrong, so it is placed by its tier and then by dose
     count alone.
     """

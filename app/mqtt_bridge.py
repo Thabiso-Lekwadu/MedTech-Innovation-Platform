@@ -34,7 +34,7 @@ Two fields there are not decoration:
 
   * `timestamp` is the device's own MEASUREMENT time. Without it the bridge
     falls back to arrival time, which is right for a live feed and wrong for a
-    buffer replayed after a reconnect — and a mis-timed warming curve is how a
+    buffer replayed after a reconnect, and a mis-timed warming curve is how a
     fridge comes to look like it loses 23 degC in two seconds. The digital twin
     rejects such an episode outright, so an unstamped node teaches it nothing.
   * `sensor` names the instrument. The backend holds a capability registry: a
@@ -47,7 +47,7 @@ still accepted and combined, which is how a minimal sketch usually publishes.
 
 Reference firmware that speaks all of this: `hardware/esp32_coldproof/`.
 
-Run:  python -m app.mqtt_bridge
+Run:  python -m app.mqtt_bridge --host broker.example.org --user probe01
 """
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ except ImportError:  # pragma: no cover
           "    uv sync --extra app\n"
           "(add --extra geo to the same command if you build the road graph on\n"
           "this machine; naming one extra prunes the other. Do not `pip install`\n"
-          "into a uv-managed venv — the next `uv sync` removes it again.)",
+          "into a uv-managed venv, the next `uv sync` removes it again.)",
           file=sys.stderr)
     raise
 
@@ -108,7 +108,7 @@ DEFAULT_BACKEND = os.environ.get("COLDPROOF_BACKEND_URL", "http://127.0.0.1:8000
 
 # Per-asset partial readings, held until a temperature is available.
 _partial: dict[str, dict] = {}
-# Assets already warned about for a missing device clock — once each, not once
+# Assets already warned about for a missing device clock, once each, not once
 # per reading.
 _warned_no_clock: set[str] = set()
 
@@ -141,7 +141,7 @@ def _parse_payload(topic: str, raw: bytes) -> dict | None:
         return {"temperature": value}
     if leaf.startswith("hum"):
         return {"humidity": value}
-    logger.warning("Bare number on an unrecognised topic leaf %r — ignored.", leaf)
+    logger.warning("Bare number on an unrecognised topic leaf %r, ignored.", leaf)
     return None
 
 
@@ -160,13 +160,13 @@ def _forward(backend_url: str, asset_id: str, payload: dict, origin: str,
     try:
         measured_at = float(measured_at) if measured_at is not None else None
     except (TypeError, ValueError):
-        logger.warning("%s sent an unparseable timestamp %r — using arrival time.",
+        logger.warning("%s sent an unparseable timestamp %r, using arrival time.",
                        asset_id, measured_at)
         measured_at = None
 
     if measured_at is None:
         # The node did not stamp the reading. Arrival time is the best available
-        # answer and it is usually right for a live feed — but it is NOT right
+        # answer and it is usually right for a live feed, but it is NOT right
         # for a replayed buffer, so say so once per asset rather than silently
         # substituting.
         if asset_id not in _warned_no_clock:
@@ -174,7 +174,7 @@ def _forward(backend_url: str, asset_id: str, payload: dict, origin: str,
             logger.warning(
                 "%s sends no timestamp. Arrival time will be used, which is "
                 "wrong for any reading the node buffered. Sync the node's clock "
-                "over NTP and publish a `timestamp` field — see "
+                "over NTP and publish a `timestamp` field, see "
                 "hardware/esp32_coldproof.", asset_id)
 
     body = {
@@ -188,7 +188,7 @@ def _forward(backend_url: str, asset_id: str, payload: dict, origin: str,
         body["humidity"] = float(payload["humidity"])
     # What instrument produced this. The backend holds a capability registry and
     # will not let a probe that cannot read below 0 degC support a "no freeze
-    # excursion" claim — which only works if the model travels with the reading.
+    # excursion" claim, which only works if the model travels with the reading.
     if payload.get("sensor"):
         body["sensor"] = str(payload["sensor"])
     if payload.get("seq") is not None:
@@ -208,7 +208,7 @@ def _forward(backend_url: str, asset_id: str, payload: dict, origin: str,
             logger.warning("%s  backend returned %s: %s", asset_id, resp.status_code,
                            resp.text[:120])
     except requests.RequestException as exc:
-        logger.warning("%s  backend unreachable (%s) — is the API running?", asset_id, exc)
+        logger.warning("%s  backend unreachable (%s), is the API running?", asset_id, exc)
 
 
 def build_client(args) -> "mqtt.Client":
@@ -227,10 +227,13 @@ def build_client(args) -> "mqtt.Client":
         client.tls_set_context(context)
         logger.info("TLS enabled (verifying %s).", args.ca or "against the system CA store")
     else:
-        logger.warning("TLS DISABLED — telemetry crosses the network in plaintext. "
+        logger.warning("TLS DISABLED, telemetry crosses the network in plaintext. "
                        "Acceptable only on a trusted local segment.")
 
     session = requests.Session()
+    _tok = (os.environ.get("COLDPROOF_INGEST_TOKEN") or os.environ.get("COLDPROOF_SERVICE_TOKEN") or "").strip()
+    if _tok:
+        session.headers["Authorization"] = f"Bearer {_tok}"
     origin = args.origin
 
     def on_connect(_c, _u, _f, rc):
@@ -265,7 +268,7 @@ def build_client(args) -> "mqtt.Client":
 
     def on_disconnect(_c, _u, rc):
         if rc != 0:
-            logger.warning("Unexpected disconnect (rc=%s) — paho will retry.", rc)
+            logger.warning("Unexpected disconnect (rc=%s), paho will retry.", rc)
 
     client.on_connect = on_connect
     client.on_message = on_message
@@ -325,7 +328,7 @@ def main(argv=None) -> int:
         return 3
 
     if args.insecure_demo:
-        logger.warning("INSECURE DEMO MODE — do not publish real facility data.")
+        logger.warning("INSECURE DEMO MODE, do not publish real facility data.")
 
     client = build_client(args)
     logger.info("Connecting to %s:%s (TLS=%s) ...", args.host, args.port, args.tls)

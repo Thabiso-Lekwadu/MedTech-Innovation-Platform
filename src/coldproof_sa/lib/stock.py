@@ -108,9 +108,12 @@ _STATUS_RANK = {"usable": 0, "review": 1, "discard": 2}
 # ---------------------------------------------------------------------------
 def arrhenius_factor(temp_c: float, reference_c: float,
                      product: ProductProfile) -> float:
-    """Rate at `temp_c` divided by rate at `reference_c` for this product."""
-    dh_over_r = product.activation_energy_j_per_mol / R_GAS
-    return math.exp(dh_over_r * (1.0 / c_to_k(reference_c) - 1.0 / c_to_k(temp_c)))
+    """Budget-consumption rate at `temp_c` divided by the rate at `reference_c`.
+
+    Uses the product's budget kinetics (the WHO VVM category's two-point
+    Arrhenius rate), so the ageing speed shown is the one the budget is spent at.
+    """
+    return product.heat_rate_vs(temp_c, reference_c)
 
 
 def budget_burn_per_hour(temp_c: float, product: ProductProfile) -> float | None:
@@ -180,6 +183,7 @@ def exposure_from_dict(product: ProductProfile, data: dict | None) -> ExposureSt
     state.total_hours = float(data.get("total_hours") or 0.0)
     state.freeze_event = bool(data.get("freeze_event"))
     state.minutes_below_freeze_point = float(data.get("minutes_below_freeze_point") or 0.0)
+    state.minutes_in_current_freeze_run = float(data.get("minutes_in_current_freeze_run") or 0.0)
     state.hours_above_threshold = float(data.get("hours_above_threshold") or 0.0)
     state.min_temp_c = data.get("min_temp_c")
     state.max_temp_c = data.get("max_temp_c")
@@ -189,6 +193,49 @@ def exposure_from_dict(product: ProductProfile, data: dict | None) -> ExposureSt
         state._mkt_weight = state.total_hours
         state._mkt_acc = state.total_hours * math.exp(-dh_over_r / c_to_k(float(mkt)))
     return state
+
+
+# The vial curve inside one interval is integrated in segments no longer than
+# this fraction of tau (and never longer than MAX_SEGMENT_HOURS), each booked at
+# its exact mean temperature. One midpoint for a whole interval misjudged every
+# threshold rule (heat accrual above 8 degC, blood's time above its window, the
+# freeze run) whenever the vial crossed the threshold inside the interval.
+SEGMENT_FRACTION_OF_TAU = 0.1
+MAX_SEGMENT_HOURS = 5.0 / 60.0
+MAX_SEGMENTS = 400
+
+
+def vial_segments(start_c: float, air_c: float, hours: float,
+                  tau_hours: float) -> list[tuple[float, float]]:
+    """Exact first-order vial curve over one interval at constant air.
+
+    Returns (mean temperature, hours) per segment; the last segment ends at the
+    exact end temperature `air + (start - air) * exp(-hours / tau)`.
+    """
+    if hours <= 0:
+        return []
+    if not tau_hours or tau_hours <= 0:
+        return [(air_c, hours)]
+    seg = min(MAX_SEGMENT_HOURS, SEGMENT_FRACTION_OF_TAU * tau_hours)
+    n = max(1, min(MAX_SEGMENTS, int(math.ceil(hours / seg))))
+    dt = hours / n
+    out = []
+    t = start_c
+    decay = math.exp(-dt / tau_hours)
+    # exact mean of air + (t - air) e^{-s/tau} over [0, dt]
+    mean_factor = tau_hours / dt * (1.0 - decay)
+    for _ in range(n):
+        out.append((air_c + (t - air_c) * mean_factor, dt))
+        t = air_c + (t - air_c) * decay
+    return out
+
+
+def vial_end_temp(start_c: float, air_c: float, hours: float, tau_hours: float) -> float:
+    if hours <= 0:
+        return start_c
+    if not tau_hours or tau_hours <= 0:
+        return air_c
+    return air_c + (start_c - air_c) * math.exp(-hours / tau_hours)
 
 
 def worse_verdict(a: dict, b: dict) -> tuple[dict, str]:
@@ -283,10 +330,6 @@ class StockBatch:
     def active(self) -> bool:
         return self.removed_epoch is None
 
-    def present_at(self, epoch: float) -> bool:
-        return (epoch >= self.added_epoch
-                and (self.removed_epoch is None or epoch <= self.removed_epoch))
-
     def reset_exposure(self) -> None:
         """Back to what the batch had when it arrived. Replay rebuilds the rest."""
         self.at_probe = exposure_from_dict(self.product, self.prior)
@@ -316,16 +359,16 @@ class StockBatch:
             # First sight of the batch: assume the vials sit at the air
             # temperature unless the delivery told us otherwise.
             self.vial_temp_c = air
-        before = self.vial_temp_c
-        if self.tau_hours and self.tau_hours > 0 and counted > 0:
-            self.vial_temp_c = air + (before - air) * math.exp(-counted / self.tau_hours)
-        else:
-            self.vial_temp_c = air
-        vial_mid = 0.5 * (before + self.vial_temp_c)
-
+        # A zero-length interval (first reading, duplicate or late timestamp)
+        # moves no heat, so it must not move the vials either: setting them to
+        # the air here used to wipe out a warm delivery and any lag built up.
         if counted > 0:
             self.at_probe.observe(air, counted)
-            self.in_vial.observe(vial_mid, counted)
+            for mean_c, dt in vial_segments(self.vial_temp_c, air, counted,
+                                            self.tau_hours or 0.0):
+                self.in_vial.observe(mean_c, dt)
+            self.vial_temp_c = vial_end_temp(self.vial_temp_c, air, counted,
+                                             self.tau_hours or 0.0)
         self.last_air_c = air
         self.readings_counted += 1
         return counted
@@ -440,17 +483,19 @@ def project_batch(batch: StockBatch, trajectory: Sequence[tuple[float, float]]) 
     for h, air in trajectory[1:]:
         dt = h - prev_h
         prev_h = h
-        before = vial_t
-        vial_t = air + (before - air) * math.exp(-dt / tau) if tau > 0 else air
-        peak_vial = max(peak_vial, vial_t)
         probe.observe(air, dt)
-        vial.observe(0.5 * (before + vial_t), dt)
-        status = worse_verdict(probe.verdict(), vial.verdict())[0]["status"]
-        if first_review is None and _STATUS_RANK[status] >= 1:
-            first_review = h
-        if first_discard is None and status == "discard":
-            first_discard = h
-            break
+        for mean_c, seg in vial_segments(vial_t, air, dt, tau):
+            vial.observe(mean_c, seg)
+        vial_t = vial_end_temp(vial_t, air, dt, tau)
+        peak_vial = max(peak_vial, vial_t)
+        # Integrated to the horizon even after discard, so the values
+        # reported "at the horizon" really are at the horizon.
+        if first_discard is None:
+            status = worse_verdict(probe.verdict(), vial.verdict())[0]["status"]
+            if first_review is None and _STATUS_RANK[status] >= 1:
+                first_review = h
+            if status == "discard":
+                first_discard = h
     final = worse_verdict(probe.verdict(), vial.verdict())[0]
     horizon = trajectory[-1][0]
     used = max(probe.vvm_budget_used_fraction or 0.0, vial.vvm_budget_used_fraction or 0.0)

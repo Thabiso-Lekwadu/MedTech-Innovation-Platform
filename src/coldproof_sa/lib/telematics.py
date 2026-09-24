@@ -13,8 +13,8 @@ not an answer. What a depot dispatcher needs from a live feed is:
     available hours before arrival.
 
 So a position is projected onto the planned polyline, and the result carries
-progress, deviation, an ETA recomputed from observed speed, and — when a cargo
-trace exists — the difference between predicted and observed temperature at the
+progress, deviation, an ETA recomputed from observed speed, and, when a cargo
+trace exists, the difference between predicted and observed temperature at the
 point actually reached.
 
 Positions are ordinary observations with provenance, like temperature readings:
@@ -189,7 +189,7 @@ def locate_on_route(lon: float, lat: float, route: list) -> dict | None:
 
     `route` is [[lon, lat], …] as the geometry endpoints return it. Returns the
     nearest point, the distance off-route, and the fraction of route length
-    covered — the last being the number an ETA is built from.
+    covered, the last being the number an ETA is built from.
     """
     if not route or len(route) < 2:
         return None
@@ -257,7 +257,7 @@ def progress_report(track: PositionTrack, route: list, trace: list | None = None
         #
         # The old code fell back to `planned_hours * (1 - fraction)`, so a van
         # 428 km from the route, stationary, with no observed speed, was
-        # reported as arriving in 2.1 hours — the plan's own remaining time,
+        # reported as arriving in 2.1 hours, the plan's own remaining time,
         # for a plan the same response was simultaneously declaring void. An
         # ETA is a claim about arrival. Deriving one from a route the vehicle
         # is demonstrably not on is not a degraded estimate, it is a number
@@ -355,7 +355,7 @@ def _predicted_at(trace: list, fraction: float) -> float | None:
 def _cargo_note(gap_c: float) -> str:
     if gap_c > 3.0:
         return (f"Cargo is {gap_c:.1f} degC WARMER than planned at this point. "
-                "The cooling is underperforming or the box has been opened — "
+                "The cooling is underperforming or the box has been opened, "
                 "check before the consignment is signed for, not after.")
     if gap_c > 1.5:
         return (f"Cargo is running {gap_c:.1f} degC warm against plan. Worth "
@@ -417,7 +417,7 @@ def parse_osmand(params: dict) -> dict:
     """Normalise one OsmAnd-protocol ping into our field names.
 
     Traccar Client (Android/iOS) posts `id`, `lat`, `lon`, `timestamp`, `speed`,
-    `bearing`, `altitude`, `accuracy`, `batt`. Speed is in KNOTS — a detail worth
+    `bearing`, `altitude`, `accuracy`, `batt`. Speed is in KNOTS, a detail worth
     getting right, since treating knots as km/h overstates every speed by 85% and
     every ETA built on it is then wrong.
     """

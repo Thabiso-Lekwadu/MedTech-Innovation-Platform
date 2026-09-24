@@ -7,9 +7,9 @@
 | Product | ColdProof SA |
 | Competition | 2026 South Africa MedTech Innovation Challenge (DSTI / Innovation Bridge) |
 | Entry | Category A, TRL 4, **Track 3 primary** (Secure Workflow and Referral Systems), with Track 1 (device) and Track 2 (AI) integrated |
-| Report date | 18 September 2026 (Part B added 20 September 2026) |
+| Report date | 18 September 2026 (Part B added 20 September; stock batches, the live estate and the second audit added 24 September 2026) |
 | Code base | `MedTech-Innovation` (Kedro project `coldproof_sa`, version 0.1.0) |
-| Verification state | 618 automated tests passing; dashboard harness 13 of 13; `kedro run --pipeline analysis` 15 of 15 nodes; all 66 HTTP endpoints exercised with no server errors |
+| Verification state | 698 automated tests across 31 modules passing; dashboard harness 8 scenarios and 32 structural checks; `kedro run --pipeline analysis` 15 of 15 nodes; all 72 HTTP endpoints exercised with no server errors |
 | Audience | Technical judges, engineering reviewers, deployment partners |
 
 ---
@@ -67,10 +67,10 @@ framework-free domain library:
 |---|---|---|
 | Edge | ESP32 + TMP117 / SHT4x / DHT22 probe; Traccar Client on a phone | Produce temperature readings and vehicle positions, each with its provenance |
 | Ingest | MQTT bridge (TLS, per-device credentials); OsmAnd HTTP endpoint | Carry readings and positions into the service |
-| Service | FastAPI (66 endpoints) | Real-time state, prediction, learning, planning, custody, verification |
-| Domain library | Pure Python on NumPy, pandas, NetworkX (23 modules, about 13,600 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
+| Service | FastAPI (72 endpoints) | Real-time state, prediction, learning, planning, custody, verification |
+| Domain library | Pure Python on NumPy, pandas, NetworkX (29 modules, about 14,000 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
 | Batch pipeline | Kedro 0.19.15 (7 pipelines, 27 nodes) | Reproducible national data layer and offline analysis |
-| Persistence | SQLite in WAL mode (schema v4, 12 tables) plus Kedro catalog artefacts | Durable record of readings, forecasts, calibrations, custody chains |
+| Persistence | SQLite in WAL mode (schema v5, 12 tables) plus Kedro catalog artefacts | Durable record of readings, forecasts, calibrations, custody chains |
 | Presentation | Streamlit (7 tabs) with a hand-built Leaflet route map | Operator interface |
 | Explanation | Optional local LLM (Qwen2.5-1.5B-Instruct, CPU) with deterministic fallback | Writes briefings about decisions it never makes |
 
@@ -231,7 +231,7 @@ or district office with unreliable power and connectivity.
 
 | Process | Command | Port |
 |---|---|---|
-| Service | `uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000` | 8000 |
+| Service | `uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000` | 8000 |
 | Dashboard | `uv run streamlit run app/dashboard.py` | 8501 |
 | Probe feed (demo) | `uv run python -m app.local_probe_feed --all` | none |
 | MQTT bridge (field) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
@@ -275,12 +275,11 @@ conf/base/            parameters.yml, catalog.yml, logging.yml, credentials.yml
 conf/local/           real credentials (git-ignored)
 data/01_raw … 09_reporting, coldproof.sqlite3
 src/coldproof_sa/
-  lib/                the domain science (23 modules), no framework imports
+  lib/                the domain science (29 modules), no framework imports
   pipelines/          7 Kedro pipelines, thin wrappers over lib/
   cli.py              coldproof-build: every network-touching stage, reports, keygen
   hooks.py            stage banners, lineage log, credential injection
   pipeline_registry.py, settings.py
-src/coldchain_med/    LEGACY pre-Kedro tree (used only by one build script and one test module)
 app/                  backend.py, dashboard.py, route_map.py, mqtt_bridge.py,
                       traccar_client.py, local_probe_feed.py
 hardware/             ESP32 firmware, Wokwi diagram, wiring notes
@@ -308,14 +307,28 @@ ramp with a two-sided, cumulative model for 2 to 8 °C biologicals.
 
 - **Heat is a budget.** Each dwell interval above the product's accrual threshold
   adds an Arrhenius-weighted dose in *equivalent hours at 37 °C*:
-  `dose += hours × exp(ΔH/R × (1/T37 − 1/T))`, with ΔH = 83,144.63 J/mol so that
-  ΔH/R = 10,000 K exactly (the ICH / USP <1079> convention). The dose is divided
-  by the product's WHO VVM budget (`vvm_days_at_37c × 24`) to give
+  `dose += hours × exp(Ea/R × (1/T37 − 1/T))`. The dose is divided by the
+  product's WHO VVM budget (`vvm_days_at_37c × 24`) to give
   `vvm_budget_used_fraction`.
+- **Two activation energies, and the difference matters.** The budget uses the
+  rate the VVM category itself defines. WHO/PQS/E006/IN05.4 Table 1a states each
+  category at two temperatures (VVM30: 30 days at 37 °C and 193 days at 25 °C;
+  VVM2: 2 days at 37 °C and 225 days at 5 °C), and two points fix an Arrhenius
+  rate: about 119 kJ/mol for VVM30/14/11/7 and about 106 kJ/mol for VVM2. The
+  MKT convention of 83,144.63 J/mol (ΔH/R = 10,000 K) is kept for **mean kinetic
+  temperature**, where it is the standard. Until the second audit the budget
+  used the MKT convention too, which put a VVM30 product at its end point after
+  110 days at 25 °C against the specification's 193: the figure was not the
+  quantity the dot on the vial integrates, which is exactly what it claimed to
+  be. `budget_activation_energy_override` takes a product's own stability data
+  where a manufacturer supplies it.
 - **Mean Kinetic Temperature** per ICH Q1A(R2) / USP <1079>, accumulated
   incrementally so a long history never needs re-reading.
 - **Freezing is a threshold.** For a freeze-sensitive product, 15 minutes at or
-  below −0.5 °C trips `freeze_event`, which never resets.
+  below −0.5 °C **in an unbroken run** trips `freeze_event`, which never resets.
+  The run matters: totalling minutes over a lifetime meant three isolated
+  noise samples months apart added up to a discard, which is the opposite of
+  what the dwell was there for.
 - **Verdict rules**, in order: freeze event → `discard / freeze_excursion`;
   budget ≥ 100% → `discard / heat_budget_exhausted`; budget ≥ 50% →
   `review / heat_budget_half_consumed`; otherwise `usable`. For products with
@@ -559,7 +572,7 @@ failed (token, feed, or schema) and any unclassified event names.
 
 ### 7.12 `store.py`: the durable record
 
-SQLite, WAL mode, one connection per thread, schema v4 with additive column
+SQLite, WAL mode, one connection per thread, schema v5 with additive column
 migrations applied on every open. Idempotent replay (`UNIQUE (asset_id,
 measured_at, temp_c)`), forecast recording and scoring (nearest reading within
 7.5 minutes of the target; only excursion forecasts scored by default; only real
@@ -611,7 +624,7 @@ appliance when batch tracking starts, the appliance's whole pooled record.
 | Link | Model | Where it comes from |
 |---|---|---|
 | Air to vial | First-order lag, `dT_vial/dt = (T_air - T_vial) / tau`, exact update per interval | `tau` by packaging: as probe 0 h, loose vials 0.25 h, carton 0.75 h, closed box 2 h. Indicative constants, labelled as such |
-| Temperature to rate | Arrhenius factor `exp(Ea/R (1/T_ref - 1/T))` against 5 degC (ageing speed) and 37 degC (VVM budget burn per hour) | The product's own `ProductProfile`; the same activation energy the potency engine uses |
+| Temperature to rate | Arrhenius factor `exp(Ea/R (1/T_ref - 1/T))` against 5 degC (ageing speed) and 37 degC (VVM budget burn per hour) | The product's BUDGET kinetics: the two-point Arrhenius rate the WHO VVM category itself defines (section 7.1), not the MKT convention |
 | Fridge forecast to batch forecast | The appliance's `temp_after` curve (calibrated `k` and latent reserve from the twin) through an outage; every batch integrated along it from its own current state | `project_outage`, reused by the appliance card, the stock endpoint and the storage simulation |
 
 **The conservative rule.** Each batch keeps two exposures, `at_probe` (the
@@ -627,11 +640,33 @@ its budget at the end of the horizon. Crossing a limit is not the same as
 losing the stock; a fresh batch can ride out an outage that sends a half-spent
 one to review, and the outlook ranks batches so the one to move first is on top.
 
-**Persistence.** `stock_batch` table (schema v4). The exposure is not stored:
+**Persistence.** `stock_batch` table (schema v5). The exposure is not stored:
 it is rebuilt at start-up from `prior` plus the readings measured while the
 batch was in the appliance (`_replay_batch`, up to 200,000 readings per batch),
 so a restart cannot reset it and cannot double count it. An appliance with no
 batches behaves exactly as before (`stock_tracking: pooled`).
+
+### 7.17 `estate_sim.py`: a live estate that behaves like itself
+
+A demonstration needs data arriving, and the honest way to produce it is to run
+each appliance's own registered model forward and publish what its probe would
+read. `ApplianceSim` does exactly that: a generator seeded from the asset id, so
+one fridge behaves the same way on every run while no two fridges look alike; a
+compressor duty cycle with that unit's own amplitude and period; door openings
+at that site's own rate, each a step of warm air that decays away; power cuts at
+that unit's own rate, with durations drawn from the same `InterruptionCause`
+profiles the risk engine uses; warming on that unit's own decay constant and ice
+reserve when the power is out; a recovery pull when it returns.
+
+It runs in **real time**. A compressed clock was built and removed: every other
+part of the system reasons in wall-clock time (feed staleness, when a batch went
+into a fridge, whether a reading is dated in the future), so a feed on its own
+faster clock disagreed with all of it and the ingest path refused its readings
+outright. The service drives it on a background thread (`_EstateFeed`) and
+publishes through `telemetry_incoming`, the same path a physical probe uses,
+tagged `local_sim`. `POST /v1/simulator/event` cuts power, restores it or opens
+a door on one appliance, which is what makes a two-minute demonstration show
+something.
 
 ---
 
@@ -690,7 +725,7 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 
 ## 9. The service layer (FastAPI)
 
-### 9.1 Endpoint catalogue (66 routes)
+### 9.1 Endpoint catalogue (72 routes)
 
 | Group | Endpoints |
 |---|---|
@@ -698,6 +733,7 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 | Products | `GET /v1/products`, `GET /v1/products/{key}` |
 | Facilities and geography | `GET /v1/facilities`, `GET /v1/facilities/geojson`, `GET /v1/facilities/nearest`, `GET /v1/geo/validate` |
 | Appliances | `GET /v1/assets`, `GET /v1/assets/priority`, `POST /v1/assets`, `GET /v1/assets/decommissioned`, `GET /v1/assets/{id}`, `GET /v1/assets/{id}/history`, `DELETE /v1/assets/{id}` (decommission or `?mode=purge&confirm=<id>`), `POST /v1/assets/{id}/restore` |
+| Estate and live feed | `POST /v1/demo/estate` (register the demonstration estate), `GET /v1/simulator`, `POST /v1/simulator/start`, `POST /v1/simulator/stop`, `POST /v1/simulator/event` (cut power, restore power, open a door on one appliance) |
 | Stock batches | `GET /v1/assets/{id}/stock` (batches, summary, outage outlook; `hours`, `ambient_c`, `include_removed`), `POST /v1/assets/{id}/stock` (stock in; adopts existing pooled stock on first use), `POST /v1/assets/{id}/stock/{batch_id}/remove` (all or part; reason used, discarded, transferred, returned, correction), `GET /v1/stock/options`, `GET /v1/stock/ageing` |
 | Telemetry | `POST /v1/telemetry/incoming` |
 | Digital twins | `POST /v1/assets/fit`, `GET /v1/twins`, `GET /v1/twins/{id}`, `GET /v1/twins/{id}/forecast`, `POST /v1/twins/calibrate`, `GET /v1/twins/{id}/episodes`, `GET /v1/twins/{id}/autocalibration` |
@@ -789,7 +825,7 @@ along), estimates drawn dashed and red, and no permanent overlays.
 
 ## 12. Data architecture
 
-### 12.1 The durable store (SQLite schema v4)
+### 12.1 The durable store (SQLite schema v5)
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -939,12 +975,11 @@ sat in `.env.example` must be treated as disclosed and rotated.
 
 ## 15. Quality engineering and verification
 
-### 15.1 Test suite: 618 tests, 23 modules, all passing
+### 15.1 Test suite: 698 tests, 31 modules, all passing
 
 | Module | Tests | Focus |
 |---|---|---|
 | `test_lib.py` | 91 | Potency, storage risk, custody, routing, facilities, boundary |
-| `test_models.py` | 57 | The legacy `coldchain_med` tree |
 | `test_pipeline_contract.py` | 46 | Every node in dependency order against the real parameters; every output serialises as its catalog type |
 | `test_digital_twin.py` | 44 | Calibration, uncertainty, drift, provenance, plausibility guards |
 | `test_certificate_pdf.py` | 43 | Both certificate states, withheld verdict, two-party seal |
@@ -957,6 +992,8 @@ sat in `.env.example` must be treated as disclosed and rotated.
 | `test_fleet_progress.py` | 13 | Stale or diverted vehicles get no ETA |
 | `test_route_speed.py` | 13 | Drive time from road class and observed speed |
 | `test_stock_batches.py` | 24 | Stock batches: lag, Arrhenius link, worse-of rule, time windows, outage outlook, API end to end, rebuild from the store |
+| `test_second_audit.py` | 27 | Second-audit regressions: WHO VVM budget kinetics, the unbroken freeze run, the integrated vial curve, restart and removal paths, the shared reserve cap, cold-start breaches, drift with a noise floor, empty appliances, seal validation |
+| `test_estate_and_feed.py` | 11 | The estate starts empty, the demonstration estate loads on request, registration puts no stock in a fridge, stock in and out increments and decrements, the live feed publishes through the ordinary ingest path |
 | `test_saws_warnings.py` | 50 | SAWS warnings: published payload, request parameters, warnings-only account, fixture labelling, update and cancel, matching, planner and storage effects, key redaction |
 | `test_api_contract.py` | 21 | The FastAPI service through HTTP, including the warnings path end to end |
 | `test_route_cost.py` | 12 | Potency-weighted routing |
@@ -1011,7 +1048,7 @@ against a copy of the project folder with the national road graph loaded:
 
 | Check | Result |
 |---|---|
-| `pytest` | 618 passed |
+| `pytest` | 698 passed |
 | Dashboard harness | 13 of 13 |
 | `kedro run --pipeline analysis` | 15 of 15 nodes, about 30 s |
 | Smoke test of every endpoint (about 70 requests, happy and error paths) | No 5xx, nothing over 3 s |
@@ -1107,8 +1144,6 @@ noise 0.0008 per day; telematics off-route 2 km, stale 300 s.
 | No field calibration | Every constant is indicative; no twin is `field_calibrated` | One holdover test on one real fridge, then one node in one clinic |
 | No service authentication, open CORS | Acceptable on a local network only | Add auth and restrict origins before any networked deployment |
 | HMAC (symmetric) signatures | A verifier must hold the key | Ed25519 before any inter-organisation deployment |
-| Legacy `src/coldchain_med` tree | Drifted duplicate; used by `scripts/build_national_data.py` and `test_models.py` | Reconcile the boundary APIs and delete |
-| `src/coldproof_sa/build_data.py` superseded | Dead code kept so imports do not break | Delete once nothing imports it |
 | Province by nearest centroid | 98% of HDX facilities have an approximate province | Supply the province boundary file for a spatial join |
 | No vehicle-to-consignment binding | The live vehicle panel compares against the route selected on screen | Bind a device to a consignment at dispatch |
 | No position retention limit | POPIA exposure for driver movements | Retention policy and pruning job |
@@ -1238,14 +1273,14 @@ No custom hardware. Drivers run the free Traccar Client app, which posts to
 
 | Measure | Result | Date and basis |
 |---|---|---|
-| Automated test suite | 618 of 618 pass (23 modules) | 20 Sep 2026, test environment |
+| Automated test suite | 698 of 698 pass (31 modules) | 24 Sep 2026, test environment |
 | Internal validation suite | 19 pass, 0 fail, 1 skip of 20 | 18 Sep 2026; the skip needs a physical probe |
-| Dashboard interface harness | 13 of 13 checks across 8 scenarios | 20 Sep 2026, includes backend-down case |
+| Dashboard interface harness | 8 scenarios and 32 structural checks | 24 Sep 2026, includes a backend-down case |
 | Analysis pipeline | 15 of 15 steps in about 26 to 31 s | 18 Sep 2026 |
 | Live API smoke test | About 70 calls, 0 server errors, all under 3 s | 18 Sep 2026, normal and error paths |
 | Trip plan on the national graph | 1 to 6 s per plan | 18 Sep 2026 |
 | Service start-up with national graph | About 16 s, about 2.5 GB memory | 18 Sep 2026 |
-| Pre-deployment audit | 22 defects found and fixed, each now tested | 18 to 20 Sep 2026 |
+| Pre-deployment audit | 22 defects found and fixed; a second audit found and fixed 29 more | 18 to 24 Sep 2026 |
 | Field uptime | Not available | Not deployed |
 
 ### 22.2 Pilot service levels (targets)
@@ -1343,8 +1378,8 @@ yet been run in the field.
 
 ### 24.3 Release process
 
-1. Change made on a branch; full test suite (618 tests) and dashboard harness
-   (13 checks) must pass.
+1. Change made on a branch; full test suite (698 tests) and dashboard harness
+   (8 scenarios, 32 structural checks) must pass.
 2. `kedro run --pipeline analysis` and the validation suite re-run.
 3. Installed at one site first; watched for one working day.
 4. Rolled out; the previous build is kept for rollback.
@@ -1415,7 +1450,7 @@ discussion.
 
 | Interface | Status | Detail |
 |---|---|---|
-| REST API (JSON) | Built | 66 documented routes for every function |
+| REST API (JSON) | Built | 72 documented endpoints for every function |
 | MQTT sensor ingest | Built | Per-device topics, TLS |
 | HTTP sensor ingest and logger CSV import | Built | Lets existing loggers feed the system |
 | Traccar vehicle positions | Built | Direct from phones or by polling an existing Traccar server |

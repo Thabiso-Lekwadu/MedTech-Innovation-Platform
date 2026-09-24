@@ -1,6 +1,7 @@
 # ColdProof SA.
 #
-#   docker compose up --build              API on :8000, dashboard on :8501
+#   docker compose up --build              the service (API) on :8000
+#   The web platform (web/) runs on the host: see docs/RUN_ORDER.md.
 #   docker compose run --rm pipeline       one kedro run
 #   docker compose --profile telemetry up  add the MQTT bridge
 #
@@ -31,17 +32,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
-
-  dashboard:
-    build: .
-    ports: ["8501:8501"]
-    depends_on:
-      backend: {condition: service_healthy}
-    environment:
-      COLDPROOF_BACKEND_URL: http://backend:8000
-    command: >
-      streamlit run app/dashboard.py
-      --server.port=8501 --server.address=0.0.0.0 --server.headless=true
 
   mqtt-bridge:
     build: .

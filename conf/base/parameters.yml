@@ -140,9 +140,25 @@ audit:
     max_unreachable_facility_fraction: 0.10
 
 # --- Monitored appliances -----------------------------------------------------
-# The asset register the storage-risk pipeline evaluates. In production this is
-# read from the provincial cold-chain equipment inventory; here it is declared
-# so a run is reproducible.
+# EXAMPLE DATA, and only that.
+#
+# This is the estate the offline storage-risk pipeline evaluates, declared here
+# so an analysis run is reproducible on any machine. It is NOT the live estate:
+# the service starts with whatever appliances have actually been registered, and
+# a real site registers its own units through the Register screen (or POST
+# /v1/assets), where every field below is asked for with an explanation beside
+# it. Set COLDPROOF_LOAD_REGISTER=1 if you deliberately want the service to
+# adopt this list at start-up, and press "Load demonstration estate" on the
+# monitor screen to register the same seven units by hand.
+#
+# What belongs in a file like this is anything that is a property of the WORLD
+# and not of one site: the physics constants, the product profiles, the audit
+# thresholds. Anything that is a property of a site (which fridge, which
+# products it holds, what it alarms at, what is inside it today) is asked for.
+#
+# The dose and vial figures below exist only so the pipeline has a load to
+# assess. The service ignores them: stock goes in and out through the Stock in
+# and out screen, batch by batch, where each delivery keeps its own history.
 #
 # k_per_hour and latent_reserve_hours are INDICATIVE. Fit them per appliance
 # from a real holdover test (lib.storage_risk.FridgeThermalProfile.fit_decay_constant).

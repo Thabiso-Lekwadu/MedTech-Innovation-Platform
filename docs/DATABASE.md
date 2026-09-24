@@ -1,10 +1,33 @@
 # Reading the data
 
-Everything we record lives in one file: `data/coldproof.sqlite3`, or wherever
-`COLDPROOF_DB` points.
+There are two database files, and they hold different things.
 
-**You do not need to write SQL.** There are three ways in, in increasing order
+| File | Written by | Holds |
+|---|---|---|
+| `data/coldproof.sqlite3` (or `COLDPROOF_DB`) | The service | Appliances, every reading, stock batches, calibrations, forecasts, custody chains, certificates |
+| `data/platform.sqlite3` (or `COLDPROOF_WEB_DB`) | The web platform | User accounts, roles, sessions, authenticator secrets (encrypted), and the audit trail |
+
+**You do not need to write SQL.** There are four ways in, in increasing order
 of effort.
+
+## 0a. In the platform, with a mouse
+
+Sign in as an Administrator and open the **Data** tab. Every table in both
+databases is listed with its row count. Pick one to see its data model
+(columns, types, which are required, primary keys and links to other tables)
+and its rows, newest first, 50 at a time. Filter any column by text, and
+download the table or the filtered rows as CSV. It is read-only: the service's
+file is opened in SQLite's read-only mode. Password hashes, authenticator
+secrets and session contents are never shown.
+
+## 0. See the schema of both at once
+
+```powershell
+uv run python web/manage.py show_schema
+```
+
+Prints every table in both files with its columns, types and row count. It
+opens the service's file read-only, so it is safe while the service runs.
 
 ---
 
@@ -60,11 +83,20 @@ uv run coldproof-build --db --table forecast --limit 5
 | `GET /v1/store` | The same summary as `--db` |
 | `GET /v1/assets` | Every appliance with its current state and priority |
 | `GET /v1/assets/{id}/history` | One appliance's readings |
+| `GET /v1/assets/{id}/stock` | Every batch in one appliance, with its own verdict |
+| `GET /v1/stock/ageing` | How fast stock is ageing right now, across the estate |
 | `GET /v1/consignments` | Custody chains and which are sealed |
 | `GET /v1/consignments/{id}/verify` | Chain and seal, checked against disk |
 | `GET /v1/validation/forecasts` | Predictions against what happened |
 
-Open any of these in a browser while the service is running.
+The service now requires its token on every route except `/health`, so a plain
+browser tab gets "A valid service token is required". The platform pages show
+all of this for you. To call the service directly from PowerShell:
+
+```powershell
+$t = (Select-String -Path .env -Pattern '^COLDPROOF_SERVICE_TOKEN=(.+)$').Matches[0].Groups[1].Value
+Invoke-RestMethod http://127.0.0.1:8000/v1/store -Headers @{Authorization="Bearer $t"}
+```
 
 ---
 
@@ -73,7 +105,7 @@ Open any of these in a browser while the service is running.
 ### A graphical tool
 
 [DB Browser for SQLite](https://sqlitebrowser.org/) is free and opens
-`data/coldproof.sqlite3` directly. Click through tables, sort, filter and export
+`data/coldproof.sqlite3` and `data/platform.sqlite3` directly. Click through tables, sort, filter and export
 to CSV without writing anything.
 
 **Open it read-only** while the service is running, or the two compete for the
@@ -154,7 +186,8 @@ different problem from a bad model.
 
 | Table | Holds |
 |---|---|
-| `appliance` | The register: every appliance, its facility, product, thermal parameters and alarm band, when it was decommissioned and why, and `registered_by` (`config` for a unit mirrored in from the asset register, `operator` for one registered or corrected through the interface; an operator's values always win at start-up, configuration wins otherwise) |
+| `appliance` | The register: every appliance, its facility, thermal parameters and alarm band, when it was decommissioned and why, `registered_by` (`config` for a unit mirrored in from the asset register, `operator` for one registered or corrected through the interface; an operator's values always win at start-up, configuration wins otherwise), and `products_allowed`, the JSON list of every product the unit is commissioned to hold. A clinic fridge holds several at once, so one `product_key` was never enough. A row written before that column existed reads as the primary product alone |
+| `stock_batch` | One row per delivery of one product into one appliance: product, doses and vials, lot, expiry, packaging, where it came from, what it had already been through when it arrived (`prior`), when it went in and when and why it came out. The exposure itself is **not** here. See below |
 | `reading` | Every temperature reading with its provenance and sensor. A reading for an asset id nobody has registered is still kept here (the service answers 202 and does not invent an appliance), and it is attached when that appliance is registered |
 | `position` | Vehicle GPS fixes |
 | `calibration` | Every time an appliance model was updated, and whether we accepted the evidence |
@@ -165,9 +198,32 @@ different problem from a bad model.
 | `certificate` | Issued certificates, stored exactly as signed |
 | `weather_warning` | Every SAWS warning message received (each update is its own row), with its event, level, window, provinces and areas, and the message as received. Simulated fixture warnings are stored flagged `simulated = 1` and are excluded from history queries by default |
 
-Our schema is plain SQL with no SQLite-specific types, deliberately, so the same
-schema runs on PostgreSQL for a provincial instance. One data model, two
-deployment targets.
+That is 12 tables at schema v5, counting `schema_version` itself. Our schema is
+plain SQL with no SQLite-specific types, deliberately, so the same schema runs on
+PostgreSQL for a provincial instance. One data model, two deployment targets.
+
+Columns added after v1 are applied as additive `ALTER TABLE` migrations on every
+open and ignored when the column is already there, so upgrading an existing
+database is a matter of starting the service against the file.
+
+---
+
+## A note on the stock_batch table
+
+There is no exposure column, and that is deliberate. A batch's heat dose, its
+mean kinetic temperature and its freeze runs are rebuilt at start-up by replaying
+the stored readings taken while that batch was actually in the fridge, starting
+from whatever history the batch carried in (`prior`). Storing the exposure as
+well would give two records of the same thing that could disagree, and the one
+you would trust is the one you could recompute.
+
+The consequence worth knowing: a reading counts only for the batches whose
+`added_at` is before it and whose `removed_at` is after it. Fresh stock put into
+a fridge that has had a bad week does not inherit that week's heat dose.
+
+`removed_at` and `removal_reason` are how stock leaves. Nothing is deleted, so a
+batch that was discarded in March is still readable in June, with the reason it
+went.
 
 ---
 
@@ -180,3 +236,21 @@ This matters. The signature covers a specific serialisation of specific fields,
 so rebuilding a document from the columns and verifying that would only prove
 the rebuild was self-consistent, and nothing about what was actually handed
 over. We always verify against the stored document.
+
+## A note on the platform database
+
+`data/platform.sqlite3` is Django's database. The tables you are likely to want
+are `auth_user` (accounts), `auth_group` (the three roles), `accounts_profile`
+(lockout state and the encrypted authenticator secret), and `audit_auditevent`
+(the audit trail).
+
+Do not edit `audit_auditevent` by hand. Triggers refuse any UPDATE or DELETE on
+it, and every row is chained to the one before and signed, so a change made
+around the triggers shows up the next time anybody presses **Check the chain**
+on the Audit Trail tab. Read it on that tab instead: each entry is written out
+as a sentence, and **Export these entries (CSV)** gives the sentence and the
+stored fields together.
+
+If you update the code, run `uv run python web/manage.py migrate` before
+starting the platform. That applies any new tables and resets the three roles'
+permissions to the matrix in `web/portal/rbac.py`.

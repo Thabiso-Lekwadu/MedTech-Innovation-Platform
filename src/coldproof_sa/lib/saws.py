@@ -8,7 +8,7 @@ the national meteorological authority for the country this system operates in,
 and three things follow from that:
 
 **Accuracy where it is hardest.** Global reanalysis models are good over open
-terrain and weak exactly where South Africa is difficult — the escarpment, the
+terrain and weak exactly where South Africa is difficult, the escarpment, the
 Karoo's diurnal range, coastal fog lines. SAWS runs the observation network
 those models are *validated against*. For a system whose entire output is a
 function of ambient temperature, the difference is not cosmetic: a 3 °C error
@@ -52,8 +52,8 @@ caller falls through to the next provider. It does not guess, it does not
 partially fill a reading, and it never substitutes a plausible number for one
 it could not find. A weather provider that silently invents an ambient
 temperature is worse than one that is switched off, because everything
-downstream of it — the holdover margin, the departure ranking, the disposition
-— would carry the invention without a label.
+downstream of it, the holdover margin, the departure ranking, the disposition
+,  would carry the invention without a label.
 
 `ADAPTERS_VERIFIED` is the single flag that says so, and it is reported by
 `credential_status()` and by the API's own credentials endpoint. Set it to True
@@ -151,7 +151,7 @@ WARNING_EVENTS: tuple = (
 # The distinction matters because they produce different actions. An Extreme
 # Heat warning changes the thermal problem: appliances warm faster, cooler-box
 # reserves shrink, departure windows move. A Flooding warning does not change
-# the thermal problem at all — it changes whether the van arrives. Treating
+# the thermal problem at all, it changes whether the van arrives. Treating
 # them as one undifferentiated "bad weather" signal would either over-react to
 # the second or under-react to the first.
 THERMAL_EVENTS = frozenset({
@@ -197,7 +197,7 @@ def _from_credentials_file() -> tuple[dict, str]:
     """`conf/local/credentials.yml`, the same place the other providers look.
 
     The Kedro hook injects that file into the environment during `kedro run`,
-    and the FastAPI service never runs that hook — a gap that already caused
+    and the FastAPI service never runs that hook, a gap that already caused
     one provider's key to work for the pipeline and be silently ignored by the
     API. Reading the file directly closes it for every entry point.
     """
@@ -247,7 +247,7 @@ def resolve_credentials() -> dict:
         logger.warning(
             "[SAWS] A partial credential set is configured (%s). All three of "
             "%s, %s and %s are required, so SAWS is being SKIPPED rather than "
-            "called with an incomplete set — a request missing the api key "
+            "called with an incomplete set, a request missing the api key "
             "fails at the gateway with an error that reads like an outage.",
             ", ".join(k for k, v in env.items() if v),
             _CLIENT_ID_ENV, _CLIENT_SECRET_ENV, _API_KEY_ENV)
@@ -344,7 +344,7 @@ def _get(path: str, params: dict) -> Any:
 
 
 # ---------------------------------------------------------------------------
-# Response adapters — UNVERIFIED. See the module docstring.
+# Response adapters, UNVERIFIED. See the module docstring.
 #
 # Each one names the fields it is looking for, tries a small number of
 # plausible spellings, and returns None the moment it cannot find what it
@@ -757,7 +757,7 @@ def credential_status() -> dict:
             if "forecast" not in products() else
             "Configured, but the response adapters have NOT been checked "
             "against a real payload. Any response whose fields this build does "
-            "not recognise is discarded and the next provider is used — "
+            "not recognise is discarded and the next provider is used, "
             "nothing is guessed. Verify the adapters against a live response "
             "and set saws.ADAPTERS_VERIFIED = True."
             if not ADAPTERS_VERIFIED else

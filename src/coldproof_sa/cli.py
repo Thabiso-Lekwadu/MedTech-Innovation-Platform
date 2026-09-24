@@ -1,4 +1,4 @@
-"""`coldproof-build` — fetch the national data layer.
+"""`coldproof-build`, fetch the national data layer.
 
 The network-touching stages, kept OUT of `kedro run` so a pipeline run is
 reproducible and offline by default. Run this once; `kedro run` then reads what
@@ -46,8 +46,8 @@ CORE_CLASSES = frozenset({
 # Kedro's reserved hook into this module. DO NOT REMOVE.
 #
 # `kedro` imports `<package>.cli` on every invocation and requires an object
-# named exactly `cli` in it. Without one, every kedro command — `run`
-# included — dies with "Cannot load commands from coldproof_sa.cli" before it
+# named exactly `cli` in it. Without one, every kedro command, `run`
+# included, dies with "Cannot load commands from coldproof_sa.cli" before it
 # reads the pipeline registry, because the failure is in building the command
 # list, not in the pipeline.
 #
@@ -55,7 +55,7 @@ CORE_CLASSES = frozenset({
 # (`[project.scripts]` -> `coldproof_sa.cli:main`), which predates that
 # collision. The group below is deliberately empty: it satisfies Kedro and
 # registers no project commands. Renaming this module is NOT an alternative
-# unless the old file is actually deleted — a stale `cli.py` without a `cli`
+# unless the old file is actually deleted, a stale `cli.py` without a `cli`
 # in it breaks `kedro run` exactly the same way.
 # --------------------------------------------------------------------------
 CONTEXT_SETTINGS = {"help_option_names": ["-h", "--help"]}
@@ -130,7 +130,7 @@ def build_graph(params: dict) -> bool:
     from coldproof_sa.lib.road_network import build_graph as build
 
     if not ROADS_EXTRACT.exists():
-        logger.error("No road extract at %s — run --roads first.", ROADS_EXTRACT)
+        logger.error("No road extract at %s, run --roads first.", ROADS_EXTRACT)
         return False
 
     bundle = build(
@@ -145,7 +145,7 @@ def build_graph(params: dict) -> bool:
     logger.info("Graph -> %s (%d nodes / %d edges)", GRAPH_PATH,
                 bundle.node_count, bundle.edge_count)
     if bundle.edge_count < 200_000:
-        logger.warning("Only %d edges — fewer than a national freight network should "
+        logger.warning("Only %d edges, fewer than a national freight network should "
                        "have. Check the bbox, and that a stale province-scoped "
                        "extract was not reused.", bundle.edge_count)
     return True
@@ -165,13 +165,13 @@ def build_road_names(params: dict) -> bool:
     from coldproof_sa.lib.road_names import build_index
 
     if not ROADS_EXTRACT.exists():
-        logger.error("No road extract at %s — run --roads first.", ROADS_EXTRACT)
+        logger.error("No road extract at %s, run --roads first.", ROADS_EXTRACT)
         return False
 
     index = build_index(ROADS_EXTRACT)
     if index.size == 0:
         logger.error("The extract yielded no NAMED segments. Either the extract "
-                     "is empty or its `name`/`ref` columns are absent — check "
+                     "is empty or its `name`/`ref` columns are absent, check "
                      "that it came from Geofabrik rather than a geometry-only "
                      "export.")
         return False
@@ -183,7 +183,7 @@ def build_road_names(params: dict) -> bool:
 
 
 def check_keys() -> int:
-    """`coldproof-build --check-keys` — the answer to "are my keys in right?"
+    """`coldproof-build --check-keys`, the answer to "are my keys in right?"
 
     It makes one real call per provider rather than reporting that a string is
     present. A key that is present and rejected is the failure mode worth
@@ -199,7 +199,7 @@ def check_keys() -> int:
     print("=" * 70)
 
     owm = status["openweathermap"]
-    print("\nOpenWeatherMap  (OPTIONAL — Open-Meteo works without it)")
+    print("\nOpenWeatherMap  (OPTIONAL, Open-Meteo works without it)")
     if owm["configured"]:
         print(f"  key       : {owm['fingerprint']}")
         print(f"  found in  : {owm['source']}")
@@ -215,7 +215,7 @@ def check_keys() -> int:
     print(f"  [{'OK  ' if meteo.get('ok') else 'FAIL'}]    {meteo.get('detail', '')}")
 
     saws = status.get("saws") or {}
-    print("\nSAWS / AfriGIS  (OPTIONAL — the national weather service)")
+    print("\nSAWS / AfriGIS  (OPTIONAL, the national weather service)")
     if saws.get("configured"):
         print(f"  api key   : {saws.get('fingerprint')}")
         print(f"  found in  : {saws.get('source')}")
@@ -236,14 +236,14 @@ def check_keys() -> int:
             print("  [WARN]    Configured, but the response adapters have NOT been")
             print("            checked against a real payload. Anything this build")
             print("            cannot read is discarded and the next provider is")
-            print("            used — nothing is guessed. Verify them and set")
+            print("            used, nothing is guessed. Verify them and set")
             print("            saws.ADAPTERS_VERIFIED = True.")
     elif saws.get("fixture"):
         print(f"  not configured; SIMULATED warnings from {saws.get('fixture')}")
     else:
         print("  not configured. The chain falls through to OpenWeatherMap and")
         print("  Open-Meteo. Severe-weather WARNINGS are unavailable without it,")
-        print("  and are not simulated — a fabricated warning would be acted on.")
+        print("  and are not simulated, a fabricated warning would be acted on.")
 
     chain = status.get("forecast_chain") or {}
     print(f"\nActive weather provider : {status['active_provider']}")
@@ -257,7 +257,7 @@ def check_keys() -> int:
 
     print("\nMQTT broker  (only for the bridge)")
     host = os.environ.get("COLDPROOF_MQTT_HOST")
-    print(f"  host      : {host or 'not set — the bridge needs --host'}")
+    print(f"  host      : {host or 'not set, the bridge needs --host'}")
     print(f"  user      : {'set' if os.environ.get('COLDPROOF_MQTT_USER') else 'not set'}")
 
     print("\nTraccar  (only for the POLLING mode; a phone posting straight to")
@@ -279,20 +279,20 @@ def check_keys() -> int:
     failures = [owm.get("live_check", {}).get("ok") is False,
                 meteo.get("ok") is False]
     if any(failures):
-        print("At least one provider FAILED its live check — see above.")
+        print("At least one provider FAILED its live check, see above.")
         return 1
     print("Every configured credential answered. Nothing above is a secret.")
     return 0
 
 
 def keygen(facility_id: str | None = None) -> int:
-    """`coldproof-build --keygen` — make a real custody-record signing key.
+    """`coldproof-build --keygen`, make a real custody-record signing key.
 
     ## What this key is, and what it is not
 
     It is the HMAC-SHA256 secret that signs the head of a consignment's custody
     chain. The hash chain on its own proves that a record has not been
-    ALTERED; the signature is what makes it ATTRIBUTABLE — it says *this
+    ALTERED; the signature is what makes it ATTRIBUTABLE, it says *this
     facility* closed *this* chain, and nobody else could have produced that
     signature without the key.
 
@@ -306,7 +306,7 @@ def keygen(facility_id: str | None = None) -> int:
     project's source. Anyone with the repository can forge that signature, so
     every certificate issued without a real key says so on its face.
 
-    32 bytes from `secrets.token_urlsafe` — cryptographically random, safe in
+    32 bytes from `secrets.token_urlsafe`, cryptographically random, safe in
     an environment variable, and longer than HMAC-SHA256's block requires.
     """
     import secrets
@@ -330,14 +330,14 @@ def keygen(facility_id: str | None = None) -> int:
     print("     set, and every certificate sealed afterwards drops the")
     print("     'demonstration' warning and is signed for real.")
     print("")
-    print("  3. Hold it at the PROVINCIAL DEPOT, one key per facility — never")
+    print("  3. Hold it at the PROVINCIAL DEPOT, one key per facility, never")
     print("     on the clinic machine that writes the records. A clinic that")
     print("     holds its own signing key can rewrite history and re-sign it,")
     print("     and the signature then proves nothing about anybody.")
     print("")
     print("  4. Certificates already sealed under the old key stay verifiable")
     print("     ONLY under the old key. Rotating invalidates nothing that was")
-    print("     signed before it — it just means you need the key that signed a")
+    print("     signed before it, it just means you need the key that signed a")
     print("     record in order to check that record. Keep retired keys.")
     print("")
     print("This value is printed once and stored nowhere. Copy it now.")
@@ -346,7 +346,7 @@ def keygen(facility_id: str | None = None) -> int:
 
 
 def inspect_db(limit: int = 10, table: str | None = None) -> int:
-    """`coldproof-build --db` — look inside the durable record.
+    """`coldproof-build --db`, look inside the durable record.
 
     The database is one SQLite file (`data/coldproof.sqlite3` by default, or
     wherever `COLDPROOF_DB` points). Everything that flows is in it: readings,
@@ -355,7 +355,7 @@ def inspect_db(limit: int = 10, table: str | None = None) -> int:
 
     This prints the shape and a sample rather than dumping it, because the
     reading table runs to five figures within a day of a live feed. For
-    arbitrary queries, open the file with any SQLite client — it is plain SQL
+    arbitrary queries, open the file with any SQLite client, it is plain SQL
     with no extensions, deliberately, so the same schema runs on PostgreSQL for
     a provincial instance.
     """
@@ -392,7 +392,7 @@ def inspect_db(limit: int = 10, table: str | None = None) -> int:
     origins = summary.get("reading_origins") or {}
     if origins:
         print("\nReading provenance  (a simulated feed can never be mistaken")
-        print("                     for hardware — this is how you check)")
+        print("                     for hardware, this is how you check)")
         for origin, count in sorted(origins.items(), key=lambda kv: -kv[1]):
             print("  %-16s %s" % (origin, format(count, ",")))
     pending = summary.get("forecasts_pending")
@@ -420,7 +420,7 @@ def inspect_db(limit: int = 10, table: str | None = None) -> int:
             # column is the whole signed JSON and would bury the rest.
             parts = []
             for key, value in record.items():
-                text = "—" if value is None else str(value)
+                text = ", " if value is None else str(value)
                 if len(text) > 44:
                     text = text[:41] + "..."
                 parts.append("%s=%s" % (key, text))
@@ -588,7 +588,7 @@ def _cell(value) -> str:
 
 
 def purge_future_readings() -> int:
-    """`coldproof-build --purge-future-readings` — remove time-travelled rows.
+    """`coldproof-build --purge-future-readings`, remove time-travelled rows.
 
     A measurement cannot have happened in the future. Rows that claim otherwise
     come from a device with a wrong clock, or from the compressed demonstration
@@ -631,7 +631,7 @@ def purge_future_readings() -> int:
 
 
 def db_report(name: str, limit: int = 50) -> int:
-    """`coldproof-build --report <name>` — a plain answer, no SQL."""
+    """`coldproof-build --report <name>`, a plain answer, no SQL."""
     from coldproof_sa.lib.store import store
 
     if name not in _REPORT_SQL:

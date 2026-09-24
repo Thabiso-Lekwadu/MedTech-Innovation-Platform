@@ -1,9 +1,9 @@
-"""Routing nodes — depot to drop point, and the decision that actually pays.
+"""Routing nodes, depot to drop point, and the decision that actually pays.
 
 Scope note, stated here because it governs what these nodes compute: the
 predecessor's own validation found spoilage-weighted *route* selection beat
 time-optimal routing by 0.4% against a 5% target, across 20 long-haul South
-African pairs. That is a finding, not a bug — on this road network the safest
+African pairs. That is a finding, not a bug, on this road network the safest
 road is usually the fastest road.
 
 So `evaluate_legs` still reports the comparison honestly, and
@@ -140,7 +140,7 @@ def _mean_live_ambient(origin: Facility, destination: Facility) -> float:
         b = get_current_weather(destination.lat, destination.lon)["temp_c"]
         return (float(a) + float(b)) / 2.0
     except Exception as exc:
-        logger.warning("[ROUTING] Live ambient lookup failed (%s) — using 25.0 degC.", exc)
+        logger.warning("[ROUTING] Live ambient lookup failed (%s), using 25.0 degC.", exc)
         return 25.0
 
 
@@ -151,7 +151,7 @@ def rank_departure_windows(od_pairs: list[dict], bundle: dict, snap: dict,
 
     Ambient is a synthetic diurnal curve so a run is reproducible without a
     forecast feed. The shape of the call is identical to a real forecast lookup,
-    so swapping one in is a one-function change — and the parameters that define
+    so swapping one in is a one-function change, and the parameters that define
     the curve live in `conf`, not here.
     """
     facilities = _facility_map(registry_rows)

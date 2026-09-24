@@ -65,21 +65,51 @@ Three things existing monitoring does not do:
 
 A probe in each appliance reports temperature and humidity every few minutes,
 over MQTT or HTTP. We write every reading to a durable record with its
-provenance attached, and update the appliance's accumulated thermal exposure.
+provenance attached, and age every stock batch that was in that appliance at that
+moment.
 
-### Deciding
+### Deciding, per batch and not per fridge
+
+A verdict belongs to stock, not to a refrigerator. Each delivery into an
+appliance is its own batch with its own product, quantity, lot, expiry,
+packaging, the time it went in and the time and reason it came out. A reading
+counts only for the batches that were in the fridge when it was taken, so fresh
+stock never inherits an old batch's heat dose. The appliance's own verdict is the
+worst active batch in it.
+
+That matters because the alternative is wrong in a way nobody can see. Pooling
+everything into one exposure per appliance told a nurse who had just thrown out
+damaged vials that her fresh delivery was already half spent.
 
 Three engines run on every reading.
 
 **The potency engine** integrates the reading into an accumulated heat dose
 using Arrhenius kinetics, normalised to the reference rate at 37 degrees so the
-result is directly comparable to a WHO vaccine vial monitor category. It tracks
-mean kinetic temperature per ICH Q1A, and it tracks freezing separately, because
-freezing is irreversible and a vial monitor does not detect it.
+result is directly comparable to a WHO vaccine vial monitor category. The budget
+uses each VVM category's **own** two-point Arrhenius rate from the WHO PQS
+specification (WHO/PQS/E006/IN05.4, Table 1a), because that specification gives
+two end points per category and two points fix a rate. Mean kinetic temperature
+keeps the ICH / USP convention of 83.1 kJ/mol, which is a convention and is meant
+to be computed the same way by everyone. Freezing is tracked separately, on an
+unbroken run below the freeze point, because freezing is irreversible, it is a
+threshold and not a budget, and a vial monitor does not detect it.
+
+**The fridge-to-vial link** is explicit and separately inspectable. The appliance
+model gives the air curve from its learned decay constant and its ice reserve;
+the vials lag the air by a first-order time constant chosen by packaging; the
+Arrhenius kinetics turn vial temperature into ageing speed and budget burn; and
+every batch is aged along the fridge's outage curve from its own current state.
+The packaging lag constants are indicative estimates and are labelled as such, so
+the verdict is always the **worse** of the probe-based and vial-based figures and
+freezing is judged on both. The lag is allowed to explain and to forecast, never
+to make stock look better than the probe says it is.
 
 **The risk engine** predicts how long until this appliance breaches the limits
-that actually govern it, which is the tighter of the product's label and the
-appliance's own commissioned alarm band. It uses that appliance's learned
+that actually govern it, which is the tightest storage window among the stock
+actually inside it, against the appliance's own commissioned alarm band. An
+appliance may hold several products at once, which is what a clinic fridge
+actually does, and an empty unit falls back to the products it is commissioned
+for. It uses that appliance's learned
 warming rate and its phase change reserve, and reports a conservative margin
 from the fast end of the uncertainty interval. Being told you have less time
 than you do costs a cooler box. Being told you have more costs a batch of
@@ -120,8 +150,14 @@ do not offer at all.
 A consignment can carry an append-only custody chain. The provincial depot
 closes and signs it at dispatch with its own key, and the receiving facility
 countersigns it on delivery with a second key, which is when the certificate
-becomes final and shows its verdict. [CERTIFICATE.md](CERTIFICATE.md)
-covers what it proves and how to issue one.
+becomes final and shows its verdict.
+
+Sealing can name the **batch** the consignment is about, so the certificate
+carries that batch's own history and not that of other stock sharing the fridge.
+Without a batch the worst batch in the appliance is used, which is the
+conservative default, and an appliance holding no stock is refused, because a
+certificate about nothing is worse than no certificate.
+[CERTIFICATE.md](CERTIFICATE.md) covers what it proves and how to issue one.
 
 ### Validating ourselves
 
@@ -147,7 +183,7 @@ phone.
 ### Software
 
 Python throughout. A Kedro pipeline for the reproducible data layer, FastAPI for
-the service, Streamlit for the operator interface, NetworkX for routing over the
+the service, a signed-in Django web platform for the operator interface, NetworkX for routing over the
 road graph, SQLite in write-ahead logging mode for the durable record, with the
 same schema deployable on PostgreSQL for a provincial instance.
 
@@ -187,7 +223,7 @@ later cannot double count an exposure.
 
 | Evidence | Status |
 |---|---|
-| Automated test suite | 618 tests across 23 modules, all passing (run for real on 20 September 2026) |
+| Automated test suite | 698 tests across 31 modules, all passing (run for real on 24 September 2026) |
 | Interface harness | Every tab rendered and every control exercised across eight scenarios |
 | Internal validation suite | 20 checks: 19 PASS, 1 SKIPPED (forecast accuracy against a physical probe), 0 FAIL, with the national road graph loaded. A skip is reported as a skip. |
 | Parameter recovery | Our fitter recovers a known decay constant to within 2 percent from a noisy curve |

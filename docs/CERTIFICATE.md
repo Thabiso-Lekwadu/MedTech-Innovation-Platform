@@ -7,6 +7,138 @@ arrived.
 
 This document explains what it proves, then walks you through issuing one.
 
+If you only want to get a real certificate out of the new platform, read the
+quick start directly below. Parts 1 to 5 explain why each step exists.
+
+---
+
+## Quick start: your first real certificate on the platform
+
+This is the whole job in order, in plain English. It assumes the service and
+the platform are already running (see `docs/RUN_ORDER.md`).
+
+### Who can do it
+
+You need to be signed in as a **Manager** or an **Administrator**. A Clinical
+User cannot see Dispatch and Routing. The first time a Manager opens it, the
+platform asks them to confirm they have been trained on it; that happens once.
+
+### A. Make the keys (once)
+
+A key is just a long random password that the computer uses to sign things. You
+need two kinds:
+
+- **One signing key** for the depot that sends the stock. It seals the record at
+  dispatch.
+- **One receiver key for each clinic** that receives stock. The clinic uses it
+  to countersign on delivery.
+
+Make each key by running this in the project folder. Run it once per key you
+need; every run prints a new random value.
+
+```powershell
+uv run coldproof-build --keygen --facility DEP-GP-01
+```
+
+It prints a line like `COLDPROOF_SIGNING_KEY=Xy7...`. Copy the value straight
+away; it is not saved anywhere. If you prefer, this does the same thing:
+
+```powershell
+uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+### B. Put the keys where the system reads them
+
+Open the file called `.env` in the project folder (the same folder as
+`pyproject.toml`) in Notepad. Add one line for the depot and one line per
+clinic:
+
+```
+COLDPROOF_SIGNING_KEY=<the first value you generated>
+COLDPROOF_RECEIVER_KEY_CLIN_KZN_02=<a second, different value>
+```
+
+The clinic's line is named after its facility id, in capitals, with every
+hyphen turned into an underscore. `CLIN-KZN-02` becomes
+`COLDPROOF_RECEIVER_KEY_CLIN_KZN_02`. You can find a facility's id in the
+destination list on Dispatch and Routing; it is the code after the dot.
+
+Save the file.
+
+### C. Restart, then check
+
+The service reads keys only when it starts. Stop both terminals (Ctrl+C) and
+start them again in the usual order. Then, as an Administrator, open the
+**System** tab:
+
+- **Custody signing key** should say it is configured, not "demo key in use".
+- **COLDPROOF_RECEIVER_KEY_&lt;FACILITY&gt;** should list your clinic.
+
+If either still shows the demo value, the `.env` line has a typo, or the
+service was not restarted. `uv run coldproof-build --check-keys` gives the same
+answer from the command line.
+
+### D. Raise and seal the consignment (at the depot)
+
+All on **Dispatch and Routing**.
+
+1. Pick the **Origin** (the depot) and the **Destination (drop point)** (the
+   clinic whose key you set).
+2. Tick the products in the load and enter the doses.
+3. Press **Evaluate this trip**. Read the verdict. The certificate will be
+   about this journey.
+4. Scroll to **Proof of cold, the custody record**. Type a **Consignment ID**
+   (your own reference, for example `CON-2026-0925-01`) and a **Handler
+   reference** (a staff number or initials; it is stored scrambled, never as a
+   name). Press **Raise a consignment**.
+5. Under **Add an event**, choose `leg_summary` and press **Append**. That puts
+   the trip's distance, time, temperatures and verdict into the record. Add
+   `excursion` or `intervention` entries only if something actually happened.
+6. Check **Consigned to** shows the clinic, then press **Seal at dispatch**.
+   The record is now closed and signed with the depot key. The panel says it is
+   waiting for confirmation, and the certificate is **provisional**: it shows
+   the journey but withholds the verdict.
+
+### E. Confirm the delivery (at the clinic)
+
+1. In the same panel, **Confirm at facility** is the clinic. It must be the
+   clinic the consignment was sealed for; any other is refused.
+2. Paste the clinic's own key into **Receiving facility key**. This is the value
+   you put on the `COLDPROOF_RECEIVER_KEY_...` line. Once a clinic has a key,
+   leaving this box empty is refused.
+3. Type a staff number in **Received by** and press **Confirm delivery**.
+
+A wrong key is refused and nothing is stored, so you can simply try again with
+the right one. A delivery can only be confirmed once.
+
+### F. Verify and download
+
+1. Press **Verify**. All three lines should say valid: the chain, the depot's
+   seal and the clinic's countersignature.
+2. Press **Download the certificate (PDF)** for the readable copy, and
+   **Download the certificate (JSON)** for the file a verifier checks. Keep the
+   JSON: the signature is checked against that file, not against the paper.
+
+### If something goes wrong
+
+| What you see | What it means | What to do |
+|---|---|---|
+| The certificate says it was sealed with the demonstration key | The service did not find `COLDPROOF_SIGNING_KEY` | Check the `.env` line, restart the service, check the System tab |
+| "... has its own receiving key configured. Enter it to confirm delivery." | The key box was left empty | Paste the clinic's key |
+| "That is not the receiving key for ..." | The key pasted is not the clinic's key | Copy the value again from `.env`, with no spaces |
+| Confirmation refused, wrong facility | You chose a different clinic from the one on the consignment | Confirm at the facility named in **Consigned to** |
+| No Dispatch and Routing tab | Your role is Clinical User | Ask an Administrator to change your role on the Users tab |
+
+### What real use would change
+
+On one computer, as in this prototype, both keys sit in the same `.env`. That
+proves the steps work. It does not give you the separation the design relies
+on: in real use the signing key lives only at the depot and each receiver key
+only at its clinic, so neither side can produce the other's signature. The
+signatures are HMAC, which means the service that checks a key can also sign
+with it; an inter-organisation deployment should move to public-key signatures
+(Ed25519). Parts 1 and 2 explain both points.
+
 ---
 
 ## Part 1: What it is
@@ -253,6 +385,35 @@ The panel says **Sealed by the depot, awaiting confirmation at delivery**, and
 the certificate you can download from this point carries everything except the
 verdict.
 
+#### Which stock the certificate is about
+
+Sealing takes a `facility_id`, an optional `asset_id` and an optional `batch_id`.
+
+A fridge holds several batches, and they have not been through the same things: a
+delivery from last month has spent more of its heat budget than one that arrived
+on Tuesday. So naming a batch is the honest option. Give `batch_id` (with the
+`asset_id` of the appliance holding it) and the certificate carries **that
+batch's own** exposure, and its own verdict basis, and nothing about the other
+stock sharing the fridge.
+
+Leave `batch_id` out and the **worst active batch** in that appliance is used.
+That is the conservative default and it is deliberate: without being told which
+stock you mean, the only safe answer is the one that overstates the damage.
+
+Two refusals are worth knowing:
+
+- An appliance that **holds no stock** is refused. There is no storage history to
+  seal, and a certificate about nothing is worse than no certificate.
+- A batch that has already **left** the appliance is refused, as is a batch whose
+  product is not the consignment's product. Seal the stock from where it actually
+  is.
+
+```
+POST /v1/consignments/{id}/seal?facility_id=CLIN-KZN-01
+                               &asset_id=JOZ-ILR-01
+                               &batch_id=BATCH-2026-0412
+```
+
 ### Step 5: Confirm the delivery
 
 This is the step done at the other end, by the facility receiving the stock.
@@ -374,6 +535,7 @@ uv run coldproof-build --report consignments
 ```
 GET  /v1/consignments                       every chain, and which are sealed
 GET  /v1/consignments/{id}                  the full chain and its certificate
+POST /v1/consignments/{id}/seal             close the chain and sign the head
 POST /v1/consignments/{id}/confirm          confirm delivery and countersign
 GET  /v1/consignments/{id}/verify           chain and both signatures, from disk
 GET  /v1/consignments/{id}/certificate.pdf  the readable copy
@@ -390,7 +552,11 @@ Its answers:
 | 404 | No certificate exists yet, because a certificate exists only once the chain has been sealed. |
 | 409 | The delivery was already confirmed. |
 
-`seal` answers 409 when the chain has already been sealed. `event` answers 400
+`seal` takes `facility_id`, an optional `asset_id` and an optional `batch_id`. It
+answers 409 when the chain has already been sealed, 409 when the named appliance
+holds no stock or the named batch has already left it, 422 when a `batch_id`
+arrives without an `asset_id` or names a batch of a different product, and 404
+for an unknown facility, appliance or batch. `event` answers 400
 for an event type outside `leg_summary`, `receipt`, `storage_summary`,
 `excursion`, `intervention` and `disposition`: a chain has exactly one
 `dispatch` entry, written when the consignment is raised.

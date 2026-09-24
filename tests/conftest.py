@@ -25,6 +25,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+# Tests never read the workstation's `.env`: a real service token or signing
+# key there would make the contract tests fail with 401 or sign with a real key.
+import os  # noqa: E402
+
+os.environ["COLDPROOF_NO_DOTENV"] = "1"
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
@@ -156,3 +162,13 @@ def _no_network(monkeypatch, request):
     monkeypatch.setattr(requests, "post", _blocked)
     monkeypatch.setattr(requests.Session, "get", _blocked)
     monkeypatch.setattr(requests.Session, "post", _blocked)
+
+
+@pytest.fixture(autouse=True)
+def _no_service_token_by_default(monkeypatch):
+    """The service reads COLDPROOF_SERVICE_TOKEN per request, and importing the
+    backend loads `.env`. Once a workstation's `.env` holds a token, every
+    existing contract test would get 401. Tests run open unless they set a
+    token themselves (see tests/test_service_auth.py)."""
+    monkeypatch.delenv("COLDPROOF_SERVICE_TOKEN", raising=False)
+    monkeypatch.delenv("COLDPROOF_INGEST_TOKEN", raising=False)

@@ -1,5 +1,5 @@
 """Durable storage for everything that flows: readings, positions, calibrations
-and — the part that makes validation possible — forecasts and their outcomes.
+and, the part that makes validation possible, forecasts and their outcomes.
 
 ## Why this exists
 
@@ -7,21 +7,21 @@ Before this module the system kept its flowing data in two places, and both
 were wrong in a way that mattered.
 
 **In process memory.** `AssetState.history` and the vehicle `TRACKS` dictionary
-lived only in the running server. A restart — a deploy, a laptop lid, a crash
-mid-demo — silently discarded every reading and every GPS fix the system had
+lived only in the running server. A restart, a deploy, a laptop lid, a crash
+mid-demo, silently discarded every reading and every GPS fix the system had
 ever received. For a product whose central claim is a defensible custody record,
 "we had the evidence until the process exited" is not a custody record.
 
 **In JSON files.** `telemetry_readings.json` was rewritten in full on every
 flush: read the whole file, merge, serialise, write. That is O(total history)
 per flush, it corrupts on a power cut halfway through the write, and two writers
-silently overwrite each other. It also cannot answer a question — "what did this
+silently overwrite each other. It also cannot answer a question, "what did this
 appliance do between 02:00 and 06:00 on the 14th" means loading every reading
 for every appliance and filtering in Python.
 
 ## The choice, and why
 
-**SQLite, one file per instance, in WAL mode — with the same schema deployable
+**SQLite, one file per instance, in WAL mode, with the same schema deployable
 on PostgreSQL for a central instance.**
 
 The reasoning, in the order it actually matters:
@@ -40,7 +40,7 @@ The reasoning, in the order it actually matters:
 
 3. **The write rate is not close to a limit.** One appliance logging every five
    minutes is 288 readings a day. A 50-appliance district pilot is 14,400 a day
-   — about five million a year, which SQLite handles without noticing. (For
+  , about five million a year, which SQLite handles without noticing. (For
    scale: national coverage at two appliances per facility would be roughly
    385 million rows a year, around 23 GB. That is the point at which the central
    instance wants PostgreSQL with monthly partitions, or TimescaleDB. It is not
@@ -73,11 +73,11 @@ to it and the error recorded.
 
 That yields three numbers no amount of physics gets you on its own:
 
-* **Mean absolute error** — how far out the point prediction is, in degrees.
-* **Bias** — whether the model runs systematically warm or cold. A biased
+* **Mean absolute error**, how far out the point prediction is, in degrees.
+* **Bias**, whether the model runs systematically warm or cold. A biased
   predictor is more dangerous than a noisy one, because the errors do not
   cancel and the direction tells you which way you will be wrong.
-* **Interval coverage** — the share of outcomes that landed inside the
+* **Interval coverage**, the share of outcomes that landed inside the
   95% band. This is the one that validates the *uncertainty* rather than the
   estimate, and it is the number that distinguishes a model that knows what it
   does not know from one that merely produces confident-looking bands. A
@@ -101,7 +101,7 @@ from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger("coldproof.store")
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # How close a real reading has to be to a forecast's target time to count as the
 # observation of that forecast. A five-minute logger will rarely land exactly on
@@ -138,7 +138,7 @@ def _parse_iso(value: str | None) -> datetime | None:
 #
 # Plain SQL, no SQLite-specific types, so the same DDL runs on PostgreSQL for a
 # central instance. `TEXT` timestamps are ISO-8601 with an offset: sortable as
-# strings, unambiguous across time zones, and readable in a dump — which matters
+# strings, unambiguous across time zones, and readable in a dump, which matters
 # for an evidential record that a person may have to inspect by hand.
 # ---------------------------------------------------------------------------
 _DDL = [
@@ -267,9 +267,9 @@ _DDL = [
     #
     # This is the part of the system that is supposed to be evidence, and it
     # was the only part that lived nowhere. Chains and certificates were held
-    # in two module-level dictionaries in the API process, so a restart — a
+    # in two module-level dictionaries in the API process, so a restart, a
     # deploy, a laptop lid, a crash between sealing a consignment and showing
-    # the certificate to an auditor — silently destroyed every custody record
+    # the certificate to an auditor, silently destroyed every custody record
     # the service had ever produced. "Tamper-evident" is not a meaningful
     # property of a record that does not survive the afternoon.
     #
@@ -393,6 +393,11 @@ _COLUMN_MIGRATIONS = [
     # configured unit nobody has edited, the operator for anything they have.
     # NULL, on a row written before this column existed, reads as 'config'.
     "ALTER TABLE appliance ADD COLUMN registered_by TEXT",
+    # Every product this unit is commissioned to hold, as a JSON list. A clinic
+    # fridge holds several at once, and the tightest window among what is
+    # actually inside it is what governs it. NULL, on a row written before this
+    # column existed, reads as "the primary product alone".
+    "ALTER TABLE appliance ADD COLUMN products_allowed TEXT",
 ]
 
 
@@ -509,11 +514,13 @@ class ColdProofStore:
             INSERT INTO appliance (asset_id, facility_id, kind, product_key,
                 k_per_hour, latent_reserve_hours, setpoint_c, alarm_min_c,
                 alarm_max_c, appliance_model, sensor_key, doses, vials,
-                doses_are_estimated, registered_by, created_at, updated_at)
+                doses_are_estimated, registered_by, products_allowed,
+                created_at, updated_at)
             VALUES (:asset_id, :facility_id, :kind, :product_key, :k_per_hour,
                 :latent_reserve_hours, :setpoint_c, :alarm_min_c, :alarm_max_c,
                 :appliance_model, :sensor_key, :doses, :vials,
-                :doses_are_estimated, :registered_by, :created_at, :updated_at)
+                :doses_are_estimated, :registered_by, :products_allowed,
+                :created_at, :updated_at)
             ON CONFLICT (asset_id) DO UPDATE SET
                 -- COALESCE, not plain assignment. A caller that passes a
                 -- PARTIAL record -- "just correct the dose count" -- would
@@ -537,6 +544,8 @@ class ColdProofStore:
                                            appliance.appliance_model),
                 sensor_key = COALESCE(excluded.sensor_key, appliance.sensor_key),
                 doses = COALESCE(excluded.doses, appliance.doses),
+                products_allowed = COALESCE(excluded.products_allowed,
+                                            appliance.products_allowed),
                 vials = COALESCE(excluded.vials, appliance.vials),
                 doses_are_estimated = excluded.doses_are_estimated,
                 -- An operator's edit is never demoted back to configuration by
@@ -563,6 +572,8 @@ class ColdProofStore:
                 "vials": record.get("vials"),
                 "doses_are_estimated": int(bool(record.get("doses_are_estimated"))),
                 "registered_by": record.get("registered_by"),
+                "products_allowed": (json.dumps(record["products_allowed"])
+                                     if record.get("products_allowed") else None),
                 "created_at": now, "updated_at": now,
             })
 
@@ -570,18 +581,29 @@ class ColdProofStore:
         """The registered estate. Retired units are excluded by default.
 
         `include_decommissioned=True` is for the audit view and for anything
-        that has to explain a historical reading — the appliance a 2024 freeze
+        that has to explain a historical reading, the appliance a 2024 freeze
         excursion belongs to still has to be nameable in 2027, long after the
         unit itself went to the scrapyard.
         """
         where = "" if include_decommissioned else " WHERE decommissioned_at IS NULL"
-        return [dict(r) for r in self.conn.execute(
+        return [self._appliance_row(r) for r in self.conn.execute(
             "SELECT * FROM appliance%s ORDER BY facility_id, asset_id" % where)]
+
+    @staticmethod
+    def _appliance_row(row) -> dict:
+        """One appliance row with its product list decoded."""
+        record = dict(row)
+        raw = record.get("products_allowed")
+        try:
+            record["products_allowed"] = json.loads(raw) if raw else []
+        except (TypeError, ValueError):
+            record["products_allowed"] = []
+        return record
 
     def appliance(self, asset_id: str) -> dict | None:
         row = self.conn.execute(
             "SELECT * FROM appliance WHERE asset_id = ?", (asset_id,)).fetchone()
-        return dict(row) if row else None
+        return self._appliance_row(row) if row else None
 
     # -- retirement ----------------------------------------------------
     #
@@ -590,7 +612,7 @@ class ColdProofStore:
     # `decommission` is what almost every real removal is: the unit was sold,
     # scrapped, moved to a facility this instance does not cover, or registered
     # by mistake after it had already recorded readings. It leaves the live
-    # estate at once — no card, no ranking, no dispatch candidacy — and every
+    # estate at once, no card, no ranking, no dispatch candidacy, and every
     # row it ever wrote stays. The custody record of a batch that sat in that
     # fridge is still answerable, which is the entire claim this system makes.
     #
@@ -636,7 +658,7 @@ class ColdProofStore:
 
         Irreversible. Returns the row counts removed per table, so the caller
         can tell the operator exactly what was destroyed rather than reporting
-        a bare success — "deleted 4,312 readings and 118 scored forecasts" is
+        a bare success, "deleted 4,312 readings and 118 scored forecasts" is
         the sentence that makes someone check they meant it.
         """
         removed: dict[str, int] = {}
@@ -662,6 +684,12 @@ class ColdProofStore:
                     "DELETE FROM event WHERE asset_id = ? AND kind = ?",
                     (asset_id, "twin_archived"))
                 removed["archived_twin"] = cursor.rowcount or 0
+                # Stock movements name lots and dose counts: part of the record
+                # being destroyed, like the batches themselves.
+                cursor = conn.execute(
+                    "DELETE FROM event WHERE asset_id = ? AND kind IN "
+                    "('stock_added', 'stock_removed', 'exposure_reset')", (asset_id,))
+                removed["stock_events"] = cursor.rowcount or 0
                 # The event row deliberately OUTLIVES the purge. Something has
                 # to say that a purge happened, or a destroyed record and one
                 # that never existed look identical from the outside.
@@ -789,6 +817,13 @@ class ColdProofStore:
                 " ORDER BY measured_at DESC LIMIT ?) ORDER BY measured_at ASC",
                 (asset_id, limit)).fetchall()
         return [dict(r) for r in rows]
+
+    def reading_before(self, asset_id: str, before_iso: str) -> dict | None:
+        """The last reading measured strictly before `before_iso`, if any."""
+        row = self.conn.execute(
+            "SELECT * FROM reading WHERE asset_id = ? AND measured_at < ?"
+            " ORDER BY measured_at DESC LIMIT 1", (asset_id, before_iso)).fetchone()
+        return dict(row) if row else None
 
     def reading_counts(self) -> dict[str, int]:
         return {r["asset_id"]: r["n"] for r in self.conn.execute(
@@ -960,7 +995,7 @@ class ColdProofStore:
         `INSERT OR IGNORE` on (consignment_id, seq): the chain is append-only,
         so a retried append must not be able to write a second row at a
         sequence that already exists. Silently ignoring a duplicate is right
-        here and would be wrong almost anywhere else — the hash chain itself is
+        here and would be wrong almost anywhere else, the hash chain itself is
         what detects a genuine conflict, because a different entry at the same
         sequence produces a different digest and `verify()` reports the break.
         """
@@ -1057,17 +1092,19 @@ class ColdProofStore:
         self, asset_id: str | None = None,
         tolerance_minutes: float = DEFAULT_MATCH_TOLERANCE_MINUTES,
         now: str | None = None,
+        settle_minutes: float = 120.0,
     ) -> list[dict]:
         """Match unscored forecasts whose target time has passed to real readings.
 
         A forecast is scored against the reading CLOSEST IN TIME to its target,
         within `tolerance_minutes`. A forecast whose horizon has passed with no
         reading near the target stays unscored rather than being matched to
-        whatever reading happens to be nearest — scoring a six-hour prediction
+        whatever reading happens to be nearest, scoring a six-hour prediction
         against a reading ninety minutes late measures the wrong thing, and
         quietly widens the apparent accuracy.
         """
-        cutoff = (_parse_iso(now) or datetime.now(timezone.utc)).isoformat()
+        now_dt = _parse_iso(now) or datetime.now(timezone.utc)
+        cutoff = now_dt.isoformat()
         params: list[Any] = [cutoff]
         clause = ""
         if asset_id:
@@ -1090,6 +1127,22 @@ class ColdProofStore:
                 " WHERE asset_id = ? AND measured_at BETWEEN ? AND ?",
                 (row["asset_id"], low, high)).fetchall()
             if not candidates:
+                continue
+            # Wait for the match window to close. A buffered upload replays
+            # readings whose targets are already in the past; scoring on the
+            # first reading inside the window would take one up to the full
+            # tolerance EARLY, before the closer reading has been uploaded.
+            # The window is closed once a reading at or after the target is
+            # stored, or once the clock is past the window's far edge.
+            # The wall clock alone is not enough: during a backlog upload it is
+            # already past every target. So the window closes when this
+            # appliance's own readings have reached the target, or, for a probe
+            # that went silent, once the settling period has passed as well.
+            reached = self.conn.execute(
+                "SELECT 1 FROM reading WHERE asset_id = ? AND measured_at >= ? LIMIT 1",
+                (row["asset_id"], row["target_at"])).fetchone() is not None
+            settled = now_dt >= target + tolerance + timedelta(minutes=float(settle_minutes))
+            if not (reached or settled):
                 continue
             best = min(candidates,
                        key=lambda c: abs(((_parse_iso(c["measured_at"])
@@ -1123,7 +1176,7 @@ class ColdProofStore:
         way that flatters the model.
 
         `hardware_only` restricts scoring to observations from a physical probe.
-        The alternative — reporting accuracy against simulated observations —
+        The alternative, reporting accuracy against simulated observations , 
         measures the simulator's agreement with the model, which is evidence
         about nothing. The flag travels in the result so the figure cannot be
         repeated without it.
@@ -1133,7 +1186,7 @@ class ColdProofStore:
         setpoint, so "it will still be about 5 degC in thirty minutes" is
         correct essentially always. Pool those in and the headline accuracy
         becomes a statement about how often fridges are working, not about how
-        well the model predicts warming — and warming is the only thing anyone
+        well the model predicts warming, and warming is the only thing anyone
         needs predicted. `"excursion"` keeps only forecasts where the model
         committed to a temperature materially different from the starting one;
         that is the number to quote.
@@ -1431,7 +1484,7 @@ class ColdProofStore:
         if not self._memory and self.path.exists():
             # In WAL mode the most recent commits live in the -wal sidecar
             # until a checkpoint folds them in, so the main file alone
-            # understates the footprint — sometimes by all of it.
+            # understates the footprint, sometimes by all of it.
             size = self.path.stat().st_size
             for suffix in ("-wal", "-shm"):
                 sidecar = self.path.with_name(self.path.name + suffix)
@@ -1461,7 +1514,7 @@ def _coverage_note(coverage: float | None, bias: float | None, n: int,
     """Say what the numbers mean, since a coverage figure is easy to misread."""
     parts = ["Scored over %d matched forecast%s." % (n, "" if n == 1 else "s")]
     if regime == "excursion":
-        parts.append("Excursion forecasts only — the cases where the model "
+        parts.append("Excursion forecasts only, the cases where the model "
                      "committed to a temperature materially different from the "
                      "starting one. This is the honest headline.")
     elif regime == "steady":
@@ -1470,10 +1523,10 @@ def _coverage_note(coverage: float | None, bias: float | None, n: int,
                      "are NOT evidence that the warming model works.")
     elif regime in (None, "all"):
         parts.append("All regimes pooled, including steady-state forecasts of a "
-                     "working fridge — which are easy. Ask for the `excursion` "
+                     "working fridge, which are easy. Ask for the `excursion` "
                      "regime for the number that means something.")
     if n < 30:
-        parts.append("Too few to be conclusive — treat as indicative until "
+        parts.append("Too few to be conclusive, treat as indicative until "
                      "there are a few hundred.")
     if coverage is not None:
         # Over-coverage is a finding, not a pass. A 95% interval that contains
@@ -1503,7 +1556,7 @@ def _coverage_note(coverage: float | None, bias: float | None, n: int,
                          "bands should not be relied on." % (coverage * 100))
     if bias is not None and abs(bias) > 0.5:
         direction = "warmer" if bias > 0 else "colder"
-        parts.append("Predictions run %.2f degC %s than reality on average — a "
+        parts.append("Predictions run %.2f degC %s than reality on average, a "
                      "systematic bias, which is more dangerous than noise "
                      "because the errors do not cancel." % (abs(bias), direction))
     return " ".join(parts)

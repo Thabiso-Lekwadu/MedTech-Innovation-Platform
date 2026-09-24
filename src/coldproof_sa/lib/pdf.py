@@ -107,7 +107,7 @@ def _escape(text: str) -> str:
             out.append(ch)
         else:
             replacement = {"‘": "'", "’": "'", "“": '"',
-                           "”": '"', "–": "-", "—": "-",
+                           "”": '"', "–": "-", ", ": "-",
                            "·": "-", "…": "..."}.get(ch)
             out.append(replacement if replacement else "?")
     return "".join(out)

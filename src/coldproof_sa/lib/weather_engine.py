@@ -1,4 +1,4 @@
-"""Ambient weather — adapted from EcoTransit's `weather_engine.py`.
+"""Ambient weather, adapted from EcoTransit's `weather_engine.py`.
 
 The original module was well built and is carried over almost unchanged: a
 three-tier provider chain (OpenWeatherMap → Open-Meteo → hard baseline) that can
@@ -10,13 +10,13 @@ Three changes:
 **1. No key ships in this repository.** The original `files/.env.example`
 contained what appears to be a live OpenWeatherMap key, in a file whose own
 comment says only the example is committed. `.env.example` here contains a
-placeholder. If that key was real, rotate it — anything committed to a repository
+placeholder. If that key was real, rotate it, anything committed to a repository
 must be treated as disclosed.
 
 **2. The thresholds are vaccine thresholds.** "Extreme heat" at 38 degC was a
 reefer-condenser-strain threshold for frozen fish. A 2-8 degC vaccine fridge is
-under meaningful stress far earlier, and — the asymmetry the fish model had no
-concept of — a cold night is its own hazard, because an ambient near or below
+under meaningful stress far earlier, and, the asymmetry the fish model had no
+concept of, a cold night is its own hazard, because an ambient near or below
 freezing can freeze stock in a poorly placed cooler box or an unheated store.
 
 **3. It reports cold as well as heat.** `cold_chain_note()` says what the ambient
@@ -102,14 +102,21 @@ def _parse_dotenv_line(line: str) -> tuple[str, str] | None:
 
 
 def load_dotenv(dotenv_path: str | Path | None = None) -> bool:
-    """Load `.env` without overriding the real environment. Never raises."""
+    """Load `.env` without overriding the real environment. Never raises.
+
+    COLDPROOF_NO_DOTENV=1 turns it off. The test suite sets it, so a
+    workstation's real `.env` (service token, signing key) cannot leak into
+    tests that expect the defaults.
+    """
+    if dotenv_path is None and os.environ.get("COLDPROOF_NO_DOTENV") == "1":
+        return False
     candidates: list[Path] = []
     if dotenv_path is not None:
         candidates.append(Path(dotenv_path))
     else:
         # This file is <root>/src/coldproof_sa/lib/weather_engine.py, so the
-        # project root is parents[3]; parents[2] is `src/`. It was [2] — the
-        # idiom copied from cli.py, which sits one directory shallower — so the
+        # project root is parents[3]; parents[2] is `src/`. It was [2], the
+        # idiom copied from cli.py, which sits one directory shallower, so the
         # package-relative candidate pointed at a `src/.env` that never exists
         # and only the cwd fallback below ever found the file. That made `.env`
         # work from the project root and silently do nothing from anywhere
@@ -130,7 +137,11 @@ def load_dotenv(dotenv_path: str | Path | None = None) -> bool:
             seen.add(resolved)
             for raw in path.read_text(encoding="utf-8").splitlines():
                 parsed = _parse_dotenv_line(raw)
-                if parsed:
+                # A blank value means "not set". Copying .env.example leaves
+                # lines like `COLDPROOF_SIGNING_KEY=`; the first value seen
+                # wins, so a blank one used to shadow a real key added lower
+                # down, and the demo key stayed in use without a word.
+                if parsed and parsed[1] != "":
                     os.environ.setdefault(parsed[0], parsed[1])
             logger.info("[WEATHER] Loaded environment from %s (values not logged).", path.name)
             loaded = True
@@ -142,7 +153,7 @@ def load_dotenv(dotenv_path: str | Path | None = None) -> bool:
 _PLACEHOLDER_PREFIXES = ("your-", "paste", "replace", "xxx", "<", "changeme")
 
 #: Variable names that mean "this is an OpenWeatherMap key" unambiguously.
-#: `API_KEY` is deliberately NOT one of them — see `_looks_like_owm_key`.
+#: `API_KEY` is deliberately NOT one of them, see `_looks_like_owm_key`.
 _UNAMBIGUOUS_KEY_NAMES = frozenset({"OPENWEATHERMAP_API_KEY", "OWM_API_KEY"})
 
 #: An OpenWeatherMap key is 32 hexadecimal characters.
@@ -234,7 +245,7 @@ def resolve_owm_api_key() -> str:
 
 
 def credential_status(probe: bool = False) -> dict:
-    """What is configured, where it came from, and — optionally — whether it
+    """What is configured, where it came from, and, optionally, whether it
     actually works. The key itself is never returned, logged or echoed; only its
     length and last four characters, which is enough to tell two keys apart and
     not enough to use one.
@@ -247,7 +258,7 @@ def credential_status(probe: bool = False) -> dict:
             "fingerprint": (f"…{key[-4:]} ({len(key)} chars)" if key else None),
             "required": False,
             "note": ("Optional. Without it the system uses Open-Meteo, which "
-                     "needs no key and works normally — the weather layer is "
+                     "needs no key and works normally, the weather layer is "
                      "not a single point of failure."),
         },
         "active_provider": ACTIVE_PROVIDER,
@@ -287,7 +298,7 @@ def _probe_openweathermap() -> dict:
         if resp.status_code == 401:
             return {"ok": False, "status": 401,
                     "detail": "OpenWeatherMap rejected the key (401). It is wrong, "
-                              "revoked, or not yet active — a new key can take up "
+                              "revoked, or not yet active, a new key can take up "
                               "to a couple of hours to become valid."}
         if resp.status_code == 429:
             return {"ok": False, "status": 429,
@@ -317,9 +328,9 @@ load_dotenv()
 OPENWEATHERMAP_API_KEY = resolve_owm_api_key()
 WEATHER_KEY_CONFIGURED = bool(OPENWEATHERMAP_API_KEY)
 #: The provider we INTEND to use, decided on key presence alone. Not evidence
-#: that it works — see `served_provider()` for what actually answered.
+#: that it works, see `served_provider()` for what actually answered.
 def _active_provider() -> str:
-    """The provider this build would TRY first — not a claim about what served.
+    """The provider this build would TRY first, not a claim about what served.
 
     `LAST_SERVED_SOURCE` is the one that answered, and the two differ whenever
     a configured provider is unreachable or its credentials have expired.
@@ -358,7 +369,7 @@ FALLBACK_RAIN_MM = 0.0
 EXTREME_HEAT_THRESHOLD_C = 35.0     # was 38.0 (reefer condenser strain)
 ELEVATED_HEAT_THRESHOLD_C = 28.0
 # The direction the fish model had no concept of. Below this, stock in a cooler
-# box with conditioned ice packs, or in an unheated store, can freeze — and
+# box with conditioned ice packs, or in an unheated store, can freeze, and
 # freezing destroys adjuvanted vaccines irreversibly.
 FREEZE_RISK_THRESHOLD_C = 4.0
 HEAVY_RAIN_THRESHOLD_MM = 5.0
@@ -400,7 +411,7 @@ def cold_chain_note(ambient_c: float, target_max_c: float = 8.0) -> str:
         return ("Elevated heat. Time-to-breach on a power interruption is materially "
                 "shortened; check margins on any appliance with a high decay constant.")
     if ambient_c <= target_max_c:
-        return ("Ambient is at or below the upper storage limit — a passive box holds "
+        return ("Ambient is at or below the upper storage limit, a passive box holds "
                 "specification without active cooling.")
     return "Normal operating conditions for 2-8 degC storage."
 
@@ -464,7 +475,7 @@ def get_current_weather(lat: float, lon: float) -> WeatherReading:
     # SAWS first, because it is the national meteorological authority for the
     # country this system operates in: it runs the observation network the
     # global models are validated against, and it is strongest exactly where
-    # South Africa is hardest to model — the escarpment, the Karoo's diurnal
+    # South Africa is hardest to model, the escarpment, the Karoo's diurnal
     # range, coastal fog. For a system whose whole output is a function of
     # ambient, a 3 degC error moves a predicted holdover margin by tens of
     # minutes.
@@ -485,7 +496,7 @@ def get_current_weather(lat: float, lon: float) -> WeatherReading:
 
     # Record what ACTUALLY served this reading. `ACTIVE_PROVIDER` is decided at
     # import time on whether a key is present, so it claims "openweathermap"
-    # for a key that is expired, unactivated or simply the wrong key — while
+    # for a key that is expired, unactivated or simply the wrong key, while
     # the data quietly comes from Open-Meteo, or from the synthetic fallback.
     # Reporting a provider nobody answered from is the one thing this project
     # cannot do.
@@ -518,15 +529,15 @@ def get_weather_profile(coordinates) -> list[WeatherReading]:
 # Everything above answers "what is the ambient NOW". That is the right question
 # for a fridge being watched and the wrong one for a consignment leaving on
 # Thursday. Choosing a departure day and hour is the cheapest intervention in
-# the whole system — route choice moves peak cargo temperature by a fraction of
-# a degree, departure timing moves it by several — and it can only be made
+# the whole system, route choice moves peak cargo temperature by a fraction of
+# a degree, departure timing moves it by several, and it can only be made
 # against a forecast.
 #
 # Provider choice is by HORIZON, not by preference.
 #
 # This path used to skip OpenWeatherMap entirely, on the reasoning that
 # Open-Meteo serves 16 days of hourly data with no key while OpenWeatherMap's
-# free tier stops at 5 days / 3-hourly — and that a planner silently degrading
+# free tier stops at 5 days / 3-hourly, and that a planner silently degrading
 # to 5 days because of which key happened to be set would be worse than a
 # consistent one. The second half of that is right. The first half threw away
 # a configured, paid-for provider on every request it could have served.
@@ -535,11 +546,11 @@ def get_weather_profile(coordinates) -> list[WeatherReading]:
 # points are interpolated to the hourly resolution the planner ranks on, with
 # every filled hour LABELLED as interpolated. Beyond 5 days the request falls
 # through to Open-Meteo rather than being truncated, and the log says why. The
-# horizon is never silently shortened, which was the real concern — and it is
+# horizon is never silently shortened, which was the real concern, and it is
 # addressed by falling through rather than by refusing to use the key.
 #
-# When the network is unreachable the result is a CLIMATOLOGY fallback — a
-# diurnal curve, not a forecast — and it is labelled `climatology` in every row
+# When the network is unreachable the result is a CLIMATOLOGY fallback, a
+# diurnal curve, not a forecast, and it is labelled `climatology` in every row
 # so nothing downstream can mistake it for observed data.
 # ---------------------------------------------------------------------------
 FORECAST_MAX_DAYS = 16
@@ -598,7 +609,7 @@ def _fetch_openweathermap_hourly(lat: float, lon: float, days: int) -> list | No
 
     The planner ranks departure SLOTS, and its finest slot is one hour. Handing
     it 3-hourly points would make two of every three candidate departure hours
-    invisible — the planner would still produce a ranking, and the ranking would
+    invisible, the planner would still produce a ranking, and the ranking would
     silently be over a third of the times an operator can actually leave.
 
     So the gaps are filled by linear interpolation between real observations,
@@ -608,9 +619,9 @@ def _fetch_openweathermap_hourly(lat: float, lon: float, days: int) -> list | No
     forecast for that hour, and the difference belongs in the data rather than
     in a comment.
 
-    Rain is NOT interpolated. Precipitation is not smooth — a 3-hourly figure
+    Rain is NOT interpolated. Precipitation is not smooth, a 3-hourly figure
     of 4 mm says four millimetres fell in that window, not that 1.3 mm falls
-    each hour — so each hour carries its enclosing window's figure and nothing
+    each hour, so each hour carries its enclosing window's figure and nothing
     is invented between them.
     """
     if not OPENWEATHERMAP_API_KEY:
@@ -651,7 +662,7 @@ def _fetch_openweathermap_hourly(lat: float, lon: float, days: int) -> list | No
         points.append((epoch, temp, rain))
     if len(points) < 2:
         logger.warning("[WEATHER] OpenWeatherMap returned %d usable forecast "
-                       "point(s) — not enough to build an hourly series. "
+                       "point(s), not enough to build an hourly series. "
                        "Falling through to Open-Meteo.", len(points))
         return None
 
@@ -673,7 +684,7 @@ def _fetch_openweathermap_hourly(lat: float, lon: float, days: int) -> list | No
             rows.append({
                 "ts": datetime.fromtimestamp(stamp, tz=timezone.utc).isoformat(),
                 "temp_c": temp0 + (temp1 - temp0) * fraction,
-                # The enclosing window's total, repeated — not divided up.
+                # The enclosing window's total, repeated, not divided up.
                 # Precipitation is not a smooth quantity.
                 "rain_mm": rain0,
                 "source": ("openweathermap" if step == 0
@@ -723,7 +734,7 @@ def get_hourly_forecast(lat: float, lon: float, days: int = 7) -> list:
 
     Each row is `{ts, temp_c, rain_mm, source}` and the source is the honest
     one: `open-meteo` for a real forecast, `climatology` for the offline curve.
-    Callers must surface it — a planning decision made against a sinusoid should
+    Callers must surface it, a planning decision made against a sinusoid should
     not look like one made against a forecast.
     """
     days = max(1, min(int(days), FORECAST_MAX_DAYS))
@@ -783,7 +794,7 @@ def forecast_summary(rows: list) -> dict:
 
     if "climatology" in sources:
         note = ("NOT A FORECAST. The network was unreachable, so this is a "
-                "diurnal climatology curve — it demonstrates the mechanism and "
+                "diurnal climatology curve, it demonstrates the mechanism and "
                 "must not be used to plan a real consignment.")
     elif interpolated:
         note = ("Hourly series from %s. %d of %d hours are real forecast "
@@ -819,7 +830,7 @@ def ambient_lookup_from_forecast(rows: list):
     `routing.compare_departure_windows` expects.
 
     Interpolates linearly between the two bracketing hours, and clamps outside
-    the horizon to the nearest end rather than extrapolating — a forecast does
+    the horizon to the nearest end rather than extrapolating, a forecast does
     not know about the day after it stops, and pretending otherwise with a
     trend line is how a planner confidently recommends a departure it has no
     information about.

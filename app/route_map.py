@@ -1,4 +1,4 @@
-"""Leaflet route map for the dashboard — the road, and the van on it.
+"""Leaflet route map for the dashboard, the road, and the van on it.
 
 Why this exists and why it is hand-built rather than a plugin:
 
@@ -53,10 +53,10 @@ def route_map_html(geometry: dict,
                    live: dict | None = None) -> str:
     """Build the map page.
 
-    `geometry`    — {"type": "road"|"straight_line", "coordinates": [[lon, lat], …]}
-    `trace`       — cargo temperature samples from `evaluate_route(trace_points=…)`
-    `target_*_c`  — the product's storage window, used for the colour scale
-    `live`        — a real fix from `/v1/fleet/progress`. When present the
+    `geometry`   , {"type": "road"|"straight_line", "coordinates": [[lon, lat], …]}
+    `trace`      , cargo temperature samples from `evaluate_route(trace_points=…)`
+    `target_*_c` , the product's storage window, used for the colour scale
+    `live`       , a real fix from `/v1/fleet/progress`. When present the
                     vehicle is drawn WHERE IT ACTUALLY IS, and the plan becomes
                     the thing it is measured against rather than the thing being
                     animated. An off-route vehicle gets a dashed tether to the
@@ -166,7 +166,7 @@ function colourFor(t) {
 }
 
 // Cumulative distance along the drawn line, so "40% of the drive" lands 40% of
-// the way along the ROAD rather than 40% of the way through the vertex list —
+// the way along the ROAD rather than 40% of the way through the vertex list , 
 // vertices are dense in towns and sparse on the N1.
 const cum = [0];
 for (let i = 1; i < D.coords.length; i++) {
@@ -226,7 +226,7 @@ if (D.estimated) {
 //
 // The label comes from the nearest DRAWN VERTEX rather than from an
 // interpolated position, because that is the resolution at which the backend
-// matched road names — reporting anything finer would be inventing precision.
+// matched road names, reporting anything finer would be inventing precision.
 if (D.pointRoads && D.pointRoads.length) {
   const tip = L.tooltip({sticky: true, className: 'road-tip', opacity: 0.95});
   const hit = L.polyline(D.coords, {color:'#000', weight:16, opacity:0,
@@ -250,9 +250,9 @@ if (D.pointRoads && D.pointRoads.length) {
       // The verdict travels with the number. With no legend on the map, a
       // bare "9.4 °C" would leave the reader to remember this product's
       // window; saying which side of it we are on does not.
-      const verdict = t < D.targetMin ? 'below the window — freeze risk'
+      const verdict = t < D.targetMin ? 'below the window, freeze risk'
                     : t <= D.targetMax ? 'in specification'
-                    : 'above the window — accruing heat damage';
+                    : 'above the window, accruing heat damage';
       html += '<br>predicted cargo <b style="color:' + colourFor(t) + '">' +
               t.toFixed(1) + ' °C</b>' +
               '<br><span style="color:' + colourFor(t) + '">' + verdict +
@@ -274,7 +274,7 @@ if (D.pointRoads && D.pointRoads.length) {
 //
 // There used to be two permanent chips here: a numbered itinerary of every
 // road on the route, and a colour key for the temperature scale. Both were
-// removed, and the reason is the same for each — they were answering a
+// removed, and the reason is the same for each, they were answering a
 // question nobody was asking at that moment, in the one place on the screen
 // where the answer costs you the map.
 //
@@ -287,8 +287,8 @@ if (D.pointRoads && D.pointRoads.length) {
 // available beneath the map for handing to a driver.
 //
 // The legend was a colour ramp against the product window. The HUD already
-// says the same thing in words as the vehicle moves — "in specification",
-// "ABOVE the product window — accruing heat damage" — and the hover readout
+// says the same thing in words as the vehicle moves, "in specification",
+// "ABOVE the product window, accruing heat damage", and the hover readout
 // gives the number outright. A key that decodes something already stated in
 // plain language is decoration.
 //
@@ -387,14 +387,14 @@ function render(frac) {
   hud.innerHTML =
     (D.title ? '<div style="color:#6b7280;font-size:11px">' + D.title + '</div>' : '') +
     '<b style="color:' + colourFor(t) + '">' +
-      (t === null ? '—' : t.toFixed(2) + ' °C') + '</b>' +
+      (t === null ? ', ' : t.toFixed(2) + ' °C') + '</b>' +
     '<div style="color:#4b5563">' + (D.distanceKm * frac).toFixed(0) + ' / ' +
       D.distanceKm.toFixed(0) + ' km · ' + hrs.toFixed(1) + ' h elapsed</div>' +
     '<div style="color:#6b7280;font-size:11px">' +
       (t === null ? 'no temperature model for this leg'
-       : t < D.targetMin ? 'BELOW the product window — freeze risk'
+       : t < D.targetMin ? 'BELOW the product window, freeze risk'
        : t <= D.targetMax ? 'in specification'
-       : 'ABOVE the product window — accruing heat damage') + '</div>';
+       : 'ABOVE the product window, accruing heat damage') + '</div>';
 }
 
 // --- playback --------------------------------------------------------------

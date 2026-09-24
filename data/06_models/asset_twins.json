@@ -1,6 +1,6 @@
 {
  "version": "1.0",
- "generated_at": "2026-09-21T13:54:48.763558+00:00",
+ "generated_at": "2026-09-24T11:20:07.946709+00:00",
  "twins": {
   "JOZ-ILR-01": {
    "asset_id": "JOZ-ILR-01",
@@ -10,17 +10,17 @@
    "setpoint_c": 5.0,
    "doses": 600,
    "k": {
-    "log_value": 0.20649119663800392,
-    "log_variance": 0.0015027311368032356,
-    "observations": 11,
+    "log_value": 0.15152627287228643,
+    "log_variance": 0.0012977707800455624,
+    "observations": 12,
     "last_updated": "2026-09-16T18:24:36.759982+00:00"
    },
    "latent_reserve_hours": 20.0,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 70,
-    "mean_error_c": -0.1112551527118815,
-    "mean_abs_error_c": 0.14792216020034446,
+    "count": 141,
+    "mean_error_c": 0.008070799047492663,
+    "mean_abs_error_c": 0.11311535996854308,
     "decay": 0.9
    },
    "calibration_history": [
@@ -203,6 +203,30 @@
      "k_after": 1.22936,
      "accepted": true,
      "reason": "accepted (local_sim)"
+    },
+    {
+     "timestamp": "2026-09-16T18:24:36.759982+00:00",
+     "source": "local_sim",
+     "samples": 54,
+     "ambient_c": 21.54,
+     "k_measured": 3.368723954473566,
+     "r_squared": 0.8725019896812187,
+     "k_before": 1.22936,
+     "k_after": 1.22936,
+     "accepted": false,
+     "reason": "fit quality R^2=0.873 below 0.9"
+    },
+    {
+     "timestamp": "2026-09-16T18:24:36.759982+00:00",
+     "source": "local_sim",
+     "samples": 54,
+     "ambient_c": 29.9,
+     "k_measured": 0.8216,
+     "r_squared": 0.95255,
+     "k_before": 1.22936,
+     "k_after": 1.16361,
+     "accepted": true,
+     "reason": "accepted (local_sim)"
     }
    ],
    "created_at": "2026-09-14T21:23:45.572027+00:00",
@@ -215,7 +239,7 @@
    "product": "pcv13",
    "kind": "domestic_refrigerator",
    "setpoint_c": 5.0,
-   "doses": 400,
+   "doses": 20400,
    "k": {
     "log_value": 0.1466882493011538,
     "log_variance": 0.0021864100533760347,
@@ -225,9 +249,9 @@
    "latent_reserve_hours": 1.5,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 70,
-    "mean_error_c": -0.10877137277669818,
-    "mean_abs_error_c": 0.14573650184028686,
+    "count": 141,
+    "mean_error_c": -0.0010989238737789259,
+    "mean_abs_error_c": 0.08902171368331176,
     "decay": 0.9
    },
    "calibration_history": [
@@ -372,9 +396,9 @@
    "latent_reserve_hours": 0.0,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 224,
-    "mean_error_c": -0.3568894982613266,
-    "mean_abs_error_c": 0.3572214112372739,
+    "count": 295,
+    "mean_error_c": -0.022631819369708678,
+    "mean_abs_error_c": 0.08966445317389296,
     "decay": 0.9
    },
    "calibration_history": [
@@ -2357,6 +2381,18 @@
      "k_after": 1.03394,
      "accepted": true,
      "reason": "accepted (local_sim)"
+    },
+    {
+     "timestamp": "2026-09-21T11:21:26.342361+00:00",
+     "source": "local_sim",
+     "samples": 54,
+     "ambient_c": 21.54,
+     "k_measured": 3.3889765401150753,
+     "r_squared": 0.8751638011688956,
+     "k_before": 1.03394,
+     "k_after": 1.03394,
+     "accepted": false,
+     "reason": "fit quality R^2=0.875 below 0.9"
     }
    ],
    "created_at": "2026-09-14T21:23:45.576054+00:00",
@@ -2379,9 +2415,9 @@
    "latent_reserve_hours": 0.5,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 96,
-    "mean_error_c": -0.10811966347126645,
-    "mean_abs_error_c": 0.1377835364312611,
+    "count": 167,
+    "mean_error_c": -0.017679136407695445,
+    "mean_abs_error_c": 0.08907105605117947,
     "decay": 0.9
    },
    "calibration_history": [
@@ -2533,14 +2569,14 @@
     "log_value": -1.2039728043259361,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-21T13:41:17.682466+00:00"
+    "last_updated": "2026-09-24T11:15:48.843695+00:00"
    },
    "latent_reserve_hours": 18.0,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 0,
-    "mean_error_c": 0.0,
-    "mean_abs_error_c": 0.0,
+    "count": 70,
+    "mean_error_c": -0.0068397835626773295,
+    "mean_abs_error_c": 0.07897760083152103,
     "decay": 0.9
    },
    "calibration_history": [],
@@ -2559,14 +2595,14 @@
     "log_value": -0.05129329438755058,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-21T13:41:17.683621+00:00"
+    "last_updated": "2026-09-24T11:15:48.843695+00:00"
    },
    "latent_reserve_hours": 0.0,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 0,
-    "mean_error_c": 0.0,
-    "mean_abs_error_c": 0.0,
+    "count": 70,
+    "mean_error_c": -0.008223341186678518,
+    "mean_abs_error_c": 0.10116223179779806,
     "decay": 0.9
    },
    "calibration_history": [],
@@ -2585,14 +2621,14 @@
     "log_value": 0.8754687373538999,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-21T13:41:17.683621+00:00"
+    "last_updated": "2026-09-24T11:15:48.843695+00:00"
    },
    "latent_reserve_hours": 6.0,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 0,
-    "mean_error_c": 0.0,
-    "mean_abs_error_c": 0.0,
+    "count": 70,
+    "mean_error_c": -0.00013993911575691138,
+    "mean_abs_error_c": 0.07259315187706361,
     "decay": 0.9
    },
    "calibration_history": [],
@@ -2611,14 +2647,14 @@
     "log_value": -0.2231435513142097,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-21T13:41:17.683621+00:00"
+    "last_updated": "2026-09-24T11:15:48.843695+00:00"
    },
    "latent_reserve_hours": 0.0,
    "latent_reference_ambient_c": 43.0,
    "residuals": {
-    "count": 0,
-    "mean_error_c": 0.0,
-    "mean_abs_error_c": 0.0,
+    "count": 71,
+    "mean_error_c": -0.02700974167687668,
+    "mean_abs_error_c": 0.08294744989518417,
     "decay": 0.9
    },
    "calibration_history": [],

@@ -13,9 +13,24 @@ Hackathon) for the 2026 South Africa MedTech Innovation Challenge.
 Everything runs through [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --extra app           # the pipeline, the service and the dashboard
+uv sync --extra app --extra web   # the pipeline, the service, the platform and the console
 uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
-uv run pytest                 # 618 tests
+uv run pytest                 # 698 tests
+```
+
+**The platform (24 September 2026).** People now use ColdProof SA through a
+signed-in, role-based web platform in `web/` (Django 5.2 LTS). It sits in front
+of the unchanged service and adds sign-in, an authenticator-app second factor
+for Managers and Administrators, server-side role checks on every route, and a
+hash-chained audit trail. Setup, the role matrix, what is not built yet, and
+our offline-first decision are in [`docs/PLATFORM.md`](docs/PLATFORM.md).
+
+```bash
+uv run python web/init_platform.py        # once: writes the platform keys into .env
+uv run python web/manage.py migrate
+uv run python web/manage.py create_platform_user <name> --role Administrator
+uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000   # terminal 1
+uv run python web/serve.py                                     # terminal 2, http://127.0.0.1:8080
 ```
 
 That first run completes **with no network and no downloads**, and tells you
@@ -37,14 +52,18 @@ uv run coldproof-build --all          # HDX facilities + SA boundary + ~300 MB o
 uv run kedro run                      # now with real national coverage
 ```
 
-To run the service and the dashboard:
+To run the service and the signed-in web platform (full steps in
+`docs/RUN_ORDER.md`):
 
 ```bash
-uv sync --extra app
-uv run uvicorn app.backend:app --port 8000
-uv run streamlit run app/dashboard.py            # http://localhost:8501
-uv run python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario freeze
+uv sync --extra app --extra web
+uv run python web/manage.py migrate
+uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000   # terminal 1
+uv run python web/serve.py                                    # terminal 2, http://127.0.0.1:8080
 ```
+
+The Streamlit console that used to be the interface was retired from this copy
+on 24 September 2026; the platform in `web/` carries every one of its screens.
 
 To check every credential, one real call per provider, no secret printed:
 
@@ -65,9 +84,9 @@ deterministic briefing and the system is fully functional, which is the point.
 
 | Document | What it is |
 |---|---|
-| **[`Application_Dossier.md`](Application_Dossier.md)** | The application. **Part 0 lists seven gaps and overclaims, start there.** |
+| **[`reports/SYSTEM_REPORT.md`](reports/SYSTEM_REPORT.md)** | What the system is, for a reader who is not going to open the code. The presentation source. |
+| **[`reports/TECHNICAL_ARCHITECTURE_REPORT.md`](reports/TECHNICAL_ARCHITECTURE_REPORT.md)** | The architecture, module by module, and Part B: the deployment, compliance and growth specifications. |
 | **[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md)** | Every number the system uses, where it came from, and whether anyone has checked it against reality. **Read §1 and §6.** |
-| **[`Codebase_Audit.md`](Codebase_Audit.md)** | Module-by-module map of the EcoTransit codebase against the Challenge specs. |
 | [`hardware/README.md`](hardware/README.md) | Probe firmware, sensor choice, Traccar setup. |
 | `data/09_reporting/validation_report.md` | Generated evidence. Failures and skips included. |
 
@@ -86,36 +105,27 @@ src/coldproof_sa/
 ├── pipeline_registry.py
 ├── settings.py
 └── cli.py           `coldproof-build`, the network-touching stages
-src/coldchain_med/   LEGACY, the pre-Kedro tree. See the note below.
-app/                 FastAPI service, Streamlit dashboard + route map, MQTT bridge,
-                     Traccar client, probe feed
+app/                 FastAPI service, route map, MQTT bridge, Traccar client,
+                     probe feed
+web/                 the signed-in platform (Django): accounts, roles, audit
+                     trail, and one module per tab under web/portal/views/
 hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
-tests/               618 tests: domain library, digital twin, sensors
-                     & telematics, durable store, registration lifecycle,
-                     route cost model, custody persistence, weather
-                     providers, pipeline contracts, dashboard harness
+tests/               698 tests across 31 modules: domain library, stock
+                     batches, digital twin, sensors & telematics, durable
+                     store, registration lifecycle, route cost model, custody
+                     persistence, weather providers, pipeline contracts, the
+                     estate simulator, physics references, the platform
 ```
 
 **`lib/` holds no Kedro import.** The science stays runnable in a notebook, a
 test, or the FastAPI service without dragging a pipeline runtime along. The
 pipelines are wrappers; if a node is doing arithmetic, it is in the wrong place.
 
-**`src/coldchain_med/` is the older copy, and it has drifted, stated here rather
-than left to be discovered.** Ten modules exist in both trees. `custody_record`
-is byte-identical; the other nine are not, and the gap is not cosmetic:
-`storage_risk` is 403 lines against 779, `weather_engine` 243 against 623,
-`potency` 369 against 597. For seven of them the new tree is a strict superset,
-so nothing has been lost. Two have genuinely diverging APIs: `sa_boundary` was
-rewritten (`use_boundary` / `classify_point` replaced `SA_OUTER_RING` /
-`load_boundary`), and `facilities` lost `load_boundary` with it.
-
-**Everything that runs at request time uses `coldproof_sa.lib`**, the FastAPI
-service, the dashboard, every pipeline. The legacy tree is reached by exactly two
-things: `scripts/build_national_data.py`, which is run by hand to build the
-national extract, and `tests/test_models.py`. Merging them is a real piece of
-work (the two boundary APIs have to be reconciled and the build script
-re-pointed), it is not a refactor to do the week before a deadline, and it is
-recorded here as the outstanding structural debt rather than quietly carried.
+**There is one copy of the science.** The pre-Kedro `src/coldchain_med/` tree
+was a drifted duplicate of ten modules, reached only by one build script and one
+test module, and it is gone: the build script it served was superseded by the
+`coldproof-build` CLI, and carrying two copies of a potency model in a system
+whose claim is a defensible verdict was the wrong kind of debt to keep.
 
 ### Pipelines
 
@@ -192,6 +202,63 @@ than only in theory, and each one caught a real failure:
 
 ---
 
+## The estate, and how to get data flowing
+
+The service starts with **no appliances**. An estate that appears by itself is
+configuration pretending to be data, and on a judged system it is the first
+thing that makes a reviewer wonder what else was pre-filled. Two buttons on the
+Cold Chain Monitor fill that gap honestly:
+
+* **Load demonstration estate** registers seven example appliances across five
+  real facilities, including three in one room with three different thermal
+  models. They hold no stock until a delivery is recorded. The same thing over
+  HTTP is `POST /v1/demo/estate`.
+* **Start live feed** runs those appliances in **real time**. Each one advances
+  its own registered thermal model: its decay constant, its ice reserve, its
+  compressor cycle, its own door traffic and its own luck with the grid, seeded
+  from its asset id so a demonstration repeats. Buttons cut the power, restore
+  it, or open a door on one unit. Every reading goes in through the ordinary
+  ingest path tagged `local_sim`, so it is reported as a simulated feed and can
+  never count as evidence about a physical appliance.
+
+```bash
+curl -X POST localhost:8000/v1/demo/estate
+curl -X POST localhost:8000/v1/simulator/start \
+     -H 'content-type: application/json' \
+     -d '{"interval_s": 5, "outage_mean_hours": 12}'
+curl -X POST localhost:8000/v1/simulator/event \
+     -H 'content-type: application/json' \
+     -d '{"asset_id": "JOZ-FRIDGE-03", "event": "outage"}'
+curl -X POST localhost:8000/v1/simulator/stop
+```
+
+The feed runs in real time on purpose. Every other part of the system reasons in
+wall-clock time (how stale a feed is, when a batch went into a fridge, whether a
+reading is dated in the future), so a feed on its own faster clock quietly
+disagreed with all of it. A fridge with a perished seal warms fast enough to
+watch, and for an outage played out over hours the Interruption Simulator
+predicts it without pretending to live it. `app/local_probe_feed.py` is still
+there for a scripted single-appliance scenario.
+
+`conf/base/parameters.yml: assets.register` is example data for the offline
+pipeline, not the live estate. Set `COLDPROOF_LOAD_REGISTER=1` if you want the
+service to adopt it at start-up.
+
+---
+
+## Registering an appliance, and putting stock in it
+
+These are two different acts and the interface now says so. **Register or update
+an appliance** describes the unit: where it is, what it may hold (several
+products, because a clinic fridge does), what it alarms at, how it behaves when
+the power goes. It takes no dose count. **Stock in and out** records deliveries
+and removals, batch by batch, each with its lot, expiry and packaging. Putting
+the same product and lot in again increases that batch; taking stock out
+decreases it or takes the batch out of the fridge, with a reason kept beside the
+temperature history that justifies it.
+
+---
+
 ## Stock batches: what is in the fridge, and how the fridge ages it
 
 An appliance used to hold one pooled exposure, so fresh vials put in after
@@ -200,7 +267,7 @@ the pooled history. Stock is now recorded batch by batch
 (`src/coldproof_sa/lib/stock.py`):
 
 ```bash
-# stock in (the first batch also turns the stock already there into its own batch)
+# stock in (the first batch also turns any pooled stock into its own batch)
 curl -X POST localhost:8000/v1/assets/JOZ-FRIDGE-03/stock \
      -H 'content-type: application/json' \
      -d '{"vials": 10, "packaging": "carton", "lot": "L42"}'
@@ -209,7 +276,13 @@ curl localhost:8000/v1/assets/JOZ-FRIDGE-03/stock
 # stock out, all or part
 curl -X POST localhost:8000/v1/assets/JOZ-FRIDGE-03/stock/<batch_id>/remove \
      -H 'content-type: application/json' -d '{"reason": "discarded"}'
+# what the packaging options mean, and how fast a product ages at a temperature
+curl localhost:8000/v1/stock/options
+curl "localhost:8000/v1/stock/ageing?product=opv&temp_c=14"
 ```
+
+Sealing a consignment takes an optional `batch_id`, so the certificate carries
+that batch's own history instead of the whole appliance's.
 
 How the two models connect: the fridge model gives the **air** curve (learned
 `k`, ice reserve); vials follow the air with a packaging lag; Arrhenius kinetics
@@ -523,6 +596,11 @@ Wiring and firmware are in [`hardware/README.md`](hardware/README.md).
 
 ## Live vehicles, Traccar
 
+> **The web platform no longer shows live vehicles** (removed 24 September 2026
+> on request: hospitals use their own trackers). Dispatch and Routing now gives
+> the driver road-by-road directions instead. The service routes below remain
+> for integrations and for the Streamlit console.
+
 A dot on a map is not an answer. `POST /v1/fleet/progress` projects a fix onto
 the planned polyline and returns progress along the plan, deviation from it, an
 ETA from **observed** speed, and the gap between the cargo temperature the plan
@@ -683,25 +761,28 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing, 20 September 2026:** 618 tests across 23 modules, run
+**Tested and passing, 24 September 2026:** 698 tests across 31 modules, run
 with the real pytest, the real Kedro 0.19.15 and the real FastAPI against a
 copy of this folder with the national road graph loaded: 91 on the domain
-library, 57 on the legacy model tree, 50 on SAWS weather warnings, 46 pipeline
-contract tests, 44 on the digital twin, 43 on the readable certificate, 38 on
-sensor capability and telematics, 31 on planning, 23 on the weather providers,
-22 on the durable store, 21 on the FastAPI service itself, 18 on road-name
-matching, 15 on forecast scoring, 13 on vehicle tracking, 13 on route speed, 12
-on the route cost model, 12 audit regressions, 11 on the dashboard render
-harness, 10 on the registration lifecycle, 10 on road distance, 8 on custody
-persistence and 6 on layout rules. The pipeline contract tests execute every node in dependency
+library, 50 on SAWS weather warnings, 46 pipeline contract tests, 44 on the
+digital twin, 43 on the readable certificate, 38 on sensor capability and
+telematics, 31 on planning, 27 second-audit regressions (the VVM kinetics, the
+freeze run, the vial curve, the restart paths), 24 on stock batches, 23 on the
+weather providers, 22 on the durable store, 21 on the FastAPI service itself,
+18 on road-name matching, 15 on forecast scoring, 13 on vehicle tracking, 13 on
+route speed, 12 on the route cost model, 12 first-audit regressions, 11 on the
+estate simulator and the live feed, 11 on the dashboard render harness, 10 on
+the registration lifecycle, 10 on road distance, 8 on custody persistence and 6
+on layout rules. The pipeline contract tests execute every node in dependency
 order against the real `parameters.yml` and check each output actually
 serialises as its catalog entry declares, which catches the tuple-keys-in-JSON
 class of bug before the expensive stages run.
 
 Also run for real on that date: `kedro run --pipeline analysis` (15 of 15
 nodes, 26 seconds), every one of the service's endpoints through a smoke script
-(no 5xx responses, nothing slower than 3 seconds), and the dashboard harness (13
-of 13 checks, across eight scenarios including simulated SAWS warnings).
+(no 5xx responses, nothing slower than 3 seconds), and the dashboard harness
+(eight scenarios including simulated SAWS warnings, and 32 structural checks on
+the rendered page).
 
 Verified end to end in earlier passes, in a separate process each time: the twin
 registry **accumulates** across runs (6 → 12 observations over two runs, never
@@ -710,10 +791,8 @@ picked up by the next `calibrate` run and folded into that appliance's twin,
 promoting it from `synthetic_only` to `field_calibrated` with the true `k`
 inside the reported interval.
 
-**Not executed:** Streamlit itself, which could not be installed where that run
-happened. The interface is covered by the harness, which executes the whole
-dashboard against a stubbed widget layer. Click through it once before a
-demonstration. A full `uv run kedro run` also includes the road-network stage,
+**Not executed on Windows:** the platform was driven in a headless browser on
+Linux. Click through it once before a demonstration. A full `uv run kedro run` also includes the road-network stage,
 which rebuilds the national graph from the extract (about forty minutes).
 
 The test suite runs with or without Kedro installed: `tests/conftest.py` installs

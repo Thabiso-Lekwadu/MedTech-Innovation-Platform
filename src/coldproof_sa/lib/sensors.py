@@ -1,4 +1,4 @@
-"""What a probe can and cannot measure — and what that means for a verdict.
+"""What a probe can and cannot measure, and what that means for a verdict.
 
 ## Why this module exists
 
@@ -7,7 +7,7 @@ vaccine vial monitor cannot. Freezing destroys aluminium-adjuvanted vaccines
 instantly and irreversibly, and a VVM's colour dot registers nothing.
 
 That claim is only as good as the sensor underneath it. A DHT11 has an operating
-range of **0 to 50 degC**. It cannot read a negative temperature — not
+range of **0 to 50 degC**. It cannot read a negative temperature, not
 inaccurately, *at all*. A consignment that spent four hours at −3 degC produces a
 DHT11 log that looks like a clean run, and every downstream layer of this system
 would then certify a destroyed batch as usable.
@@ -36,7 +36,7 @@ therefore carries an `adequacy` judgement against the window it is being asked t
 guard, and `assess_sensor` says plainly what it is fit for.
 
 Specifications below are from manufacturer datasheets. `verified` marks whether
-THIS installation has actually checked the device against a reference — which
+THIS installation has actually checked the device against a reference, which
 none has, and the field says so rather than implying otherwise.
 """
 from __future__ import annotations
@@ -134,7 +134,7 @@ SENSORS: dict[str, SensorSpec] = {
         min_c=-60.0, max_c=80.0, accuracy_c=0.0, resolution_c=0.001,
         interface="none",
         note="Not an instrument. Unbounded because it is arithmetic, not "
-             "measurement — it must never be treated as evidence about a "
+             "measurement, it must never be treated as evidence about a "
              "physical appliance."),
 }
 
@@ -161,7 +161,7 @@ def get_sensor(key: str | None) -> SensorSpec:
         min_c=0.0, max_c=50.0, accuracy_c=2.0, resolution_c=1.0,
         note="This probe model is not in the capability registry, so nothing is "
              "known about its range or accuracy. It is treated as incapable of "
-             "detecting freezing until identified — silence is not a capability.")
+             "detecting freezing until identified, silence is not a capability.")
 
 
 @dataclass
@@ -189,7 +189,7 @@ class SensorAssessment:
 
     def headline(self) -> str:
         if self.freeze_detection == "simulated":
-            return ("Simulated feed — no physical instrument, so nothing here is "
+            return ("Simulated feed, no physical instrument, so nothing here is "
                     "evidence about a real appliance.")
         if self.freeze_detection == "blind":
             return (f"{self.sensor.name} CANNOT detect freezing. A sub-zero "
@@ -249,7 +249,7 @@ def assess_sensor(sensor_key: str | None, product, probe_origin: str | None = No
     elif spec.can_detect_freezing and not spec.verified:
         assessment.findings.append(
             "Meets the PQS accuracy bar on its datasheet. This installation has "
-            "not yet verified it against a reference — an ice bath and a "
+            "not yet verified it against a reference, an ice bath and a "
             "controlled 8 degC bath, ten readings each, closes that.")
 
     if spec.resolution_c > 0.5:
@@ -265,7 +265,7 @@ def qualify_verdict(verdict: dict, assessment: SensorAssessment) -> dict:
     """Attach what the instrument can support to a potency verdict.
 
     A `usable` verdict from a freeze-blind probe on a freeze-sensitive product is
-    not usable — it is **unverified**, and this is where the two stop being
+    not usable, it is **unverified**, and this is where the two stop being
     conflated. The verdict is never upgraded here, only qualified.
     """
     qualified = dict(verdict)

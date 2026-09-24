@@ -1,4 +1,4 @@
-"""Offline probe simulator — vaccine-domain replacement for the fish demo feed.
+"""Offline probe simulator, vaccine-domain replacement for the fish demo feed.
 
 EcoTransit's `local_probe_feed.py` drove a frozen-cargo story: -18 degC, a door
 opening up to +10 degC, then recovery. This drives the two stories that matter for
@@ -22,7 +22,7 @@ thermal physics into a couple of minutes of wall clock, so the reading it sends
 is stamped with the **simulated measurement time**, not `now()`. Stamping wall
 time would tell the backend that a fridge warmed 23 degC in two minutes: the
 curve would fit beautifully and imply a decay constant around 80/h, which is not
-a refrigerator. The digital twin refuses such an episode outright — so a feed
+a refrigerator. The digital twin refuses such an episode outright, so a feed
 that lied about its clock would teach nothing and look broken while doing it.
 `--speed` controls the compression and the timestamps follow it.
 
@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -59,8 +60,8 @@ def hold(elapsed: float) -> tuple[float, float]:
 def outage(elapsed: float, k_per_hour: float = 1.2, ambient: float = 28.0) -> tuple[float, float]:
     """Power lost, Newton warming, then recovery when it comes back.
 
-    The phase boundaries are proportioned to a 6-hour simulated cycle — 0.5 h
-    powered, 3 h unpowered, 2 h recovering, 0.5 h settled — so the shape of the
+    The phase boundaries are proportioned to a 6-hour simulated cycle, 0.5 h
+    powered, 3 h unpowered, 2 h recovering, 0.5 h settled, so the shape of the
     curve and the timestamps carrying it describe the same event. Get that wrong
     and the warming episode this scenario exists to demonstrate is the one the
     twin throws away.
@@ -119,7 +120,7 @@ SCENARIOS = {"hold": hold, "outage": outage, "freeze": freeze, "transport": tran
 DESCRIPTIONS = {
     "hold": "steady 5 degC storage with duty-cycle ripple",
     "outage": "power loss, Newton warming past 8 degC, then recovery",
-    "freeze": "sub-zero excursion — the failure a VVM cannot detect",
+    "freeze": "sub-zero excursion, the failure a VVM cannot detect",
     "transport": "depot-to-clinic run with a stop in the sun",
 }
 
@@ -127,7 +128,9 @@ DESCRIPTIONS = {
 def _discover_assets(backend: str) -> list:
     """Every appliance the backend is currently monitoring."""
     try:
-        resp = requests.get(f"{backend.rstrip('/')}/v1/assets", timeout=10)
+        _svc = os.environ.get("COLDPROOF_SERVICE_TOKEN", "").strip()
+        resp = requests.get(f"{backend.rstrip('/')}/v1/assets", timeout=10,
+                            headers={"Authorization": f"Bearer {_svc}"} if _svc else {})
         resp.raise_for_status()
         return [a["asset_id"] for a in (resp.json().get("assets") or [])]
     except Exception as exc:
@@ -150,7 +153,7 @@ def _live(args, url: str, fn) -> int:
 
     Future-dated readings are not a cosmetic problem. `detect_warming_episodes`
     orders by measurement time, so simulated data stamped ahead of real time
-    sorts as *newer* than the first genuine hardware reading — burying the one
+    sorts as *newer* than the first genuine hardware reading, burying the one
     measurement that turns verification into validation, and inverting the
     drift comparison.
 
@@ -179,7 +182,7 @@ def _live(args, url: str, fn) -> int:
               "ranking with nothing to distinguish. Pass --scenario "
               "explicitly to override.")
 
-    print(f"[FEED] LIVE — {len(assets)} appliance(s), scenario '{scenario}', "
+    print(f"[FEED] LIVE, {len(assets)} appliance(s), scenario '{scenario}', "
           f"1x real time, every {args.interval}s.")
     print(f"[FEED] {', '.join(assets)}")
     print("[FEED] Readings carry the WALL CLOCK and the physics advances at "
@@ -191,6 +194,9 @@ def _live(args, url: str, fn) -> int:
     print("[FEED] Ctrl+C to stop.\n")
 
     session = requests.Session()
+    _tok = (os.environ.get("COLDPROOF_INGEST_TOKEN") or os.environ.get("COLDPROOF_SERVICE_TOKEN") or "").strip()
+    if _tok:
+        session.headers["Authorization"] = f"Bearer {_tok}"
     start = time.monotonic()
     # One real second of wall clock is one simulated second. The scenario
     # functions are written against CYCLE_SECONDS of *scenario* time, so real
@@ -234,7 +240,7 @@ def _live(args, url: str, fn) -> int:
                 # Exiting here would mean the monitor goes quiet for good the
                 # first time somebody reloads the API, which is the opposite of
                 # what this mode is for.
-                print(f"[FEED] {asset}: backend unreachable ({exc}) — "
+                print(f"[FEED] {asset}: backend unreachable ({exc}), "
                       "retrying on the next tick.")
         if sent and sent % 100 == 0:
             print(f"[FEED] {sent} reading(s) delivered, {failed} failed.")
@@ -254,7 +260,7 @@ def main(argv=None) -> int:
                          "is ever dated in the future. This is the mode for "
                          "keeping the monitor fed while the system is up. "
                          "Compression and an unbounded run are mutually "
-                         "exclusive — see the note in --cycles.")
+                         "exclusive, see the note in --cycles.")
     ap.add_argument("--scenario", choices=sorted(SCENARIOS), default="outage")
     ap.add_argument("--backend", default=DEFAULT_BACKEND)
     ap.add_argument("--interval", type=float, default=2.0, help="Seconds between readings.")
@@ -285,26 +291,26 @@ def main(argv=None) -> int:
     # Anchor the simulated clock BACKWARDS so the episode ENDS at about now,
     # instead of starting at now and running forward at `speed`.
     #
-    # Starting at now stamped every reading after the first in the future — a
+    # Starting at now stamped every reading after the first in the future, a
     # 90x run puts 3 h of simulated time roughly 3 h ahead, and repeated runs
     # pushed the twin's `last_updated` ~36 h past real time. That is not
     # cosmetic: `detect_warming_episodes` orders by measurement time and splits
     # into contiguous same-source runs, so the FIRST REAL hardware reading
     # would sort as older than the simulation and be filed as the twin's
-    # "early" history, with simulated data as "recent" — inverting the drift
+    # "early" history, with simulated data as "recent", inverting the drift
     # comparison and burying the one measurement that turns verification into
     # validation. Simulated data must never be dated ahead of real data.
     span_s = (args.cycles or 1.0) * CYCLE_SECONDS * speed
     sim_start = datetime.now(timezone.utc).timestamp() - span_s
 
-    print(f"[FEED] Scenario '{args.scenario}' — {DESCRIPTIONS[args.scenario]}")
+    print(f"[FEED] Scenario '{args.scenario}', {DESCRIPTIONS[args.scenario]}")
     print(f"[FEED] Asset {args.asset} -> {url} every {args.interval}s")
     if args.realtime:
         print("[FEED] --realtime: stamping WALL-CLOCK time onto a "
               f"{speed:.0f}x-compressed curve. The twin will refuse these "
               "episodes, and it is right to.")
     else:
-        print(f"[FEED] Time compression {speed:.0f}x — each reading is stamped "
+        print(f"[FEED] Time compression {speed:.0f}x, each reading is stamped "
               f"with its SIMULATED measurement time, "
               f"{sim_interval_s / 60:.1f} min apart, so the curve and the clock "
               "describe the same event.")
@@ -324,6 +330,9 @@ def main(argv=None) -> int:
     print("[FEED] Ctrl+C to stop.\n")
 
     session = requests.Session()
+    _tok = (os.environ.get("COLDPROOF_INGEST_TOKEN") or os.environ.get("COLDPROOF_SERVICE_TOKEN") or "").strip()
+    if _tok:
+        session.headers["Authorization"] = f"Bearer {_tok}"
     start = time.monotonic()
     while True:
         elapsed = time.monotonic() - start
@@ -350,7 +359,7 @@ def main(argv=None) -> int:
             else:
                 print(f"[FEED] backend {resp.status_code}: {resp.text[:100]}")
         except requests.RequestException as exc:
-            print(f"[FEED] backend unreachable: {exc} — is app/backend.py running?")
+            print(f"[FEED] backend unreachable: {exc}, is app/backend.py running?")
         time.sleep(args.interval)
 
 

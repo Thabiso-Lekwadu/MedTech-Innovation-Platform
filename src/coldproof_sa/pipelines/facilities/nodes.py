@@ -1,4 +1,4 @@
-"""Facility registry nodes — every possible drop point in the country.
+"""Facility registry nodes, every possible drop point in the country.
 
 Replaces the seven hard-coded Northern Cape towns with the national list.
 """
@@ -24,7 +24,7 @@ def fetch_facility_export(facility_params: dict) -> dict:
 
     Returns a marker rather than the data so the download is an explicit,
     ordered pipeline step with its own provenance record. Gated by
-    `facilities.download` because the export changes on a scale of weeks —
+    `facilities.download` because the export changes on a scale of weeks , 
     refreshing it per run is a network dependency bought for nothing.
 
     Never raises: an unavailable export degrades to the bundled seed set, and
@@ -33,7 +33,7 @@ def fetch_facility_export(facility_params: dict) -> dict:
     target = Path(facility_params["export_path"])
 
     if target.exists():
-        logger.info("[FACILITIES] Export already present at %s (%.1f KB) — reusing.",
+        logger.info("[FACILITIES] Export already present at %s (%.1f KB), reusing.",
                     target, target.stat().st_size / 1024)
         return {"path": str(target), "available": True, "downloaded": False,
                 "source": "existing_file"}
@@ -58,7 +58,7 @@ def fetch_facility_export(facility_params: dict) -> dict:
         return {"path": str(local), "available": True, "downloaded": True,
                 "source": "hdx"}
     except Exception as exc:
-        logger.warning("[FACILITIES] HDX download failed (%s: %s) — falling back to "
+        logger.warning("[FACILITIES] HDX download failed (%s: %s), falling back to "
                        "the seed set.", exc.__class__.__name__, exc)
         return {"path": str(target), "available": False, "downloaded": False,
                 "source": "seed_only", "reason": f"{exc.__class__.__name__}: {exc}"}
@@ -105,7 +105,7 @@ def facility_registry_table(registry_rows: list[dict]) -> pd.DataFrame:
 
 
 def summarise_facility_coverage(registry_rows: list[dict]) -> dict:
-    """Coverage by province, kind and source — so a gap is visible, not silent.
+    """Coverage by province, kind and source, so a gap is visible, not silent.
 
     OSM health tagging in South Africa is uneven: urban facilities are well
     covered, rural clinics least so, and rural clinics are exactly what this
@@ -143,7 +143,7 @@ def summarise_facility_coverage(registry_rows: list[dict]) -> dict:
         "province_approximate_count": approximate_province,
         "province_approximate_fraction": round(approximate_province / total, 4) if total else 0.0,
         "note": ("Provinces marked approximate were assigned by nearest centroid, "
-                 "which is demonstrably wrong near borders — Kimberley is in the "
+                 "which is demonstrably wrong near borders, Kimberley is in the "
                  "Northern Cape but sits closer to the Free State centroid. Supply "
                  "facilities.province_boundaries_path for an exact spatial join."),
     }

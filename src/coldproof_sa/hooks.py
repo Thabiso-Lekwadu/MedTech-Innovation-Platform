@@ -2,7 +2,7 @@
 
 Hook methods deliberately declare a SUBSET of each spec's arguments. Pluggy
 matches hook arguments by name and permits a subset, so this stays compatible
-across Kedro versions that add arguments to a spec — which they do. Declaring
+across Kedro versions that add arguments to a spec, which they do. Declaring
 the full signature is what breaks on upgrade.
 """
 from __future__ import annotations
@@ -72,7 +72,7 @@ class CredentialsToEnvHook:
             logger.info("[WEATHER] OpenWeatherMap key loaded from credentials "
                         "(value not logged).")
         else:
-            logger.info("[WEATHER] No OpenWeatherMap key configured — using the "
+            logger.info("[WEATHER] No OpenWeatherMap key configured, using the "
                         "keyless Open-Meteo provider.")
 
 
@@ -104,7 +104,7 @@ class DataLineageHook:
     """Append every dataset save to a lineage log.
 
     Reframed deliberately: in a medical context this is not MLOps housekeeping,
-    it is the audit trail — configuration management and traceability of the
+    it is the audit trail, configuration management and traceability of the
     kind ISO 13485 expects of a quality system. Same code, correct name.
     """
 

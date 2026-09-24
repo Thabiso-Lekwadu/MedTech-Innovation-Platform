@@ -11,7 +11,7 @@ precisely:
 
 | | Question it answers | Status here |
 |---|---|---|
-| **Verification** | Did we build the thing right? Does the code implement the maths it claims? | **Done.** 152 automated tests, 16 in the published validation suite. |
+| **Verification** | Did we build the thing right? Does the code implement the maths it claims? | **Done.** 668 automated tests, 20 checks in the published validation suite. |
 | **Validation** | Did we build the right thing? Does the model match the physical world? | **NOT done.** No output of this system has ever been compared against a measured value from a real appliance. |
 
 Everything in this document is verification unless it is explicitly marked
@@ -67,18 +67,21 @@ nothing here claims it is.
 | `vvm_days_at_37c` | 30 / 14 / 7 / 2 | days | WHO VVM categories (VVM30/14/7/2) | VVM30 HepB, BCG, TT; VVM14 measles, rotavirus; VVM7 DTP-family; VVM2 OPV |
 | `freeze_sensitive` | bool |, | Aluminium-adjuvanted → true | Hexavalent, HepB, PCV, HPV true; live attenuated false |
 | `freeze_point_c` | −0.5 | °C | Conventional | Blood products explicit |
-| `freeze_dwell_minutes` | 15 | min | **Chosen, not published** | Rejects sensor noise; a defensible threshold, not a standard |
-| `activation_energy_j_per_mol` | 83,144.63 | J/mol | ICH Q1A(R2) / USP <1079> convention | Chosen so ΔH/R = 10,000 K exactly, the value in most MKT software |
+| `freeze_dwell_minutes` | 15 | min | **Chosen, not published** | An UNBROKEN run at or below the freeze point, so isolated noise samples months apart cannot add up to a freeze; a defensible threshold, not a standard |
+| `activation_energy_j_per_mol` | 83,144.63 | J/mol | ICH Q1A(R2) / USP <1079> convention | Used for **mean kinetic temperature only**. Chosen so ΔH/R = 10,000 K exactly, the value in most MKT software |
+| `budget_activation_energy_j_per_mol` | ≈119,300 (VVM30/14/11/7), ≈105,900 (VVM2) | J/mol | Derived from the two points WHO/PQS/E006/IN05.4 Table 1a states per category (VVM30: 30 days at 37 °C and 193 days at 25 °C; VVM2: 2 days at 37 °C and 225 days at 5 °C) | Used for the **heat budget**, so the percentage shown is the quantity the dot on the vial integrates. Until 24 September 2026 the budget used the MKT convention, which put VVM30 at its end point after 110 days at 25 °C instead of 193 |
 | `heat_accrual_threshold_c` | 8.0 (6.0 blood) | °C | WHO convention (upper label limit) | Below this, no heat damage accrues |
 | `max_hours_above_window` | 0.5 (blood only) | h | **Chosen, not published**: modelled on the common 30-minute rule for red cells out of controlled storage | Products with no VVM have no heat budget, so before 18 Sep 2026 blood held at 20 °C for a day was still `usable`. Now any time above 6 °C is `review` (`time_above_window`) and more than 30 min is `discard` (`time_above_window_exceeded`). Set it from the issuing blood service's SOP |
 
-**The honest limitation here:** a single activation energy is applied to every
-product. Real vaccines have product-specific degradation kinetics, and a
-per-product ΔH would come from stability-study data held by manufacturers. Using
-the ICH conventional value is standard practice for MKT and is what MKT software
-does, but it means the heat-dose figure is a *conventional* comparison, not a
-product-specific potency prediction. This is stated in `potency.py` and should
-be stated in the application.
+**The honest limitation here:** the budget kinetics are per VVM CATEGORY, not
+per product. Every VVM30 vaccine is treated as ageing at the rate the VVM30
+specification defines, because that is the published number. Real vaccines have
+product-specific degradation kinetics, and a per-product activation energy would
+come from stability-study data held by manufacturers, which is what
+`budget_activation_energy_override` is for. The heat-dose figure is therefore a
+comparison against the vial monitor's own kinetics, not a product-specific
+potency prediction. This is stated in `potency.py` and should be stated in the
+application.
 
 ### 2.3 Appliance parameters, INDICATIVE, and this is the sharp edge
 
@@ -90,6 +93,7 @@ be stated in the application.
 | `powered_swing_c` | 0.8 | °C | Compressor duty-cycle half-amplitude | **Assumed** |
 | `door_open_step_c` | 0.8 | °C | Instantaneous step per opening | **Assumed** |
 | `setpoint_c` | 5.0 | °C | Mid-window | Conventional |
+| `tau_hours` (vial lag by packaging) | 0 / 0.25 / 0.75 / 2.0 | h | **Engineering estimate** for a probe-equivalent, loose vials, a carton, a closed box | **No.** It sets the estimated vial temperature and the outage outlook. It can never make stock look better than the probe says, because every verdict takes the worse of the probe-based and vial-based figures. Measure it with a logger in a vial of water during the first holdover test |
 
 These are **priors**, and the system treats them as priors rather than facts: the
 digital twin carries `k` with an uncertainty interval, starts every appliance at
@@ -139,7 +143,7 @@ to characterise how the loop behaves on real data.
 
 ## 3. Test cases
 
-### 3.1 The published validation suite (16 checks, `data/09_reporting/validation_report.md`)
+### 3.1 The published validation suite (20 checks, `data/09_reporting/validation_report.md`)
 
 | # | Check | What it demonstrates | What it does **not** |
 |---|---|---|---|
@@ -159,6 +163,10 @@ to characterise how the loop behaves on real data.
 | 14 | Graph coverage thresholds | The graph is national, not provincial |, |
 | 15 | Departure-window sensitivity | Departure timing moves peak cargo temperature materially | The magnitude on a real road with real weather |
 | 16 | Route fallback is flagged | A straight-line estimate is never presented as a road route |, |
+| 17 | The interruption cause changes the duration model | Four causes give four distributions, planned tails shorter than unplanned | That these are this district's outage statistics |
+| 18 | The tighter of label and appliance alarm governs | A site can warn itself earlier and cannot loosen a clinical limit |, |
+| 19 | Instrument capability qualifies the verdict | A freeze-blind probe holds a verdict at review and can never upgrade one |, |
+| 20 | Forecast error against real observations | **SKIPPED.** Nothing has been scored against a physical probe | Anything at all, until a probe runs for longer than one horizon |
 
 **Read the right-hand column.** Every one of these is an internal-consistency
 check. Check 6 is the one most easily over-claimed: it generates a curve from a
@@ -166,12 +174,14 @@ known `k`, adds noise, fits, and recovers that `k` to within 2%. That proves the
 fitter works. It proves nothing whatsoever about any physical refrigerator,
 because no physical refrigerator was involved.
 
-### 3.2 The wider automated suite (618 tests, 23 modules, all passing on 20 September 2026)
+### 3.2 The wider automated suite (668 tests, 29 modules, all passing on 24 September 2026)
 
 | Module | Tests | Focus |
 |---|---|---|
 | `test_lib.py` | 91 | Potency, storage risk, custody, routing, facilities, boundary |
-| `test_models.py` | 57 | The legacy `coldchain_med` tree (see the note below) |
+| `test_stock_batches.py` | 24 | Stock batches: the vial thermal lag, the Arrhenius link, the worse-of rule, the time windows a batch counts, the per-batch outage outlook, and a rebuild from the store |
+| `test_second_audit.py` | 27 | Second-audit regressions: the WHO VVM kinetics, the unbroken freeze run, the integrated vial curve, the restart and removal paths, the reserve cap, the cold-start breach, drift with a noise floor |
+| `test_estate_and_feed.py` | 11 | The estate starts empty, the demonstration estate loads on request, registration puts no stock in a fridge, stock in and out increments and decrements, and the live feed publishes through the ordinary ingest path |
 | `test_digital_twin.py` | 44 | Calibration, uncertainty, drift, provenance, the three plausibility guards |
 | `test_pipeline_contract.py` | 46 | Every node runs in dependency order; every output serialises as its catalog type declares |
 | `test_planning.py` | 31 | Departure-window ranking, condition scenarios, consignment evaluation |
@@ -193,7 +203,7 @@ because no physical refrigerator was involved.
 | `test_audit_fixes.py` | 12 | Pre-deployment audit regressions: the blood time rule, a constant ambient field, edited certificate entries, operator edits outranking configuration |
 | `test_saws_warnings.py` | 50 | SAWS weather warnings: the published AfriGIS payload read in full, request parameters (`timeLastRequest`, `startTime`/`endTime`, 31-day limit), warnings-only accounts never calling the forecast, the simulated fixture labelled, update and cancel handling, area / road / province matching, per-slot planner effects, storage effects, and the OpenWeatherMap key never reaching a log line |
 
-Several were written **because a bug was found in the live path, not in theory**, the replayed sensor buffer (`k = 82/h` from a perfect R² = 0.999 fit), the
+Several were written **because a bug was found in the live path, not in theory**: the replayed sensor buffer (`k = 82/h` from a perfect R² = 0.999 fit), the
 leading-plateau fit failure (R² = 0.74 on a textbook curve), the demo feed
 stamping wall-clock time on a 90×-compressed process. Those are the tests worth
 most, because each one records a way the system was actually wrong.
@@ -226,6 +236,10 @@ most, because each one records a way the system was actually wrong.
 | `k_ci95` | [float, float] | h⁻¹ | 95% interval on the decay constant |
 | `parameter_source` | enum |, | `configured` (a guess) or `digital_twin` (learned) |
 | `estimated` | bool |, | True when a route is a straight-line fallback |
+| `stock_tracking` | enum |, | `batches` once any delivery has been recorded, `pooled` before that |
+| `batches[].vial_temp_c` | float | °C | The probe reading followed through the batch's packaging; an estimate, and labelled as one |
+| `batches[].verdict_basis` | enum |, | `probe` or `vial`, whichever gave the worse verdict |
+| `stock_outlook.batches[]` | list |, | Per batch, minutes to review and to discard if cooling stopped now, along the appliance's own warming curve |
 
 ---
 

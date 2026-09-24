@@ -7,9 +7,9 @@
 | Product | ColdProof SA, a predictive cold-chain integrity system for vaccines and temperature-sensitive medicines |
 | Competition | 2026 South Africa MedTech Innovation Challenge (Department of Science, Technology and Innovation / Innovation Bridge), closing 25 September 2026, 23:59 SAST |
 | Entry | **Category A, TRL 4. Primary track: Track 3, Secure Workflow and Referral Systems**, with Track 1 (device capability) and Track 2 (AI decision support) integrated |
-| Status | Working, tested prototype. 618 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
+| Status | Working, tested prototype. 698 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
 | Applicant | Thabiso Lekwadu, founder, Tech Trail Digital Solutions (Johannesburg). Self-funded. Incubation and mentorship: mLab Northern Cape |
-| Report date | 18 September 2026, updated 20 September 2026 (team, partners, funding, pricing and growth plan) |
+| Report date | 18 September 2026, updated 24 September 2026 (stock batches, the live estate, the second audit, team, partners, funding, pricing and growth plan) |
 | Purpose | The presentation source document. Section 19 is a slide-by-slide outline built from it. Companion documents: the Technical Architecture Report (Part B holds the deployment, compliance and growth specifications), the Application Form Responses and the Comprehensive Application Report |
 
 ---
@@ -167,13 +167,27 @@ the wastage are highest.
   weighted score, which would let 6,000 comfortable doses outrank 120 doses
   twelve minutes from a limit. Every card says why it sits where it does.
 - An appliance with no probe is never shown as healthy.
+- **Two buttons to get going.** The estate starts empty, because an estate that
+  appears by itself is configuration pretending to be data. **Load demonstration
+  estate** registers seven example appliances across five facilities, holding no
+  stock. **Start live feed** then runs each of them on its own registered
+  thermal model in real time: its decay constant, its ice reserve, its
+  compressor cycle, its own door traffic and its own luck with the grid. Buttons
+  cut the power, restore it or open a door on one unit. Every reading is tagged
+  as simulated and can never count as evidence about a physical appliance.
+- **Registering a fridge and filling it are two different acts.** Registration
+  describes the unit: where it is, which products it may hold (several, because
+  a clinic fridge does), what it alarms at, how it behaves when the power goes.
+  It asks for no dose count. Stock goes in and out under **Stock in and out**.
 - **Stock by batch.** Each delivery into a fridge is recorded as its own batch
   (product, quantity, lot, expiry, packaging, when it went in). Each batch only
   counts the readings from its own time in the fridge, so fresh vials put in
   after damaged ones are taken out start clean. The card lists every batch with
   its estimated vial temperature, how fast it is ageing, its heat budget used and
   its status, and shows what a power cut now would cost each batch. The
-  appliance's status is its worst batch.
+  appliance's status is its worst batch. Putting the same product and lot in
+  again increases that batch; taking stock out decreases it, with a reason kept
+  beside the temperature history that justifies it.
 - Register, decommission (reversible, deletes nothing), restore and purge
   (confirmed, reports exactly what it destroyed).
 
@@ -498,7 +512,7 @@ forecast; they demonstrate the mechanism, not a real week.
 
 ### Automated testing
 
-**618 tests across 23 modules, all passing**, run for real on 20 September 2026
+**698 tests across 31 modules, all passing**, run for real on 24 September 2026
 with the national road graph loaded. Covered: the degradation science, the fridge
 learning, sensor capability, the durable record, the route cost model, the
 custody record and certificate, the weather providers, the appliance lifecycle,
@@ -509,7 +523,7 @@ through HTTP.
 
 Executes the entire dashboard with every button pressed across eight scenarios
 (healthy, interactive, removal, custody, SAWS warnings, uncalibrated, degraded,
-no backend). **13 of 13 checks pass.**
+no backend), with **32 structural checks on the rendered page. All pass.**
 
 ### The validation suite
 
@@ -529,10 +543,12 @@ duration from 4.3 to 18.5 hours.
 - A custody chain survives a restart and a row edited in the database is
   detected.
 
-### The pre-deployment audit (18 September 2026)
+### The pre-deployment audits (18 and 24 September 2026)
 
-A full test of the system before deployment found and fixed **22 issues**, each
-now covered by a test. The most important:
+The system has been audited twice, end to end. The first audit found and fixed
+**22 issues**; the second, after stock batches were added, found and fixed **29
+more**, in the science as well as the service. Every one is now covered by a
+test. The most important:
 
 | Issue found | Why it mattered | Now |
 |---|---|---|
@@ -543,6 +559,18 @@ now covered by a test. The most important:
 | Register changes never reached the running service | Three fridges were judged against the wrong vaccine | Configuration applies unless an operator edited the unit |
 | Blood held warm for a day was "usable" | No vial monitor meant no rule fired | 30-minute rule: review, then discard |
 | A mistyped probe id created a phantom fridge | False entries in the priority list | Reading kept, not invented into an appliance |
+
+From the second audit:
+
+| Issue found | Why it mattered | Now |
+|---|---|---|
+| The heat budget used the mean-kinetic-temperature convention | A VVM30 product reached its end point after 110 days at 25 °C against the WHO specification's 193, so the percentage shown was not the quantity the dot on the vial integrates | Each VVM category's own two-point rate from WHO PQS E006 |
+| Freeze minutes were added up over a lifetime | Three isolated noise samples months apart became a discard | An unbroken run of 15 minutes trips it |
+| A restart rebuilt only the last 2,000 readings | A fridge forgot older heat exposure at every restart | Everything since the last deliberate reset |
+| A back-dated removal kept counting exposure | Stock taken out on Monday kept ageing until the next restart | Rebuilt at the moment of removal |
+| The appliance's own product governed a mixed fridge | Red cells (2 to 6 °C) judged against a vaccine's 8 °C limit | The tightest window among what is actually inside |
+| An emptied fridge still demanded action | "Evacuate stock now" with no stock in it | Capped at watch, and skipped by dispatch and triage |
+| A consignment could be received into stock twice | Doses counted twice | Refused, and a freeze recorded in any entry now carries in |
 | The pipeline still routed on the fish-era road-roughness cost | Pipeline and service could disagree | Both route on vaccine heat damage |
 | Real keys in the example configuration file | Keys must be treated as disclosed | Removed; rotation required |
 | A failed weather request logged the OpenWeatherMap key | Anyone with the log had the key | Keys redacted from every weather log line |
@@ -595,7 +623,7 @@ prediction nobody can check, or a certificate over data nobody can trust.
 | Technical support and security robustness | Sections 8, 12 and 15; `docs/SECURITY_AND_COMPLIANCE.md`, `docs/CERTIFICATE.md`; the Technical Architecture Report |
 | Scalability and health system integration | Sections 14 and 18; `docs/IMPACT_AND_READINESS.md`; Technical Architecture Report, sections 26 to 28 |
 | Team capability | Section 17; the Comprehensive Application Report, section 27 |
-| Overall quality, clarity and completeness | The documentation set, 618 tests, and a validation report that publishes its own skip |
+| Overall quality, clarity and completeness | The documentation set, 698 tests, and a validation report that publishes its own skip |
 
 ---
 
@@ -858,7 +886,7 @@ takes 45 minutes for facility staff and half a day for district and depot staff.
 | 16 | Honesty by design | Real vs simulated, and the rules that keep them apart | Two-column table |
 | 17 | Three tracks, one system | Device → AI → secure workflow | Integration diagram |
 | 18 | Architecture | Offline-first, one computer, SQLite, FastAPI, Kedro, Streamlit | Layer diagram (Technical Architecture Report, section 4) |
-| 19 | Evidence | 618 tests, 19 of 20 checks pass with 1 honest skip, 22 audit fixes | Numbers panel |
+| 19 | Evidence | 698 tests, 19 of 20 checks pass with 1 honest skip, 51 audit fixes | Numbers panel |
 | 20 | Security and POPIA | No patient data, hashed handlers, TLS, gaps stated | Icons |
 | 21 | Impact and cost | R400 to R800 per appliance, no licences, keeps running unfunded | Cost table |
 | 21b | Pricing | R1,500 once-off plus R150 a month per fridge (proposed); five-year cost R10,500 | Price card |
@@ -956,10 +984,10 @@ the pilot. See section 18.
 | 10 | Products modelled (9 vaccines plus blood) |
 | 7 | Dashboard screens |
 | 66 | Service endpoints |
-| 618 | Automated tests, all passing |
+| 698 | Automated tests, all passing |
 | 19 / 0 / 1 | Validation checks passed / failed / skipped (of 20) |
-| 13 of 13 | Interface harness checks |
-| 22 | Issues found and fixed in the pre-deployment audit |
+| 8 + 32 | Interface harness scenarios and structural checks |
+| 51 | Issues found and fixed across two audits |
 | 2.1% | Error recovering a known warming rate from a noisy curve |
 | 18 vs 2,090 min | Holdover of a plain fridge against an ice-lined one |
 | 2.4x | How much faster vaccine ages at 12 °C than at 5 °C |

@@ -389,8 +389,11 @@ def test_route_exposure_accumulates_onto_prior_history():
     before = prior.heat_dose_equiv_hours_37c
     # A long stop with the engine off is what actually breaches; a van that is
     # moving holds 2-8 degC even at 38 degC ambient, which is what it is for.
-    evaluate_route(leg, hexa, ambient_c=38.0, idle_hours=6.0, prior_exposure=prior)
-    assert prior.heat_dose_equiv_hours_37c > before
+    out = evaluate_route(leg, hexa, ambient_c=38.0, idle_hours=6.0, prior_exposure=prior)
+    assert out["exposure"]["heat_dose_equiv_hours_37c"] > before
+    # ...and the caller's own record is not mutated: two lines sharing one
+    # history object used to double count it.
+    assert prior.heat_dose_equiv_hours_37c == before
 
 
 def test_moving_van_holds_specification_in_extreme_ambient():

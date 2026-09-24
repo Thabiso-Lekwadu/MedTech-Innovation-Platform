@@ -1,4 +1,4 @@
-"""Domain library — pure Python, no Kedro, no framework.
+"""Domain library, pure Python, no Kedro, no framework.
 
 Every module here is importable and testable on its own. The Kedro pipelines in
 `coldproof_sa.pipelines` are thin wrappers over these functions, which is

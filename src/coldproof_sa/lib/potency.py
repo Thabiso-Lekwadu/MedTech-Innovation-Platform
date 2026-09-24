@@ -46,6 +46,40 @@ DEFAULT_ACTIVATION_ENERGY_J_PER_MOL = 83_144.62618
 
 KELVIN_OFFSET = 273.15
 
+# WHO PQS E006/IN05.4, Table 1a: maximum time to the VVM end point, as
+# (days at +37 degC, (second temperature degC, days at that temperature)).
+# The specification states each category as an Arrhenius reaction rate
+# defined by two points, so the activation energy a VVM actually integrates is
+# fixed by those two points. It is NOT the 83.1 kJ/mol ICH convention used for
+# mean kinetic temperature: for VVM30/14/11/7 the spec implies about 119 kJ/mol
+# (193 days at 25 degC against 30 at 37 degC), and for VVM2 about 106 kJ/mol.
+# Using the MKT convention for the budget overstated heat damage below 37 degC
+# and understated it above, so the "% of VVM budget" was not the quantity the
+# dot on the vial shows. The budget now uses these; MKT keeps the convention.
+VVM_SPEC_POINTS: dict[float, tuple[float, tuple[float, float]]] = {
+    30.0: (30.0, (25.0, 193.0)),
+    14.0: (14.0, (25.0, 90.0)),
+    11.0: (11.0, (25.0, 71.0)),
+    7.0: (7.0, (25.0, 45.0)),
+    2.0: (2.0, (5.0, 225.0)),
+    1.0: (1.0, (5.0, 100.0)),
+    0.5: (0.5, (25.0, 2.0)),
+}
+VVM_SPEC_SOURCE = "WHO/PQS/E006/IN05.4, Table 1a (maximum time to end point)"
+
+
+def vvm_activation_energy_j_per_mol(vvm_days_at_37c: float | None) -> float | None:
+    """Activation energy implied by a WHO VVM category's two specified points."""
+    if vvm_days_at_37c is None:
+        return None
+    spec = VVM_SPEC_POINTS.get(float(vvm_days_at_37c))
+    if spec is None:
+        return None
+    days_37, (t2_c, days_t2) = spec
+    # rate is inversely proportional to time to end point
+    return (R_GAS * math.log(days_t2 / days_37)
+            / (1.0 / c_to_k(t2_c) - 1.0 / c_to_k(37.0)))
+
 
 def c_to_k(temp_c: float) -> float:
     return float(temp_c) + KELVIN_OFFSET
@@ -85,8 +119,14 @@ class ProductProfile:
     # VVM2 = 2 (OPV). Set to None for products carrying no VVM.
     vvm_days_at_37c: float | None = 30.0
 
-    # Arrhenius activation energy for thermal degradation of THIS product.
+    # Activation energy used for MEAN KINETIC TEMPERATURE. The ICH / USP
+    # <1079> convention (dH/R = 10,000 K) unless the stability dossier says
+    # otherwise. The heat BUDGET uses `budget_activation_energy_j_per_mol`.
     activation_energy_j_per_mol: float = DEFAULT_ACTIVATION_ENERGY_J_PER_MOL
+    # Activation energy for the heat budget. None means: take it from the WHO
+    # VVM category (`VVM_SPEC_POINTS`), so the budget integrates the same
+    # kinetics as the vial monitor. Set it only from product stability data.
+    budget_activation_energy_override: float | None = None
 
     # Excursions at or below this temperature accrue no heat damage. The WHO
     # convention treats the upper label limit as the accrual threshold.
@@ -143,6 +183,19 @@ class ProductProfile:
     max_hours_above_window: float | None = None
 
     @property
+    def budget_activation_energy_j_per_mol(self) -> float:
+        """The activation energy the heat budget integrates."""
+        if self.budget_activation_energy_override is not None:
+            return float(self.budget_activation_energy_override)
+        from_vvm = vvm_activation_energy_j_per_mol(self.vvm_days_at_37c)
+        return from_vvm if from_vvm is not None else self.activation_energy_j_per_mol
+
+    def heat_rate_vs(self, temp_c: float, reference_c: float) -> float:
+        """Budget-consumption rate at `temp_c` relative to `reference_c`."""
+        ea_over_r = self.budget_activation_energy_j_per_mol / R_GAS
+        return math.exp(ea_over_r * (1.0 / c_to_k(reference_c) - 1.0 / c_to_k(temp_c)))
+
+    @property
     def label(self) -> str:
         """A name for a human. Falls back to the key rather than being empty."""
         return self.display_name or self.name.replace("_", " ").title()
@@ -179,6 +232,14 @@ class ProductProfile:
             "heat_damage_is_cumulative": self.heat_damage_is_cumulative,
             "max_hours_above_window": self.max_hours_above_window,
             "activation_energy_j_per_mol": self.activation_energy_j_per_mol,
+            "budget_activation_energy_j_per_mol": round(
+                self.budget_activation_energy_j_per_mol, 1),
+            "budget_kinetics_source": (
+                "stability data override"
+                if self.budget_activation_energy_override is not None
+                else VVM_SPEC_SOURCE
+                if vvm_activation_energy_j_per_mol(self.vvm_days_at_37c) is not None
+                else "ICH MKT convention (no VVM category)"),
             "q10_at_5c": round(self.q10_at(5.0), 3),
             "doses_per_vial": self.doses_per_vial,
             "presentation": self.presentation,
@@ -207,13 +268,10 @@ class ProductProfile:
 
         Reported for interpretability: Q10 is what a clinician or reviewer
         recognises, while the engine integrates the Arrhenius form it is
-        derived from. They are the same model, not two models.
+        derived from. They are the same model. Computed with the budget
+        kinetics, because that is the rate the heat budget is spent at.
         """
-        t1 = c_to_k(temp_c)
-        t2 = t1 + 10.0
-        return math.exp(
-            self.activation_energy_j_per_mol / R_GAS * (1.0 / t1 - 1.0 / t2)
-        )
+        return self.heat_rate_vs(temp_c + 10.0, temp_c)
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +342,12 @@ class ExposureState:
     # Freeze state. Once tripped, it stays tripped: freezing is irreversible and
     # the record must not be able to un-fail itself.
     freeze_event: bool = False
+    # Total minutes at or below the freeze point, for the record.
     minutes_below_freeze_point: float = 0.0
+    # The CURRENT unbroken run below the freeze point. The dwell rule is
+    # judged on this, so isolated noise samples months apart cannot add up to
+    # a freeze, while one sustained excursion of the dwell length always does.
+    minutes_in_current_freeze_run: float = 0.0
     # Time spent above the product's heat-accrual threshold (its upper label
     # limit). Drives the verdict for products with no VVM budget.
     hours_above_threshold: float = 0.0
@@ -312,19 +375,20 @@ class ExposureState:
         self._mkt_weight += hours
 
         # Heat dose, normalised to the 37 degC reference rate so the number is
-        # directly comparable to a VVM category expressed in days at 37 degC.
+        # directly comparable to a VVM category expressed in days at 37 degC,
+        # using the VVM category's own kinetics (see VVM_SPEC_POINTS).
         if temp_c > p.heat_accrual_threshold_c:
             self.hours_above_threshold += hours
-            rate_ratio = math.exp(
-                dh_over_r * (1.0 / c_to_k(37.0) - 1.0 / c_to_k(temp_c))
-            )
-            self.heat_dose_equiv_hours_37c += hours * rate_ratio
+            self.heat_dose_equiv_hours_37c += hours * p.heat_rate_vs(temp_c, 37.0)
 
-        # Freeze accrual
+        # Freeze accrual, judged on an unbroken run.
         if p.freeze_sensitive and temp_c <= p.freeze_point_c:
             self.minutes_below_freeze_point += hours * 60.0
-            if self.minutes_below_freeze_point >= p.freeze_dwell_minutes:
+            self.minutes_in_current_freeze_run += hours * 60.0
+            if self.minutes_in_current_freeze_run >= p.freeze_dwell_minutes:
                 self.freeze_event = True
+        else:
+            self.minutes_in_current_freeze_run = 0.0
 
     def observe_series(
         self,
@@ -463,6 +527,7 @@ class ExposureState:
             ),
             "freeze_event": self.freeze_event,
             "minutes_below_freeze_point": round(self.minutes_below_freeze_point, 2),
+            "minutes_in_current_freeze_run": round(self.minutes_in_current_freeze_run, 2),
             "hours_above_threshold": round(self.hours_above_threshold, 4),
             "min_temp_c": self.min_temp_c,
             "max_temp_c": self.max_temp_c,
@@ -639,7 +704,7 @@ EPI_PRODUCTS: dict[str, ProductProfile] = {
         max_hours_above_window=0.5,
         doses_per_vial=1,
         presentation="Single unit (approx. 280 mL)",
-        epi_schedule="Not applicable — transfusion stock",
+        epi_schedule="Not applicable, transfusion stock",
         storage_note="A 2-6 degC window, tighter than a vaccine's, and no vial "
                      "monitor at all: there is no physical indicator on the "
                      "bag, so the temperature record IS the evidence. "

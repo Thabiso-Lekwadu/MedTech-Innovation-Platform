@@ -1,0 +1,137 @@
+# Configuration: where every key and setting goes
+
+Everything ColdProof SA needs to know about your installation lives in two
+files in the project folder. Nothing is set inside the program, and nothing is
+set through the web pages.
+
+| File | What goes in it | Kept out of git? |
+|---|---|---|
+| `.env` | Keys, passwords, tokens and switches for both the service and the platform | Yes |
+| `conf/local/credentials.yml` | The weather provider key, if you prefer it there instead of `.env` | Yes |
+
+`.env.example` is a copy of `.env` with every value blank. It is committed to
+git, so it must never hold a real value.
+
+## The three rules
+
+1. **Edit `.env`, then restart both terminals.** The service and the platform
+   read `.env` only when they start. A change made while they are running does
+   nothing until you stop them (Ctrl+C) and start them again.
+2. **One line per setting, no spaces around the `=`.** If a setting already has
+   a line, fill in that line rather than adding a second one. (A blank line
+   counts as "not set", so a leftover `COLDPROOF_SIGNING_KEY=` from the example
+   file no longer hides a real value lower down, but one line is still easier
+   to check.)
+3. **Check on the System tab.** Sign in as an Administrator and open **System**.
+   It shows which file each setting was read from, which keys are set (never
+   the key itself, only its last four characters and length), and whether each
+   provider key actually works. **Test every key now** makes one real call per
+   provider.
+
+A setting in the terminal's own environment wins over `.env`. If the System tab
+shows a value you did not expect, check you have not also set it with
+`$env:NAME=...` in PowerShell.
+
+## First-time setup
+
+```powershell
+copy .env.example .env
+uv run python web/init_platform.py
+```
+
+The second command fills in the five platform keys below with strong random
+values. It never overwrites a key that already has a value.
+
+## Every setting, by what it does
+
+### Platform keys (made for you by `web/init_platform.py`)
+
+| Setting | What it does | If it is missing |
+|---|---|---|
+| `COLDPROOF_WEB_SECRET_KEY` | Signs sign-in sessions and form tokens | The platform refuses to start |
+| `COLDPROOF_SERVICE_TOKEN` | The password the platform and the tools use to call the service. Must be the same for both, which it is when both read the same `.env` | The service runs open to anything on this computer, and says so on `/health` |
+| `COLDPROOF_INGEST_TOKEN` | A narrower password for probes and the MQTT bridge. It opens only the four "post a reading" routes | Probes use the service token instead |
+| `COLDPROOF_AUDIT_KEY` | Signs every audit-trail entry | The platform refuses to start |
+| `COLDPROOF_FIELD_KEY` | Encrypts authenticator-app secrets in the database | The platform refuses to start |
+
+**Changing `COLDPROOF_AUDIT_KEY` or `COLDPROOF_FIELD_KEY` after users exist has
+consequences.** A new audit key makes the existing entries fail "Check the
+chain". A new field key makes every enrolled authenticator unreadable, so each
+Manager and Administrator has to be reset on the Users tab. Keep the originals.
+
+### Custody certificates
+
+| Setting | What it does |
+|---|---|
+| `COLDPROOF_SIGNING_KEY` | The depot's key. Seals a consignment at dispatch. Without it the service signs with a demonstration key published in the source, and every certificate says so |
+| `COLDPROOF_RECEIVER_KEY_<FACILITY>` | One per receiving clinic. Countersigns on delivery. `CLIN-KZN-02` becomes `COLDPROOF_RECEIVER_KEY_CLIN_KZN_02` |
+| `COLDPROOF_SALT` | Scrambles handler and receiver staff numbers before they are stored. Set it once and keep it; a new salt means the same person gets a different scrambled value |
+
+Make keys with `uv run coldproof-build --keygen`. The full walk-through is in
+`docs/CERTIFICATE.md`, "Quick start".
+
+### Weather
+
+| Setting | What it does |
+|---|---|
+| `OPENWEATHERMAP_API_KEY` | Optional. Without it the service uses Open-Meteo, which needs no key. Can also go in `conf/local/credentials.yml` under `openweathermap: api_key:` |
+| `SAWS_CLIENT_ID`, `SAWS_CLIENT_SECRET`, `SAWS_API_KEY` | South African Weather Service warnings via AfriGIS. All three together or none |
+| `SAWS_PRODUCTS` | What the AfriGIS account is subscribed to. Leave as `warnings` |
+
+### Probes and trackers
+
+| Setting | What it does |
+|---|---|
+| `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | Only for `app/mqtt_bridge.py`. The broker your probes publish to |
+| `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | Only for polling an existing Traccar server with `app/traccar_client.py`. The platform itself no longer shows live vehicles |
+
+### Local AI model (optional, service only)
+
+The platform no longer has an AI Advisory tab. The service still offers
+`/v1/ai/status` and `/v1/ai/advisory`, and can use a local model if you install
+it with `uv sync --extra app --extra web --extra ai`. Nothing on the platform
+needs it. `COLDPROOF_AI_MODEL` and `COLDPROOF_AI_MAX_TOKENS` configure it.
+
+### Sign-in and sessions (platform)
+
+| Setting | Default | What it does |
+|---|---|---|
+| `COLDPROOF_SESSION_IDLE_S` | `900` (15 min) | Signed out after this long with no activity |
+| `COLDPROOF_SESSION_ABSOLUTE_S` | `28800` (8 h) | Signed out after this long regardless |
+| `COLDPROOF_LOCKOUT_THRESHOLD` | `5` | Failed attempts before an account locks |
+| `COLDPROOF_LOCKOUT_MINUTES` | `15` | How long the lock lasts |
+| `COLDPROOF_LOGIN_RATE`, `COLDPROOF_LOGIN_RATE_WINDOW_S` | `20` per `300` s | Sign-in attempts allowed from one address |
+
+### Where things run
+
+| Setting | Default | What it does |
+|---|---|---|
+| `COLDPROOF_BACKEND_URL` | `http://127.0.0.1:8000` | Where the platform finds the service |
+| `COLDPROOF_WEB_HOSTS` | `127.0.0.1,localhost` | Addresses the platform answers on. Anything else is refused unless `COLDPROOF_WEB_HTTPS=1` |
+| `COLDPROOF_WEB_HTTPS` | off | Only set this behind a real TLS proxy |
+| `COLDPROOF_WEB_DB` | `data/platform.sqlite3` | The platform's own database (users, roles, audit) |
+| `COLDPROOF_DB` | `data/coldproof.sqlite3` | The service's database (readings, stock, forecasts, certificates) |
+| `COLDPROOF_CORS_ORIGINS` | empty | Other web origins allowed to call the service. Leave empty |
+
+### Forecast validation
+
+These control the self-checking loop behind the Validation tab. The defaults
+are sensible; change them only with a reason.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `COLDPROOF_FORECAST` | `1` | Record forecasts at all |
+| `COLDPROOF_FORECAST_EVERY` | `6` | One forecast per this many readings, per appliance |
+| `COLDPROOF_FORECAST_HORIZONS` | `0.5,2.0` | Hours ahead each forecast looks |
+| `COLDPROOF_FORECAST_MAX_LAG_H` | `2` | A buffered reading older than this gets no forecast, because today's room temperature no longer describes that moment |
+| `COLDPROOF_SENSOR_STALE_S` | `30` | Seconds without a reading before a probe counts as stale |
+
+## Checking your settings worked
+
+1. Restart both terminals.
+2. Open **System** as an Administrator. Every platform key should say **set**.
+3. Press **Test every key now**. Each provider you configured should say it
+   works; the ones you did not configure say so, and the system uses the next
+   one in line.
+4. From the command line, `uv run coldproof-build --check-keys` gives the
+   service's view of the same thing.

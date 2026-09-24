@@ -37,6 +37,27 @@ Then we put every fridge in the order you should deal with them, ranked by how
 much time you have left. A fridge twelve minutes from ruining 120 doses comes
 before one that is warmer but holding and full of something tougher.
 
+### It tracks each delivery separately
+
+A fridge is not one lump of stock. Deliveries arrive on different days, and what
+arrived last month has been through more than what arrived on Tuesday.
+
+So we record each delivery as its own batch: what product, how many vials, the
+lot number, the expiry, how it is packed, the day it went in, and the day and the
+reason it came out. A temperature reading only counts against the batches that
+were actually in the fridge at that moment.
+
+That sounds obvious and it is, but the version before this one pooled everything
+into one history per fridge. The effect was ugly: a nurse who threw out damaged
+vials and put a fresh delivery in got told the fresh stock was already half
+spent, because it had inherited the old stock's heat. Now it does not. Fresh
+stock starts fresh, and the old batch keeps its own record of what happened to
+it.
+
+One fridge can hold several different products at once, which is what actually
+happens in a clinic. When they disagree about what is safe, the strictest one
+governs, because the fridge cannot be kind to one shelf and hard on another.
+
 ### It learns each fridge
 
 Two fridges of the same model in the same room behave differently. One has a

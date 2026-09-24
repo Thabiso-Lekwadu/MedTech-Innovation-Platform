@@ -8,6 +8,8 @@ of observation that must not be merged into one:
 | **Cargo temperature / humidity** | How cold the vaccine actually is | ESP32 → MQTT → `app/mqtt_bridge.py` → `POST /v1/telemetry/incoming` |
 | **Vehicle position** | Where the van is, against the plan | Traccar Client (phone) → `GET/POST /v1/telematics/incoming`, or a Traccar server → `app/traccar_client.py` |
 
+Once the service has a token set (`COLDPROOF_SERVICE_TOKEN`, see `docs/PLATFORM.md`), both streams need the ingest token. The MQTT bridge and the Traccar poller read `COLDPROOF_INGEST_TOKEN` from `.env`. A phone running Traccar Client cannot send a header, so its server URL becomes `http://<host>:8000/v1/telematics/incoming?token=<COLDPROOF_INGEST_TOKEN>`.
+
 A GPS timestamp must never end up vouching for a temperature, so each is stored
 with its own provenance even when one ping carries both.
 

@@ -10,7 +10,7 @@ must never do, each of which the predecessor could:
      always carries `available`, and `roads.require_graph` turns a missing graph
      into a hard failure for any environment whose output someone acts on.
   3. **Drop a facility without saying so.** A facility too far from any mapped
-     road is flagged, not deleted — rural OSM coverage is sparsest exactly where
+     road is flagged, not deleted, rural OSM coverage is sparsest exactly where
      the target clinics are.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ logger = logging.getLogger("coldproof_sa")
 
 # An empty/degraded bundle pickles to a few hundred bytes; a real national
 # bundle is >100 MB. Any file above this line is a real graph, so the
-# "am I about to destroy something?" check costs one stat() — no unpickling of
+# "am I about to destroy something?" check costs one stat(), no unpickling of
 # several hundred MB, and no RAM spike, just to make a safety decision.
 EMPTY_BUNDLE_MAX_BYTES = 64 * 1024
 
@@ -114,7 +114,7 @@ def _existing_graph_bundle(bundle_path: str | None) -> dict:
         # bundle >100 MB, and deciding by stat() avoids unpickling hundreds of
         # MB just to answer "am I about to destroy something?". But a
         # legitimately small graph (a dev-scale extract) would slip under it, so
-        # a provenance record counts as evidence too — nothing writes one of
+        # a provenance record counts as evidence too, nothing writes one of
         # those unless a real graph was built.
         big_enough = path.stat().st_size > EMPTY_BUNDLE_MAX_BYTES
         if not big_enough and _read_recorded_cache_key(path) is None:
@@ -138,7 +138,7 @@ def fetch_boundary(boundary_params: dict) -> dict:
     """Make the authoritative national boundary available, if allowed.
 
     With it, containment is exact. Without it the built-in simplified outline
-    is used together with a coastline-only tolerance band — which is what stops
+    is used together with a coastline-only tolerance band, which is what stops
     Durban's beachfront hospitals being dropped as "outside South Africa".
     """
     target = Path(boundary_params["path"])
@@ -200,7 +200,7 @@ def build_road_graph(marker: dict, road_params: dict, graph_params: dict,
     """Build the routable national graph bundle.
 
     Returns the bundle as a plain dict so the catalog can pickle it and the
-    FastAPI service can load the identical artefact — one graph, no drift.
+    FastAPI service can load the identical artefact, one graph, no drift.
     """
     strict = bool(runtime_params.get("strict", False)) or bool(
         road_params.get("require_graph", False))
@@ -212,7 +212,7 @@ def build_road_graph(marker: dict, road_params: dict, graph_params: dict,
         # Degrade honestly, but NOT destructively. Kedro saves whatever this node
         # returns, so returning the empty bundle here overwrites
         # road_graph_bundle.pkl. That is how a real 1.6-million-edge bundle
-        # became a 340-byte placeholder in one `kedro run` — while the
+        # became a 340-byte placeholder in one `kedro run`, while the
         # `.meta.json` sidecar next to it went on describing the graph that no
         # longer existed, so nothing in the outputs showed the loss. Rebuilding
         # it costs a shapefile re-read at best and a 1.16 GB download at worst.
@@ -245,7 +245,7 @@ def build_road_graph(marker: dict, road_params: dict, graph_params: dict,
                            existing["path"])
 
         logger.warning("[ROAD NETWORK] Publishing an EMPTY graph bundle. This is a "
-                       "degraded state, recorded as available=false — it is never "
+                       "degraded state, recorded as available=false, it is never "
                        "presented as a real network.")
         return {"G_main": nx.Graph(), "cluster_coord": {}, "main_nodes": set(),
                 "meta": {"available": False, "reason": marker.get("reason", "no extract"),
@@ -272,14 +272,14 @@ def build_road_graph(marker: dict, road_params: dict, graph_params: dict,
     # iteration once a real extract existed. Reuse is gated on the full
     # provenance key (extract signature + snap tolerance + cost weights +
     # boundary fingerprint), so anything that would change the graph forces a
-    # rebuild — a stale national graph is worse than a slow one.
+    # rebuild, a stale national graph is worse than a slow one.
     if (bool(graph_params.get("reuse_existing_bundle", True))
             and graph_cache_key_is_reusable(expected_key)):
         cached = _load_cached_bundle(bundle_path, expected_key)
         if cached is not None:
             meta = cached.get("meta") or {}
             logger.info("[ROAD NETWORK] Reusing the graph bundle at %s "
-                        "(%s nodes / %s edges) — provenance matches, so it was "
+                        "(%s nodes / %s edges), provenance matches, so it was "
                         "built from this exact extract and these exact weights. "
                         "Delete the file or change a parameter to force a "
                         "rebuild.", bundle_path,
@@ -335,7 +335,7 @@ def snap_facilities_to_graph(bundle: dict, registry_rows: list[dict],
     """
     graph = bundle.get("G_main")
     if graph is None or graph.number_of_nodes() == 0:
-        logger.info("[ROAD NETWORK] No graph to snap %d facilities onto — skipping.",
+        logger.info("[ROAD NETWORK] No graph to snap %d facilities onto, skipping.",
                     len(registry_rows))
         return {"available": False, "snapped": {},
                 "reason": "no road graph", "unreachable": []}

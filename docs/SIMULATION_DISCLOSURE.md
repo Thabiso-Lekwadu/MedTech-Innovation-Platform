@@ -18,7 +18,8 @@ itself in these same terms.
 
 | Element | What is simulated | How we label it |
 |---|---|---|
-| Fridge temperature readings | A software probe generates realistic curves for steady storage, a power cut, a freezing incident and a road journey | Every reading is stored with `probe_origin = "local_sim"`. The interface shows "SIMULATED FALLBACK FEED". No processing step can change it. |
+| Fridge temperature readings | A built-in live simulated estate runs each registered appliance in real time on **its own** thermal model, with its own compressor cycle, door traffic and luck with the grid, seeded from its asset id so a demonstration is repeatable. A scripted single-appliance feed also exists. | Every reading is stored with `probe_origin = "local_sim"` and is reported everywhere as a simulated feed, never as hardware. No processing step can change it. |
+| Vial packaging lag | The time constant from fridge air to the vial contents is an indicative engineering estimate per packaging type (0 h buffered probe, 0.25 h loose vials, 0.75 h carton, 2 h closed box), not a measurement | Flagged `tau_is_indicative` in every batch response, and the verdict is always the **worse** of the probe-based and vial-based figures, so the lag can never make stock look better than the probe says it is |
 | Fridge thermal constants | How fast each fridge warms starts from published indicative figures, not from a measured unit | Each fridge model reports `calibration_status: synthetic_only` and `is_field_calibrated: false` until a real measurement arrives |
 | Vehicle position, in the demonstration | A phone posting positions, or replayed fixes | Marked with its source. A stale fix is labelled "last known position", never "live" |
 | Ambient temperature when offline | A day and night curve we use when no weather service is reachable | Labelled `climatology` in every row, and the report says "NOT A FORECAST" |
@@ -27,7 +28,8 @@ itself in these same terms.
 
 | Element | What is real |
 |---|---|
-| The degradation science | Published Arrhenius kinetics, mean kinetic temperature per ICH Q1A and USP chapter 1079, and WHO vaccine vial monitor categories. Standard published methods, applied conventionally. |
+| The degradation science | Published Arrhenius kinetics, mean kinetic temperature per ICH Q1A and USP chapter 1079 at the conventional 83.1 kJ/mol, and WHO vaccine vial monitor categories. The heat budget uses each VVM category's own two-point rate from WHO/PQS/E006/IN05.4 Table 1a (VVM30: 30 days at 37 degC and 193 days at 25 degC; VVM2: 2 days at 37 degC and 225 days at 5 degC). Standard published methods, applied conventionally. |
+| Stock history | Each delivery is its own batch with its own clock. Exposure is rebuilt from the stored readings, never stored, so what the system claims about a batch is always recomputable from the evidence |
 | Product constants | Storage windows, freeze sensitivity, vial monitor category and presentation for each vaccine, from manufacturer labels and WHO prequalification data |
 | The facility register | 1,831 real South African health facilities from the Humanitarian Data Exchange export |
 | The road network | A real OpenStreetMap extract of South Africa, built into a routable graph of roughly 1.6 million nodes, with real road names |
@@ -45,12 +47,13 @@ data.
 
 ## 2. Which elements we have already developed and validated
 
-**Developed and tested:** 618 automated tests across 23 modules, covering the
-degradation science, the fridge learning, sensor capability, the durable record,
-the routing cost model, the custody record, the weather providers, the
-registration lifecycle, the vehicle tracking and the forecast scoring. A
-separate harness drives the entire operator interface across eight scenarios
-with every button pressed.
+**Developed and tested:** 698 automated tests across 31 modules, covering the
+degradation science, the fridge learning, stock batches and the fridge-to-vial
+link, sensor capability, the durable record, the routing cost model, the custody
+record, the weather providers, the registration lifecycle, the vehicle tracking
+and the forecast scoring, and, since 24 September, the platform's sign-in, role
+checks and audit trail. A separate harness drives the entire operator interface
+across eight scenarios with every button pressed.
 
 **Validated internally:** a 20-check evidence suite that reports its own
 failures and skips. With the national road graph loaded it reads 19 PASS, 0
@@ -127,6 +130,7 @@ Stated as risks, not as solved problems.
 | Risk | Status and mitigation |
 |---|---|
 | **The thermal model is unvalidated against a real fridge** | Our highest risk. Every constant is indicative. One holdover test on one real fridge, one afternoon, converts the whole model from principled to validated. The machinery to score it is already running. |
+| **The packaging lag constants are unmeasured** | The time constant from air to vial is an engineering estimate per packaging type, not a measurement on a real carton of vials. We contain it by always taking the worse of the probe-based and vial-based verdicts, and by judging freezing on both, so the lag explains and forecasts and never softens a verdict. Measuring it needs a logger inside a carton alongside the probe, which is the same afternoon as the holdover test above. |
 | **Sensor accuracy in the field** | Cheap sensors drift. We already model each sensor's stated accuracy and hold back verdicts a sensor cannot support. A reference check per unit at commissioning is planned and not done. |
 | **Signing keys** | We currently seal with a demonstration key published in our own source, and say so on every certificate. Key generation is built. Distributing keys to provincial depots is an operational task we have not performed. |
 | **Sensor ingest security** | Readings arrive over HTTP. MQTT over TLS with per-device credentials is supported and our bridge refuses public brokers, but a full device identity scheme is designed and not implemented. |
@@ -185,9 +189,13 @@ Reports which credentials are configured, whether they work, and warns that the
 custody signing key is the demonstration one.
 
 The Digital Twins tab shows each fridge model's calibration status. On the
-demonstration instance none reads `field_calibrated`: the four appliances fed by
-the simulated probe read `synthetic_only`, and the rest read `uncalibrated`
-because they have not had a warming episode yet.
+demonstration instance none reads `field_calibrated`: a unit the live simulated
+feed has driven through an outage reads `synthetic_only`, and one that has not
+had a warming episode yet reads `uncalibrated`.
+
+Note that a fresh install has **no appliances at all** until somebody registers
+them or presses **Load demonstration estate**. An empty monitor is the system
+telling the truth about what it has been told, and not a fault.
 
 The validation report at `data/09_reporting/validation_report.md` lists every
 check with its result, including the one that is SKIPPED and what it does not

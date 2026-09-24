@@ -1,4 +1,4 @@
-"""Pipeline registry — one connected data product.
+"""Pipeline registry, one connected data product.
 
 Dependency order is enforced by Kedro through dataset names, not by the order
 pipelines are added here:
@@ -51,7 +51,7 @@ def register_pipelines() -> dict[str, Pipeline]:
         "storage_risk": p_storage,
         "routing": p_routing,
         "reporting": p_reporting,
-        # Re-score risk and routing against an existing graph — the common
+        # Re-score risk and routing against an existing graph, the common
         # inner loop when tuning parameters, and it skips the expensive build.
         "analysis": (p_twin + p_storage + p_routing + p_reporting),
         # Calibration only: ingest new telemetry and update the twins, without

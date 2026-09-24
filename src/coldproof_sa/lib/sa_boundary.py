@@ -1,4 +1,4 @@
-"""South African national boundary — the real one, bundled.
+"""South African national boundary, the real one, bundled.
 
 Replaces the Northern Cape clip that lived in three separate places in the
 predecessor (`network.osm_bbox`, `nc_boundary.point_in_northern_cape`, and a
@@ -12,7 +12,7 @@ from 63,021 vertices to 4,746 at a 0.001-degree (~111 m) tolerance.
 
 It was validated against the full-resolution polygon on 20,000 random probes
 across the region: **zero disagreements.** So this is not an approximation that
-needs a fudge factor — it is the real border, at 111 m, in 97 KB.
+needs a fudge factor, it is the real border, at 111 m, in 97 KB.
 
 That matters, because the previous hand-typed 60-point outline cut roughly 10 km
 of coastal corners and silently classified **Addington Hospital on Durban's
@@ -23,7 +23,7 @@ correct fix for a bad polygon is a good polygon.
 ## What is in and what is out
 
 * **Lesotho** is a true enclave, and is the single interior ring. Excluded.
-* **Eswatini** is NOT an enclave — Mozambique borders it to the east — so the
+* **Eswatini** is NOT an enclave, Mozambique borders it to the east, so the
   real outer ring simply goes around it. Excluded correctly, with no special
   case. (A hand-drawn outline running down the Mozambique border swallows it,
   which is why the earlier version needed one.)
@@ -35,7 +35,7 @@ correct fix for a bad polygon is a good polygon.
 
 `SA_TERRITORY_BBOX` spans everything South Africa governs, islands included, and
 is what coordinate validation uses. `SA_ROUTING_BBOX` is mainland only and is
-what clips the OSM road download — stretching that across 1,800 km of open ocean
+what clips the OSM road download, stretching that across 1,800 km of open ocean
 for two uninhabited islands with no roads and no health facilities would be
 absurd. A point on the islands is therefore *in South Africa* but *outside the
 routable network*, and `classify_point` says exactly that rather than conflating
@@ -156,7 +156,7 @@ def _extract_polygons(raw) -> list[list[list]]:
 
 
 def boundary_info(path: str | None = None) -> dict:
-    """Provenance of the boundary in use — for the system status report."""
+    """Provenance of the boundary in use, for the system status report."""
     return dict(_load(path)["meta"])
 
 
@@ -240,8 +240,8 @@ def classify_point(lon: float, lat: float, path: str | None = None) -> dict:
         if _in_bbox(lon, lat, _PEI_BBOX):
             return {"inside": True, "routable": False,
                     "reason": "prince_edward_islands",
-                    "detail": "Inside South Africa — the Prince Edward Islands are "
-                              "sovereign territory — but outside the mainland road "
+                    "detail": "Inside South Africa, the Prince Edward Islands are "
+                              "sovereign territory, but outside the mainland road "
                               "network, so no route can be computed to it."}
         if not in_routing_bbox(lon, lat):
             return {"inside": True, "routable": False, "reason": "outside_routing_area",
@@ -348,7 +348,7 @@ def filter_points_in_south_africa(points, path: str | None = None):
 # Provinces
 # ---------------------------------------------------------------------------
 # Approximate centroids, for map framing and as a LAST-RESORT province guess.
-# Never use these for containment — they are wrong near borders (Kimberley is
+# Never use these for containment, they are wrong near borders (Kimberley is
 # Northern Cape but sits nearer the Free State centroid). Use a spatial join
 # against admin polygons instead: `facilities.assign_provinces_exact`.
 SA_PROVINCES: dict[str, tuple[float, float]] = {

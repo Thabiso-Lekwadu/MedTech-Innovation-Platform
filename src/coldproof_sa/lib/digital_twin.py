@@ -1,4 +1,4 @@
-"""Digital twin — a persistent, self-calibrating model of each physical appliance.
+"""Digital twin, a persistent, self-calibrating model of each physical appliance.
 
 ## What was missing before this module
 
@@ -14,9 +14,9 @@ A twin is defined by three properties this module adds:
    had. It gets better the longer it is installed.
 2. **Continuous calibration from ordinary operation.** It does not wait for
    someone to run a holdover test. `detect_warming_episodes` finds the natural
-   experiments already in the telemetry — every power cut, every long door-open,
+   experiments already in the telemetry, every power cut, every long door-open,
    every defrost cycle is a free measurement of this appliance's thermal decay
-   constant — and folds each one in.
+   constant, and folds each one in.
 3. **Confrontation with reality.** The twin predicts, reality arrives, and the
    residual is scored. A twin whose residuals are unbiased is trustworthy; one
    drifting systematically is telling you the model is wrong about this asset,
@@ -24,7 +24,7 @@ A twin is defined by three properties this module adds:
 
 ## How calibration actually updates
 
-Not by refitting from scratch — by a **scalar Kalman update on log k**, treating
+Not by refitting from scratch, by a **scalar Kalman update on log k**, treating
 the appliance's true decay constant as a slowly-drifting random walk:
 
     predict:   P ← P + Q·Δt        (uncertainty grows between measurements)
@@ -39,8 +39,8 @@ Two things follow that a refit cannot give you:
   episodes the interval is tight and the margin estimate is worth acting on.
 * **Genuine drift is distinguishable from noise.** Q is the statement "a fridge
   can plausibly change this fast". A rise larger than Q explains is a real
-  physical change — a perishing door seal, lost thermal mass, a failing
-  compressor — and `drift_report` reports it with a significance, months before
+  physical change, a perishing door seal, lost thermal mass, a failing
+  compressor, and `drift_report` reports it with a significance, months before
   it costs a batch.
 
 Work in log-space because k is strictly positive and its errors are
@@ -50,7 +50,7 @@ multiplicative: a 10% error on k=0.3 and on k=1.5 should count the same.
 
 A twin calibrated from simulated telemetry is marked as such, permanently, and
 `is_field_calibrated` is False until at least one episode came from real
-hardware. Synthetic data can never quietly become evidence — which for a system
+hardware. Synthetic data can never quietly become evidence, which for a system
 informing a discard decision is the difference between a tool and a liability.
 """
 from __future__ import annotations
@@ -69,7 +69,8 @@ logger = logging.getLogger("coldproof_sa.twin")
 # --- Kalman tuning -----------------------------------------------------------
 # Process noise on log k, per day. "How fast can a refrigerator's thermal
 # behaviour plausibly change on its own?" A door seal perishes over months, so
-# a small value: with 0.0008/day the 1-sigma drift over a year is ~54%, which
+# a small value: with 0.0008/day the 1-sigma drift over a year is 0.54 in
+# log k (about a factor of 1.7, i.e. +72% or -42%), which
 # comfortably covers a seal going from good to bad without being so loose that
 # noise reads as drift.
 DEFAULT_PROCESS_NOISE_PER_DAY = 0.0008
@@ -86,7 +87,7 @@ MIN_FIT_R_SQUARED = 0.90
 #
 # This matters more than it looks. The regression's own residual variance
 # answers "how cleanly did this curve fit?", which on a quiet 3-hour outage is
-# near-perfect — and taking that at face value gives a plus-or-minus 1%
+# near-perfect, and taking that at face value gives a plus-or-minus 1%
 # confidence interval on k after ONE episode. That is badly overconfident, and
 # it is overconfident in the dangerous direction: it would let the system report
 # a tight margin it has no right to.
@@ -95,7 +96,7 @@ MIN_FIT_R_SQUARED = 0.90
 # ambient gradient, that defrost phase. The appliance's behaviour across
 # episodes genuinely varies by more than the fit residual suggests. 0.006 in
 # log-space is about an 8% standard deviation, so one clean episode buys roughly
-# plus-or-minus 16% at 95%, and ten buy about plus-or-minus 5% — which is what
+# plus-or-minus 16% at 95%, and ten buy about plus-or-minus 5%, which is what
 # repeated measurement should earn you, and no more.
 #
 # Calibrate this against real repeated holdover tests on one appliance; it is
@@ -114,7 +115,7 @@ FIELD_SOURCES = frozenset({"field", "hardware", "holdover_test", "physical_probe
 # A cold-chain appliance's decay constant is bounded by physics and by what a
 # refrigerator IS. At k=0.02/h a fridge would hold for days; at k=6/h it reaches
 # room temperature in under an hour, which is a cooler box with the lid off, not
-# an appliance. A fit outside this range is not a measurement of a fridge — it
+# an appliance. A fit outside this range is not a measurement of a fridge, it
 # is a measurement of a broken clock, a mislabelled stream or a sensor fault,
 # and letting it through would silently poison every margin downstream.
 MIN_PLAUSIBLE_K_PER_HOUR = 0.02
@@ -124,7 +125,7 @@ MAX_PLAUSIBLE_K_PER_HOUR = 6.0
 # of a real failure observed in testing: a bridge replaying buffered readings
 # after a reconnect delivered forty samples within a few milliseconds of each
 # other, timestamps and all. The inferred interval was microseconds, the fit was
-# beautiful (R^2 = 0.999), and the answer was k = 82/h — an appliance that loses
+# beautiful (R^2 = 0.999), and the answer was k = 82/h, an appliance that loses
 # its cold in seconds. Nothing in the fit itself could have caught it.
 MIN_PLAUSIBLE_INTERVAL_HOURS = 5.0 / 3600.0      # 5-second logging
 MAX_PLAUSIBLE_INTERVAL_HOURS = 3.0               # 3-hourly logging
@@ -138,9 +139,12 @@ def _parse(ts: str | None) -> datetime | None:
     if not ts:
         return None
     try:
-        return datetime.fromisoformat(ts)
+        parsed = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
     except ValueError:
         return None
+    # A naive timestamp is taken as UTC. Mixing naive and aware datetimes
+    # raised TypeError inside calibration, which is meant never to raise.
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 # ---------------------------------------------------------------------------
@@ -270,7 +274,7 @@ class ResidualStats:
                     "The twin reads systematically "
                     + ("cooler" if self.mean_error_c > 0 else "warmer")
                     + " than reality. Recalibrating k will not fix a structural "
-                      "mismatch — check the sensor placement and the appliance type."
+                      "mismatch, check the sensor placement and the appliance type."
                     if self.biased else
                     "No systematic bias detected." if self.count >= 10 else
                     "Too few predictions scored to judge bias.")}
@@ -323,7 +327,7 @@ class AssetTwin:
     def confidence_note(self) -> str:
         return {
             "uncalibrated": ("Parameters are the configured indicative values. No "
-                             "measurement from this appliance has been folded in — "
+                             "measurement from this appliance has been folded in, "
                              "treat every margin as an order-of-magnitude guide."),
             "synthetic_only": ("Calibrated from SIMULATED telemetry only. Usable for "
                                "demonstration; not evidence about a physical asset."),
@@ -335,11 +339,11 @@ class AssetTwin:
 
     # --- forward model --------------------------------------------------
     def effective_reserve_hours(self, start_c: float, ambient_c: float) -> float:
-        if self.latent_reserve_hours <= 0:
-            return 0.0
-        gradient = max(1.0, ambient_c - start_c)
-        reference = max(1.0, self.latent_reference_ambient_c - start_c)
-        return self.latent_reserve_hours * (reference / gradient)
+        # One rule for every engine (see storage_risk.scaled_reserve_hours).
+        from .storage_risk import scaled_reserve_hours
+        return scaled_reserve_hours(self.latent_reserve_hours,
+                                    self.latent_reference_ambient_c,
+                                    start_c, ambient_c)
 
     def predict_temperature(self, start_c: float, ambient_c: float,
                             hours: float, k: float | None = None) -> float:
@@ -358,11 +362,14 @@ class AssetTwin:
         a wide one, and the operator can see that the number is a guess.
         """
         lo_k, hi_k = self.k.interval(z)
-        # Higher k warms faster, so it gives the WARMER bound.
+        # Higher k moves the load toward ambient faster: warmer when the room is
+        # warmer, cooler when it is cooler. Label by value, not by k.
+        a = self.predict_temperature(start_c, ambient_c, hours, hi_k)
+        b = self.predict_temperature(start_c, ambient_c, hours, lo_k)
         return {
             "expected_c": round(self.predict_temperature(start_c, ambient_c, hours), 3),
-            "warm_bound_c": round(self.predict_temperature(start_c, ambient_c, hours, hi_k), 3),
-            "cool_bound_c": round(self.predict_temperature(start_c, ambient_c, hours, lo_k), 3),
+            "warm_bound_c": round(max(a, b), 3),
+            "cool_bound_c": round(min(a, b), 3),
             "k_used": round(self.k.value, 4),
             "k_ci95": [round(lo_k, 4), round(hi_k, 4)],
             "calibration_status": self.calibration_status,
@@ -370,7 +377,7 @@ class AssetTwin:
 
     def minutes_to_threshold(self, start_c: float, ambient_c: float,
                              threshold_c: float, conservative: bool = True) -> float | None:
-        """Minutes of margin. Conservative uses the upper k bound — the fast case.
+        """Minutes of margin. Conservative uses the upper k bound, the fast case.
 
         Defaulting to conservative is a deliberate safety asymmetry: being told
         you have less time than you do costs a precautionary cooler box; being
@@ -412,7 +419,7 @@ class AssetTwin:
             return event
 
         # The time axis is checked BEFORE the fit, because a fit on a nonsense
-        # time axis is not a bad fit — it is a good fit to the wrong question,
+        # time axis is not a bad fit, it is a good fit to the wrong question,
         # and it looks excellent right up until it moves a parameter.
         if not (MIN_PLAUSIBLE_INTERVAL_HOURS <= interval_hours
                 <= MAX_PLAUSIBLE_INTERVAL_HOURS):
@@ -444,8 +451,8 @@ class AssetTwin:
                           k_measured, r_squared)
 
         # Measurement variance has two parts, and both are needed:
-        #   fit term       — how cleanly this curve fitted (short/ragged = less trust)
-        #   variability floor — how much this appliance varies BETWEEN episodes,
+        #   fit term      , how cleanly this curve fitted (short/ragged = less trust)
+        #   variability floor, how much this appliance varies BETWEEN episodes,
         #                       which no single episode can measure at all.
         # Without the floor a clean episode claims plus-or-minus 1% after one
         # observation. See EPISODE_VARIABILITY_LOG_VARIANCE.
@@ -485,7 +492,7 @@ class AssetTwin:
         Compares the mean of the earliest accepted calibrations against the most
         recent, in log space, using the spread of the measurements themselves.
         A rising k is the signature of a perishing door seal or lost thermal
-        mass — visible months before it costs a batch.
+        mass, visible months before it costs a batch.
         """
         accepted = self.accepted_calibrations
         if len(accepted) < 2 * 2:
@@ -507,8 +514,12 @@ class AssetTwin:
             return sum((x - m) ** 2 for x in xs) / max(len(xs) - 1, 1)
 
         m_early, m_late = mean(early), mean(late)
-        pooled = math.sqrt(max(var(early, m_early) / len(early)
-                               + var(late, m_late) / len(late), 1e-9))
+        # Each group's variance is floored at the known episode-to-episode
+        # variability. Without it, two near-identical fits gave a spread of
+        # almost zero and a 1% change read as z = 393, "degrading".
+        v_early = max(var(early, m_early), EPISODE_VARIABILITY_LOG_VARIANCE)
+        v_late = max(var(late, m_late), EPISODE_VARIABILITY_LOG_VARIANCE)
+        pooled = math.sqrt(v_early / len(early) + v_late / len(late))
         z = (m_late - m_early) / pooled
         change_pct = (math.exp(m_late - m_early) - 1.0) * 100.0
 
@@ -517,12 +528,12 @@ class AssetTwin:
         elif z > 0:
             status = "degrading"
             detail = (f"k has risen {change_pct:.0f}% (z={z:.1f}). This appliance is "
-                      "losing cold faster than it used to — the usual causes are a "
+                      "losing cold faster than it used to, the usual causes are a "
                       "perishing door seal, lost thermal mass, or a failing "
                       "compressor. Inspect it before it costs a batch.")
         else:
             status = "improving"
-            detail = (f"k has fallen {abs(change_pct):.0f}% (z={z:.1f}) — consistent "
+            detail = (f"k has fallen {abs(change_pct):.0f}% (z={z:.1f}), consistent "
                       "with a repair, a re-seal, or the appliance being kept fuller.")
 
         return {"status": status, "calibrations": len(accepted),
@@ -606,7 +617,7 @@ class AssetTwin:
     def from_asset_record(cls, record: dict) -> "AssetTwin":
         """Seed a twin from a `parameters.yml` asset entry.
 
-        The configured k becomes a PRIOR, not a fact — wide uncertainty, zero
+        The configured k becomes a PRIOR, not a fact, wide uncertainty, zero
         observations, and `calibration_status == "uncalibrated"` until the
         appliance itself says otherwise.
         """
@@ -630,7 +641,7 @@ def fit_decay_constant(temps_c: Sequence[float], interval_hours: float,
                        ambient_c: float) -> tuple[float, float, int] | None:
     """Least-squares fit of k from a warming curve. Returns (k, R^2, n) or None.
 
-    Linearises Newton's law — ln((T_amb − T_t)/(T_amb − T_0)) = −k·t — and fits
+    Linearises Newton's law, ln((T_amb − T_t)/(T_amb − T_0)) = −k·t, and fits
     the slope through the origin. Returns None rather than raising: a
     mis-detected episode is an ordinary event in a live stream, not an error.
     """
@@ -677,7 +688,7 @@ def detect_warming_episodes(
 
     This is what makes the twin self-calibrating rather than something a
     technician has to remember to run. Every power cut, every long door-open,
-    every defrost is an appliance measuring its own decay constant for free —
+    every defrost is an appliance measuring its own decay constant for free , 
     the stream is full of calibration data nobody was collecting.
 
     An episode is a run of readings that rises by at least `min_rise_c` without
@@ -696,7 +707,7 @@ def detect_warming_episodes(
         # Trim the quiet running that precedes the warming. Newton's law is
         # fitted from the moment cooling stopped, so hours of the appliance
         # sitting at its setpoint before the power cut are not part of the
-        # curve — they are a flat prefix that drags the fit down and makes a
+        # curve, they are a flat prefix that drags the fit down and makes a
         # perfectly good episode look unfittable. (Found in end-to-end testing:
         # a clean 5-minute logger produced R^2 = 0.74 on a textbook outage
         # purely because two hours of flat setpoint readings were included.)
@@ -871,7 +882,7 @@ class TwinRegistry:
         """Scan a telemetry stream for episodes and calibrate on each."""
         twin = self.twins.get(asset_id)
         if twin is None:
-            logger.warning("[TWIN] No twin for %s — readings ignored.", asset_id)
+            logger.warning("[TWIN] No twin for %s, readings ignored.", asset_id)
             return []
 
         outcomes = []
@@ -911,7 +922,7 @@ class TwinRegistry:
         try:
             return cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
         except Exception as exc:
-            logger.warning("[TWIN] Could not read %s (%s) — starting empty. "
+            logger.warning("[TWIN] Could not read %s (%s), starting empty. "
                            "Accumulated calibration is NOT silently discarded: "
                            "move the file aside rather than letting this recur.",
                            path, exc)

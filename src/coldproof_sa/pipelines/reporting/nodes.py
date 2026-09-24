@@ -1,4 +1,4 @@
-"""Reporting — the validation suite and the run's system status.
+"""Reporting, the validation suite and the run's system status.
 
 The validation suite is the project's most credible artefact, for the same
 reason its predecessor's was: it publishes its failures. A SKIP is never
@@ -15,12 +15,12 @@ logger = logging.getLogger("coldproof_sa")
 
 
 def run_validation_suite(graph_metrics: dict) -> dict:
-    """Run every check. Never raises — a check that explodes records FAIL."""
+    """Run every check. Never raises, a check that explodes records FAIL."""
     report = run_suite(graph_metrics if graph_metrics.get("available") else None)
     logger.info("[VALIDATION] %s", report["headline"])
     for check in report["checks"]:
         if check["status"] in ("FAIL", "WARN"):
-            logger.warning("[VALIDATION] %s: %s — %s",
+            logger.warning("[VALIDATION] %s: %s, %s",
                            check["status"], check["metric"], check["value"])
     return report
 
@@ -69,7 +69,7 @@ def build_system_status(coverage: dict, graph_metrics: dict, quality: dict,
             "estimates.")
 
     if not quality.get("passed"):
-        degraded.append("Data audit recorded a FAIL — see data_quality_report.json.")
+        degraded.append("Data audit recorded a FAIL, see data_quality_report.json.")
 
     skipped = [c["metric"] for c in validation.get("checks", [])
                if c["status"] == "SKIP"]

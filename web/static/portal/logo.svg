@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ColdProof SA">
+  <title>ColdProof SA</title>
+  <!-- Shield: the proof. -->
+  <path d="M32 3 L55 11 V29 C55 45.5 45 55.5 32 61 C19 55.5 9 45.5 9 29 V11 Z" fill="#007749"/>
+  <path d="M32 3 L55 11 V14 L32 6 L9 14 V11 Z" fill="#ffb81c"/>
+  <!-- Thermometer: the cold. -->
+  <rect x="27.5" y="15" width="9" height="27" rx="4.5" fill="#ffffff"/>
+  <circle cx="32" cy="45" r="8.5" fill="#ffffff"/>
+  <rect x="30" y="26" width="4" height="18" rx="2" fill="#001489"/>
+  <circle cx="32" cy="45" r="5.5" fill="#001489"/>
+  <!-- Scale ticks: measured, not guessed. -->
+  <g stroke="#ffffff" stroke-width="2" stroke-linecap="round">
+    <line x1="39.5" y1="19" x2="44" y2="19"/>
+    <line x1="39.5" y1="25" x2="42.5" y2="25"/>
+    <line x1="39.5" y1="31" x2="44" y2="31"/>
+  </g>
+  <!-- Snowflake: the cold chain. -->
+  <g stroke="#ffffff" stroke-width="2" stroke-linecap="round" transform="translate(18.5 25)">
+    <line x1="0" y1="-6" x2="0" y2="6"/>
+    <line x1="-5.2" y1="-3" x2="5.2" y2="3"/>
+    <line x1="-5.2" y1="3" x2="5.2" y2="-3"/>
+  </g>
+</svg>

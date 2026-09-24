@@ -21,6 +21,7 @@ Read in this order:
 | [IMPACT_AND_READINESS.md](IMPACT_AND_READINESS.md) | Market, impact, scaling and implementation readiness | 4.4, 6 |
 | [TRL_AND_TRACK.md](TRL_AND_TRACK.md) | Why TRL 4, why Category A, why Track 3, and how we address the other tracks | 2.1, 3 |
 | [SECURITY_AND_COMPLIANCE.md](SECURITY_AND_COMPLIANCE.md) | POPIA position, record integrity, credential handling, gaps | 7 |
+| [PLATFORM.md](PLATFORM.md) | The signed-in, role-based platform: stack choice, role matrix, audit trail, offline decision, what is not built yet | 7, Track 3 |
 
 **If you read one thing to decide whether to trust the rest**, read
 [SIMULATION_DISCLOSURE.md](SIMULATION_DISCLOSURE.md). It states what we cannot
@@ -30,9 +31,13 @@ yet demonstrate, in the same terms the system uses to report on itself.
 
 | Document | What it covers |
 |---|---|
+| [PLATFORM.md](PLATFORM.md), section 12 | Setting up and running the platform |
 | [RUN_ORDER.md](RUN_ORDER.md) | Every command in order, with what each should show |
-| [CERTIFICATE.md](CERTIFICATE.md) | What the certificate proves, and how to issue one |
-| [DATABASE.md](DATABASE.md) | Reading the stored data, with and without SQL |
+| [CONFIGURATION.md](CONFIGURATION.md) | Where every key and setting goes, and how to check it was picked up |
+| [CERTIFICATE.md](CERTIFICATE.md) | What the certificate proves, and a plain-English quick start for issuing one |
+| [DATABASE.md](DATABASE.md) | The two databases, their schema, and reading them with and without SQL |
+| [TRAINING_INTERRUPTION_SIMULATOR.md](TRAINING_INTERRUPTION_SIMULATOR.md) | Manager training for the Interruption Simulator (also on screen, behind its training gate) |
+| [SYSTEM_CHECK.md](SYSTEM_CHECK.md) | What was tested on this build, what was fixed, and the risks that remain |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The full technical walkthrough, tab by tab |
 
 ## If you are working on the code
@@ -51,7 +56,7 @@ tamper-evident certificate proving a consignment stayed cold.
 It is a working prototype at TRL 4. Our sensor readings in the demonstration are
 simulated and labelled as such everywhere they appear. The science, the
 software, the cryptography and the self-validation are real and tested across
-618 automated tests.
+698 automated tests.
 
 The single most valuable next step is one afternoon with one real refrigerator
 and one logger, which turns our thermal model from principled into measured.

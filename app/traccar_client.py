@@ -23,8 +23,8 @@ tracking.
     python -m app.traccar_client --server https://traccar.example.org \\
         --user dispatch@example.org --password '...' --interval 20
 
-Credentials come from the environment by preference — `TRACCAR_URL`,
-`TRACCAR_USER`, `TRACCAR_PASSWORD`, or `TRACCAR_TOKEN` — and are never written
+Credentials come from the environment by preference, `TRACCAR_URL`,
+`TRACCAR_USER`, `TRACCAR_PASSWORD`, or `TRACCAR_TOKEN`, and are never written
 to a config file in this repository.
 
 A device is attached to an asset only through the explicit map in
@@ -49,7 +49,7 @@ import requests
 # builds its argparse defaults. `.env.example` documents TRACCAR_URL / _USER /
 # _PASSWORD / _TOKEN, but this process imports nothing from `coldproof_sa`, and
 # the codebase's only `load_dotenv()` is a module-level side effect of importing
-# `weather_engine` — so without this the polling client silently ignored every
+# `weather_engine`, so without this the polling client silently ignored every
 # Traccar credential in the file. setdefault semantics: a real environment
 # variable still wins over the file.
 try:
@@ -168,7 +168,7 @@ def forward(backend: str, asset_id: str, position: dict, device_name: str,
             return True
         logger.warning("%s backend %s: %s", asset_id, resp.status_code, resp.text[:140])
     except requests.RequestException as exc:
-        logger.warning("%s backend unreachable (%s) — is the API running?", asset_id, exc)
+        logger.warning("%s backend unreachable (%s), is the API running?", asset_id, exc)
     return False
 
 
@@ -193,7 +193,7 @@ def main(argv=None) -> int:
 
     if not args.server:
         print("A Traccar server URL is required: --server, or TRACCAR_URL.\n\n"
-              "If you have no Traccar server, you do not need this at all — point\n"
+              "If you have no Traccar server, you do not need this at all, point\n"
               "the Traccar Client app directly at the backend:\n\n"
               "    Server URL: <backend>/v1/telematics/incoming\n"
               "    Identifier: the asset id\n", file=sys.stderr)
@@ -205,7 +205,7 @@ def main(argv=None) -> int:
                        "against a lab server on a trusted network.")
 
     device_map = load_device_map(args.device_map)
-    logger.info("Device map: %s", device_map or "(empty — devices keep their own ids)")
+    logger.info("Device map: %s", device_map or "(empty, devices keep their own ids)")
 
     try:
         traccar = TraccarSession(args.server, args.user, args.password, args.token,
@@ -215,6 +215,9 @@ def main(argv=None) -> int:
         return 1
 
     session = requests.Session()
+    _tok = (os.environ.get("COLDPROOF_INGEST_TOKEN") or os.environ.get("COLDPROOF_SERVICE_TOKEN") or "").strip()
+    if _tok:
+        session.headers["Authorization"] = f"Bearer {_tok}"
     seen: dict[int, str] = {}
     unmapped_warned: set[str] = set()
 
@@ -223,7 +226,7 @@ def main(argv=None) -> int:
             devices = {d["id"]: d for d in traccar.devices()}
             positions = traccar.positions()
         except requests.RequestException as exc:
-            logger.warning("Traccar unreachable (%s) — retrying in %.0fs.",
+            logger.warning("Traccar unreachable (%s), retrying in %.0fs.",
                            exc, args.interval)
             time.sleep(args.interval)
             continue
@@ -237,7 +240,7 @@ def main(argv=None) -> int:
                 unmapped_warned.add(name)
                 logger.warning(
                     "Device '%s' is not in telematics.devices. Its fixes are "
-                    "forwarded under that name and attached to no vehicle — map "
+                    "forwarded under that name and attached to no vehicle, map "
                     "it rather than letting it be guessed at.", name)
 
             key = position.get("id")

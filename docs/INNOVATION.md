@@ -4,7 +4,7 @@ Written against section 4.3 of the Pre-Application Guidelines.
 
 ---
 
-## The five things we think are genuinely new
+## The six things we think are genuinely new
 
 ### 1. A prediction with an honest uncertainty interval, not an alarm
 
@@ -41,7 +41,41 @@ We also detect drift. An appliance whose warming rate climbs over months has a
 failing seal or compressor, and we report that as a maintenance finding before
 it becomes a stock loss.
 
-### 3. A route cost that is actually about vaccines
+### 3. A verdict that belongs to the stock, not to the fridge
+
+Monitoring systems report on appliances. The decision a nurse makes is about
+vials, and those are not the same object.
+
+Each delivery into an appliance is its own batch, with its own product, lot,
+expiry, packaging and clock. A reading ages only the batches that were actually
+in the fridge at that moment, so a fresh delivery never inherits the heat dose of
+the stock it replaced. That sounds like bookkeeping and it is not: the pooled
+version of this told a nurse who had just discarded damaged vials that her new
+delivery was already half spent, which is exactly the kind of wrong answer that
+teaches people to ignore a screen.
+
+The link from the appliance to the vial is then made in three explicit steps
+anyone can inspect separately: the appliance model gives the air curve from its
+own learned decay constant and ice reserve, the vials lag the air by a
+first-order time constant chosen by packaging, and Arrhenius kinetics turn vial
+temperature into ageing speed and budget burn. Every batch is projected along the
+fridge's own outage curve **from its own current state**, so a fresh batch and a
+half-spent one in the same fridge get different answers to "how long have I got".
+
+The lag constants are indicative estimates, so we bound what they are allowed to
+do: the verdict is always the worse of the probe-based and the vial-based figure,
+and freezing is judged on both. The lag may explain and forecast. It may never
+make stock look better than the probe says it is.
+
+We also read the WHO vial monitor specification properly. It gives **two** end
+points per category, not one, and two points fix an activation energy. Using the
+ICH mean-kinetic-temperature convention for the heat budget instead made the
+budget burn too fast below 37 degrees: it reached the VVM30 discard end point
+after 110 days at 25 degrees where the specification says 193. A system that
+condemns stock the dot on the vial still calls usable is a system that gets
+overruled, and should be.
+
+### 4. A route cost that is actually about vaccines
 
 We took the routing engine from a seafood cold chain project, where the cost of
 a road is travel time scaled by surface roughness. For fish that is right: a
@@ -67,7 +101,7 @@ to travel time. Route choice starts to matter for a passive cooler box, and only
 once its ice reserve is spent. That explains a measurement the earlier project
 had recorded and could not account for.
 
-### 4. A custody record that is evidence, not a receipt
+### 5. A custody record that is evidence, not a receipt
 
 Hash-chained, append-only, and signed with a key held by the provincial depot
 instead of the reporting clinic, so the party writing the record cannot sign it.
@@ -77,7 +111,7 @@ reported as broken, never discarded.
 [CERTIFICATE.md](CERTIFICATE.md) sets out what it proves, why the key sits where
 it does, and how to issue one.
 
-### 5. An architecture that refuses to launder a guess into a fact
+### 6. An architecture that refuses to launder a guess into a fact
 
 This is the differentiator we would defend hardest, because it is structural and
 not a feature.
@@ -95,6 +129,12 @@ not a feature.
 - When there is no road graph we draw the route dashed and label it an estimate.
 - When a validation check cannot run, our report says SKIPPED and states what
   the skip does not demonstrate.
+- A batch's exposure is never stored, only rebuilt from the readings that
+  produced it. Two records of the same thing can disagree, and the one worth
+  trusting is the one you can recompute from the evidence.
+- The estate starts empty. Nothing appears on the register until somebody
+  registers it, because a screen that fills itself with units nobody installed is
+  a screen that lies quietly.
 
 Every one of these costs us something. We added each because the alternative was
 a confident-looking number nobody could audit. For a system whose output feeds a
@@ -106,8 +146,9 @@ decision about whether to give a child a dose, that trade is not close.
 
 - **The degradation science.** Arrhenius kinetics, mean kinetic temperature and
   WHO vaccine vial monitor categories are published, standard, and we apply them
-  conventionally. What is new is applying them continuously to a stationary
-  appliance instead of to a shipment after the fact.
+  conventionally. Even the two-point VVM rates are read off a published WHO PQS
+  table, not derived by us. What is new is applying them continuously, per batch,
+  to a stationary appliance instead of to a shipment after the fact.
 - **Routing.** Dijkstra on a road graph is textbook. Our contribution is the
   cost function, not the algorithm.
 - **Hash chains and HMAC.** Both are standard cryptography, deliberately. The

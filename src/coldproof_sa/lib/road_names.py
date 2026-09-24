@@ -10,7 +10,7 @@ not a route; "N2 to Hluhluwe, then R22 north" is.
 ## Why the names are not simply in the graph
 
 The graph is built from a Geofabrik roads extract, which does carry `name` and
-`ref` per segment — but the builder keeps only the fields the routing cost
+`ref` per segment, but the builder keeps only the fields the routing cost
 function needs (`length_km`, `travel_time_hr`, `roughness`,
 `spoilage_cost_edge`, `fclass`). Adding two string fields to 1.66 million edges
 would grow an already 350 MB pickle substantially and, worse, would require a
@@ -22,8 +22,8 @@ has to rebuild a national road network to get road names on a map.
 
 ## How the index works
 
-For every named road segment in the extract, store one point — the segment
-midpoint — as `float32` longitude and latitude, plus an integer into a table of
+For every named road segment in the extract, store one point, the segment
+midpoint, as `float32` longitude and latitude, plus an integer into a table of
 unique names. 1.66 million segments is then about 13 MB of coordinates and 6.6 MB
 of indices, against roughly 50,000 distinct names.
 
@@ -315,8 +315,8 @@ def build_index(extract_path: str | Path,
     logger.info("[ROAD NAMES] %d named segment(s) after filtering.", len(roads))
 
     # Interning: one entry per distinct (name, ref, fclass) triple, and an int32
-    # per segment. Road names repeat heavily — a national route is thousands of
-    # segments — so this is where the size saving comes from.
+    # per segment. Road names repeat heavily, a national route is thousands of
+    # segments, so this is where the size saving comes from.
     keys: dict[tuple[str, str, str], int] = {}
     names: list[str] = []
     refs: list[str] = []
@@ -326,7 +326,7 @@ def build_index(extract_path: str | Path,
     lats = np.empty(len(roads), dtype=np.float32)
 
     # `representative_point` is guaranteed to lie ON the geometry, unlike a
-    # centroid, which for a curved or L-shaped road can sit off it entirely —
+    # centroid, which for a curved or L-shaped road can sit off it entirely , 
     # and an index point that is not on its own road is exactly the kind of
     # error that produces a confidently wrong label.
     points = roads.geometry.representative_point()

@@ -7,7 +7,7 @@ hexavalent, PCV, BCG and OPV in the same cooler box, at the same temperature,
 and those four have completely different tolerances: OPV reaches its heat
 endpoint fifteen times faster than a VVM30 product, while BCG survives freezing
 that destroys the hexavalent. Evaluating one product and calling it the
-consignment's verdict is not a simplification — it is the wrong answer, and
+consignment's verdict is not a simplification, it is the wrong answer, and
 which product it is wrong about depends on which way the temperature went.
 
 So a consignment is evaluated **per product, at the same temperatures**, and its
@@ -17,8 +17,8 @@ load is at risk" is not.
 
 **"I am sending it on Thursday."** Everything in the transport engine assumed
 departure now. But the cheapest intervention in this entire system is choosing
-*when* to drive — route choice moves peak cargo temperature by a fraction of a
-degree, departure timing moves it by several — and that choice is made days in
+*when* to drive, route choice moves peak cargo temperature by a fraction of a
+degree, departure timing moves it by several, and that choice is made days in
 advance, against a forecast, not against the current reading outside the depot.
 
 So `plan_departures` scores every candidate slot across a horizon of days using
@@ -29,7 +29,7 @@ is labelled as such and must not be confused with one made against a forecast.
 ## Conditions
 
 Planners are asked "what if it is worse than forecast". `CONDITIONS` holds named
-scenarios — a heatwave, a cooling failure, a delay at the depot — each a small,
+scenarios, a heatwave, a cooling failure, a delay at the depot, each a small,
 explicit set of overrides rather than a hidden fudge factor. Every result
 carries the condition it was computed under, so two numbers from two scenarios
 can never be compared by accident.
@@ -56,7 +56,7 @@ class Condition:
     `ambient_offset_c` shifts the whole forecast curve, which is what a heatwave
     or a cold snap does to a plan. `active_cooling=False` models the reefer
     failing, or a passive cooler box for the last mile. `extra_idle_hours` is
-    the load sitting on a loading bay while paperwork happens — the most common
+    the load sitting on a loading bay while paperwork happens, the most common
     real-world deviation and the one nobody plans for.
     """
 
@@ -121,9 +121,9 @@ def condition(key: str | None) -> Condition:
 #
 # The scenarios above are all hypotheticals with numbers someone chose:
 # "hotter than forecast (+5 degC)" is a reasonable stress test and nothing
-# more. A warning is different in kind — it is the national meteorological
+# more. A warning is different in kind, it is the national meteorological
 # authority saying a specific district will experience a specific condition in
-# a specific window — and running a hypothetical when a real warning exists for
+# a specific window, and running a hypothetical when a real warning exists for
 # the route is a waste of the better information.
 #
 # The offsets are DELIBERATELY the same ones the hypothetical scenarios use.
@@ -157,7 +157,7 @@ def condition_for_warnings(warnings: list) -> dict:
 
     Returns `{"condition": Condition, "driven_by": [...], "reason": str}`.
     With no warnings, or none that maps, the baseline is returned and the
-    reason says so — never a silently escalated scenario.
+    reason says so, never a silently escalated scenario.
 
     When several warnings apply the most severe scenario wins, ordered by the
     ambient offset each implies. Averaging them would be meaningless: a heat
@@ -189,8 +189,8 @@ def condition_for_warnings(warnings: list) -> dict:
                   "used. That is a real answer, not a missing one.")
     else:
         reason = ("Selected by %d live SAWS warning(s): %s. The scenario's "
-                  "numbers are this system's own stress cases — a warning "
-                  "carries a category, not a temperature anomaly — but WHICH "
+                  "numbers are this system's own stress cases, a warning "
+                  "carries a category, not a temperature anomaly, but WHICH "
                   "case to run was decided by a real warning rather than by "
                   "someone guessing."
                   % (len(driven_by),
@@ -249,7 +249,7 @@ def evaluate_consignment(
 ) -> dict:
     """Evaluate every product in a mixed load over the same journey.
 
-    The temperatures are identical for every line — they are in the same box —
+    The temperatures are identical for every line, they are in the same box , 
     so the trace is computed once, from whichever product is evaluated first,
     and each line differs only in what that temperature history DOES to it.
 
@@ -370,7 +370,7 @@ def plan_departures(
     Returns slots ranked best-first. "Best" is: fewest doses lost, then the
     lowest peak cargo temperature, then the least heat budget consumed. Peak
     temperature rather than arrival temperature because the damage is done at
-    the peak — a load that touched 19 °C at noon and cooled to 7 °C by arrival
+    the peak, a load that touched 19 °C at noon and cooled to 7 °C by arrival
     is not a load that arrived at 7 °C.
 
     `earliest_hour` / `latest_hour` constrain departures to a working window;
@@ -410,7 +410,7 @@ def plan_departures(
         if latest_hour is not None and depart.hour > latest_hour:
             continue
 
-        # Mean ambient over the drive, sampled along it — the load experiences
+        # Mean ambient over the drive, sampled along it, the load experiences
         # the whole journey, not the temperature at the moment it left.
         samples = 12
         drive = max(0.1, float(leg.drive_hours))
@@ -493,7 +493,7 @@ def plan_summary(slots: Sequence[dict], forecast_meta: dict | None = None) -> di
     not_advised = [s for s in slots if s.get("not_advised")]
 
     headline = ("Depart %s. Peak cargo %.1f °C against %.1f °C at the worst "
-                "slot in this horizon — a %.1f °C spread from timing alone."
+                "slot in this horizon, a %.1f °C spread from timing alone."
                 % (best["depart_label"], best["peak_cargo_temp_c"],
                    worst["peak_cargo_temp_c"], spread))
     if touched:

@@ -1,4 +1,4 @@
-"""Digital twin nodes — the calibration loop.
+"""Digital twin nodes, the calibration loop.
 
 Runs every time the pipeline runs:
 
@@ -10,7 +10,7 @@ Runs every time the pipeline runs:
                                                      to the risk engine
 
 The twin registry is PERSISTED (`asset_twins` in the catalog). A re-run refreshes
-metadata from configuration but never resets learned parameters — throwing away
+metadata from configuration but never resets learned parameters, throwing away
 accumulated calibration would discard the only real evidence the system has.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ def initialise_twins(asset_register: list[dict], twin_params: dict) -> dict:
     """Create twins for new appliances; refresh metadata on known ones.
 
     Loads the persisted registry itself rather than taking it as a catalog
-    input. The alternative — a second catalog entry aliased to the same file —
+    input. The alternative, a second catalog entry aliased to the same file , 
     was tried and silently discarded a run's calibration, because two entries
     pointing at one path is ambiguous about who writes last.
 
@@ -60,7 +60,7 @@ def initialise_twins(asset_register: list[dict], twin_params: dict) -> dict:
                 "calibration this system has learned. Move the file aside "
                 "deliberately if you intend to reset.") from exc
     else:
-        logger.info("[TWIN] No registry at %s — first run, twins start on their "
+        logger.info("[TWIN] No registry at %s, first run, twins start on their "
                     "configured priors.", registry_path)
 
     before = len(registry)
@@ -93,7 +93,7 @@ def load_telemetry(twin_params: dict, asset_register: list[dict]) -> dict:
     Real telemetry arrives from the API's recorded history (written to
     `telemetry.source_path`). When that file is absent the node can generate a
     demonstration stream, but ONLY when explicitly enabled, and every reading it
-    makes is tagged `local_sim` — which the twin refuses to count as field
+    makes is tagged `local_sim`, which the twin refuses to count as field
     evidence. Synthetic data can never quietly become proof about a real fridge.
     """
     from pathlib import Path
@@ -221,7 +221,7 @@ def calibrate_twins(twins: dict, telemetry: dict, twin_params: dict,
     """Fold every detected warming episode into its twin.
 
     Returns the updated registry and a calibration log. The log records
-    rejections as well as acceptances — "why has this fridge not calibrated in
+    rejections as well as acceptances, "why has this fridge not calibrated in
     six weeks" must be answerable.
     """
     registry = TwinRegistry.from_dict(twins)
@@ -245,7 +245,7 @@ def calibrate_twins(twins: dict, telemetry: dict, twin_params: dict,
     detected = accepted = rejected = 0
 
     for asset_id, readings in (telemetry.get("streams") or {}).items():
-        # A stream can mix provenance — a clinic running a simulated feed while
+        # A stream can mix provenance, a clinic running a simulated feed while
         # its hardware probe is repaired, for instance. Splitting it into
         # contiguous same-source runs means an episode is calibrated under the
         # provenance of the readings that actually produced it, and an episode
@@ -326,7 +326,7 @@ def twin_status_report(twins: dict, calibration_log: dict) -> dict:
     }
 
     if degrading:
-        logger.warning("[TWIN] %d appliance(s) DEGRADING — k rising beyond noise: %s",
+        logger.warning("[TWIN] %d appliance(s) DEGRADING, k rising beyond noise: %s",
                        len(degrading), ", ".join(d["asset_id"] for d in degrading))
     if uncalibrated:
         logger.warning("[TWIN] %d appliance(s) have NO field calibration: %s. Their "

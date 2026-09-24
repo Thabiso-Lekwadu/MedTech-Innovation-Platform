@@ -1,4 +1,4 @@
-"""Validation suite — the honest successor to `system_validation_test.py`.
+"""Validation suite, the honest successor to `system_validation_test.py`.
 
 The original produced `validation_report.md`: six checks, 3 PASS / 1 WARN /
 2 FAIL, with the failures analysed rather than buried. That document is the single
@@ -152,7 +152,7 @@ def check_decay_constant_recovery(noise_std_c: float = 0.15) -> Check:
         "<= 10% error",
         status,
         f"Synthetic trace with {noise_std_c} degC RMS sensor noise. Demonstrates the "
-        "estimator, NOT agreement with any real appliance — that requires the "
+        "estimator, NOT agreement with any real appliance, that requires the "
         "field holdover test (see Open items).",
     )
 
@@ -244,7 +244,7 @@ def check_custody_tamper_detection() -> Check:
         f"clean={clean}, detected_at_seq={broken.get('broken_at_seq')}",
         "clean valid, tamper detected at seq 1",
         PASS if ok else FAIL,
-        "Detects alteration. It does not prevent it, and HMAC is symmetric — an "
+        "Detects alteration. It does not prevent it, and HMAC is symmetric, an "
         "inter-organisation deployment should move to Ed25519.",
     )
 
@@ -264,7 +264,7 @@ def check_seal_signature() -> Check:
         f"correct={good}, wrong_key={bad}, altered_head={bad2}",
         "True / False / False",
         PASS if ok else FAIL,
-        "Signing keys sit with the provincial depot, not the reporting facility — "
+        "Signing keys sit with the provincial depot, not the reporting facility, "
         "that is what makes the record attributable rather than merely hashed.",
     )
 
@@ -316,7 +316,7 @@ def check_graph_coverage(graph_meta: dict | None = None) -> Check:
     stranded = float(graph_meta.get("stranded_fraction", 0.0))
     if edges < 200_000:
         status, note = WARN, ("Fewer edges than a national freight network should "
-                              "have — check the bbox and that a stale province-scoped "
+                              "have, check the bbox and that a stale province-scoped "
                               "extract was not reused.")
     elif stranded > 0.05:
         status, note = WARN, (f"{stranded * 100:.1f}% of nodes are stranded on "
@@ -359,7 +359,7 @@ def check_departure_window_sensitivity() -> Check:
         ">= 1.0 degC spread",
         status,
         "Uses a synthetic diurnal ambient curve, not a forecast. Establishes that "
-        "dispatch timing carries a real decision — which is the transport "
+        "dispatch timing carries a real decision, which is the transport "
         "contribution this system claims, rather than road choice.",
     )
 
@@ -482,7 +482,7 @@ def check_forecast_accuracy() -> Check:
     Everything else in this suite establishes that the model is
     self-consistent. This one asks whether its predictions actually matched what
     the appliances did, using the forecasts the system wrote down before the
-    outcome was known. It reports SKIP — never PASS — when nothing has been
+    outcome was known. It reports SKIP, never PASS, when nothing has been
     scored yet, because "unmeasured" and "accurate" must not look alike.
     """
     try:
@@ -504,7 +504,7 @@ def check_forecast_accuracy() -> Check:
             "MAE reported with 95% interval coverage", SKIP,
             "The system records every prediction and scores it once the "
             "appliance has lived through the horizon. Nothing has been scored "
-            "from real hardware yet, so predictive accuracy is UNMEASURED — "
+            "from real hardware yet, so predictive accuracy is UNMEASURED, "
             "which is not the same as good. Run a probe for longer than one "
             "forecast horizon. SKIP is not PASS.")
 
@@ -553,7 +553,7 @@ ALL_CHECKS = [
 
 
 def run_suite(graph_meta: dict | None = None) -> dict:
-    """Run everything. Never raises — a check that explodes reports FAIL."""
+    """Run everything. Never raises, a check that explodes reports FAIL."""
     checks: list[Check] = []
     for fn in ALL_CHECKS:
         try:
@@ -578,7 +578,7 @@ def run_suite(graph_meta: dict | None = None) -> dict:
 def to_markdown(report: dict) -> str:
     icon = {PASS: "✅", WARN: "⚠️", FAIL: "❌", SKIP: "⏭️"}
     lines = [
-        "# ColdProof SA — System Validation Report",
+        "# ColdProof SA, System Validation Report",
         "",
         f"**Generated:** {report['generated_at']}",
         f"**Result:** {report['headline']}",
@@ -594,7 +594,7 @@ def to_markdown(report: dict) -> str:
     lines += ["", "## What each check does and does not demonstrate", ""]
     for c in report["checks"]:
         if c.get("notes"):
-            lines.append(f"- **{c['metric']}** — {c['notes']}")
+            lines.append(f"- **{c['metric']}**, {c['notes']}")
     lines += [
         "", "## Open items", "",
         "- **No field calibration.** Every thermal constant is synthetic or "

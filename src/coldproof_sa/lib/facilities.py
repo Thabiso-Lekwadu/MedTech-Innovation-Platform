@@ -1,30 +1,30 @@
-"""National health-facility registry — every possible drop point in the country.
+"""National health-facility registry, every possible drop point in the country.
 
 Replaces the seven hard-coded Northern Cape towns (`network.towns` in
 parameters.yml) with the real national facility list.
 
-Source: **HDX `hotosm_zaf_health_facilities`** — the Humanitarian OpenStreetMap
+Source: **HDX `hotosm_zaf_health_facilities`**, the Humanitarian OpenStreetMap
 Team's South Africa health facilities export. Public, free, no API key for read
 access. It carries every clinic, hospital and pharmacy tagged in OpenStreetMap
 nationally, with coordinates.
 
-Refresh cadence: **monthly, as a scheduled pipeline node — not per request.** The
+Refresh cadence: **monthly, as a scheduled pipeline node, not per request.** The
 dataset updates through OSM contributions, not in real time, so fetching it live
 would add latency and a network dependency to every routing call for data that
 changes on a scale of weeks.
 
 Three-tier resolution, because the dataset is good but not complete:
 
-  1. **HDX registry** — the bulk of facilities.
-  2. **Nominatim geocoding** (via geopy, or a direct call) — for depot addresses,
+  1. **HDX registry**, the bulk of facilities.
+  2. **Nominatim geocoding** (via geopy, or a direct call), for depot addresses,
      newly built clinics, and typed place names the export has not caught up with.
      Rate-limited to 1 req/s per Nominatim's usage policy; results are cached.
-  3. **Bundled seed set** — a small list of real, verifiable provincial depots and
+  3. **Bundled seed set**, a small list of real, verifiable provincial depots and
      major hospitals so the system is demonstrable with no network at all.
 
 A note on data quality, in the spirit of the original DATA_DICTIONARY: OSM health
 tagging in South Africa is uneven. Urban facilities are well covered; rural
-clinics — exactly the ones this system exists for — are the most likely to be
+clinics, exactly the ones this system exists for, are the most likely to be
 missing or to carry only a node with no name. Facilities resolved by each tier are
 tagged with `source`, so a coverage gap is visible rather than silent.
 """
@@ -77,7 +77,7 @@ class Facility:
 
 
 # ---------------------------------------------------------------------------
-# Tier 3: bundled seed set — real, verifiable, works offline
+# Tier 3: bundled seed set, real, verifiable, works offline
 # ---------------------------------------------------------------------------
 # Provincial pharmaceutical depots and major referral hospitals. Coordinates are
 # approximate to the facility campus and should be refined against the HDX export
@@ -193,7 +193,7 @@ class FacilityRegistry:
         return self._by_id.get(facility_id)
 
     def source_counts(self) -> dict[str, int]:
-        """How many facilities came from each tier — makes coverage gaps visible."""
+        """How many facilities came from each tier, makes coverage gaps visible."""
         counts: dict[str, int] = {}
         for f in self:
             counts[f.source] = counts.get(f.source, 0) + 1
@@ -204,14 +204,14 @@ class FacilityRegistry:
     def from_hdx_export(cls, path: str | Path, include_seed: bool = True) -> "FacilityRegistry":
         """Load facilities from a downloaded HDX export.
 
-        Accepts GeoJSON, or CSV/Parquet with lon/lat columns. Points only —
+        Accepts GeoJSON, or CSV/Parquet with lon/lat columns. Points only , 
         polygon-tagged facilities are reduced to their centroid.
         `uv run coldproof-build --facilities` performs the download.
         """
         path = Path(path)
         registry = cls(SEED_FACILITIES if include_seed else [])
         if not path.exists():
-            logger.warning("[FACILITIES] HDX export not found at %s — seed set only "
+            logger.warning("[FACILITIES] HDX export not found at %s, seed set only "
                            "(%d facilities). Run "
                            "`uv run coldproof-build --facilities`.",
                            path, len(registry))
@@ -263,7 +263,7 @@ class FacilityRegistry:
         """Resolve a place name or address Nominatim-side. Cached, rate-limited.
 
         Used for depot addresses and new clinics the HDX export has not caught up
-        with. Returns None rather than raising — a geocoding miss must never take
+        with. Returns None rather than raising, a geocoding miss must never take
         down routing.
         """
         key = query.strip().lower()
@@ -302,9 +302,9 @@ class FacilityRegistry:
                         source="nominatim",
                     )
                 else:
-                    logger.info("[FACILITIES] Geocoded '%s' outside South Africa — rejected.", query)
+                    logger.info("[FACILITIES] Geocoded '%s' outside South Africa, rejected.", query)
         except Exception as exc:
-            logger.warning("[FACILITIES] Geocoding '%s' failed (%s) — continuing without it.",
+            logger.warning("[FACILITIES] Geocoding '%s' failed (%s), continuing without it.",
                            query, exc)
 
         self._geocode_cache[key] = result
@@ -335,7 +335,7 @@ class FacilityRegistry:
                 limit: int = 5) -> list[tuple[Facility, float]]:
         """Nearest facilities by great-circle distance, with the distance in km.
 
-        Straight-line, not road distance — this is a candidate shortlist for the
+        Straight-line, not road distance, this is a candidate shortlist for the
         router, not a routing answer. `routing.route_between` gives road distance.
         """
         pool: Iterable[Facility] = self
@@ -349,7 +349,7 @@ class FacilityRegistry:
         """Facilities in a named province.
 
         Uses the `province` field where the source supplied one. HDX rows arrive
-        without it, so they are assigned by nearest-centroid — an approximation,
+        without it, so they are assigned by nearest-centroid, an approximation,
         flagged as such. For an exact answer, spatial-join the facility list
         against Nominatim's administrative-boundary polygons with GeoPandas; see
         `assign_provinces_exact`.
@@ -410,7 +410,7 @@ def haversine_km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
 
 
 def nearest_province(lon: float, lat: float) -> str:
-    """Nearest provincial centroid. An approximation — see `by_province`.
+    """Nearest provincial centroid. An approximation, see `by_province`.
 
     It is wrong near provincial borders, and demonstrably so: Kimberley is in the
     Northern Cape but sits closer to the Free State's centroid. Use it only as a
@@ -660,7 +660,7 @@ def _read_facility_rows(path: Path) -> list[dict]:
 
 
 def _centroid(geom: dict) -> tuple[float | None, float | None]:
-    """Crude centroid of a polygon ring — adequate for a facility footprint."""
+    """Crude centroid of a polygon ring, adequate for a facility footprint."""
     coords = geom.get("coordinates") or []
     ring = coords[0] if geom.get("type") == "Polygon" else (coords[0][0] if coords else [])
     pts = [(float(p[0]), float(p[1])) for p in ring if len(p) >= 2]
@@ -681,12 +681,12 @@ def assign_provinces_exact(registry: FacilityRegistry, boundaries_path: str | Pa
         import geopandas as gpd
         from shapely.geometry import Point
     except ImportError:
-        logger.info("[FACILITIES] GeoPandas not installed — provinces stay approximate.")
+        logger.info("[FACILITIES] GeoPandas not installed, provinces stay approximate.")
         return 0
 
     path = Path(boundaries_path)
     if not path.exists():
-        logger.info("[FACILITIES] No provincial boundaries at %s — provinces stay approximate.", path)
+        logger.info("[FACILITIES] No provincial boundaries at %s, provinces stay approximate.", path)
         return 0
 
     provinces = gpd.read_file(path)

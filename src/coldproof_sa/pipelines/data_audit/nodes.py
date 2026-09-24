@@ -1,4 +1,4 @@
-"""Data audit — quality gates with published thresholds.
+"""Data audit, quality gates with published thresholds.
 
 Carried over from the predecessor's best habit, and reframed. In a medical
 context this is not MLOps hygiene: it is change control and data governance,
@@ -7,7 +7,7 @@ ISO 13485 quality system both use.
 
 Every check declares its threshold in `conf/base/parameters.yml` so a reviewer
 can see the bar and argue with it, and a failure is reported rather than
-silently tolerated — unless `runtime.strict`, in which case it stops the run.
+silently tolerated, unless `runtime.strict`, in which case it stops the run.
 """
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def audit_facilities(coverage: dict, audit_params: dict) -> dict:
     checks.append(_check(
         "unnamed_fraction", round(unnamed, 4), f"<= {max_unnamed}",
         OK if unnamed <= max_unnamed else WARN,
-        "OSM health tagging is sparsest in rural districts — exactly where the "
+        "OSM health tagging is sparsest in rural districts, exactly where the "
         "target clinics are. Unnamed nodes are kept with a generated label, not "
         "dropped, so the gap is visible."))
 
@@ -102,7 +102,7 @@ def audit_graph(metrics: dict, snap: dict, audit_params: dict) -> dict:
             "unreachable_facility_fraction", round(fraction, 4), f"<= {max_unreachable}",
             OK if fraction <= max_unreachable else WARN,
             f"{unreachable} facilities sit further than {snap.get('max_km', 25)} km "
-            "from any mapped road — almost certainly an OSM coverage gap rather "
+            "from any mapped road, almost certainly an OSM coverage gap rather "
             "than a real location."))
 
     return _summarise("road_graph", checks)

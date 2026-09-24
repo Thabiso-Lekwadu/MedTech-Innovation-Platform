@@ -1,4 +1,4 @@
-"""Storage interruption risk — the core of the pivot.
+"""Storage interruption risk, the core of the pivot.
 
 The stationary leg, where vaccines spend more than 99% of their life and where
 the predecessor system had nothing at all.
@@ -25,7 +25,7 @@ def build_asset_register(asset_params: dict, registry_rows: list[dict]) -> list[
     """Resolve the declared appliances against the facility registry.
 
     An asset pointing at a facility that does not exist is reported, not
-    silently accepted with a made-up location — the ambient lookup and every
+    silently accepted with a made-up location, the ambient lookup and every
     margin computed from it depend on that coordinate being real.
     """
     known = {row["facility_id"]: row for row in registry_rows}
@@ -34,7 +34,7 @@ def build_asset_register(asset_params: dict, registry_rows: list[dict]) -> list[
         facility_id = entry.get("facility_id")
         facility = known.get(facility_id)
         if facility is None:
-            logger.warning("[STORAGE RISK] Asset %s references unknown facility %s — "
+            logger.warning("[STORAGE RISK] Asset %s references unknown facility %s, "
                            "included, but with no coordinate, so its ambient cannot "
                            "be looked up live.", entry.get("asset_id"), facility_id)
         product = entry.get("product", "hexavalent_dtp_hepb_hib_ipv")
@@ -83,13 +83,13 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
     never mistaken for one computed from a measurement.
 
     **A twin WITHOUT field evidence cannot lengthen a margin.** This function
-    used to let any accepted calibration win, field or simulated — which
+    used to let any accepted calibration win, field or simulated, which
     contradicted the paragraph above and had a real consequence: the demo probe
     feed (`local_sim`, k~0.19) taught JOZ-FRIDGE-03 a decay constant 7x slower
     than its configured k=1.32, the margin rose from minutes to 49, and the
     triage recommendation softened from `evacuate_stock_now` to
     `stage_backup_cooling`. Every warning fired and the status correctly read
-    `synthetic_only` — but a simulator had still moved field advice, in the
+    `synthetic_only`, but a simulator had still moved field advice, in the
     unsafe direction. For a system informing a discard decision, the failure
     mode "you have more time than you do" is the wrong way round.
 
@@ -140,7 +140,7 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
             provenance["k_used_per_hour"] = round(float(profile.k_per_hour), 4)
             # The twin learns THERMAL parameters. The appliance's own alarm
             # thresholds are commissioning facts from the register and the twin
-            # knows nothing about them, so they are re-attached here — dropping
+            # knows nothing about them, so they are re-attached here, dropping
             # them would silently widen a tightly commissioned appliance back
             # to the product label as soon as it became calibrated.
             return _with_alarm_band(profile, asset), provenance
@@ -163,7 +163,7 @@ def _profile_for(asset: dict, twins: dict | None = None) -> tuple[FridgeThermalP
         "calibrations": 0,
         "drift": "insufficient_data",
         "confidence_note": ("Using the indicative value from parameters.yml. This "
-                            "appliance has taught the system nothing yet — treat the "
+                            "appliance has taught the system nothing yet, treat the "
                             "margin as an order-of-magnitude guide."),
         "k_learned_per_hour": None,
         "k_used_per_hour": round(float(asset.get("k_per_hour", 0.8)), 4),
@@ -186,7 +186,7 @@ def _ambient_for(asset: dict, configured: float | None) -> float:
 
         return float(get_current_weather(asset["lat"], asset["lon"])["temp_c"])
     except Exception as exc:
-        logger.warning("[STORAGE RISK] Live ambient lookup failed for %s (%s) — "
+        logger.warning("[STORAGE RISK] Live ambient lookup failed for %s (%s), "
                        "using 25.0 degC.", asset["asset_id"], exc)
         return 25.0
 

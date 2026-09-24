@@ -46,6 +46,32 @@ import numpy as np
 
 from .potency import ExposureState, ProductProfile
 
+# Below some ambient the gradient stops being the limiting factor and the
+# unit's own insulation does, so extrapolating the reserve ratio without a bound
+# claims days of holdover in a cool room. Four times the rated figure, the same
+# bound the transport engine uses, so the fridge, the twin and the cooler box
+# scale their ice reserve identically.
+LATENT_RESERVE_MAX_MULTIPLE = 4.0
+# Each door opening lets in warm air that melts ice. Hours of latent reserve one
+# opening costs in the Monte Carlo. Indicative, and named so it can be found.
+DOOR_OPENING_RESERVE_COST_HOURS = 0.25
+
+
+def scaled_reserve_hours(rated_hours: float, reference_ambient_c: float,
+                         load_c: float, ambient_c: float) -> float:
+    """Latent holdover at this ambient from a rating at `reference_ambient_c`.
+
+    Melt rate scales with the gradient driving heat in, so the reserve scales
+    inversely with (ambient - load), bounded above by
+    `LATENT_RESERVE_MAX_MULTIPLE` times the rating.
+    """
+    if rated_hours <= 0:
+        return 0.0
+    gradient = max(1.0, float(ambient_c) - float(load_c))
+    ref_gradient = max(1.0, float(reference_ambient_c) - float(load_c))
+    return min(rated_hours * (ref_gradient / gradient),
+               rated_hours * LATENT_RESERVE_MAX_MULTIPLE)
+
 ABSOLUTE_MIN_K = 1e-6
 
 
@@ -151,11 +177,9 @@ class FridgeThermalProfile:
         reserve scales inversely with (ambient - load). Quoted at the reference
         ambient; longer in a cool room, shorter in a hot one.
         """
-        if self.latent_reserve_hours <= 0:
-            return 0.0
-        gradient = max(1.0, ambient_c - start_c)
-        ref_gradient = max(1.0, self.latent_reference_ambient_c - start_c)
-        return self.latent_reserve_hours * (ref_gradient / gradient)
+        return scaled_reserve_hours(self.latent_reserve_hours,
+                                    self.latent_reference_ambient_c,
+                                    start_c, ambient_c)
 
     def temp_after(self, start_c: float, ambient_c: float, hours: float) -> float:
         """Temperature after `hours` unpowered.
@@ -576,27 +600,42 @@ def simulate_storage_interruption(
         # be re-evaluated per step against dt (that would make it never expire).
         reserve_left = fridge._effective_reserve_hours(temp, ambient)
 
-        steps = max(1, int(duration / dt_hours))
-        for _ in range(steps):
+        # Whole steps plus an exact final partial step, so a window shorter
+        # than one step (or not a multiple of it) is simulated for its real
+        # length.
+        n_full = int(duration // dt_hours)
+        step_lengths = [dt_hours] * n_full
+        remainder = duration - n_full * dt_hours
+        if remainder > 1e-9 or not step_lengths:
+            step_lengths.append(max(remainder, 1e-9))
+        # A start already below the lower limit is the appliance's condition
+        # before the outage, not something the outage did. Only a crossing
+        # from inside the band is a breach.
+        started_below = start < lower
+        for dt in step_lengths:
             # Door openings land as instantaneous steps at their sampled times.
             while next_door < len(door_times) and door_times[next_door] <= elapsed:
                 temp += fridge.door_open_step_c
                 # Warm air ingress melts ice: a door opening costs reserve too.
-                reserve_left = max(0.0, reserve_left - 0.25)
+                reserve_left = max(0.0, reserve_left - DOOR_OPENING_RESERVE_COST_HOURS)
                 next_door += 1
 
-            if reserve_left > 0.0:
-                reserve_left -= dt_hours          # phase-change hold
-            else:
-                temp = ambient + (temp - ambient) * math.exp(
-                    -fridge.k_per_hour * dt_hours
-                )
-            elapsed += dt_hours
+            # The reserve holds the load for as much of this step as it lasts,
+            # and Newtonian warming runs for the rest of it.
+            hold = min(reserve_left, dt)
+            reserve_left -= hold
+            warm = dt - hold
+            if warm > 0:
+                temp = ambient + (temp - ambient) * math.exp(-fridge.k_per_hour * warm)
+            elapsed += dt
             peak = max(peak, temp)
-            state.observe(temp, dt_hours)
+            state.observe(temp, dt)
 
-            if breach_at is None and (temp > upper or temp < lower):
-                breach_at = elapsed
+            if breach_at is None:
+                if temp > upper or (temp < lower and not started_below):
+                    breach_at = elapsed
+            if started_below and temp >= lower:
+                started_below = False
 
         peak_temps[i] = peak
         budget_used[i] = state.vvm_budget_used_fraction or 0.0
@@ -726,6 +765,7 @@ def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> li
         margin = r.get("safe_margin_minutes")
         worst = r.get("p05_minutes_to_breach")
         return (
+            bool(r.get("stock_empty")),
             margin if margin is not None else float("inf"),
             worst if worst is not None else float("inf"),
             -r.get("prob_breach", 0.0),
@@ -738,7 +778,11 @@ def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> li
         margin = r.get("safe_margin_minutes")
         window_minutes = planning_horizon_minutes(r)
 
-        if margin is None or prob < breach_threshold:
+        if r.get("stock_empty"):
+            # The appliance may still breach, but there is no stock in it to
+            # protect, so no intervention is asked for.
+            action = "no_stock"
+        elif margin is None or prob < breach_threshold:
             action = "monitor" if prob > 0 else "no_action"
         elif margin >= window_minutes:
             # Survives the window on its own thermal mass.
@@ -770,7 +814,7 @@ def triage_assets(results: Sequence[dict], breach_threshold: float = 0.15) -> li
                 "cooling_returns": cause.get("cooling_returns"),
                 "recommended_action": action,
                 "product": r.get("product"),
-                # Severity alongside likelihood — see the note in
+                # Severity alongside likelihood, see the note in
                 # simulate_storage_interruption's return value.
                 "p95_peak_temp_c": r.get("p95_peak_temp_c"),
                 "p95_vvm_budget_consumed": r.get("p95_vvm_budget_consumed"),

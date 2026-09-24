@@ -8,16 +8,19 @@ root in PowerShell.
 ## 0. Check the credentials first
 
 ```powershell
-uv sync --extra app
+uv sync --extra app --extra web
 uv run coldproof-build --check-keys
 ```
 
-Use `uv sync --extra app` (or `uv sync --all-extras`), not a bare `uv sync`. A
-bare sync installs the core only and **removes** anything outside it, which
-takes Streamlit and the MQTT client out of the environment. The service still
-starts, because FastAPI arrives with another package, and then
-`uv run streamlit run app/dashboard.py` fails with a missing module. The
-environment in this folder was in exactly that state on 18 September 2026.
+Use `uv sync --extra app --extra web`, not a bare `uv sync`. A bare sync
+installs the core only and **removes** anything outside it, which takes the
+platform and the MQTT client out of the environment.
+
+**On 24 September the Streamlit console was retired from this copy** and
+`streamlit` was removed from the dependencies. The first `uv sync` after that
+update re-resolves the lock file, so run it once while you are online. The
+console is still in the original `MedTech-Innovation` folder if you ever need
+it.
 
 This makes a **real call to each provider**. It is not a check that a string is
 present. A key that is configured and rejected is the failure worth catching,
@@ -33,84 +36,129 @@ quota is spent. The check says which.
 
 ---
 
-## 1. Start the two processes
+## 0b. Set up the platform (once)
 
-Two terminals, both in the project root.
+Since 24 September the signed-in platform in `web/` is how people use the
+system. Full detail is in [PLATFORM.md](PLATFORM.md), section 12.
+
+```powershell
+uv sync --extra app --extra web
+uv run python web/init_platform.py
+uv run python web/manage.py migrate
+uv run python web/manage.py create_platform_user <your-name> --role Administrator
+```
+
+`init_platform.py` prints the names of the keys it wrote to `.env`, never their
+values. `create_platform_user` prints a one-time password. You change it at
+first sign-in, straight after setting up your authenticator app.
+
+**Once `.env` holds `COLDPROOF_SERVICE_TOKEN`, the service refuses every call
+without it.** The platform, the console, the MQTT bridge and the local probe
+feed all read the token from `.env`. A tool started with a different
+environment gets `401`.
+
+**After every code update**, run `uv sync --extra app --extra web` and
+`uv run python web/manage.py migrate` before starting. The migrate step adds any
+new tables and brings the three roles' permissions up to date; skip it and a
+new tab or action (the System tab, for example) stays refused for everyone.
+
+Every key and setting, and where it goes, is in
+[CONFIGURATION.md](CONFIGURATION.md). The **System** tab (Administrator) shows
+what was actually loaded.
+
+---
+
+## 1. Start the processes
+
+Start the service on `127.0.0.1`, not `0.0.0.0`. The platform and the service
+talk over plain HTTP, so neither may be reachable from the network.
 
 ```powershell
 # terminal 1, the service
-uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000
 ```
 
 ```powershell
-# terminal 2, the operator interface
-uv run streamlit run app/dashboard.py
+# terminal 2, the platform: open http://127.0.0.1:8080
+uv run python web/serve.py
 ```
 
 **Both commands start with `uv run`, and that matters.** Dropping it runs
-whatever `streamlit` is first on your PATH, which on a machine with Anaconda
-installed is the base environment and not this project's. You get whatever
-versions happen to be in base, none of them the ones we pin. The symptom that
-gives it away is a wall of NumPy text at startup:
-
-```
-A module that was compiled using NumPy 1.x cannot be run in NumPy 2.0.2
-```
-
-That is a package in the base environment built against NumPy 1 and running
-under NumPy 2, and it has nothing to do with this project. `uv run` sidesteps
-it. If you want base working anyway, `conda update bottleneck` or
-`conda install "numpy<2"` in that environment will settle it.
+whatever Python is first on your PATH, which on a machine with Anaconda is the
+base environment and not this project's. A wall of NumPy text at startup
+(`A module that was compiled using NumPy 1.x cannot be run in NumPy 2.0.2`) is
+the sign. `uv run` sidesteps it.
 
 In terminal 1's startup log, look for:
 
 ```
-Loaded N appliances from data/05_model_input/asset_register.json
-Durable store data/coldproof.sqlite3: ... schema v4
+Durable store data/coldproof.sqlite3: ... schema v5
 Rehydrated N custody chain(s)          <- once you have sealed one
 ```
 
+**There is no line about loading appliances, and that is correct.** The estate
+starts empty. Nothing is registered until somebody registers it, because a live
+register that fills itself with units nobody installed is a register you cannot
+trust. `conf/base/parameters.yml: assets.register` is example data for the
+offline pipeline, and the service adopts it only when `COLDPROOF_LOAD_REGISTER=1`
+is set, in which case you do get a `Loaded N appliances` line.
+
 ---
 
-## 2. Keep the estate reporting
+## 2. Put something in the estate, and start the feed
 
-Third terminal:
+Both are buttons on the **Cold Chain Monitor**, under **Live feed**. No third
+terminal.
 
-```powershell
-python -m app.local_probe_feed --all
-```
+1. **Load demonstration estate.** Registers seven example appliances across five
+   real facilities: three in one room with three different thermal models, an
+   ice-lined unit in another province, and a cooler box at a depot. They hold
+   **no stock** until you record a delivery in step 3.
+2. Set **Reading every** to 5 s and **Power cuts, about every** to 3 h, then
+   press **Start live feed**.
 
-Leave it running. It feeds every registered appliance from one process at real
-time with wall-clock timestamps, and it survives the service restarting
-underneath it.
+The feed runs in **real time**, on wall-clock timestamps. Each appliance runs its
+own registered thermal model: its decay constant, its ice reserve, its own
+compressor cycle, its own door traffic and its own luck with the grid, seeded
+from its asset id so the same fridge behaves the same way on every run. That is
+why the estate looks like seven fridges and not one fridge copied seven times.
 
-This is a different mode from the demo runs, and the difference matters. The
-compressed scenarios pack six simulated hours into four minutes, which is what
-makes an outage watchable, and is exactly why you cannot leave one running.
-Their simulated clock is anchored so the newest reading lands at about now, so
-keeping one going pushes timestamps hours into the future. We order warming
-episodes by measurement time, so simulated data dated ahead of real time sorts
-as newer than the first genuine hardware reading, burying the one measurement
-that turns verification into validation.
+Every reading is tagged `local_sim`, is reported everywhere as a simulated feed,
+and can never count as evidence about a physical appliance.
 
-Compression and an unbounded run cannot both be true. `--all` picks unbounded.
+Nothing here compresses hours into minutes. That is deliberate: a compressed feed
+anchors its clock so the newest reading lands at about now, so leaving one
+running pushes timestamps into the future. We order warming episodes by
+measurement time, so simulated data dated ahead of real time sorts as newer than
+the first genuine hardware reading, burying the one measurement that turns
+verification into validation.
 
-For a compressed demonstration of a single failure:
+To make something happen while somebody is watching, pick an appliance in the
+table and press **Cut power**, **Restore power** or **Open door**. A unit with a
+perished door seal bends its trace within a minute; the ice-lined unit barely
+moves, which is the point of the comparison.
 
-```powershell
-python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage --cycles 1
-```
+`python -m app.local_probe_feed` still exists for a scripted single-appliance
+scenario, but it is no longer how you start a feed.
 
 ---
 
 ## 3. Cold Chain Monitor
 
 1. Open **Cold Chain Monitor**. Cards update every five seconds from the feed.
-2. There are **two** forms at the bottom. We removed the holdover test form,
-   because it was a manual path to a calculation we already perform from every
-   power cut in an appliance's own telemetry.
+2. **Stock in and out.** The estate is registered but empty, so record a
+   delivery: pick an appliance, a product it is commissioned for, a count of
+   vials or doses, a lot, an expiry and how it is packed. Each delivery becomes
+   its own **batch** with its own history. Record a second delivery of the same
+   product and lot and that batch grows; take stock out and it shrinks, or goes,
+   with a reason attached.
 3. **Register or update an appliance**, and register `TEST-FRIDGE-01` at any
-   facility. The confirmation includes a twin status line.
+   facility. Note what this form asks for: the **appliance** only. Facility,
+   asset id, description, type, the products it **may** hold (a multi-select,
+   because a clinic fridge holds several at once), its own alarm band, setpoint,
+   decay constant, latent reserve and probe. There is no dose count here any
+   more. Stock is a movement with a date and a reason, not a property of the
+   fridge. The confirmation includes a twin status line.
 4. **Digital Twins** tab: `TEST-FRIDGE-01` is listed, marked uncalibrated.
 5. Back on the monitor, **Decommission or delete an appliance**:
    - Pick `TEST-FRIDGE-01`, leave the mode on Decommission, give a reason.
@@ -173,7 +221,7 @@ at the simulated fixture and restart it:
 
 ```powershell
 $env:SAWS_WARNINGS_FIXTURE = "data/01_raw/weather/saws_warnings_sample.json"
-uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000
 ```
 
 Every warning read from that file is labelled SIMULATED on screen and in every
@@ -229,6 +277,11 @@ Then on **Dispatch and Routing**, below the evaluated trip: **Proof of cold**,
 Raise a consignment, Append an event, Seal at dispatch, Confirm delivery, Verify,
 Download.
 
+Seal against an appliance that actually holds stock. Name a batch and the
+certificate carries that batch's own history; leave it unnamed and the worst
+batch in the appliance is used. An appliance holding nothing is refused, because
+there is no storage history to seal.
+
 Download the PDF **before** you confirm the delivery, because the two states are
 worth seeing side by side. A sealed certificate is provisional: it carries the
 journey and the temperatures and a blue panel reading **AWAITING CONFIRMATION AT
@@ -278,33 +331,22 @@ refuses them at ingest, so this is a one-off cleanup.
 
 ---
 
-## 8. Track a vehicle
+## 8. Driver directions (vehicle tracking removed)
 
-Install Traccar Client on a phone and set:
+The platform no longer shows a live vehicle. Hospitals track their vehicles with
+their own systems, so the Traccar panel was taken out on request. In its place,
+after **Evaluate this trip** on **Dispatch and Routing**, the panel **Directions
+for the driver** lists the route one road at a time in travel order, with the
+distance on each road and the running total. **Open printable directions** opens the
+same list as a page to print or send to the driver.
 
-- Server URL: `http://<this machine>:8000/v1/telematics/incoming`
-- Identifier: the asset id, or a device id mapped in `parameters.yml` under
-  `telematics.devices`
+Directions need the national road graph (`uv run coldproof-build --roads --graph`, once). Without it a trip is a
+flagged straight-line estimate, and the panel says so rather than inventing
+roads.
 
-You should see `200 OK` in the service log within a few seconds. Traccar Client
-POSTs the OsmAnd fields as a urlencoded body, and we read that with the standard
-library, so nothing extra needs installing. If a ping comes back **422**, the
-message names the fields it received, the content type and how it read the body,
-which is enough to tell a wrong URL from a body in a shape we did not expect.
-
-Then on **Dispatch and Routing**, scroll to **Live vehicle**.
-
-Read the panel carefully, because it compares two things you chose separately:
-
-- It measures the vehicle against **the origin and destination selected on that
-  tab**. Nothing links a phone to a consignment yet, so a phone that is simply
-  somewhere else will correctly report as diverted. The panel names the route it
-  is comparing against.
-- A fix older than fifteen minutes is labelled **last known position**, never
-  live, and the panel says how old it is.
-- A vehicle that is off route, or whose fix is stale, gets **no arrival time**
-  at all, because an arrival time derived from a route the vehicle is not on
-  means nothing.
+The service still accepts position fixes on its fleet routes
+(`/v1/telematics/incoming` and others), so an integration with the hospital's
+own tracker can be added later without changing the service.
 
 ---
 
@@ -312,14 +354,10 @@ Read the panel carefully, because it compares two things you chose separately:
 
 ```powershell
 uv run pytest
-uv run python tests/harness/run_dashboard.py .
 ```
 
-618 tests across 23 modules. The second one drives the whole interface against
-a stubbed backend with every control exercised, across eight scenarios, and
-reports thirteen checks. It catches the class of
-error that otherwise turns up when somebody clicks a tab in front of an
-audience.
+698 tests across 31 modules, including every platform page for every role.
+Then sign in and click through every tab once, as each of the three roles.
 
 ---
 
@@ -352,20 +390,13 @@ audience.
    anything that has been in a committed file is disclosed. If `.env` uses that
    value, generate a new one with `uv run coldproof-build --keygen` before any
    certificate is relied on.
-4. **One real Streamlit session.** On 18 September 2026 the full test suite
-   (618 passing), `kedro run --pipeline analysis` and every FastAPI endpoint were
-   run for real against a copy of this folder, including the national road
-   graph. Streamlit itself was not, because it could not be installed there; the
-   interface was driven through the project's own harness (13 of 13 checks
-   passing). Click through every tab once before the demonstration.
-5. **Check your appliance register after the first restart.** Until 18
-   September 2026 the service let the copy of the asset register it had mirrored
-   into the database at an earlier start win over `parameters.yml`, so changes
-   to the register never reached the running service. On this machine that
-   meant three appliances were being monitored against the wrong product:
-   JOZ-FRIDGE-02 (configured PCV13, served as hexavalent), JOZ-FRIDGE-03
-   (configured OPV, served as hexavalent) and GIY-FRIDGE-01 (configured
-   rotavirus, served as measles-rubella). Configuration now wins for configured appliances nobody has
-   edited through the interface, and anything registered or corrected through
-   the interface keeps its values. Open the Cold Chain Monitor after the first
-   restart and confirm each card shows the product you expect.
+4. **One real click-through on Windows.** The platform was driven in a
+   headless browser on Linux, not on your Windows machine. Click through every
+   tab once before the demonstration.
+5. **Your estate is whatever you registered.** The service no longer mirrors
+   `parameters.yml: assets.register` into the live estate unless you ask it to
+   with `COLDPROOF_LOAD_REGISTER=1`. An empty monitor after a fresh start is the
+   system telling the truth, not a fault. Press **Load demonstration estate** or
+   register your own units. What an appliance is commissioned to hold is now a
+   list, and the tightest storage window among the stock actually inside governs
+   it, so an empty unit falls back to the products it is commissioned for.

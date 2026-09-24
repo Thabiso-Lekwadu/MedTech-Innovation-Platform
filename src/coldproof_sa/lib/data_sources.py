@@ -1,17 +1,17 @@
-"""External data sources — every network call the project makes, in one place.
+"""External data sources, every network call the project makes, in one place.
 
 Three public, keyless sources:
 
-  * **HDX** `hotosm_zaf_health_facilities` — the national health-facility export.
-  * **Nominatim** — the authoritative South Africa boundary polygon.
-  * **Geofabrik** — the South Africa OpenStreetMap road extract.
+  * **HDX** `hotosm_zaf_health_facilities`, the national health-facility export.
+  * **Nominatim**, the authoritative South Africa boundary polygon.
+  * **Geofabrik**, the South Africa OpenStreetMap road extract.
 
 Putting them together means the project's entire network surface is one file a
 reviewer can read, which matters for a submission judged partly on security
 robustness. Every function here:
 
   * takes an explicit destination and returns a path or None,
-  * never raises on a network failure — the caller degrades instead,
+  * never raises on a network failure, the caller degrades instead,
   * is safe to re-run (it reuses what is already on disk).
 
 None of them needs an API key.
@@ -146,7 +146,7 @@ def download_boundary(destination: Path | str, url: str = NOMINATIM_SEARCH) -> P
 
     destination = Path(destination)
     if destination.exists():
-        logger.info("Boundary already present at %s — reusing.", destination)
+        logger.info("Boundary already present at %s, reusing.", destination)
         return destination
 
     try:
@@ -179,9 +179,9 @@ def download_road_archive(destination: Path | str,
     """Fetch the South Africa OSM road archive (~300 MB). Reuses an existing file."""
     destination = Path(destination)
     if destination.exists() and destination.stat().st_size > 10_000_000:
-        logger.info("Road archive already present at %s (%.0f MB) — reusing.",
+        logger.info("Road archive already present at %s (%.0f MB), reusing.",
                     destination, destination.stat().st_size / 1e6)
         return destination
-    logger.info("Downloading the national OSM road archive — this is ~300 MB and "
+    logger.info("Downloading the national OSM road archive, this is ~300 MB and "
                 "is the long pole of the build.")
     return _stream_to(url, destination, timeout=1800)

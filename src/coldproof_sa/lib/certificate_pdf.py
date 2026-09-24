@@ -34,7 +34,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 
-from .pdf import A4, Document, Layout
+from .pdf import Document, Layout
 
 PRODUCT_LABEL = {
     "opv": "Oral polio vaccine (OPV)",

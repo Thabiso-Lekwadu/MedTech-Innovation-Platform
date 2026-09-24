@@ -3,7 +3,7 @@
 The EcoTransit pipeline already downloaded the **full South Africa** Geofabrik
 extract and then threw most of it away with a Northern Cape bounding-box clip
 (`data_extraction/nodes.py`). Going national is therefore mostly a matter of not
-discarding data — but three things do have to change, and one of them is a trap:
+discarding data, but three things do have to change, and one of them is a trap:
 
   1. The bbox becomes national (`sa_boundary.SA_BBOX`).
   2. **The output path must change too.** `extract_osm_roads` is idempotent: it
@@ -15,7 +15,7 @@ discarding data — but three things do have to change, and one of them is a tra
   3. Road-class filtering becomes mandatory rather than optional. The NC extract
      kept 43,424 segments of which **59.8% were `track`** (ungraded farm tracks).
      At national scale, keeping tracks produces a graph in the millions of edges
-     that is both unroutable in reasonable time and wrong — a refrigerated van
+     that is both unroutable in reasonable time and wrong, a refrigerated van
      carrying vaccines does not use a farm track.
 
 Scale expectation: the province graph was 63,346 nodes / 68,974 edges. Filtered to
@@ -57,7 +57,7 @@ FREIGHT_FCLASSES: frozenset[str] = frozenset({
     "unclassified",   # kept: often the only mapped access to a rural clinic
 })
 
-# Default free-flow speeds by class, km/h. Used when OSM has no maxspeed tag —
+# Default free-flow speeds by class, km/h. Used when OSM has no maxspeed tag , 
 # which, in the Northern Cape extract, was 97.0% of segments.
 DEFAULT_SPEED_KMH: dict[str, float] = {
     "motorway": 120.0, "motorway_link": 80.0,
@@ -69,16 +69,16 @@ DEFAULT_SPEED_KMH: dict[str, float] = {
 }
 
 # Relative surface-roughness multiplier per class. A documented modelling
-# assumption, NOT a fitted value — carried over from the original project's
+# assumption, NOT a fitted value, carried over from the original project's
 # DATA_DICTIONARY, which states this explicitly and is right to.
 #
 # DEPRECATED FOR ROUTE CHOICE. This was the heart of the edge cost the router
 # minimised, and for a seafood cold chain that is defensible: a rough road
 # bruises a carcass. A vaccine does not bruise. Potency is lost to an Arrhenius
 # reaction in temperature and time, and road surface has no causal link to it,
-# so weighting routes by this quantity biased every national route — away from
+# so weighting routes by this quantity biased every national route, away from
 # the unclassified roads that are frequently the only mapped access to a rural
-# clinic — in service of a mechanism that does not exist for this cargo.
+# clinic, in service of a mechanism that does not exist for this cargo.
 #
 # `routing.thermal_edge_cost` replaced it. Both the value and the
 # `spoilage_cost_edge` attribute below are still written, for two reasons: an
@@ -163,7 +163,7 @@ def describe_signature_mismatch(cached: dict, requested: dict) -> str:
     """
     # A sidecar carrying none of the expected fields is a schema problem, not a
     # data problem. Fall through and it reports "bbox cached=None", which reads
-    # as "your extract covers the wrong area" — a confident wrong answer.
+    # as "your extract covers the wrong area", a confident wrong answer.
     if not any(key in cached for key in ("bbox", "fclasses", "url")):
         return ("the sidecar signature has an unrecognised shape "
                 f"(cached keys={sorted(cached)}, expected keys={sorted(requested)})")
@@ -191,7 +191,7 @@ def describe_signature_mismatch(cached: dict, requested: dict) -> str:
                      f"requested={requested.get('url')}")
 
     if not parts:
-        # Signatures compared unequal but no known field differs — a schema
+        # Signatures compared unequal but no known field differs, a schema
         # change in the sidecar. Say so rather than implying a data problem.
         return ("the sidecar signature has an unrecognised shape "
                 f"(cached keys={sorted(cached)}, expected keys={sorted(requested)})")
@@ -229,7 +229,7 @@ def extract_national_roads(
         mismatch = describe_signature_mismatch(cached.get("signature", {}), signature)
         logger.warning(
             "[ROADS] %s exists but was built with a DIFFERENT signature, so it "
-            "cannot be reused: %s. Rebuilding rather than reusing — this is the "
+            "cannot be reused: %s. Rebuilding rather than reusing, this is the "
             "trap that silently serves a province-scoped graph under a national "
             "request.", target, mismatch)
 
@@ -374,16 +374,16 @@ def graph_cache_key(
 
     Building the national graph takes ~40 minutes, and the pipeline rebuilt it on
     every `kedro run`. Reusing it is only safe if we can say precisely what it
-    was built from — the same discipline as the extract's own `.build.json`
+    was built from, the same discipline as the extract's own `.build.json`
     sidecar, and for the same reason: a silently stale national graph is worse
     than a slow one.
 
     Included, because each of them changes the result:
-      * the extract's signature (bbox, road classes, source url) — read from its
+      * the extract's signature (bbox, road classes, source url), read from its
         sidecar, so a re-extract invalidates the graph automatically;
       * the snap tolerance, which decides which OSM ways become one junction;
       * the three cost weights baked into `spoilage_cost_edge`;
-      * the boundary's fingerprint — it decides which vertices are dropped as
+      * the boundary's fingerprint, it decides which vertices are dropped as
         outside South Africa, so a boundary change must invalidate the graph.
         The file PATH is deliberately excluded: it differs between a developer
         machine and a container without changing the answer.
@@ -521,7 +521,7 @@ def build_graph(
                     # resolved by TRAVEL TIME now, not by the roughness cost.
                     # Keeping the old tie-break would have let a quantity with
                     # no bearing on vaccine potency decide which of two roads
-                    # even entered the graph — a bias the router downstream
+                    # even entered the graph, a bias the router downstream
                     # could then never see or undo.
                     if existing is None or tt < existing.get("travel_time_hr", float("inf")):
                         G.add_edge(prev_cell, c, length_km=length_km, travel_time_hr=tt,
@@ -566,9 +566,9 @@ def build_graph(
         "total_length_km": round(
             sum(d.get("length_km", 0.0) for _, _, d in G_main.edges(data=True)), 1),
         # Provenance, so this bundle can be reused instead of rebuilt. Stamped
-        # here rather than by the caller so BOTH entry points — `coldproof-build
+        # here rather than by the caller so BOTH entry points, `coldproof-build
         # --graph` (via GraphBundle.save, which writes meta.json) and the Kedro
-        # node — record it identically. A bundle without this key is simply
+        # node, record it identically. A bundle without this key is simply
         # never reused.
         "cache_key": graph_cache_key(extract_path, snap_tolerance_m,
                                      thermal_weight, mech_weight,
@@ -581,7 +581,7 @@ def build_graph(
                 stranded, 100 * meta["stranded_fraction"])
     if len(components) > 1:
         logger.warning(
-            "[ROADS] %d disconnected components. This is expected at national scale — "
+            "[ROADS] %d disconnected components. This is expected at national scale, "
             "OSM road tagging is sparse in exactly the rural districts the target "
             "clinics sit in. Routing to a stranded facility falls back to a "
             "straight-line estimate, flagged as 'estimated'.", len(components))
@@ -630,6 +630,6 @@ def snap_facilities(bundle: GraphBundle, facilities) -> dict[str, dict]:
             "reachable": dist <= 25.0,
         }
         if dist > 25.0:
-            logger.warning("[ROADS] %s is %.1f km from the nearest mapped road — "
+            logger.warning("[ROADS] %s is %.1f km from the nearest mapped road, "
                            "likely an OSM coverage gap.", f.name, dist)
     return out

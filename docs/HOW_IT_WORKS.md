@@ -1,5 +1,12 @@
 # ColdProof SA, how it works, and how to use it
 
+> **Note, 24 September 2026.** Parts of this walkthrough describe the original
+> Streamlit console. The same screens now live in the signed-in web platform
+> (`docs/PLATFORM.md`, section 3a maps each one), with two exceptions: the AI
+> Advisory tab and the live vehicle panel were removed on request. The science,
+> the numbers and the reasoning below are unchanged. To start the system, follow
+> `docs/RUN_ORDER.md`, not the Streamlit commands further down.
+
 **Written for someone who knows nothing about vaccines, refrigeration or
 software.** We assume no prior knowledge. We explain every technical term the
 first time it appears, and there is a glossary at the end.
@@ -269,15 +276,121 @@ VVM2. Hepatitis B is VVM30.** The same journey costs the polio vaccine roughly
 fifteen times as much of its budget. A van carrying both is only as safe as the
 polio vaccine in it.
 
+#### The two activation energies, and why they are different
+
+An Arrhenius calculation needs an activation energy, and we now use **two**,
+because the two calculations are answering different questions.
+
+**Mean kinetic temperature** keeps the ICH / USP <1079> convention, 83.1 kJ/mol.
+That figure is a regulatory convention, not a measurement of any one vaccine, and
+the point of MKT is that everyone computes it the same way.
+
+**The heat budget** uses the kinetics of the vial monitor it is modelling. The
+WHO PQS specification (WHO/PQS/E006/IN05.4, Table 1a) gives each VVM category
+**two** end points, not one, and two points fix an activation energy:
+
+| Category | End point 1 | End point 2 | Implied activation energy |
+|---|---|---|---|
+| VVM30 | 30 days at 37 °C | 193 days at 25 °C | about 119 kJ/mol |
+| VVM2 | 2 days at 37 °C | 225 days at 5 °C | about 106 kJ/mol |
+
+This was a real correction, and it is worth stating what it fixed. Using the MKT
+convention for the budget made the budget burn too fast below 37 °C: it reached
+the VVM30 discard end point after **110 days at 25 °C** where the specification
+says **193**. The system was therefore condemning stock the dot on the vial would
+still have called usable, and a system that disagrees with the indicator sitting
+on the vial is the one that gets ignored.
+
+MKT keeps the convention because it is a convention. The budget follows the
+specification because it is modelling a specific physical object.
+
 ### And the asymmetry, once more
 
 For freezing, there is no budget. There is a threshold, it is crossed in one
 event, and the damage is total. So we treat the two completely
 differently, and says so wherever it reports them.
 
+Freezing trips on an **unbroken run** below the freeze point: fifteen continuous
+minutes at or below -0.5 °C. Not fifteen minutes added up over a lifetime. The
+freeze point sits slightly below 0 °C because a vaccine formulation is a salt
+solution and not pure water, and the dwell is there so a single noisy sample does
+not condemn a batch. The run resets the moment the temperature comes back up,
+which is the honest reading of the physics: what ruins an adjuvanted vaccine is
+actually freezing, and brief dips that never froze anything should not add up
+into a verdict.
+
 **There is no single "spoiling temperature" for a vaccine.** Asking for one is
 like asking at what speed a car runs out of fuel. The 8 °C upper limit is a
 regulatory boundary, not a destruction point.
+
+### Idea 5: The fridge is not the stock, and the stock is not one thing
+
+Everything above answers a question about the **appliance**: how fast does this
+unit warm, how long until its air crosses a limit. The verdict a nurse acts on is
+about the **vials**. Those are not the same question, and joining them badly is
+how a system starts lying quietly.
+
+#### Each delivery is its own batch
+
+A fridge is not one pool of stock. Each delivery into an appliance is its own
+**batch** (`src/coldproof_sa/lib/stock.py`), carrying its product, its doses and
+vials, its lot, its expiry, its packaging, the moment it went in, and the moment
+and the reason it came out. A temperature reading counts **only** for the batches
+that were in the fridge at that moment.
+
+That is not a refinement, it is a correction. The version before this held one
+pooled exposure per appliance, which treats everything that has ever been in the
+fridge as one load with one history. The consequence was indefensible: a nurse
+who removed damaged vials and put a fresh delivery in was handed a fresh delivery
+that had inherited the old stock's heat dose. Restarting did not help, because
+the pooled history was rebuilt from the stored readings, so even a deliberate
+manual reset did not survive. Now fresh stock starts fresh, and the batch that
+was thrown out keeps its own record of why.
+
+Exposure is **never stored**. It is rebuilt from the readings at start-up,
+starting from whatever history the batch carried in with it. Storing it as well
+would give two records of the same thing, and the one worth trusting is the one
+you can recompute.
+
+#### From the air to the vial, in three explicit links
+
+1. **Air to vial, a thermal lag.** A probe measures air, or a buffered bottle. A
+   vial inside a carton warms later and cools later. We model that first order,
+   with a time constant chosen by packaging: 0 h for `as_probe` (a buffered
+   probe is already reading something close to the product), 0.25 h for loose
+   vials in a basket, 0.75 h for vials in their carton, 2 h for a closed box of
+   cartons. **These are indicative engineering estimates, not measurements**,
+   and they are labelled as such everywhere they appear.
+2. **Temperature to rate, Arrhenius.** The vial's temperature becomes an ageing
+   speed, quoted against 5 °C so "three times as fast" means three times as fast
+   as a fridge doing its job, and a rate of heat-budget burn, quoted against the
+   37 °C reference the VVM category is defined at.
+3. **Fridge forecast to batch forecast.** The appliance's own thermal model, its
+   learned decay constant and its ice reserve, projects the air through an
+   outage. Every batch is then aged along that same curve **from its own current
+   state**. A fresh batch and a half-spent batch in the same fridge get different
+   answers, because the fridge warms them identically and they started from
+   different places.
+
+#### The conservative rule
+
+Each batch carries two exposures: one integrated from the probe **as measured**,
+one integrated from the lagged vial temperature. **The verdict is always the
+worse of the two**, and freezing is judged on both.
+
+That rule exists because of point 1. The lag constants are estimates, so the lag
+is allowed to explain and to forecast, and is never allowed to make stock look
+better than the probe says it is. During a warm-up the probe reads hotter than
+the vials, so the probe governs. During a slow recovery the vials stay warm after
+the air has cooled, and the vial figure can govern. A probe dipping below the
+freeze point is never argued away by a carton.
+
+#### One fridge, several products
+
+An appliance is commissioned to hold a **list** of products, because a clinic
+fridge holds several at once. The **tightest storage window among the stock
+actually inside** governs the unit. An empty unit falls back to the products it
+is commissioned for, which is the only thing it can do and is stated as such.
 
 ---
 
@@ -317,15 +430,38 @@ argue with the order instead of just obeying it.
 You can switch to **order by facility** for a stock-take view.
 
 **An appliance with no probe is not shown as healthy.** It is placed in *Watch*
-and labelled "modelled, not measured", with the exact command to start a feed
-for it. Not being able to see something is a finding, not a clean bill of
-health.
+and labelled "modelled, not measured". Not being able to see something is a
+finding, not a clean bill of health.
 
-At the bottom are three forms.
+**The estate starts empty.** On a fresh install nothing is registered until
+somebody registers it, and the monitor says so. That is deliberate: an earlier
+version silently mirrored the offline pipeline's asset register into the live
+estate, which filled the screen with units nobody had installed. Press **Load
+demonstration estate** to register seven example appliances across five real
+facilities, holding no stock, or register your own.
 
-**Register or update an appliance** searches the real 1,800-facility list rather
-than accepting typed text, and captures the appliance's own alarm thresholds.
-Re-registering an existing appliance updates it and keeps its reading history.
+At the bottom are the panels.
+
+**Live feed** starts and stops the built-in simulated estate, in real time, and
+is covered in Part 6.
+
+**Stock in and out** is where stock moves. Pick an appliance, a product it is
+commissioned for, a count of vials or doses, a lot, an expiry and how it is
+packed, and that delivery becomes a batch. Record the same product and lot again
+and that batch grows. Take stock out and it shrinks, or goes, with one of `used`,
+`discarded`, `transferred`, `returned` or `correction` attached. Nothing is
+deleted, so a batch discarded in March is still readable in June.
+
+**Register or update an appliance** describes **the appliance and nothing else**:
+its facility (searched against the real 1,800-facility list instead of accepting
+typed text), asset id, description, type, the products it **may** hold as a
+multi-select, its own alarm band, setpoint, decay constant, latent reserve and
+probe. Re-registering an existing appliance updates it and keeps its reading
+history.
+
+It no longer asks for a dose count. Stock is a movement with a date, a reason and
+a history of its own, and putting a number on the appliance record made it a
+property of the fridge, which it is not.
 
 **Decommission or delete an appliance** is the other half, and it was missing.
 An estate you can only ever add to fills up with units that were sold, scrapped,
@@ -352,7 +488,7 @@ Removal is two things, and keeping them apart matters:
 Underneath, an **Out of service** list shows what has been retired, why, when,
 and how many readings are still held for each, with a Restore button.
 
-There used to be a third form here, **Teach a twin from a holdover test**, and
+There used to be another form here, **Teach a twin from a holdover test**, and
 it has been removed. It asked an operator to unplug an appliance with a logger
 inside and paste the warming curve in by hand, which was the only way a twin
 learned anything when it was written, and has not been since auto-calibration
@@ -395,6 +531,14 @@ to breach than a published window, and *much worse* when it does. That is not a
 defect: half of all faults are restored sooner than the median, so fewer runs
 cross the limit at all, but the ones that do run far longer and end far hotter.
 Likelihood and severity are shown side by side for exactly this reason.
+
+**The projection is per batch, not per fridge.** The appliance model gives the
+air curve through the outage, and then every batch inside is aged along that same
+curve from its own current state, giving each one its own minutes to review and
+minutes to discard. That is why two batches in one fridge can come back with
+different answers, and why crossing 8 °C is not the same as losing the stock:
+heat damage is a budget, so a fresh batch can survive a breach that sends a
+half-spent one to review.
 
 ### 3. 🧬 Digital Twins, *what we have learned*
 
@@ -718,7 +862,10 @@ always shown next to error.
 | What you see | What it means | What to do about it |
 |---|---|---|
 | **Temperature** | The most recent probe reading | Compare it to the limits beside it |
-| **Limits (2–8 °C)** | The *tighter* of the vaccine's label window and this appliance's own alarm settings, with the source named | If the appliance's own setting is tighter, you will be warned earlier than the label requires, deliberately |
+| **Limits (2–8 °C)** | The *tightest* storage window among the stock actually inside, against this appliance's own alarm settings, with the source named. An empty unit falls back to the products it is commissioned for | If the appliance's own setting is tighter, you will be warned earlier than the label requires, deliberately |
+| **Batch** | One delivery of one product into this appliance, with its own lot, expiry, packaging and clock | Each batch carries its own verdict. The appliance shows the worst one |
+| **Vial temperature** | What the vials are estimated to be at, lagging the air by a time constant set by the packaging | Indicative, not measured. The verdict never rests on it alone |
+| **Verdict basis** | Whether `probe` or `vial` gave the worse figure, and therefore governed | Tells you whether the lag changed the answer, so you can argue with it |
 | **MKT** | Mean Kinetic Temperature: the single steady temperature that would have done the same total damage as the whole history | Higher than the plain average means there have been excursions |
 | **Heat budget used** | Share of this product's WHO vial-monitor heat tolerance consumed. Only ever rises | Approaching 100% means discard |
 | **Minutes to a limit** | How long this appliance has if cooling stops right now | Under 30 minutes: move stock. Under 90: prepare |
@@ -738,7 +885,7 @@ always shown next to error.
 
 ## Part 6, How to run it
 
-You need three things running. Open three terminals in the project folder.
+You need two processes running. Open two terminals in the project folder.
 
 **1. Install** (once)
 
@@ -766,7 +913,7 @@ uv run kedro run
 **4. Start the API**
 
 ```powershell
-uv run uvicorn app.backend:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000
 ```
 
 **5. Start the dashboard**
@@ -779,39 +926,51 @@ Open the address Streamlit prints. That is the whole system.
 
 ### To see it do something
 
-With no probe attached, start a simulated feed. Every reading it produces is
-tagged `local_sim` and can never be mistaken for evidence:
+The estate starts empty and there is no probe attached, so there are two buttons
+to press, both on the **Cold Chain Monitor** under **Live feed**. There is no
+third terminal and no command to copy: anything a demonstration needs every
+single time belongs on a button.
 
-**To show an outage in a demo**, compressed, one cycle, then it stops:
+**1. Load demonstration estate** (`POST /v1/demo/estate`) registers seven example
+appliances across five real facilities: three in one room with three different
+thermal models, an ice-lined unit in another province, and a cooler box at a
+depot. They hold **no stock** until you record a delivery under **Stock in and
+out**.
 
-```powershell
-python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage --cycles 1
-```
+**2. Start live feed** (`POST /v1/simulator/start`) runs the estate in **real
+time**. Each appliance runs **its own registered thermal model**: its decay
+constant, its ice reserve, its own compressor duty cycle, its own door traffic
+and its own luck with the grid, all seeded from its asset id so the same fridge
+behaves the same way on every run. A demonstration has to be repeatable, and an
+estate where every unit behaves identically is one fridge copied seven times,
+which shows nothing.
 
-Watch the Cold Chain Monitor. The appliance warms, climbs the priority order,
-and eventually we fold the warming curve into that appliance's twin by
-itself.
+When a unit loses power it warms on its **own** decay constant and its **own**
+ice reserve, which is exactly the appliance model the rest of the system uses,
+and the outage duration is drawn from the same cause profiles the risk engine
+uses. When power returns it pulls back down at a recovery rate, because a fridge
+does not teleport back to 5 °C.
 
-**To keep the whole estate reporting for as long as the system is running:**
+`GET /v1/simulator` reports what every unit is doing. `POST /v1/simulator/stop`
+stops it. `POST /v1/simulator/event` is the three buttons below the table:
 
-```powershell
-python -m app.local_probe_feed --all
-```
+- **Cut power** on one unit. Watch the fridge with the perished door seal bend
+  its trace within a minute while the ice-lined unit barely moves.
+- **Restore power**, and watch the recovery.
+- **Open door**, one step of warm air that then decays away.
 
-These are two different modes and the difference is not arbitrary. The demo run
-compresses six simulated hours into four minutes, which is what makes an outage
-watchable, and it is precisely why it cannot be left running: the simulated
-clock is anchored so the newest reading lands at about now, so keep going and
-the timestamps march forward at 90× and are soon hours in the future. That is
-not cosmetic. Warming episodes are ordered by measurement time, so simulated
-data dated ahead of real time sorts as *newer* than the first genuine hardware
-reading, burying the one measurement that turns verification into validation.
+Every reading is tagged `local_sim`, is reported everywhere as a simulated feed,
+and is **never** reported as hardware. Nothing here compresses hours into
+minutes, so nothing it produces can teach a digital twin a decay constant no
+refrigerator has. That restraint is the point: a compressed feed anchors its
+clock so the newest reading lands at about now, so leaving one running marches
+the timestamps into the future, and since warming episodes are ordered by
+measurement time, simulated data dated ahead of real time sorts as *newer* than
+the first genuine hardware reading and buries the one measurement that turns
+verification into validation.
 
-`--all` runs at **1× real time with wall-clock timestamps**, so the curve and
-the clock describe the same event indefinitely, feeds every registered appliance
-from one process, staggers them around the cycle so the estate does not warm and
-cool in unison, and survives the backend restarting underneath it. Compression
-and an unbounded run are mutually exclusive; this mode picks the unbounded one.
+`python -m app.local_probe_feed` still exists for a scripted, single-appliance
+scenario. It is no longer how you start a feed.
 
 ### To check nothing is broken before a demo
 
@@ -820,9 +979,10 @@ uv run pytest
 uv run python tests/harness/run_dashboard.py .
 ```
 
-The second one executes the whole dashboard against a stubbed interface with
-every button pressed. It catches the class of error that otherwise appears when
-somebody clicks a tab in front of an audience.
+698 tests across 31 modules. The second one executes the whole dashboard against
+a stubbed interface with every button pressed, across eight scenarios. It catches
+the class of error that otherwise appears when somebody clicks a tab in front of
+an audience.
 
 ---
 
@@ -858,9 +1018,13 @@ somebody clicks a tab in front of an audience.
 
 The important loops:
 
-- **A reading arrives** → stored permanently → the appliance's exposure updates
-  → a warming episode may be detected and folded into its twin → a prediction
-  may be written down → an earlier prediction may become scoreable.
+- **A reading arrives** → stored permanently → every stock batch that was in that
+  appliance at that moment ages, and no others → a warming episode may be
+  detected and folded into its twin → a prediction may be written down → an
+  earlier prediction may become scoreable.
+- **A delivery is recorded** → a new batch with its own clock and its own
+  history → it ages only from that moment on, and at a restart its exposure is
+  rebuilt from the readings, never read back from a stored number.
 - **A twin improves** → every margin, probability and recommendation for that
   appliance is computed from a better `k`, automatically.
 - **The monitor finds stock at risk** → it appears in Dispatch with one click →
@@ -873,8 +1037,8 @@ The important loops:
 
 ### Where everything is kept
 
-Readings, positions, calibrations and predictions live in a single **SQLite**
-file. This choice is deliberate:
+Readings, positions, calibrations, stock batches and predictions live in a single
+**SQLite** file, schema v5, twelve tables. This choice is deliberate:
 
 - **It works offline.** A clinic in uMkhanyakude is exactly where the network is
   least reliable and the fridge is most at risk. A database that needs a server
@@ -912,8 +1076,14 @@ on itself honestly.
 
 **Simulated, and permanently labelled:**
 
-- Readings from `local_probe_feed`, tagged `local_sim`.
+- Readings from the built-in live simulated estate, tagged `local_sim`. Every
+  response that carries them says it is a simulated feed, never hardware.
+- Readings from the scripted `local_probe_feed`, also tagged `local_sim`.
 - Readings from a Wokwi circuit simulation, tagged `wokwi`.
+- The **packaging lag constants** (0 h, 0.25 h, 0.75 h, 2 h). These are
+  indicative engineering estimates and not measurements, they are labelled
+  indicative wherever they appear, and the conservative rule means the verdict
+  never rests on the lag alone.
 
 **The rules that keep these apart:**
 
@@ -956,6 +1126,11 @@ Aluminium adjuvants are destroyed by freezing.
 
 **Ambient**, the temperature of the surrounding air.
 
+**Batch (stock batch)**, one delivery of one product into one appliance, with
+its own lot, expiry, packaging, time in and time out. It is the thing a verdict
+is actually about. A reading ages only the batches that were in the fridge when
+it was taken.
+
 **Arrhenius relationship**, the standard chemistry describing how reaction
 rates speed up with temperature. Used here to convert a temperature history into
 accumulated damage.
@@ -992,7 +1167,11 @@ cause the same total degradation as a varying real history.
 varied inputs to see the distribution of outcomes.
 
 **PQS**, the WHO's Performance, Quality and Safety standard for cold chain
-equipment.
+equipment. WHO/PQS/E006/IN05.4 is the vial monitor specification our heat budget
+kinetics are read from.
+
+**Thermal lag (tau)**, the first-order time constant between the fridge air and
+the vial contents, set by packaging. Indicative, not measured.
 
 **TRL**, Technology Readiness Level. TRL 4 means validated in a laboratory
 environment.
