@@ -205,3 +205,164 @@ def password_change(request):
         return redirect("portal:home")
     return render(request, "accounts/password_change.html",
                   {"form": form, "forced": profile.must_change_password})
+
+
+# ---------------------------------------------------------------------------
+# POPIA: notice, choices, and the person's own information
+# ---------------------------------------------------------------------------
+from . import privacy as _privacy  # noqa: E402
+from .models import PrivacyDecision, TrainingAcknowledgement  # noqa: E402
+
+
+class PrivacyForm(forms.Form):
+    acknowledged = forms.BooleanField(required=True, error_messages={
+        "required": "Tick the box to confirm you have read the notice. Without it the platform cannot be used, "
+                    "because the processing it describes is how the platform works."})
+    consent_email = forms.BooleanField(required=False)
+    email = forms.EmailField(required=False)
+    consent_staff_number = forms.BooleanField(required=False)
+    staff_number = forms.CharField(max_length=32, required=False, strip=True)
+
+    def __init__(self, *args, has_staff_hash=False, **kwargs):
+        self.has_staff_hash = has_staff_hash
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        d = super().clean()
+        if d.get("consent_email") and not d.get("email"):
+            self.add_error("email", "Type the email address you agree to us keeping, or untick the box.")
+        if d.get("consent_staff_number") and not d.get("staff_number") and not self.has_staff_hash:
+            self.add_error("staff_number", "Type your staff number, or untick the box.")
+        return d
+
+
+def _apply_choices(request, d: dict, *, require_ack: bool) -> PrivacyDecision:
+    """Save the choices and make the stored data match them at once."""
+    user = request.user
+    profile = profile_for(user)
+    before = _privacy.latest(user)
+    with transaction.atomic():
+        if d.get("consent_email"):
+            user.email = d["email"]
+        else:
+            user.email = ""                               # withdrawn or never given: deleted now
+        user.save(update_fields=["email"])
+        if d.get("consent_staff_number"):
+            if d.get("staff_number"):
+                profile.staff_ref_hash = security.pseudonymise_staff_number(d["staff_number"])
+        else:
+            profile.staff_ref_hash = ""
+        profile.save(update_fields=["staff_ref_hash"])
+        decision = PrivacyDecision.objects.create(
+            user=user, notice_version=_privacy.NOTICE_VERSION,
+            acknowledged=bool(d.get("acknowledged")) or (not require_ack and bool(before and before.acknowledged)),
+            consent_email=bool(d.get("consent_email")),
+            consent_staff_number=bool(d.get("consent_staff_number")))
+    if require_ack:
+        record("privacy_acknowledged", request=request, target_type="privacy_notice",
+               target_id=_privacy.NOTICE_VERSION)
+    for field, label in (("consent_email", "email address"), ("consent_staff_number", "staff number")):
+        was = bool(getattr(before, field, False)) if before else False
+        now = getattr(decision, field)
+        if now != was or (before is None and now):
+            record("consent_given" if now else "consent_withdrawn", request=request,
+                   target_type="consent", target_id=label, detail={"notice_version": _privacy.NOTICE_VERSION})
+    request.session["cp_privacy_ok"] = _privacy.NOTICE_VERSION
+    return decision
+
+
+def _notice_ctx():
+    return {"register": _privacy.REGISTER, "officer": _privacy.officer(),
+            "version": _privacy.NOTICE_VERSION, "not_collected": _privacy.NOT_COLLECTED}
+
+
+@login_not_required
+@require_http_methods(["GET"])
+def privacy_notice(request):
+    """The notice itself, readable before signing in (s18: at or before collection)."""
+    return render(request, "accounts/privacy_notice.html", _notice_ctx())
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def privacy_confirm(request):
+    profile = profile_for(request.user)
+    before = _privacy.latest(request.user)
+    initial = {"email": request.user.email,
+               "consent_email": bool(before and before.consent_email),
+               "consent_staff_number": bool(before and before.consent_staff_number)}
+    form = PrivacyForm(request.POST if request.method == "POST" else None, initial=initial, has_staff_hash=bool(profile.staff_ref_hash))
+    if request.method == "POST" and form.is_valid():
+        _apply_choices(request, form.cleaned_data, require_ack=True)
+        messages.success(request, "Thank you. You can see and change what is kept about you under My information.")
+        return redirect("portal:home")
+    ctx = _notice_ctx()
+    ctx.update({"form": form, "existing_email": request.user.email,
+                "existing_staff": bool(profile.staff_ref_hash), "renewal": before is not None})
+    return render(request, "accounts/privacy_confirm.html", ctx)
+
+
+def _my_data(user) -> dict:
+    """Everything the platform database holds that is about this person (s23)."""
+    from audit.models import AuditEvent
+    from portal.models import ActionRequest
+
+    profile = profile_for(user)
+    audit = AuditEvent.objects.filter(actor_id=user.pk).order_by("-seq")
+    return {
+        "account": {"username": user.get_username(), "first_name": user.first_name,
+                    "last_name": user.last_name, "email": user.email,
+                    "active": user.is_active, "date_joined": user.date_joined.isoformat(),
+                    "last_login": user.last_login.isoformat() if user.last_login else None,
+                    "roles": [g.name for g in user.groups.all()],
+                    "staff_number_stored": "yes, as a scrambled value only" if profile.staff_ref_hash else "no",
+                    "authenticator_set_up": profile.totp_confirmed},
+        "privacy_decisions": [{"notice_version": d.notice_version, "acknowledged": d.acknowledged,
+                               "consent_email": d.consent_email,
+                               "consent_staff_number": d.consent_staff_number,
+                               "decided_at": d.decided_at.isoformat()}
+                              for d in PrivacyDecision.objects.filter(user=user)],
+        "training_confirmations": [{"area": t.area, "statement_version": t.statement_version,
+                                    "at": t.acknowledged_at.isoformat()}
+                                   for t in TrainingAcknowledgement.objects.filter(user=user)],
+        "action_requests_made": [{"ref": r.ref, "action": r.action, "status": r.status,
+                                  "created_at": r.created_at.isoformat()}
+                                 for r in ActionRequest.objects.filter(requested_by=user)],
+        "action_requests_signed": [{"ref": r.ref, "decision": r.status,
+                                    "at": r.decided_at.isoformat() if r.decided_at else None}
+                                   for r in ActionRequest.objects.filter(decided_by=user)],
+        "audit_trail": {"entries": audit.count(),
+                        "recent": [{"seq": e.seq, "at": e.ts.isoformat(), "action": e.action,
+                                    "target": f"{e.target_type}:{e.target_id}".strip(":"),
+                                    "outcome": e.outcome, "ip": e.ip}
+                                   for e in audit[:200]]},
+    }
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def my_information(request):
+    profile = profile_for(request.user)
+    before = _privacy.latest(request.user)
+    initial = {"email": request.user.email, "acknowledged": True,
+               "consent_email": bool(before and before.consent_email),
+               "consent_staff_number": bool(before and before.consent_staff_number)}
+    form = PrivacyForm(request.POST if request.method == "POST" else None, initial=initial, has_staff_hash=bool(profile.staff_ref_hash))
+    if request.method == "POST":
+        if request.POST.get("download") == "1":
+            import json
+
+            from django.http import HttpResponse
+            record("personal_data_exported", request=request, target_type="user", target_id=request.user.pk)
+            resp = HttpResponse(json.dumps(_my_data(request.user), indent=2),
+                                content_type="application/json; charset=utf-8")
+            resp["Content-Disposition"] = f'attachment; filename="my-information-{request.user.get_username()}.json"'
+            return resp
+        if form.is_valid():
+            _apply_choices(request, form.cleaned_data, require_ack=False)
+            messages.success(request, "Saved. Anything you withdrew consent for has been deleted.")
+            return redirect("accounts:my_information")
+    ctx = _notice_ctx()
+    ctx.update({"form": form, "data": _my_data(request.user), "decision": before,
+                "existing_staff": bool(profile.staff_ref_hash)})
+    return render(request, "accounts/my_information.html", ctx)

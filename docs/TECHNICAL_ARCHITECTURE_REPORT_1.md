@@ -9,7 +9,7 @@
 | Entry | Category A, TRL 4, **Track 3 primary** (Secure Workflow and Referral Systems), with Track 1 (device) and Track 2 (AI) integrated |
 | Report date | 18 September 2026 (Part B added 20 September; stock batches, the live estate and the second audit added 24 September 2026) |
 | Code base | `MedTech-Innovation` (Kedro project `coldproof_sa`, version 0.1.0) |
-| Verification state | 698 automated tests across 31 modules passing; dashboard harness 8 scenarios and 32 structural checks; `kedro run --pipeline analysis` 15 of 15 nodes; all 72 HTTP endpoints exercised with no server errors |
+| Verification state | 715 automated tests across 33 modules passing; dashboard harness 8 scenarios and 32 structural checks; `kedro run --pipeline analysis` 15 of 15 nodes; all 72 HTTP endpoints exercised with no server errors |
 | Audience | Technical judges, engineering reviewers, deployment partners |
 
 ---
@@ -975,7 +975,7 @@ sat in `.env.example` must be treated as disclosed and rotated.
 
 ## 15. Quality engineering and verification
 
-### 15.1 Test suite: 698 tests, 31 modules, all passing
+### 15.1 Test suite: 715 tests, 33 modules, all passing
 
 | Module | Tests | Focus |
 |---|---|---|
@@ -1048,7 +1048,7 @@ against a copy of the project folder with the national road graph loaded:
 
 | Check | Result |
 |---|---|
-| `pytest` | 698 passed |
+| `pytest` | 715 passed |
 | Dashboard harness | 13 of 13 |
 | `kedro run --pipeline analysis` | 15 of 15 nodes, about 30 s |
 | Smoke test of every endpoint (about 70 requests, happy and error paths) | No 5xx, nothing over 3 s |
@@ -1273,7 +1273,7 @@ No custom hardware. Drivers run the free Traccar Client app, which posts to
 
 | Measure | Result | Date and basis |
 |---|---|---|
-| Automated test suite | 698 of 698 pass (31 modules) | 24 Sep 2026, test environment |
+| Automated test suite | 715 of 715 pass (33 modules) | 24 Sep 2026, test environment |
 | Internal validation suite | 19 pass, 0 fail, 1 skip of 20 | 18 Sep 2026; the skip needs a physical probe |
 | Dashboard interface harness | 8 scenarios and 32 structural checks | 24 Sep 2026, includes a backend-down case |
 | Analysis pipeline | 15 of 15 steps in about 26 to 31 s | 18 Sep 2026 |
@@ -1378,7 +1378,7 @@ yet been run in the field.
 
 ### 24.3 Release process
 
-1. Change made on a branch; full test suite (698 tests) and dashboard harness
+1. Change made on a branch; full test suite (715 tests) and dashboard harness
    (8 scenarios, 32 structural checks) must pass.
 2. `kedro run --pipeline analysis` and the validation suite re-run.
 3. Installed at one site first; watched for one working day.

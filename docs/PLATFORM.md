@@ -32,8 +32,9 @@ charts keep their canvas, zoom and hover, expanders stay as the user left them,
 and a field someone is typing in is never overwritten. Forms answer in place,
 without reloading the page.
 
-**Removed on request (24 September):** the AI Advisory tab and the live vehicle
-panel. **Added:** the Data tab (the data models and every stored record,
+**Removed on request (24 September):** the live vehicle panel. The AI Advisory
+tab was removed and then **brought back the same day in a new form** (section 8):
+it now says what to do, and decisions go through signed action requests. **Added:** the Data tab (the data models and every stored record,
 read-only, Administrator only), the System tab, and an on-screen training guide
 behind the Interruption Simulator's training gate.
 
@@ -91,6 +92,8 @@ further permission. Both are checked on the server for every request.
 | Tab | Clinical User | Manager | Administrator | Service endpoints behind it |
 |---|:-:|:-:|:-:|---|
 | Cold Chain Monitor | yes | yes | yes | `/v1/assets…`, `/v1/simulator…`, `/v1/demo/estate`, `/v1/facilities`, `/v1/products` |
+| AI Advisory | yes | yes | yes | `GET /v1/assets`, `GET /v1/ai/status`, `POST /v1/ai/advisory` |
+| Action Requests | yes (own requests) | yes (all, signs) | yes (all, signs) | none (platform database) |
 | Interruption Simulator | no | yes (training gate) | yes | `GET /v1/storage/causes`, `POST /v1/storage/simulate` |
 | Digital Twins | no | no | yes | `GET /v1/twins`, `GET /v1/twins/{id}`, `GET /v1/twins/{id}/forecast`, `POST /v1/twins/calibrate` |
 | Dispatch & Routing | no | yes (training gate) | yes | `/v1/dispatch/candidates`, `/v1/trip/evaluate`, `/v1/trip/conditions`, `/v1/trip/plan`, `/v1/facilities/nearest`, `/v1/consignments…` |
@@ -109,6 +112,8 @@ Only Administrators see the facility sources and the list of degraded modes.
 | Action | Clinical User | Manager | Administrator |
 |---|:-:|:-:|:-:|
 | Record stock in and out (`record_stock`) | yes | yes | yes |
+| Submit an action request or record a protective action (`request_action`) | yes | yes | yes |
+| Approve, reject or review action requests, signed with the authenticator (`approve_action`) | no | yes | yes |
 | Register, update, decommission, restore an appliance (`manage_appliances`) | no | yes | yes |
 | Purge an appliance's record permanently (`purge_appliances`) | no | no | yes |
 | Start or stop the simulated feed, cut power, open a door (`control_simulator`) | no | no | yes |
@@ -185,7 +190,7 @@ Every panel of `app/dashboard.py`, where it now lives. Nothing was dropped.
 | Dispatch: nearest drop points | Same |
 | Dispatch: live vehicle (Traccar) | **Removed on request.** Hospitals track vehicles with their own systems. The service still accepts fixes on its fleet routes, so nothing downstream broke |
 | Weather: warnings, ambient, alert, route profile | Same |
-| AI Advisory: mode, boundary, force deterministic, briefing, download | **Removed on request.** The service's `/v1/ai` endpoints and the engine are unchanged |
+| AI Advisory: mode, boundary, force deterministic, briefing, download | Same briefing and download, plus a deterministic **What to do now** panel and links to action requests (section 8) |
 | Validation: run, tally, table, notes, report download, predict-then-check (filters, integrity warning, metrics, regimes, expired, horizons, every forecast, CSV, scatter) | Same |
 | (none) | Sign-in, second factor, roles, audit trail in plain English, users, and a System tab showing which settings and keys were loaded (see `docs/CONFIGURATION.md`) |
 
@@ -315,15 +320,58 @@ can be rotated without restarting code paths that cached it.
 
 ---
 
-## 8. AI Advisory (removed)
+## 8. AI Advisory and action requests
 
-The AI Advisory tab was taken off the platform on 24 September 2026 at the
-owner's request. Nothing was lost from the decision path, because the tab never
-held a decision: the deterministic engine decides every disposition, and the
-briefing only explained it. The service keeps its `/v1/ai/status` and
-`/v1/ai/advisory` endpoints and the optional local model (`uv sync --extra ai`),
-so the tab can be restored later without touching the engine. Past
-`advisory_requested` entries in the audit trail still read as sentences.
+**Why it came back.** A Clinical User facing a sudden alarm needs to know what
+to do, not only what the numbers are. The tab now has two parts, kept apart:
+
+* **What to do now** (`web/portal/actions_policy.py`). Numbered steps built
+  from the engine's own verdicts on the appliance: a freeze excursion, a
+  DISCARD verdict, an Act-now or At-risk tier, a REVIEW verdict, a cold room.
+  Deterministic, the same with or without a language model, and covered by
+  tests.
+* **Explain it in plain language.** The same briefing as before: the local
+  model when installed, otherwise the template. The platform sends only the
+  appliance id. It explains a decision already made and never changes one.
+
+Every appliance card on the monitor has a **What should I do?** button that
+opens the tab for that appliance.
+
+**Action requests: less dependence on the AI, and executive decisions signed.**
+Each suggested action is one of two kinds:
+
+| Kind | Actions | Rule |
+|---|---|---|
+| Protective | Move stock to a cooler box, quarantine it, prepare backup cooling, report a faulty appliance | Done at once. Recorded, then **reviewed and signed** by a Manager afterwards. Never waits for approval, because a fridge with four minutes of margin cannot wait for a signature |
+| Executive | Discard stock, release REVIEW stock, transfer it, return it to the depot, take an appliance out of service | **Approved and signed** by a Manager before it is carried out |
+
+How it is enforced:
+
+* A request stores who asked, why, and a snapshot of the monitor at that
+  moment (temperature, limits, verdict, priority, margin, MKT, heat budget,
+  freeze flag, reading source). Its content is hashed (SHA-256) on submission.
+* A Manager signs by typing the current code from their authenticator app, the
+  same second factor as sign-in, with replay protection. The signature is an
+  HMAC over the content hash, the decision, the signer and the time, under the
+  audit key. If the stored request is edited afterwards, the page and the
+  printable form say the signature no longer verifies.
+* Nobody signs their own request. A rejection needs a reason. A wrong code
+  signs nothing and is audited.
+* **The stock gate.** A Clinical User cannot record stock as discarded,
+  transferred or returned without quoting an approved, unused request for that
+  appliance and that action. The removal marks the request as carried out and
+  carries its number into the batch's note. Managers act on their own
+  authority, audited.
+* Every step is in the audit trail as a sentence ("mgr approved and signed
+  request AR-2026-0001 (Discard stock on JOZ-FRIDGE-03)").
+* Each request has a **printable form** with signature lines and the
+  fingerprints, and there is a paper form for when the platform is down
+  (`docs/training/forms/ColdProof_SA_Action_Request_Form`).
+
+Managers see a red count on the Action Requests tab when requests are waiting.
+Tests: `web/tests/test_web_actions.py` (guidance, both kinds, signing, own
+request refused, wrong code, rejection reason, the stock gate, tamper
+detection, visibility).
 
 ---
 
@@ -455,9 +503,22 @@ so run it once while online.
 
 ## 13. Verification on this build
 
-* `pytest`: **698 passed** (582 service and domain, 6 service lock-down, 70
+* `pytest`: **715 passed** (582 service and domain, 6 service lock-down, 87
   platform, 32 physics reference, 5 real-data validation, 3 `.env` loading).
   The 17 tests of the retired Streamlit console went with it.
+* **Silent refresh under a slow service** (24 September, after a report that
+  the page still blinked, jumped to the top and lost typed text on the Windows
+  machine). Reproduced by slowing every refresh by 1.5 s and failing every third
+  with a 503: the previous version jumped from 6,673 px to 950 px, because a
+  failed refresh swapped an error page in. Fixed in `web/static/portal/app.js`:
+  a live refresh that fails keeps the last good picture and marks it stale; the
+  scroll position is restored after every live refresh; a field the user has
+  typed in or changed is never reset by a refresh, focused or not, until its
+  form is sent; refreshes pause while the user is in a field of that panel and
+  while the tab is hidden; "Working…" labels show only for something the user
+  pressed; slow refreshes no longer queue behind each other (`hx-sync`). Same
+  test after the fix: scroll unchanged, typed text and choices kept, the panel
+  kept refreshing, no full reloads.
 * **Silent refresh**, checked in a headless browser: across live refreshes the
   chart's canvas element is the same object (zero canvases removed), an open
   expander stays open, and there are no script errors. Run it with

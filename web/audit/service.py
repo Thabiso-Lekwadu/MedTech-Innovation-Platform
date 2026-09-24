@@ -34,6 +34,12 @@ ACTIONS = frozenset({
     "simulation_run", "twin_calibrated", "trip_evaluated", "departure_plan_ranked",
     "consignment_created", "consignment_event", "consignment_sealed",
     "consignment_confirmed", "consignment_verified", "validation_run",
+    # Action requests: recommendation -> request -> signed decision -> done.
+    "action_requested", "action_recorded", "action_approved", "action_rejected",
+    "action_reviewed", "action_completed", "action_cancelled", "action_signature_failed",
+    # POPIA: notice, consent, access and erasure.
+    "privacy_acknowledged", "consent_given", "consent_withdrawn", "personal_data_exported",
+    "personal_data_erased",
 })
 
 

@@ -15,7 +15,7 @@ Everything runs through [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra app --extra web   # the pipeline, the service, the platform and the console
 uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
-uv run pytest                 # 698 tests
+uv run pytest                 # 715 tests
 ```
 
 **The platform (24 September 2026).** People now use ColdProof SA through a
@@ -110,7 +110,7 @@ app/                 FastAPI service, route map, MQTT bridge, Traccar client,
 web/                 the signed-in platform (Django): accounts, roles, audit
                      trail, and one module per tab under web/portal/views/
 hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
-tests/               698 tests across 31 modules: domain library, stock
+tests/               715 tests across 33 modules: domain library, stock
                      batches, digital twin, sensors & telematics, durable
                      store, registration lifecycle, route cost model, custody
                      persistence, weather providers, pipeline contracts, the
@@ -761,7 +761,7 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing, 24 September 2026:** 698 tests across 31 modules, run
+**Tested and passing, 24 September 2026:** 715 tests across 33 modules, run
 with the real pytest, the real Kedro 0.19.15 and the real FastAPI against a
 copy of this folder with the national road graph loaded: 91 on the domain
 library, 50 on SAWS weather warnings, 46 pipeline contract tests, 44 on the

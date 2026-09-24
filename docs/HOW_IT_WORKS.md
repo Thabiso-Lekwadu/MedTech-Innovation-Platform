@@ -979,7 +979,7 @@ uv run pytest
 uv run python tests/harness/run_dashboard.py .
 ```
 
-698 tests across 31 modules. The second one executes the whole dashboard against
+715 tests across 33 modules. The second one executes the whole dashboard against
 a stubbed interface with every button pressed, across eight scenarios. It catches
 the class of error that otherwise appears when somebody clicks a tab in front of
 an audience.

@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.models import Profile
-from accounts.security import generate_temporary_password, pseudonymise_staff_number
+from accounts.security import generate_temporary_password
 from audit.models import AuditEvent
 from audit.describe import describe
 from audit.service import record, verify_chain
@@ -118,10 +118,10 @@ class NewUserForm(forms.Form):
                                 help_text="Letters, digits, dot, dash and underscore.")
     first_name = forms.CharField(max_length=150, required=False)
     last_name = forms.CharField(max_length=150, required=False)
-    email = forms.EmailField(required=False)
     role = forms.ChoiceField(choices=[(r, r) for r in ROLES])
-    staff_number = forms.CharField(max_length=32, required=False,
-                                   help_text="Stored only as a salted one-way hash.")
+    # No email or staff number here: they are optional, on consent, and POPIA
+    # s12 asks that they come from the person directly. Each user adds them
+    # on "My information" if they choose to.
 
     def clean_username(self):
         name = self.cleaned_data["username"]
@@ -142,17 +142,16 @@ def users(request):
             u = User.objects.create_user(
                 username=form.cleaned_data["username"], password=temp,
                 first_name=form.cleaned_data["first_name"],
-                last_name=form.cleaned_data["last_name"], email=form.cleaned_data["email"])
-            Profile.objects.create(user=u, must_change_password=True,
-                                   staff_ref_hash=pseudonymise_staff_number(
-                                       form.cleaned_data["staff_number"]))
+                last_name=form.cleaned_data["last_name"])
+            Profile.objects.create(user=u, must_change_password=True)
             u.groups.set([Group.objects.get(name=form.cleaned_data["role"])])
         issued = {"username": u.username, "password": temp}
         form = NewUserForm()
     people = []
     for u in User.objects.order_by("username").prefetch_related("groups"):
         prof = Profile.objects.filter(user=u).first()
-        people.append({"u": u, "role": primary_role(u) or "(none)",
+        pd = u.privacy_decisions.first()
+        people.append({"u": u, "role": primary_role(u) or "(none)", "privacy": pd,
                        "locked": bool(prof and prof.is_locked()),
                        "mfa": bool(prof and prof.totp_confirmed), "superuser": u.is_superuser})
     return render(request, "portal/users.html", {"form": form, "people": people,

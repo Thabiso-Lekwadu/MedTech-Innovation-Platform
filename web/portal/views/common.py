@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.contrib import messages
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.models import TrainingAcknowledgement
 from audit.service import record
@@ -13,7 +13,8 @@ from audit.service import record
 from .. import backend
 from ..context import service_health
 from ..decorators import is_partial, signed_in_only
-from ..rbac import AREAS_BY_KEY, MANAGER, TRAINING_STATEMENT_VERSION, areas_for, can, roles_of
+from ..rbac import (ADMINISTRATOR, AREAS_BY_KEY, CLINICAL, MANAGER, TRAINING_STATEMENT_VERSION,
+                    areas_for, can, primary_role, roles_of)
 
 SERVICE_ERRORS = (backend.BackendUnavailable, backend.BackendError)
 
@@ -57,24 +58,71 @@ def status(request):
     return render(request, "portal/_sidebar.html", {"health": service_health()})
 
 
-#: The training material behind each training gate, kept in docs/ so the
-#: printed copy and the on-screen copy are the same file.
-TRAINING_GUIDES = {"simulation": "TRAINING_INTERRUPTION_SIMULATOR.md"}
+#: The training library, all in docs/training/ so the printed copy and the
+#: on-screen copy are the same file. slug -> (file, title, roles it is for).
+TRAINING_DIR = "docs/training"
+TRAINING_DOCS = {
+    "manual-clinical-user": ("MANUAL_CLINICAL_USER.md", "User manual: Clinical User",
+                             (CLINICAL, MANAGER, ADMINISTRATOR)),
+    "manual-manager": ("MANUAL_MANAGER.md", "User manual: Manager", (MANAGER, ADMINISTRATOR)),
+    "manual-administrator": ("MANUAL_ADMINISTRATOR.md", "User manual: Administrator", (ADMINISTRATOR,)),
+    "training-interruption-simulator": ("TRAINING_INTERRUPTION_SIMULATOR.md",
+                                        "Training: Interruption Simulator", (MANAGER, ADMINISTRATOR)),
+    "training-dispatch-and-routing": ("TRAINING_DISPATCH_AND_ROUTING.md",
+                                      "Training: Dispatch & Routing", (MANAGER, ADMINISTRATOR)),
+}
+#: The guide behind each training gate.
+TRAINING_GUIDES = {"simulation": "training-interruption-simulator",
+                   "dispatch": "training-dispatch-and-routing"}
+#: Printable forms, served by exact name only.
+TRAINING_FORMS = [
+    ("ColdProof_SA_Training_Record_and_Signoff", "Training record and sign-off",
+     "One per person: material completed, practice runs, knowledge check, signatures."),
+    ("ColdProof_SA_Competency_Checklist", "Competency checklist",
+     "The assessor watches each task being done on the platform, per role."),
+    ("ColdProof_SA_Training_Attendance_Register", "Training attendance register",
+     "One per session; everyone present signs."),
+    ("ColdProof_SA_Action_Request_Form", "Action request form (paper)",
+     "Only when the platform is down. Protect the stock first, then fill it in; enter it on the platform later."),
+]
 
 
 @signed_in_only
-def training_guide(request, area_key: str):
+@require_GET
+def help_index(request):
+    role = primary_role(request.user)
+    docs = [{"slug": k, "title": t, "file": f"{TRAINING_DIR}/{f}", "mine": role in roles}
+            for k, (f, t, roles) in TRAINING_DOCS.items()]
+    return render(request, "portal/help.html", {
+        "mine": [d for d in docs if d["mine"]], "other": [d for d in docs if not d["mine"]],
+        "forms": TRAINING_FORMS, "role": role})
+
+
+@signed_in_only
+@require_GET
+def help_doc(request, slug: str):
     from ..render import briefing_html
 
-    name = TRAINING_GUIDES.get(area_key)
-    spec = AREAS_BY_KEY.get(area_key)
-    if not name or spec is None:
+    entry = TRAINING_DOCS.get(slug)
+    if entry is None:
         raise Http404
-    text = (settings.ROOT / "docs" / name).read_text(encoding="utf-8")
-    title = text.splitlines()[0].lstrip("# ").strip()
+    name, title, _roles = entry
+    text = (settings.ROOT / TRAINING_DIR / name).read_text(encoding="utf-8")
     body = "\n".join(text.splitlines()[1:])
     return render(request, "portal/training_guide.html",
-                  {"area": spec, "title": title, "guide": briefing_html(body), "file": f"docs/{name}"})
+                  {"title": title, "guide": briefing_html(body), "file": f"{TRAINING_DIR}/{name}"})
+
+
+@signed_in_only
+@require_GET
+def help_form(request, name: str, ext: str):
+    if ext not in ("docx", "pdf") or name not in {f[0] for f in TRAINING_FORMS}:
+        raise Http404
+    path = settings.ROOT / TRAINING_DIR / "forms" / f"{name}.{ext}"
+    if not path.exists():
+        raise Http404
+    record("export", request=request, target_type="training_form", target_id=f"{name}.{ext}")
+    return FileResponse(path.open("rb"), as_attachment=True, filename=path.name)
 
 
 @signed_in_only
@@ -96,7 +144,7 @@ def training(request, area_key: str):
             return redirect(spec.url_name)
     return render(request, "portal/training.html", {"area": spec,
                                                     "version": TRAINING_STATEMENT_VERSION,
-                                                    "has_guide": spec.key in TRAINING_GUIDES})
+                                                    "guide_slug": TRAINING_GUIDES.get(spec.key)})
 
 
 def products() -> dict:

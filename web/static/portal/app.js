@@ -214,6 +214,40 @@
     initAutoSubmit(root);
   }
 
+  // --- what the user is working on ---------------------------------------------------
+  // A field the user has typed in or changed. A live refresh never overwrites
+  // it, whether or not it still has focus, until its form is submitted.
+  var edited = new WeakSet();
+  function markEdited(evt) {
+    var t = evt.target;
+    if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+      edited.add(t);
+      if (t.form) { t.form._cpDirty = true; }
+    }
+  }
+  document.addEventListener("input", markEdited, true);
+  document.addEventListener("change", markEdited, true);
+  function clearEdited(form) {
+    if (!form || !form.elements) return;
+    form._cpDirty = false;
+    Array.prototype.forEach.call(form.elements, function (el) { edited.delete(el); });
+  }
+  document.addEventListener("submit", function (evt) { clearEdited(evt.target); }, true);
+
+  // A "live" request is one the page makes by itself: a timed refresh, or a
+  // refresh another panel asked for. The user did not press anything.
+  function isLive(elt) {
+    var t = (elt && elt.getAttribute && elt.getAttribute("hx-trigger")) || "";
+    return /\bevery\b|cp-refresh|cp-feed|cp-estate/.test(t);
+  }
+  function busyIn(region) {
+    if (!region || !region.querySelectorAll) return false;
+    // Only while the user is in a field right now. A form they filled and left
+    // keeps refreshing around them; the morph rules above keep their values.
+    var a = document.activeElement;
+    return !!(a && region.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+
   // --- silent refresh (idiomorph) ---------------------------------------------------
   // Live panels are morphed, not replaced: only what changed is touched. Three
   // rules keep that invisible to the person reading: a chart's drawing surface
@@ -230,6 +264,9 @@
       if (name === "open" && node.tagName === "DETAILS") return false;
       if (name === "style" && node.classList && node.classList.contains("uhost")) return false;
       if ((name === "data-ready" || name === "data-pending") ) return false;
+      // Never reset what the user typed, ticked or chose.
+      if ((name === "value" || name === "checked") && edited.has(node)) return false;
+      if (name === "selected" && node.parentElement && edited.has(node.closest("select"))) return false;
       return true;
     };
     d.callbacks.beforeNodeRemoved = function (node) {
@@ -253,7 +290,33 @@
 
   // --- htmx integration ------------------------------------------------------------
   var openBefore = {};
+  var scrollBefore = null;
+  // Live refreshes: skipped while the page is hidden or while the user is
+  // working inside the part that would be refreshed.
+  document.addEventListener("htmx:beforeRequest", function (evt) {
+    var elt = evt.detail.elt;
+    if (!isLive(elt)) {
+      if (elt && elt.tagName === "FORM") clearEdited(elt);
+      return;
+    }
+    var region = evt.detail.target || elt;
+    if (document.hidden || busyIn(region)) { evt.preventDefault(); }
+  });
   document.addEventListener("htmx:beforeSwap", function (evt) {
+    if (isLive(evt.detail.elt)) {
+      var status = evt.detail.xhr ? evt.detail.xhr.status : 200;
+      if (status >= 400 || status === 0) {
+        // A live refresh that failed keeps the last good picture and says it
+        // is stale, instead of swapping an error page in and moving the page.
+        evt.detail.shouldSwap = false;
+        var badge = document.querySelector(".live");
+        if (badge) badge.classList.add("stale");
+        return;
+      }
+      scrollBefore = window.scrollY;
+    } else {
+      scrollBefore = null;
+    }
     var target = evt.detail.target;
     openBefore = {};
     if (target) {
@@ -282,7 +345,15 @@
       if (d && d.tagName === "DETAILS") d.open = openBefore[id];
     });
   });
-  document.addEventListener("htmx:afterSettle", function () { init(document); });
+  document.addEventListener("htmx:afterSettle", function () {
+    init(document);
+    if (scrollBefore !== null && Math.abs(window.scrollY - scrollBefore) > 1) {
+      window.scrollTo(window.scrollX, scrollBefore);
+    }
+    scrollBefore = null;
+    var badge = document.querySelector(".live.stale");
+    if (badge) badge.classList.remove("stale");
+  });
   // A live panel that cannot reach the server keeps its last values and says so.
   document.addEventListener("htmx:sendError", function (evt) {
     var el = evt.detail.elt;

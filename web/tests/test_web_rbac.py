@@ -10,8 +10,8 @@ from portal.rbac import (ADMINISTRATOR, AREAS, CLINICAL, MANAGER, PERMISSIONS,
                          ROLE_PERMISSIONS, TRAINING_STATEMENT_VERSION)
 
 EXPECTED = {
-    CLINICAL: {"monitor"},
-    MANAGER: {"monitor", "simulation", "weather", "dispatch"},
+    CLINICAL: {"monitor", "advisory", "actions"},
+    MANAGER: {"monitor", "advisory", "actions", "simulation", "weather", "dispatch"},
     ADMINISTRATOR: {a.key for a in AREAS},
 }
 
@@ -62,7 +62,7 @@ def test_posting_to_a_refused_area_is_refused(as_role, service):
 def test_navigation_lists_only_the_role_s_areas(as_role, service):
     client, _ = as_role(CLINICAL)
     html = client.get(reverse("portal:monitor")).content.decode()
-    assert "Cold Chain Monitor" in html and "AI Advisory" not in html
+    assert "Cold Chain Monitor" in html and "AI Advisory" in html
     for label in ("Digital Twin", "Validation Suite", "Dispatch", "Audit Trail", "Users"):
         assert label not in html
 
@@ -71,10 +71,10 @@ def test_navigation_lists_only_the_role_s_areas(as_role, service):
 def test_every_route_is_either_public_by_design_or_checked(client):
     """Walk the whole URL configuration. A new view that forgets its check
     fails here rather than in a security review."""
-    public = {"accounts:login"}
-    signed_in_only = {"portal:home", "portal:training", "portal:training_guide", "portal:status"}
+    public = {"accounts:login", "accounts:privacy_notice"}
+    signed_in_only = {"portal:home", "portal:training", "portal:help", "portal:help_doc", "portal:help_form", "portal:status"}
     account_pages = {"accounts:logout", "accounts:mfa_verify", "accounts:mfa_enrol",
-                     "accounts:password_change"}
+                     "accounts:password_change", "accounts:privacy_confirm", "accounts:my_information"}
 
     def walk(resolver, ns=""):
         for p in resolver.url_patterns:

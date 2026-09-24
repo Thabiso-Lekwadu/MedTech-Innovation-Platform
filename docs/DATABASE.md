@@ -20,6 +20,31 @@ download the table or the filtered rows as CSV. It is read-only: the service's
 file is opened in SQLite's read-only mode. Password hashes, authenticator
 secrets and session contents are never shown.
 
+### Should the data be shown inside the platform?
+
+Yes, as it is now: read-only, Administrator only, every export audited. It is
+the quickest way to answer "is that reading really stored?" in front of an
+auditor, and it needs no database skills or extra software. It is not the tool
+for heavy analysis, and it does not replace direct database access.
+
+When ColdProof SA is hosted centrally on **PostgreSQL**, the database
+administrator should also have a **read-only database account** and work with
+the database directly: pgAdmin or SQL scripts for extracts, and a reporting tool
+such as Metabase, Superset or Power BI for dashboards across sites. Give the
+reporting tool the read-only account, never the platform's own.
+
+**Prometheus is not a place for this data.** It stores numeric time series for
+monitoring the system itself (is the service up, how fast are requests, how
+full is the disk), with alerts on top, usually shown in Grafana. It is a good
+addition for operations once the system is hosted. It cannot hold appliance
+records, stock batches, custody chains or an audit trail, and it should not.
+
+Two things to change before hosting. The service store is written with
+portable SQL, but today it connects to SQLite only; it needs a PostgreSQL
+connection added. And the Data tab reads the service store as a SQLite file, so
+its service section needs the same change. The platform database already runs
+on either.
+
 ## 0. See the schema of both at once
 
 ```powershell

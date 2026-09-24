@@ -85,12 +85,22 @@ Make keys with `uv run coldproof-build --keygen`. The full walk-through is in
 | `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | Only for `app/mqtt_bridge.py`. The broker your probes publish to |
 | `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | Only for polling an existing Traccar server with `app/traccar_client.py`. The platform itself no longer shows live vehicles |
 
-### Local AI model (optional, service only)
+### Local AI model (optional)
 
-The platform no longer has an AI Advisory tab. The service still offers
-`/v1/ai/status` and `/v1/ai/advisory`, and can use a local model if you install
-it with `uv sync --extra app --extra web --extra ai`. Nothing on the platform
-needs it. `COLDPROOF_AI_MODEL` and `COLDPROOF_AI_MAX_TOKENS` configure it.
+The AI Advisory tab works without any model: its "What to do now" steps come
+from the engine, and its plain-language explanation falls back to a written
+template. To have the explanation written by a local model instead, install it
+with `uv sync --extra app --extra web --extra ai` and restart the service. The
+first explanation downloads the model (about 3 GB) once. `COLDPROOF_AI_MODEL` and `COLDPROOF_AI_MAX_TOKENS` configure it.
+
+### POPIA (shown on the privacy notice)
+
+| Setting | What it does |
+|---|---|
+| `COLDPROOF_ORG_NAME` | The organisation responsible for the personal information (the "responsible party") |
+| `COLDPROOF_INFO_OFFICER_NAME`, `_EMAIL`, `_PHONE` | The registered Information Officer, shown on the notice so people know whom to ask |
+
+See `docs/POPIA.md` for what the organisation must do before real use.
 
 ### Sign-in and sessions (platform)
 

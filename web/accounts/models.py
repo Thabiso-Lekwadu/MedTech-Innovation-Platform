@@ -46,3 +46,28 @@ class TrainingAcknowledgement(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(
             fields=["user", "area", "statement_version"], name="one_ack_per_version")]
+
+
+class PrivacyDecision(models.Model):
+    """One entry in a person's privacy history, never edited.
+
+    POPIA asks that a responsible party can show the data subject was told
+    (section 18) and, where consent is the ground, that consent was given
+    voluntarily and can be withdrawn (sections 11(1)(a) and 11(2)(b)). Each
+    time someone reads the notice or changes an optional consent, a new row is
+    written, so the history answers "what had this person agreed to on that
+    date" without trusting anyone's memory.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="privacy_decisions")
+    notice_version = models.CharField(max_length=32)
+    #: The person confirmed they read the notice for the required processing.
+    acknowledged = models.BooleanField(default=False)
+    #: Optional processing, each on consent alone.
+    consent_email = models.BooleanField(default=False)
+    consent_staff_number = models.BooleanField(default=False)
+    decided_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-decided_at", "-id"]

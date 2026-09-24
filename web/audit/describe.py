@@ -52,6 +52,19 @@ PHRASES = {
     "consignment_confirmed": "confirmed delivery of consignment",
     "consignment_verified": "verified consignment",
     "validation_run": "ran the validation suite",
+    "privacy_acknowledged": "confirmed they read privacy notice version",
+    "consent_given": "gave consent for their",
+    "consent_withdrawn": "withdrew consent for their",
+    "personal_data_exported": "downloaded a copy of their own information",
+    "personal_data_erased": "erased the personal information of account",
+    "action_requested": "asked for approval of",
+    "action_recorded": "recorded a protective action,",
+    "action_approved": "approved and signed",
+    "action_rejected": "rejected",
+    "action_reviewed": "reviewed and signed",
+    "action_completed": "recorded as carried out",
+    "action_cancelled": "cancelled",
+    "action_signature_failed": "gave a wrong authenticator code while signing",
 }
 
 AREAS = {"monitor": "the Cold Chain Monitor", "simulation": "the Interruption Simulator",
@@ -130,6 +143,15 @@ def describe(event) -> str:
         return f"{who} injected a '{_d(event, 'event')}' on {t} in the simulated feed"
     if a == "training_acknowledged":
         return f"{who} confirmed training for {AREAS.get(t, t)} (statement {_d(event, 'statement_version')})"
+    if a == "personal_data_exported":
+        return f"{who} {verb}"
+    if a == "personal_data_erased":
+        return f"{who} {verb} {_d(event, 'username') or t} ({_d(event, 'reason') or 'no reason given'})"
+    if a.startswith("action_") and a != "action_signature_failed":
+        what = _d(event, "label") or _d(event, "action")
+        tail = f" ({what} on {_d(event, 'asset_id')})" if what else ""
+        note = _d(event, "note")
+        return f"{who} {verb} request {t}{tail}" + (f": \u201c{note}\u201d" if note else "")
     if t:
         return f"{who} {verb} {t}"
     return f"{who} {verb}"

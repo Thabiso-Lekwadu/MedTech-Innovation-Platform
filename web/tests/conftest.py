@@ -54,6 +54,10 @@ class FakeService:
         if method == "POST" and path == "/v1/assets/TEST-FRIDGE-01/stock":
             return {"added": {"batch_id": "TEST-FRIDGE-01-B1", "doses": (json or {}).get("doses", 0),
                               "disposition": "usable"}}
+        if method == "POST" and path.startswith("/v1/assets/TEST-FRIDGE-01/stock/") and path.endswith("/remove"):
+            body = json or {}
+            return {"doses_removed": body.get("doses", 10), "reason": body.get("reason"),
+                    "exposure_at_removal": {"disposition": "usable"}}
         if path.startswith("/v1/assets/"):
             raise backend.BackendError(404, "Unknown asset")
         if path == "/v1/ai/status":
@@ -94,12 +98,16 @@ def service(monkeypatch):
 def make_user(db):
     sync_roles()
 
-    def make(username: str, role: str | None, *, must_change=False, mfa=False, **extra):
+    def make(username: str, role: str | None, *, must_change=False, mfa=False, privacy=True, **extra):
         User = get_user_model()
         user = User.objects.create_user(username=username, password=PASSWORD, **extra)
         Profile.objects.create(user=user, must_change_password=must_change)
         if role:
             user.groups.set([Group.objects.get(name=role)])
+        if privacy:
+            from accounts.models import PrivacyDecision
+            from accounts.privacy import NOTICE_VERSION
+            PrivacyDecision.objects.create(user=user, notice_version=NOTICE_VERSION, acknowledged=True)
         if mfa:
             from accounts import security
             p = user.coldproof_profile
@@ -111,13 +119,16 @@ def make_user(db):
     return make
 
 
-def signed_in(client, user):
+def signed_in(client, user, privacy=True):
     """A session exactly as a real sign-in leaves it, second factor done."""
     client.force_login(user)
     session = client.session
     session["cp_auth_at"] = time.time()
     session["cp_mfa_ok"] = True
     session["cp_mfa_method"] = "totp"
+    if privacy:
+        from accounts.privacy import NOTICE_VERSION
+        session["cp_privacy_ok"] = NOTICE_VERSION
     session.save()
     return client
 

@@ -58,6 +58,7 @@ DESCRIPTIONS = {
     "auth_group_permissions": "Which permissions each role holds.",
     "auth_user_user_permissions": "Permissions given to one account directly. Should be empty: roles carry permissions.",
     "accounts_profile": "Lockout state and the encrypted authenticator secret (hidden here) for each account.",
+    "portal_actionrequest": "Action requests: what was asked or done, the monitor at that moment, the fingerprint of the request, and the Manager's signed decision.",
     "accounts_trainingacknowledgement": "Which Manager confirmed training for which tab, and when.",
     "audit_auditevent": "The audit trail. Append-only, hash-chained and signed. Read it as sentences on the Audit Trail tab.",
     "django_migrations": "Which database changes have been applied. Updated by `manage.py migrate`.",
@@ -150,6 +151,15 @@ class PlatformStore:
         return str(settings.DATABASES["default"]["NAME"])
 
 
+def _short(path: str) -> str:
+    """The path as the reader needs it: relative to the project when it is
+    inside it (data/coldproof.sqlite3), in full otherwise."""
+    try:
+        return str(Path(path).resolve().relative_to(Path(settings.ROOT).resolve()))
+    except (ValueError, OSError):
+        return str(path)
+
+
 def _sources():
     return {"service": ServiceStore(), "platform": PlatformStore()}
 
@@ -191,12 +201,12 @@ def data(request):
     ctx = {"sources": [], "db": src.key, "table": table}
     for s in sources.values():
         try:
-            ctx["sources"].append({"key": s.key, "label": s.label, "where": s.where_label,
-                                   "available": s.available(),
+            ctx["sources"].append({"key": s.key, "label": s.label, "where": _short(s.where_label),
+                                   "where_full": s.where_label, "available": s.available(),
                                    "tables": s.tables() if s.available() else []})
         except Exception as exc:  # noqa: BLE001 - a locked or missing file is reported, not raised
-            ctx["sources"].append({"key": s.key, "label": s.label, "where": s.where_label,
-                                   "available": False, "error": str(exc), "tables": []})
+            ctx["sources"].append({"key": s.key, "label": s.label, "where": _short(s.where_label),
+                                   "where_full": s.where_label, "available": False, "error": str(exc), "tables": []})
     if table:
         columns = src.columns(table)
         names = [c["name"] for c in columns]

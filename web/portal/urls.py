@@ -7,7 +7,9 @@ urlpatterns = [
     path("", v.home, name="home"),
     path("status/", v.status, name="status"),
     path("training/<slug:area_key>/", v.training, name="training"),
-    path("training/<slug:area_key>/guide/", v.training_guide, name="training_guide"),
+    path("help/", v.help_index, name="help"),
+    path("help/forms/<str:name>.<str:ext>", v.help_form, name="help_form"),
+    path("help/<slug:slug>/", v.help_doc, name="help_doc"),
 
     # 1. Cold Chain Monitor
     path("monitor/", v.monitor, name="monitor"),
@@ -73,6 +75,12 @@ urlpatterns = [
     path("validation/forecasts.csv", v.forecasts_csv, name="forecasts_csv"),
 
     # The two areas the console never had
+    path("advisory/", v.advisory, name="advisory"),
+    path("advisory/briefing.md", v.briefing_download, name="briefing_download"),
+    path("actions/", v.actions, name="actions"),
+    path("actions/new/", v.action_new, name="action_new"),
+    path("actions/<str:ref>/", v.action_detail, name="action_detail"),
+    path("actions/<str:ref>/print/", v.action_print, name="action_print"),
     path("system/", v.system, name="system"),
     path("data/", v.data, name="data"),
     path("data/export.csv", v.data_csv, name="data_csv"),

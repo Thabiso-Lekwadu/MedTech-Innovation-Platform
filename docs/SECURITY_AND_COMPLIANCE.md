@@ -167,8 +167,15 @@ We also hold client IP addresses and browser descriptions in the audit trail,
 second-factor secrets (encrypted at rest), and sign-in failure counters. There
 is still no patient data anywhere in the system.
 
+**Staff personal information** (added 24 September): a privacy notice everyone
+confirms before use, email and staff number only on the person's own
+withdrawable consent, "My information" for access and download, refusal of ID
+numbers in free text, an erasure command, and POPIA notices on every paper
+form. The full register of processing and the organisation's own obligations
+are in `docs/POPIA.md`.
+
 **Gaps:** no retention limit on the audit trail yet (POPIA section 14 needs one
-to be set and justified); the head hash is not anchored outside the database;
+to be set and justified by the responsible party, see `docs/POPIA.md`); the head hash is not anchored outside the database;
 keys sit in `.env` beside the database on the demonstration machine. One page
 is allowed inline script: the route map, which is the console's own Leaflet page
 served in a frame. It gets its own policy (itself, OpenStreetMap tiles, framed

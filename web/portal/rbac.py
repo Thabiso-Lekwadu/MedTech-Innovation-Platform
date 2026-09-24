@@ -23,6 +23,9 @@ ROLES: tuple[str, ...] = (CLINICAL, MANAGER, ADMINISTRATOR)
 PERMISSIONS: dict[str, str] = {
     "view_monitor": "See the cold chain monitor, live readings and each appliance's record",
     "record_stock": "Record stock going into and out of an appliance",
+    "use_advisory": "See guidance on what to do, and a plain-language explanation of the monitor",
+    "request_action": "Submit an action request or record a protective action taken",
+    "approve_action": "Approve, reject or review action requests (signed with the authenticator)",
     "manage_appliances": "Register, update, decommission and restore appliances",
     "purge_appliances": "Permanently destroy an appliance's record",
     "control_simulator": "Start and stop the simulated feed and inject events",
@@ -39,8 +42,8 @@ PERMISSIONS: dict[str, str] = {
 }
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
-    CLINICAL: frozenset({"view_monitor", "record_stock"}),
-    MANAGER: frozenset({"view_monitor", "record_stock",
+    CLINICAL: frozenset({"view_monitor", "record_stock", "use_advisory", "request_action"}),
+    MANAGER: frozenset({"view_monitor", "record_stock", "use_advisory", "request_action", "approve_action",
                         "manage_appliances", "view_simulation", "view_weather",
                         "view_dispatch", "manage_consignments"}),
     ADMINISTRATOR: frozenset(PERMISSIONS),
@@ -75,6 +78,10 @@ AREAS: tuple[Area, ...] = (
           "POST /v1/assets/{id}/restore", "GET /v1/simulator",
           "POST /v1/simulator/start|stop|event", "POST /v1/demo/estate",
           "GET /v1/facilities", "GET /v1/products")),
+    Area("advisory", "AI Advisory", "portal:advisory", "use_advisory", "live",
+         ("GET /v1/assets", "GET /v1/ai/status", "POST /v1/ai/advisory")),
+    Area("actions", "Action Requests", "portal:actions", "request_action", "live",
+         ("GET /v1/assets",)),
     Area("simulation", "Interruption Simulator", "portal:simulation", "view_simulation",
          "live", ("GET /v1/storage/causes", "POST /v1/storage/simulate"),
          needs_training=True),

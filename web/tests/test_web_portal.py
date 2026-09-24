@@ -123,7 +123,8 @@ def test_administrator_creates_a_user_with_a_one_time_password(as_role, service)
     assert r.status_code == 200 and b"shown once" in r.content
     u = get_user_model().objects.get(username="sister.m")
     assert u.coldproof_profile.must_change_password
-    assert "12345" not in u.coldproof_profile.staff_ref_hash and u.coldproof_profile.staff_ref_hash
+    # POPIA s12: the staff number is not taken from the administrator at all.
+    assert u.coldproof_profile.staff_ref_hash == ""
     assert AuditEvent.objects.filter(action="role_changed", target_id=str(u.pk)).exists()
 
 
@@ -202,14 +203,6 @@ def test_the_map_page_policy_allows_only_itself_and_osm_tiles():
 
 
 @pytest.mark.django_db
-def test_the_ai_advisory_tab_is_gone(as_role, service):
-    client, _ = as_role(ADMINISTRATOR)
-    html = client.get(reverse("portal:monitor")).content.decode()
-    assert "AI Advisory" not in html
-    assert client.get("/advisory/").status_code == 404
-
-
-@pytest.mark.django_db
 def test_data_browser_shows_models_and_hides_secrets(as_role, service):
     client, _ = as_role(ADMINISTRATOR)
     r = client.get(reverse("portal:data"), {"db": "platform", "table": "auth_user"})
@@ -243,11 +236,27 @@ def test_clinical_sidebar_shows_status_only(as_role, service, monkeypatch):
 
 
 @pytest.mark.django_db
-def test_training_guide_is_linked_and_readable(as_role, service):
+def test_training_guides_are_linked_from_both_gates(as_role, service):
     client, _ = as_role(MANAGER)
-    gate = client.get(reverse("portal:training", args=["simulation"])).content.decode()
-    assert reverse("portal:training_guide", args=["simulation"]) in gate
-    r = client.get(reverse("portal:training_guide", args=["simulation"]))
-    html = r.content.decode()
-    assert r.status_code == 200 and "Interruption Simulator" in html and "Evacuate stock now" in html
-    assert client.get(reverse("portal:training_guide", args=["dispatch"])).status_code == 404
+    for area, slug in (("simulation", "training-interruption-simulator"),
+                       ("dispatch", "training-dispatch-and-routing")):
+        gate = client.get(reverse("portal:training", args=[area])).content.decode()
+        assert reverse("portal:help_doc", args=[slug]) in gate
+
+
+@pytest.mark.django_db
+def test_help_library_serves_every_manual_and_form(as_role, service):
+    client, _ = as_role(CLINICAL)
+    page = client.get(reverse("portal:help")).content.decode()
+    assert "User manual: Clinical User" in page and "Training record and sign-off" in page
+    for slug in ("manual-clinical-user", "manual-manager", "manual-administrator",
+                 "training-interruption-simulator", "training-dispatch-and-routing"):
+        r = client.get(reverse("portal:help_doc", args=[slug]))
+        assert r.status_code == 200, slug
+    for name in ("ColdProof_SA_Training_Record_and_Signoff", "ColdProof_SA_Competency_Checklist",
+                 "ColdProof_SA_Training_Attendance_Register"):
+        for ext in ("docx", "pdf"):
+            r = client.get(reverse("portal:help_form", args=[name, ext]))
+            assert r.status_code == 200 and b"".join(r.streaming_content)[:4] in (b"PK\x03\x04", b"%PDF"), (name, ext)
+    assert client.get("/help/forms/..%2F..%2F.env.docx").status_code == 404
+    assert client.get(reverse("portal:help_doc", args=["nope"])).status_code == 404

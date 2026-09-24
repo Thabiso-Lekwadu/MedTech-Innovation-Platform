@@ -98,3 +98,35 @@ class HtmxRedirectMiddleware:
             out["HX-Redirect"] = response["Location"]
             return out
         return response
+
+
+#: Paths reachable before the privacy notice is confirmed.
+_PRE_PRIVACY = _PRE_PASSWORD + ("accounts:privacy_notice", "accounts:privacy_confirm")
+
+
+class PrivacyNoticeMiddleware:
+    """After sign-in, the second factor and any password change, nothing but the
+    privacy notice until the person has confirmed the current version (POPIA
+    s18). A new notice version asks again."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from .privacy import NOTICE_VERSION, needs_notice
+
+        user = getattr(request, "user", None)
+        if (user is not None and user.is_authenticated and request.session.get("cp_mfa_ok")
+                and request.session.get("cp_privacy_ok") != NOTICE_VERSION
+                and not _allowed(request, _PRE_PRIVACY)):
+            profile = getattr(user, "coldproof_profile", None)
+            if not (profile is not None and profile.must_change_password):
+                if needs_notice(user):
+                    if request.headers.get("HX-Request"):
+                        from django.http import HttpResponse
+                        resp = HttpResponse(status=204)
+                        resp["HX-Redirect"] = reverse("accounts:privacy_confirm")
+                        return resp
+                    return redirect("accounts:privacy_confirm")
+                request.session["cp_privacy_ok"] = NOTICE_VERSION
+        return self.get_response(request)

@@ -1,6 +1,6 @@
 """Portal views, one module per tab, in the Streamlit console's tab order."""
 from .admin import audit, audit_export, user_action, users  # noqa: F401
-from .common import home, status, training, training_guide  # noqa: F401
+from .common import help_doc, help_form, help_index, home, status, training  # noqa: F401
 from .dispatch import (  # noqa: F401
     certificate, clear_prefill, conditions, custody, custody_clear, custody_confirm, custody_create,
     custody_event, custody_seal, custody_verify, dispatch, evaluate, facility_search, nearest, plan, plan_all, plan_csv, plan_move, setup, trip_directions, trip_map)
@@ -14,3 +14,5 @@ from .twins import twin, twin_calibrate, twin_detail  # noqa: F401
 from .validation import forecasts, forecasts_csv, validation, validation_markdown, validation_run  # noqa: F401
 from .weather import facility_weather, weather  # noqa: F401
 from .data import data, data_csv  # noqa: F401,E402
+from .actions import action_detail, action_new, action_print, actions  # noqa: F401,E402
+from .advisory import advisory, briefing_download  # noqa: F401,E402

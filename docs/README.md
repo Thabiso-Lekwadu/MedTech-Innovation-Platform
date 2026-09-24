@@ -36,7 +36,8 @@ yet demonstrate, in the same terms the system uses to report on itself.
 | [CONFIGURATION.md](CONFIGURATION.md) | Where every key and setting goes, and how to check it was picked up |
 | [CERTIFICATE.md](CERTIFICATE.md) | What the certificate proves, and a plain-English quick start for issuing one |
 | [DATABASE.md](DATABASE.md) | The two databases, their schema, and reading them with and without SQL |
-| [TRAINING_INTERRUPTION_SIMULATOR.md](TRAINING_INTERRUPTION_SIMULATOR.md) | Manager training for the Interruption Simulator (also on screen, behind its training gate) |
+| [training/](training/README.md) | Role manuals (Clinical User, Manager, Administrator), training guides for the Interruption Simulator and Dispatch & Routing, and printable training forms. Also on screen under **Help & training** |
+| [POPIA.md](POPIA.md) | Personal information: what is kept, on what ground, for how long, and what the organisation must do |
 | [SYSTEM_CHECK.md](SYSTEM_CHECK.md) | What was tested on this build, what was fixed, and the risks that remain |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The full technical walkthrough, tab by tab |
 
@@ -56,7 +57,7 @@ tamper-evident certificate proving a consignment stayed cold.
 It is a working prototype at TRL 4. Our sensor readings in the demonstration are
 simulated and labelled as such everywhere they appear. The science, the
 software, the cryptography and the self-validation are real and tested across
-698 automated tests.
+715 automated tests.
 
 The single most valuable next step is one afternoon with one real refrigerator
 and one logger, which turns our thermal model from principled into measured.

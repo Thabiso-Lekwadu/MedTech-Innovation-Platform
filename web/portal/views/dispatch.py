@@ -22,6 +22,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from audit.service import record
 
+from accounts.privacy import ID_MESSAGE, contains_id_number
 from .. import backend
 from ..charts import bar_chart, line_chart
 from ..decorators import area
@@ -560,6 +561,8 @@ def custody_event(request):
     if not cid or event_type not in EVENT_TYPES:
         return _custody_after(request, ("error", "Choose an event type."))
     note = (request.POST.get("note") or "")[:500]
+    if contains_id_number(note):
+        return _custody_after(request, ("error", ID_MESSAGE))
     payload = {"note": note} if note else {}
     trip = cache.get(_key(request, "trip"))
     if event_type == "leg_summary" and trip:

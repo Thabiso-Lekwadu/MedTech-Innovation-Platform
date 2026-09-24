@@ -7,7 +7,7 @@ a risk. Written for the person who has to decide whether to rely on it.
 
 | Area | Result |
 |---|---|
-| Automated tests | 698 passed, 0 failed |
+| Automated tests | 715 passed, 0 failed |
 | Physics and mathematics against independent references | 32 of 32 agree |
 | Validation suite | 19 PASS, 1 SKIP (accuracy against real hardware: no real probe data yet) |
 | Real data through the validation loop | Works end to end, after two fixes below |
@@ -140,7 +140,7 @@ uv run python web/manage.py check                      # the platform's own chec
 ## Follow-up, later on 24 September
 
 All seven defects above were re-checked after the next round of changes and
-remain fixed; each has its own test, and all 698 tests pass. That round also:
+remain fixed; each has its own test, and all 715 tests pass. That round also:
 
 - removed the AI Advisory tab (service endpoints kept) and retired the
   Streamlit console from this copy, with its 17 tests and its dependency;
@@ -155,3 +155,35 @@ remain fixed; each has its own test, and all 698 tests pass. That round also:
   address bar is checked against the real list before any query;
 - added the Interruption Simulator training guide, linked from its training
   gate, and moved duplicate and generated files out of `reports/`.
+
+## Follow-up, action requests (24 September)
+
+The AI Advisory tab is back for every role, with a deterministic "What to do
+now" panel, and a new Action Requests tab separates protective actions (done at
+once, reviewed after) from executive decisions (signed approval first). A
+Clinical User can no longer record stock as discarded, transferred or returned
+without an approved request. Checked with 9 new tests and a browser run of the
+whole flow: a nurse submits, an Administrator signs with an authenticator code,
+the signature verifies, and the printable form shows both fingerprints.
+
+One risk to know: protective actions are never blocked, by design. The control
+on them is the review afterwards, not a gate before.
+
+## Follow-up, POPIA (24 September)
+
+A privacy notice everyone confirms before use; email and staff number only on
+the person's own withdrawable consent (administrators can no longer enter
+them); "My information" for access and download; ID numbers refused in free
+text; an erasure command for the end of retention; POPIA notices on every paper
+form, with staff numbers removed from them. 8 new tests. What the software
+cannot do, and the organisation must (Information Officer, retention periods,
+operator agreement, breach procedure), is listed in `docs/POPIA.md`.
+
+## Follow-up, refresh on a slow machine (24 September)
+
+Reported: the page blinked, jumped to the top and lost typed text. Reproduced by
+slowing refreshes and failing some: a failed refresh swapped an error page into
+the panel, the page shrank and the browser jumped up; fields that had lost
+focus were reset by the next refresh; "Working…" labels flashed on every
+automatic refresh. All fixed in `web/static/portal/app.js` and the stylesheet,
+and re-tested under the same conditions. See `docs/PLATFORM.md`, section 13.

@@ -18,6 +18,8 @@ from audit.service import record
 from .. import backend
 from ..charts import line_chart
 from ..decorators import area
+from ..rbac import can
+from accounts.privacy import ID_MESSAGE, contains_id_number
 from .common import SERVICE_ERRORS, error_text, estate, perms, products, respond
 
 ASSET_ID = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
@@ -132,7 +134,7 @@ def monitor(request):
     ctx = _panel_context(request)
     ctx.update(_feed_context())
     ctx.update(perms(request, "record_stock", "manage_appliances", "purge_appliances",
-                     "control_simulator"))
+                     "control_simulator", "use_advisory"))
     return render(request, "portal/monitor/page.html", ctx)
 
 
@@ -140,6 +142,7 @@ def monitor(request):
 @require_GET
 def monitor_panel(request):
     ctx = _panel_context(request, request.GET.get("order"))
+    ctx.update(perms(request, "use_advisory"))
     return render(request, "portal/monitor/_panel.html", ctx)
 
 
@@ -260,6 +263,13 @@ class StockInForm(forms.Form):
     prior = forms.FloatField(min_value=0, max_value=200, required=False)
     note = forms.CharField(max_length=500, required=False)
 
+    def clean(self):
+        d = super().clean()
+        for f in ("note", "lot"):
+            if contains_id_number(d.get(f) or ""):
+                self.add_error(f, ID_MESSAGE)
+        return d
+
 
 @area("monitor", permission="record_stock")
 @require_POST
@@ -308,6 +318,39 @@ def stock_in(request, asset_id: str):
 REMOVAL_REASONS = {"used", "discarded", "transferred", "returned", "correction"}
 
 
+def _needs_approval(request, asset_id: str, reason: str):
+    """Discarding, transferring or returning stock is an executive decision.
+    Anyone without approval rights must quote an approved action request for
+    this appliance; Managers act on their own authority and are audited."""
+    from ..actions_policy import REMOVAL_NEEDS_APPROVAL
+    from .actions import approved_request_for
+
+    request._cp_approval = None
+    wanted = REMOVAL_NEEDS_APPROVAL.get(reason)
+    if not wanted:
+        return None
+    ref = (request.POST.get("approval_ref") or "").strip()
+    if can(request.user, "approve_action") and not ref:
+        return None
+    approval = approved_request_for(ref, asset_id, wanted)
+    if approval is None:
+        return ("error", f"Recording stock as {reason} needs an approved action request for "
+                         f"{asset_id}. Ask for one on the AI Advisory or Action Requests tab, and type "
+                         "its number (for example AR-2026-0001) here once a Manager has approved it.")
+    request._cp_approval = approval
+    return None
+
+
+def _complete_approval(request, approval, batch_id: str, doses: int) -> None:
+
+    approval.status = "completed"
+    approval.completed_by, approval.completed_at = request.user, timezone.now()
+    approval.outcome_note = f"Recorded on the Cold Chain Monitor: {doses:,} doses removed from batch {batch_id}."
+    approval.save()
+    record("action_completed", request=request, target_type="action_request", target_id=approval.ref,
+           detail={"action": approval.action, "asset_id": approval.asset_id, "note": approval.outcome_note})
+
+
 @area("monitor", permission="record_stock")
 @require_POST
 def stock_out(request, asset_id: str, batch_id: str):
@@ -323,6 +366,12 @@ def stock_out(request, asset_id: str, batch_id: str):
     except ValueError:
         result = ("error", "Choose a reason and a whole, non-negative number of doses.")
     else:
+        result = (("error", ID_MESSAGE) if contains_id_number(note)
+                  else _needs_approval(request, asset_id, reason))
+    if result is None:
+        approval = getattr(request, "_cp_approval", None)
+        if approval is not None:
+            note = (f"[{approval.ref}] " + note)[:500]
         body = {"reason": reason, "note": note}
         if part:
             body["doses"] = part
@@ -331,7 +380,10 @@ def stock_out(request, asset_id: str, batch_id: str):
             at = out.get("exposure_at_removal") or {}
             record("stock_out", request=request, target_type="batch", target_id=batch_id,
                    detail={"asset": asset_id, "reason": reason,
-                           "doses": int(out.get("doses_removed") or 0)})
+                           "doses": int(out.get("doses_removed") or 0),
+                           "approved_request": approval.ref if approval else ""})
+            if approval is not None:
+                _complete_approval(request, approval, batch_id, int(out.get("doses_removed") or 0))
             result = ("success", f"Recorded: {int(out.get('doses_removed') or 0):,} doses "
                                  f"{out.get('reason')}. At removal the batch was "
                                  f"{(at.get('disposition') or '').upper()}.")
@@ -512,6 +564,9 @@ def decommission(request):
 def decommission_submit(request, asset_id: str):
     _check_id(asset_id)
     reason = (request.POST.get("reason") or "")[:300] or None
+    if contains_id_number(reason or ""):
+        return respond(request, "portal/monitor/_decommission.html", "portal/monitor/_decommission.html",
+                       _decom_context(request, None, "decommission", ("error", ID_MESSAGE)))
     try:
         out = backend.delete(f"/v1/assets/{asset_id}", mode="decommission", reason=reason)
         record("appliance_decommissioned", request=request, target_type="asset", target_id=asset_id,
@@ -575,4 +630,5 @@ def asset_page(request, asset_id: str):
     except backend.BackendUnavailable as exc:
         return render(request, "portal/monitor/asset.html", {"service_error": error_text(exc)}, status=503)
     ctx = {"c": _card(asset), "now": datetime.now()}
+    ctx.update(perms(request, "use_advisory"))
     return render(request, "portal/monitor/asset.html", ctx)

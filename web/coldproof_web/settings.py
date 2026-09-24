@@ -104,6 +104,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "accounts.middleware.SessionPolicyMiddleware",
     "accounts.middleware.SecondFactorMiddleware",
+    "accounts.middleware.PrivacyNoticeMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "portal.middleware.SecurityHeadersMiddleware",
@@ -208,6 +209,12 @@ for _name in ("COLDPROOF_AUDIT_KEY", "COLDPROOF_FIELD_KEY"):
 COLDPROOF_BACKEND_URL = _env("COLDPROOF_BACKEND_URL", "http://127.0.0.1:8000").rstrip("/")
 COLDPROOF_SERVICE_TOKEN = _env("COLDPROOF_SERVICE_TOKEN")
 COLDPROOF_BACKEND_TIMEOUT_S = float(_env("COLDPROOF_BACKEND_TIMEOUT_S", "20"))
+
+# --- POPIA: who is responsible, shown on the privacy notice ------------------------
+COLDPROOF_ORG_NAME = _env("COLDPROOF_ORG_NAME", "the organisation that runs this installation")
+COLDPROOF_INFO_OFFICER_NAME = _env("COLDPROOF_INFO_OFFICER_NAME", "")
+COLDPROOF_INFO_OFFICER_EMAIL = _env("COLDPROOF_INFO_OFFICER_EMAIL", "")
+COLDPROOF_INFO_OFFICER_PHONE = _env("COLDPROOF_INFO_OFFICER_PHONE", "")
 #: Trust X-Forwarded-For for the client address in the audit trail. Only on
 #: behind a proxy that sets it; otherwise any caller can write any address.
 COLDPROOF_TRUST_PROXY = _flag("COLDPROOF_WEB_TRUST_PROXY")
