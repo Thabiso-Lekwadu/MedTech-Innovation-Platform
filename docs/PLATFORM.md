@@ -185,7 +185,7 @@ Every panel of the retired Streamlit console (`app/dashboard.py`, removed on
 | Interruption Simulator: every input, cause guidance, stale-result warning, duration figures, triage, likelihood/severity table, margin chart, calibration warnings | Same |
 | Digital Twins: summary figures, per-twin card, drift, history table and chart, forecast, calibrate | Same, history loaded when opened |
 | Dispatch: urgent candidates, move from any appliance, pre-fill and clear | Same |
-| Dispatch: origin/destination, consignment, trip evaluation, per-product table, route map, roads, cargo trace, cost model | Same; the map is the console's own map page. The roads list is now **Directions for the driver**: one step per road in travel order, with distance and running total, and a printable page |
+| Dispatch: origin/destination, consignment, trip evaluation, per-product table, route map, roads, cargo trace, cost model | Same; the map is the console's own map page. The roads list and the driver directions that replaced it were removed on request (24 September 2026); the route map, road classes and hover readout remain |
 | Dispatch: proof of cold (raise, append, seal, confirm, verify, JSON and PDF) | Same |
 | Dispatch: plan a future trip (conditions, SAWS, forecast provenance, slots, chart, CSV, hourly forecast, every condition) | Same |
 | Dispatch: nearest drop points | Same |
@@ -520,7 +520,7 @@ so run it once while online.
 
 ## 13. Verification on this build
 
-* `pytest`: **777 passed** on 24 September after the production-readiness
+* `pytest`: **786 passed** on 24 September after the production-readiness
   review (`docs/PRODUCTION_READINESS.md`). New since the previous count: 30
   simulation tests against closed-form statistics
   (`tests/test_simulation_reference.py`), 25 tests pinning the security fixes in

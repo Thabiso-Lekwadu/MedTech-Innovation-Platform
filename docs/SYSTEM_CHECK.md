@@ -7,7 +7,7 @@ a risk. Written for the person who has to decide whether to rely on it.
 
 | Area | Result |
 |---|---|
-| Automated tests | 777 passed, 0 failed (after the final round below; 719 at the time of this check) |
+| Automated tests | 786 passed, 0 failed (after the final round below; 719 at the time of this check) |
 | Physics and mathematics against independent references | 32 of 32 agree |
 | Monte Carlo simulation against closed-form statistics | 30 of 30 agree (final round) |
 | Validation suite | 19 PASS, 1 SKIP (accuracy against real hardware: no real probe data yet) |
@@ -104,7 +104,7 @@ system; they are collected here so they can be weighed together.
    readings under 2 hours old (`COLDPROOF_FORECAST_MAX_LAG_H`), but inside that
    window the ambient is an approximation.
 8. **The map needs the internet for its background tiles.** Offline, the route
-   line and the driver directions still work; the street map behind them is
+   line still works; the street map behind it is
    blank.
 9. **(Closed.)** The AI Advisory tab, whose generated wording was not checked
    against the numbers, was removed from the platform on request.
@@ -212,5 +212,45 @@ the trip map, a lockout on approval codes, and eight smaller ones) each have a
 test in `web/tests/test_web_hardening.py`. Also in this round: "My information"
 downloads a readable PDF, and the Change password rules no longer overflow.
 
-All 777 tests pass. The full account, including what still blocks a real
+All 786 tests pass. The full account, including what still blocks a real
 deployment and who closes each item, is in `docs/PRODUCTION_READINESS.md`.
+
+## Follow-up, blood and two faults (24 September, night)
+
+**Blood.** The engine has always carried one blood product, whole blood and
+packed red cells, but the demonstration had no blood appliance, so it never
+showed. Its rules were checked against the published standards and tightened:
+
+| Rule | Before | Now | Source |
+|---|---|---|---|
+| Storage window | 2 to 6 °C | unchanged | UK Guidelines for the Blood Transfusion Services; SANBS practice |
+| Ceiling | none | never above 10 °C, in storage or transit; one reading above it discards | AABB Standards (1 to 10 °C in transport); UK Red Book |
+| Time above 6 °C | any time: review; over 30 min in total: discard | unchanged, and now shown on the card as "Time allowance used" | the common 30-minute rule; a configurable programme default, not a blood-service figure |
+| Freezing | 15 unbroken minutes at or below -0.5 °C discards | unchanged | red cells haemolyse when frozen |
+| "Ageing x times faster" | an Arrhenius figure borrowed from vaccines | removed for blood: there is no published rate | |
+
+Red cells have no vial monitor and no potency to lose gradually: a unit is
+either within these rules or it is not, so "heat budget" is replaced for blood
+by the share of the permitted time above 6 °C already used. MKT is still shown,
+for reference only. The demonstration estate now has a blood bank refrigerator
+(MAN-BLOOD-01, 2 to 6 °C alarms) so the rules can be seen working; the margin
+if cooling stops and the Interruption Simulator judge it against 6 °C. Tests:
+`tests/test_blood.py` (12).
+
+Not covered, and not claimed: platelets (20 to 24 °C with agitation, harmed by
+cold) and plasma (frozen at -25 °C or below). Each needs its own appliance type
+and rule set; the claim in the documents is red cells only. Confirm the rules
+against the issuing SANBS or WCBS unit's SOP before real use.
+
+**AI Advisory kept showing the same appliance.** Choosing another appliance
+sent a synthetic "submit" event that a plain form ignores, so the page never
+changed. Fixed in `web/static/portal/app.js` (the same fix applies to the
+status filter on Action Requests).
+
+**"Something went wrong" on Users and New action request.** The error log
+shows `TemplateDoesNotExist: django/forms/widgets/select.html`, a file inside
+the installed Django package. Every test renders those pages without error, so
+the installed copy on the Windows machine is missing files; the project and its
+`.venv` sit inside OneDrive, which is the likely cause. `web/serve.py` now
+checks for this at start and refuses to run with a damaged installation,
+printing the repair command.

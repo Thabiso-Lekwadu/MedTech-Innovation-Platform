@@ -10,7 +10,7 @@ On top of the Cold Chain Monitor and stock records, a Manager can:
 
 - register, update, take out of service and return appliances;
 - run the **Interruption Simulator** (training required first);
-- use **Dispatch & Routing** to plan stock moves, give drivers directions and
+- use **Dispatch & Routing** to plan stock moves and
   issue proof-of-cold certificates (training required first);
 - read **Weather & Ambient**.
 
@@ -128,8 +128,8 @@ is "ColdProof SA training: Interruption Simulator".
 
 ## Dispatch & Routing
 
-Plans stock moves by temperature risk, not distance, gives the driver
-road-by-road directions, and produces the signed proof-of-cold certificate.
+Plans stock moves by temperature risk, not distance, ranks departure times,
+and produces the signed proof-of-cold certificate.
 The full guide is "ColdProof SA training: Dispatch & Routing", and
 `docs/CERTIFICATE.md` explains the certificate in detail.
 

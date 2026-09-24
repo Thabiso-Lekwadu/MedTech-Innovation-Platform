@@ -331,18 +331,13 @@ refuses them at ingest, so this is a one-off cleanup.
 
 ---
 
-## 8. Driver directions (vehicle tracking removed)
+## 8. Vehicle tracking and driver directions (removed)
 
-The platform no longer shows a live vehicle. Hospitals track their vehicles with
-their own systems, so the Traccar panel was taken out on request. In its place,
-after **Evaluate this trip** on **Dispatch and Routing**, the panel **Directions
-for the driver** lists the route one road at a time in travel order, with the
-distance on each road and the running total. **Open printable directions** opens the
-same list as a page to print or send to the driver.
-
-Directions need the national road graph (`uv run coldproof-build --roads --graph`, once). Without it a trip is a
-flagged straight-line estimate, and the panel says so rather than inventing
-roads.
+The platform no longer shows a live vehicle; hospitals track their vehicles with
+their own systems, so the Traccar panel was taken out on request. The
+road-by-road driver directions that replaced it were also removed on request on
+24 September 2026. **Evaluate this trip** still shows the route map, coloured by
+predicted cargo temperature, and the road classes on the route.
 
 The service still accepts position fixes on its fleet routes
 (`/v1/telematics/incoming` and others), so an integration with the hospital's
@@ -356,7 +351,7 @@ own tracker can be added later without changing the service.
 uv run pytest
 ```
 
-777 tests across 36 modules, including every platform page for every role.
+786 tests across 36 modules, including every platform page for every role.
 Then sign in and click through every tab once, as each of the three roles.
 
 ---

@@ -124,7 +124,7 @@ def test_the_estate_starts_empty(api):
 
 def test_the_demonstration_estate_is_loaded_on_request(api):
     out = api.post("/v1/demo/estate").json()
-    assert len(out["created"]) == 7
+    assert len(out["created"]) == 8
     assets = api.get("/v1/assets").json()["assets"]
     assert all((a.get("doses") or 0) == 0 for a in assets), \
         "demonstration appliances must start empty: stock is recorded, not assumed"

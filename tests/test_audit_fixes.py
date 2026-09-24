@@ -22,9 +22,10 @@ BLOOD = EPI_PRODUCTS["whole_blood_red_cells"]
 
 # --- blood had no heat rule at all ------------------------------------------
 def test_blood_held_warm_for_a_day_is_not_usable():
-    """No VVM meant no budget, so 24 h at 20 degC came back `usable`."""
+    """No VVM meant no budget, so 24 h at 20 degC came back `usable`. (At
+    20 degC the 10 degC ceiling now fires first; 9 degC tests the time rule.)"""
     st = ExposureState(product=BLOOD)
-    st.observe(20.0, 24.0)
+    st.observe(9.0, 24.0)
     assert st.verdict()["status"] == "discard"
     assert st.verdict()["reason"] == "time_above_window_exceeded"
 

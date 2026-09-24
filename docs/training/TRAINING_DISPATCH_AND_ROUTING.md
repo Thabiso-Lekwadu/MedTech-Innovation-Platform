@@ -11,9 +11,8 @@ cannot check that you read it, so the confirmation is yours to make honestly.
 
 1. Plan a stock move from an appliance at risk to a safe destination.
 2. Evaluate a trip and read its verdict before the vehicle leaves.
-3. Give the driver road-by-road directions.
-4. Choose a departure time that keeps the cargo coolest.
-5. Raise, seal and confirm a consignment, and hand over the certificate.
+3. Choose a departure time that keeps the cargo coolest.
+4. Raise, seal and confirm a consignment, and hand over the certificate.
 
 ## 1. What this tab is for
 
@@ -66,8 +65,7 @@ Read the result from the top:
 - **Distance**, **Drive time**, **Arrival temp**, **Peak temp** and
   **Disposition** (USABLE, REVIEW or DISCARD).
 - A yellow **Straight-line estimate** box means the national road network was
-  not available and the distance is a flagged estimate. Do not give a driver
-  directions from a straight-line estimate.
+  not available and the distance is a flagged estimate, not a road route.
 - The **map** colours the route by predicted cargo temperature. **Run the trip**
   moves the vehicle along it.
 - The **cargo temperature chart** shows the predicted temperature for every
@@ -76,21 +74,7 @@ Read the result from the top:
 If the verdict is REVIEW or DISCARD, do not send the vehicle. Change the cargo
 container, the departure time or the destination, and evaluate again.
 
-## 5. Directions for the driver
-
-Below the map, **Directions for the driver** lists the route one road at a
-time, in the order the driver meets them, with the distance on each road and
-the running total. Stretches under 300 metres are folded into the road before
-them, so the list stays readable.
-
-Press **Open printable directions** for a clean page to print or send to the
-driver.
-
-A stretch the map data does not name is shown as **unnamed road**. The system
-never guesses a name, because directions that name the wrong road are worse
-than directions that admit they do not know.
-
-## 6. Choose when to leave
+## 5. Choose when to leave
 
 Open **Plan a future trip** to rank departure slots.
 
@@ -106,7 +90,7 @@ shows how the ranking changes on a hotter or cooler day.
 On a hot day, leaving early in the morning often matters more than the road
 you take.
 
-## 7. The proof-of-cold record
+## 6. The proof-of-cold record
 
 This part produces the signed certificate. The full explanation is in
 `docs/CERTIFICATE.md`, "Quick start". In short:
@@ -129,7 +113,7 @@ When the stock arrives, the clinic types the consignment ID into **Arrived on
 consignment** as they record the delivery on the Cold Chain Monitor. The
 journey's temperature history then becomes part of the batch's record.
 
-## 8. When to trust the result less
+## 7. When to trust the result less
 
 - **Straight-line estimate**: no road network. Distances and times are rough.
 - **UNCALIBRATED** or **assumed** parameters: the cargo model uses indicative
@@ -138,34 +122,31 @@ journey's temperature history then becomes part of the batch's record.
   nothing. The System tab says whether a real key is set.
 - A forecast is a forecast. Watch the weather on the day.
 
-## 9. Practice before you confirm
+## 8. Practice before you confirm
 
 With the demonstration estate loaded:
 
 1. Press **Plan a move** on the top appliance. Evaluate the trip with an active
    refrigerated van, then with a cooler box. What changed?
 2. Rank departure slots for the same trip. Which hour is coolest?
-3. Open the printable directions and read them as a driver would.
-4. Raise a practice consignment, append a `leg_summary`, seal it, confirm it
+3. Raise a practice consignment, append a `leg_summary`, seal it, confirm it
    at the destination and verify it.
 
-## 10. Check your understanding
+## 9. Check your understanding
 
 1. The verdict says REVIEW. Do you send the vehicle?
-2. The yellow box says Straight-line estimate. Can you give the driver
-   directions?
+2. The yellow box says Straight-line estimate. Is the distance a real road
+   distance?
 3. Why does a provisional certificate not show the verdict?
 4. Where does the clinic type the consignment ID when the stock arrives?
-5. Directions show "unnamed road" for 2 km. What does that mean?
 
 **Answers:** (1) No. Change the container, the time or the destination and
 evaluate again, and involve the pharmacist. (2) No; the route is an estimate,
 not a road. (3) Because nobody has confirmed receiving the stock yet, and a
 verdict is what people act on. (4) In **Arrived on consignment**, under Stock in
-and out on the Cold Chain Monitor. (5) The map data has no name for that
-stretch; the system does not guess one.
+and out on the Cold Chain Monitor.
 
-## 11. Confirming your training
+## 10. Confirming your training
 
 Open Dispatch & Routing. The platform shows the training statement. Tick the
 box to confirm you have completed this training and understand that the tab

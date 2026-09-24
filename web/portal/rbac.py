@@ -31,7 +31,7 @@ PERMISSIONS: dict[str, str] = {
     "control_simulator": "Start and stop the simulated feed and inject events",
     "view_simulation": "Run interruption (power-cut) simulations",
     "view_weather": "See weather, warnings and ambient exposure",
-    "view_dispatch": "Evaluate trips, rank departure slots and give drivers directions",
+    "view_dispatch": "Evaluate trips and rank departure slots",
     "manage_consignments": "Raise, append to, seal and confirm consignments",
     "view_twin": "See digital twin calibration and forecasts",
     "calibrate_twin": "Recalibrate a twin from recorded readings",

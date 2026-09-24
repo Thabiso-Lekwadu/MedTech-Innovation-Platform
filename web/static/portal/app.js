@@ -194,8 +194,17 @@
       if (el.dataset.ready) return;
       el.dataset.ready = "1";
       el.addEventListener("change", function () {
-        if (el.form && window.htmx) { window.htmx.trigger(el.form, "submit"); }
-        else if (el.form) { el.form.submit(); }
+        var f = el.form;
+        if (!f) return;
+        // htmx only acts on a submit event for a form it manages. A plain
+        // GET form (the AI Advisory appliance picker, the request filter)
+        // ignores a synthetic event, so the page never changed: submit it
+        // for real instead.
+        var managed = f.hasAttribute("hx-get") || f.hasAttribute("hx-post") ||
+                      f.hasAttribute("hx-put") || f.hasAttribute("hx-delete");
+        if (managed && window.htmx) { window.htmx.trigger(f, "submit"); }
+        else if (f.requestSubmit) { f.requestSubmit(); }
+        else { f.submit(); }
       });
     });
   }

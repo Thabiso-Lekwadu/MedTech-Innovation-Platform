@@ -213,57 +213,16 @@ def setup(request):
 # ---------------------------------------------------------------------------
 # Trip evaluation
 # ---------------------------------------------------------------------------
-def directions(trip: dict) -> list[dict]:
-    """The route as a driver reads it: one step per road, in order.
-
-    Consecutive stretches of the same road are joined, so "N2, 0.4 km" three
-    times over becomes one step. Unnamed stretches are said to be unnamed, never
-    given the name of whatever road happened to be closest.
-    """
-    geom = trip.get("geometry") or {}
-    leg = trip.get("leg") or {}
-    steps: list[dict] = []
-    for r in geom.get("roads") or []:
-        label = r.get("label") or "unnamed road"
-        km = float(r.get("distance_km") or 0)
-        if steps and steps[-1]["road"] == label:
-            steps[-1]["km"] += km
-        else:
-            steps.append({"road": label, "km": km, "fclass": r.get("fclass") or ""})
-    # Fold tiny stretches (under 300 m) into the step before: a driver does not
-    # need "turn onto an unnamed road for 80 m" between two long roads.
-    folded: list[dict] = []
-    for st in steps:
-        if folded and (st["km"] < 0.3 or folded[-1]["road"] == st["road"]):
-            # A short hop is folded into the road before it; and once a hop is
-            # gone, the same road either side of it is one step, not two.
-            folded[-1]["km"] += st["km"]
-        else:
-            folded.append(st)
-    total = 0.0
-    for i, st in enumerate(folded):
-        total += st["km"]
-        st["cum_km"] = total
-        named = st["road"] != "unnamed road"
-        if i == 0:
-            st["text"] = f"Leave {leg.get('origin_name') or 'the origin'} on {st['road'] if named else 'an unnamed road'}"
-        else:
-            st["text"] = f"Continue onto {st['road']}" if named else "Continue on an unnamed road"
-    return folded
-
-
 def _trip_result_context(request, trip: dict, inputs: dict) -> dict:
     cat = inputs["catalogue"]
     leg = trip.get("leg") or {}
     geom = trip.get("geometry") or {}
     roads = [r for r in (geom.get("roads") or []) if r.get("distance_km", 0) >= 0.5]
-    named = sum(r["distance_km"] for r in roads if r.get("label") != "unnamed road")
-    total = sum(r["distance_km"] for r in roads) or 1.0
     limiting = trip.get("limiting_product") or inputs["chosen"][0]
     window = cat.get(limiting) or {}
     trace = trip.get("trace") or []
     return {
-        "trip": trip, "leg": leg, "geom": geom, "roads": roads, "named_pct": 100.0 * named / total,
+        "trip": trip, "leg": leg, "geom": geom, "roads": roads,
         "window": window, "surface": list((leg.get("surface_profile") or {}).items())[:6],
         "trace_chart": line_chart([{"name": "Cargo temperature", "points": [(p.get("hours"), p.get("temp_c")) for p in trace], "style": "s0"}],
                                   x_kind="number", y_unit="°C", x_label="hours elapsed", height=200,
@@ -271,7 +230,6 @@ def _trip_result_context(request, trip: dict, inputs: dict) -> dict:
         if trace else None,
         "cost_model": trip.get("cost_model") or {},
         "map_nonce": timezone.now().strftime("%H%M%S%f"),
-        "steps": directions(trip),
     }
 
 
@@ -302,18 +260,6 @@ def evaluate(request):
     ctx.update(perms(request, "manage_consignments"))
     ctx.update(_custody_context(request, inputs))
     return render(request, "portal/dispatch/_trip.html", ctx)
-
-
-@area("dispatch")
-@require_GET
-def trip_directions(request):
-    """A printable page of the route for the driver."""
-    trip = cache.get(_key(request, "trip"))
-    if not trip:
-        raise Http404
-    return render(request, "portal/dispatch/directions.html",
-                  {"trip": trip, "leg": trip.get("leg") or {}, "steps": directions(trip),
-                   "printed": timezone.localtime()})
 
 
 @area("dispatch", audit_view=False)

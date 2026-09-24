@@ -223,7 +223,7 @@ later cannot double count an exposure.
 
 | Evidence | Status |
 |---|---|
-| Automated test suite | 777 tests across 36 modules, all passing (run for real on 24 September 2026). Includes 32 physics and maths reference tests, 30 Monte Carlo tests checked against closed-form statistics, and 5 real-data validation-loop tests |
+| Automated test suite | 786 tests across 36 modules, all passing (run for real on 24 September 2026). Includes 32 physics and maths reference tests, 30 Monte Carlo tests checked against closed-form statistics, and 5 real-data validation-loop tests |
 | Platform tests | Every platform page checked for every role, plus sign-in, second factor, lockout, sessions, action request approvals, the audit trail chain and security headers |
 | Internal validation suite | 20 checks: 19 PASS, 1 SKIPPED (forecast accuracy against a physical probe), 0 FAIL, with the national road graph loaded. A skip is reported as a skip. |
 | Parameter recovery | Our fitter recovers a known decay constant to within 2 percent from a noisy curve |

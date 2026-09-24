@@ -11,6 +11,8 @@ jargon. Written for somebody who has never seen the project.
 
 ## If you are evaluating this submission
 
+**Start with [SYSTEM_REPORT.md](SYSTEM_REPORT.md)** (also as `ColdProof_SA_Comprehensive_System_Report.pdf` and `.docx`): the complete description of the system in one document. The documents below go deeper on single topics.
+
 Read in this order:
 
 | Document | What it covers | Guideline section |
@@ -60,7 +62,7 @@ tamper-evident certificate proving a consignment stayed cold.
 It is a working prototype at TRL 4. Our sensor readings in the demonstration are
 simulated and labelled as such everywhere they appear. The science, the
 software, the cryptography and the self-validation are real and tested across
-777 automated tests.
+786 automated tests.
 
 The single most valuable next step is one afternoon with one real refrigerator
 and one logger, which turns our thermal model from principled into measured.

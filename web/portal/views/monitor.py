@@ -24,7 +24,7 @@ from .common import SERVICE_ERRORS, error_text, estate, perms, products, respond
 
 ASSET_ID = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 LIVE_REFRESH_SECONDS = 5
-KINDS = ["domestic_refrigerator", "ice_lined_refrigerator", "cooler_box", "freezer", "cold_room"]
+KINDS = ["domestic_refrigerator", "ice_lined_refrigerator", "blood_bank_refrigerator", "cooler_box", "freezer", "cold_room"]
 SENSORS = ["", "tmp117", "sht4x", "ds18b20", "dht22", "dht11", "pt100", "simulated"]
 TIERS = {"act_now": ("tier-act", "Act now"), "at_risk": ("tier-risk", "At risk"),
          "watch": ("tier-watch", "Watch"), "nominal": ("tier-ok", "Nominal")}

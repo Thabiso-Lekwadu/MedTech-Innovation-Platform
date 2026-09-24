@@ -181,6 +181,11 @@ class ProductProfile:
     # stock to `review`; more than this limit sends it to `discard`. None means
     # no time limit is configured, and the product then relies on the budget.
     max_hours_above_window: float | None = None
+    # A ceiling that must never be crossed, for products whose rules say so.
+    # Red cells may be stored at 2 to 6 degC and must never go above 10 degC,
+    # even in transit; a unit that did is discarded whatever the time. None
+    # means the product has no such ceiling (vaccines: heat is a budget).
+    absolute_max_c: float | None = None
 
     @property
     def budget_activation_energy_j_per_mol(self) -> float:
@@ -231,6 +236,7 @@ class ProductProfile:
             "heat_accrual_threshold_c": self.heat_accrual_threshold_c,
             "heat_damage_is_cumulative": self.heat_damage_is_cumulative,
             "max_hours_above_window": self.max_hours_above_window,
+            "absolute_max_c": self.absolute_max_c,
             "activation_energy_j_per_mol": self.activation_energy_j_per_mol,
             "budget_activation_energy_j_per_mol": round(
                 self.budget_activation_energy_j_per_mol, 1),
@@ -319,6 +325,12 @@ def mean_kinetic_temperature_c(
 # ---------------------------------------------------------------------------
 # Cumulative exposure state
 # ---------------------------------------------------------------------------
+def _minutes_text(hours: float) -> str:
+    """Hours as minutes for a person: "under 1 min" rather than "0 min"."""
+    minutes = hours * 60.0
+    return "under 1 min" if 0 < minutes < 1 else f"{minutes:.0f} min"
+
+
 @dataclass
 class ExposureState:
     """Running thermal history of one consignment or one fridge load.
@@ -420,6 +432,16 @@ class ExposureState:
             return None
         return self.heat_dose_equiv_hours_37c / (vvm * 24.0)
 
+    @property
+    def time_allowance_used_fraction(self) -> float | None:
+        """For a product without a vial monitor: the share of its permitted
+        time above the storage window already spent (1.0 = the limit). This is
+        what "heat budget used" means for blood; None for vaccines."""
+        limit = self.product.max_hours_above_window
+        if self.product.vvm_days_at_37c is not None or not limit:
+            return None
+        return round(self.hours_above_threshold / limit, 6)
+
     def verdict(self) -> dict:
         """Disposition of the consignment, with the reason attached.
 
@@ -437,6 +459,20 @@ class ExposureState:
                     f"{self.minutes_below_freeze_point:.0f} min at or below "
                     f"{self.product.freeze_point_c} degC; "
                     f"{self.product.name} is freeze-sensitive and loss is irreversible"
+                ),
+                "potency_recoverable": False,
+                "mkt_c": self.mkt_c,
+                "vvm_budget_used": used,
+            }
+
+        ceiling = self.product.absolute_max_c
+        if ceiling is not None and self.max_temp_c is not None and self.max_temp_c > ceiling:
+            return {
+                "status": "discard",
+                "reason": "above_absolute_maximum",
+                "detail": (
+                    f"reached {self.max_temp_c:.1f} degC; {self.product.label} "
+                    f"must never exceed {ceiling:g} degC, in storage or in transit"
                 ),
                 "potency_recoverable": False,
                 "mkt_c": self.mkt_c,
@@ -464,7 +500,7 @@ class ExposureState:
                     "status": "discard",
                     "reason": "time_above_window_exceeded",
                     "detail": (
-                        f"{over * 60:.0f} min above "
+                        f"{_minutes_text(over)} above "
                         f"{self.product.heat_accrual_threshold_c:g} degC, beyond "
                         f"the {limit * 60:.0f}-minute limit for "
                         f"{self.product.name}; there is no vial monitor, so the "
@@ -478,7 +514,7 @@ class ExposureState:
                 "status": "review",
                 "reason": "time_above_window",
                 "detail": (
-                    f"{over * 60:.0f} min above "
+                    f"{_minutes_text(over)} above "
                     f"{self.product.heat_accrual_threshold_c:g} degC, within the "
                     f"{limit * 60:.0f}-minute limit; quarantine and refer to the "
                     "issuing service before use"
@@ -529,6 +565,7 @@ class ExposureState:
             "minutes_below_freeze_point": round(self.minutes_below_freeze_point, 2),
             "minutes_in_current_freeze_run": round(self.minutes_in_current_freeze_run, 2),
             "hours_above_threshold": round(self.hours_above_threshold, 4),
+            "time_allowance_used_fraction": self.time_allowance_used_fraction,
             "min_temp_c": self.min_temp_c,
             "max_temp_c": self.max_temp_c,
             "verdict": self.verdict(),
@@ -702,6 +739,7 @@ EPI_PRODUCTS: dict[str, ProductProfile] = {
         # rule" for red cells out of controlled storage. Set it from the
         # issuing blood service's own SOP before operational use.
         max_hours_above_window=0.5,
+        absolute_max_c=10.0,
         doses_per_vial=1,
         presentation="Single unit (approx. 280 mL)",
         epi_schedule="Not applicable, transfusion stock",
@@ -709,8 +747,13 @@ EPI_PRODUCTS: dict[str, ProductProfile] = {
                      "monitor at all: there is no physical indicator on the "
                      "bag, so the temperature record IS the evidence. "
                      "Haemolysis from freezing is irreversible.",
-        stability_source="SANBS / SANS 1518 blood cold-chain storage rules; "
-                         "30-minute excursion limit is a configurable "
-                         "programme default, not a SANBS figure",
+        stability_source="Storage 2-6 degC and never above 10 degC, as in "
+                         "the UK Guidelines for the Blood Transfusion "
+                         "Services and AABB Standards (1-10 degC in "
+                         "transport); confirm against the issuing SANBS "
+                         "or WCBS unit's SOP. The 30-minute limit above "
+                         "6 degC is a configurable programme default "
+                         "modelled on the common 30-minute rule, not a "
+                         "blood-service figure",
     ),
 }

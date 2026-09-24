@@ -3,7 +3,7 @@ from .admin import audit, audit_export, user_action, users  # noqa: F401
 from .common import help_doc, help_form, help_index, home, status, training  # noqa: F401
 from .dispatch import (  # noqa: F401
     certificate, clear_prefill, conditions, custody, custody_clear, custody_confirm, custody_create,
-    custody_event, custody_seal, custody_verify, dispatch, evaluate, facility_search, nearest, plan, plan_all, plan_csv, plan_move, setup, trip_directions, trip_map)
+    custody_event, custody_seal, custody_verify, dispatch, evaluate, facility_search, nearest, plan, plan_all, plan_csv, plan_move, setup, trip_map)
 from .monitor import (  # noqa: F401
     asset_page, decommission, decommission_submit, facility_options, feed, feed_action, monitor,
     monitor_panel, purge_submit, register, register_submit, restore_submit, stock, stock_in,

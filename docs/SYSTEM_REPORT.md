@@ -1,44 +1,54 @@
-# ColdProof SA: System Report
+**ColdProof SA**
 
-**Knowing how many minutes the vaccine has left, and proving it stayed cold.**
+Comprehensive System Report
 
-| | |
-|---|---|
-| Product | ColdProof SA, a predictive cold-chain integrity system for vaccines and temperature-sensitive medicines |
-| Competition | 2026 South Africa MedTech Innovation Challenge (Department of Science, Technology and Innovation / Innovation Bridge), closing 25 September 2026, 23:59 SAST |
-| Entry | **Category A, TRL 4. Primary track: Track 3, Secure Workflow and Referral Systems**, with Track 1 (device capability) and Track 2 (AI decision support) integrated |
-| Status | Working, tested prototype. 777 automated tests passing. Sensor readings in the demonstration are simulated and labelled as such everywhere. **Not deployed at any site**; no customers or revenue |
-| Applicant | Thabiso Lekwadu, founder, Tech Trail Digital Solutions (Johannesburg). Self-funded. Incubation and mentorship: mLab Northern Cape |
-| Report date | 18 September 2026, updated 24 September 2026 (stock batches, the live estate, the second audit, team, partners, funding, pricing and growth plan) |
-| Purpose | The presentation source document. Section 19 is a slide-by-slide outline built from it. Companion documents: the Technical Architecture Report (Part B holds the deployment, compliance and growth specifications), the Application Form Responses and the Comprehensive Application Report |
+**Product:** ColdProof SA, a predictive cold-chain integrity system for vaccines, blood and other temperature-sensitive medicines
 
----
+**Competition:** 2026 South Africa MedTech Innovation Challenge (DSTI / Innovation Bridge). Category A, TRL 4. Primary track: Track 3, Secure Workflow and Referral Systems, with Tracks 1 and 2 integrated
 
-## Contents
+**Applicant:** Thabiso Lekwadu, founder, Tech Trail Digital Solutions (Johannesburg). Self-funded. Incubation and mentorship: mLab Northern Cape
 
-1. The one-minute version
-2. The problem
-3. Why existing tools do not solve it
-4. What ColdProof SA does
-5. Who it is for
-6. How it works, screen by screen
-7. The science, simply
-8. The certificate: proof of cold
-9. What makes it different
-10. Honesty by design: what is real and what is simulated
-11. The demonstration scenario and its results
-12. Evidence: testing, validation and the pre-deployment audit
-13. Category, TRL and track alignment
-14. Market, impact and cost
-15. Security, privacy and regulation
-16. Risks and how we handle them
-17. Team, partners and funding
-18. Growth plan and what is needed next
-19. Suggested slide deck
-20. Anticipated questions and answers
-21. Key numbers at a glance
+**Status:** Working, tested prototype. 786 automated tests passing. Not deployed at any site; no customers or revenue. Demonstration sensor readings are simulated and labelled as such everywhere
 
----
+**Date:** 24 September 2026 (final pre-submission edition)
+
+# About this report
+
+This is the single document that describes ColdProof SA completely: the
+problem, what the system does, how every part of it works, the science behind
+its numbers, how it is secured, how personal information is handled, what has
+been tested and what those tests showed, what is real and what is simulated,
+what still stands between the prototype and a real deployment, and the plan to
+get there. It is written for the evaluation panel. It assumes no technical
+background in the first parts and gives the technical detail in the later ones.
+
+> **Where we are, in one paragraph.** ColdProof SA is a complete, working,
+> tested prototype at technology readiness level 4. It has never run in a
+> clinic. It has no customers, contracts or revenue, and it has not been
+> clinically or field validated. The fridge readings in the demonstration come
+> from a built-in simulator and are marked SIMULATED on every screen. The
+> facilities, the national road network, the weather and the science are real.
+> Wherever this report describes something that is planned rather than built,
+> it says so.
+
+**How the report is organised**
+
+| Part | Sections | For the reader who wants to know |
+|---|---|---|
+| A. The case | 1 to 5 | What problem this solves, for whom, and why current tools do not |
+| B. The system | 6 to 14 | How it is built and how each screen, model and record works |
+| C. Trust | 15 to 18 | What is real, how it is secured, how personal information is handled, how it is regulated |
+| D. Evidence | 19 to 21 | The demonstration results, every test and review, and production readiness |
+| E. Operation | 22 to 23 | How it is installed, run, supported and trained on, and the risks |
+| F. The venture | 24 to 27 | Track alignment, market and cost, team and funding, the growth plan |
+| Appendices | A to E | Questions the panel may ask, key numbers, glossary, document map, sources |
+
+The companion documents (Application Form Responses, Comprehensive Application
+Report, Technical Architecture Report, Production Readiness report, POPIA guide,
+certificate guide, user manuals) go deeper on single topics. Appendix D lists
+them.
+
+# Part A. The case
 
 ## 1. The one-minute version
 
@@ -51,33 +61,38 @@ whether a delivered consignment really stayed cold.
 **ColdProof SA answers those three questions.** It watches every appliance,
 learns how each individual fridge behaves from the power cuts it already
 suffers, predicts **how many minutes** each one has before its stock is at
-risk, ranks the whole estate by what to deal with first, plans stock movements
-around temperature and time of day, and issues a **two-signature, tamper-evident
-certificate** that turns "this stock must be discarded" from one person's word
-into an auditable decision.
+risk, ranks the whole estate by what to deal with first, tells the nurse what to
+do now, requires a manager's signed approval before stock is discarded or
+moved, plans stock movements around temperature and time of day, and issues a
+**two-signature, tamper-evident certificate** that turns "this stock must be
+discarded" from one person's word into an auditable decision.
 
-It runs offline, on one ordinary computer, with probes costing R400 to R800 per
+It runs offline on one ordinary computer, with probes costing R400 to R800 per
 appliance, across all 1,831 facilities in the national register and the full
-national road network.
-
----
+national road network. Staff sign in with a role, and every action is written
+to a signed audit trail.
 
 ## 2. The problem
 
-### Vaccines fail in two different ways
+### 2.1 Vaccines fail in two different ways
 
 - **Too hot is a budget.** Heat damage accumulates with time and temperature and
   never reverses. An hour at 20 °C and a week at 10 °C do comparable harm.
 - **Too cold is a cliff.** Aluminium-adjuvanted vaccines (hexavalent, hepatitis B,
   pneumococcal, HPV, Td) are destroyed by a single freeze. Thawing does not help.
 
-### Nobody can see it
+Blood is different again: red cells have no gradual potency to lose, but a unit
+may only spend a short time above its storage window, must never exceed 10 °C,
+and is destroyed by freezing (section 9.3).
+
+### 2.2 Nobody can see it
 
 The vaccine vial monitor on the label responds to **heat only**. A vial that has
 frozen and thawed looks untouched. A child who receives it appears vaccinated
-and is not protected.
+and is not protected. A blood bag has no indicator at all; its temperature
+record is the only evidence.
 
-### It is common
+### 2.3 It is common
 
 - A systematic review found **14% to 35%** of refrigerators or shipments exposed
   vaccine to freezing, and **75% to 100%** of shipments followed end to end were
@@ -88,38 +103,35 @@ and is not protected.
   **38%** of public-sector Janssen COVID-19 vaccine wastage (Manickum and
   Mathibe, *International Health*, 2025; indicative, modest sample sizes).
 
-### The power problem has changed, not ended
+### 2.4 The power problem has changed, not ended
 
-National load shedding has not been implemented since 16 May 2025 (441
-consecutive days to 31 July 2026). What remains: **load reduction** still affects
-about 7% of Eskom's 7.2 million customers, in KwaZulu-Natal, Gauteng and the
-Eastern Cape; municipal maintenance and distribution faults, which are
-unplanned and overrun; and appliances simply failing. So ColdProof SA models
-**any interruption of cooling**, and treats the cause as information about how
-long it will last. That framing survives the grid improving.
+National load shedding has not been implemented since 16 May 2025. What remains:
+**load reduction** still affects about 7% of Eskom's customers in KwaZulu-Natal,
+Gauteng and the Eastern Cape; municipal maintenance and distribution faults,
+which are unplanned and overrun; and appliances simply failing. So ColdProof SA
+models **any interruption of cooling**, and treats the cause as information
+about how long it will last. That framing survives the grid improving.
 
-### Where the risk actually sits
+### 2.5 Where the risk sits
 
 A vaccine spends hours in a vehicle and weeks or months in a clinic fridge. The
 stationary leg is where the risk concentrates, and where monitoring is weakest.
-
----
+And when a decision is made, to discard, to move, to use, it is usually one
+person's note on a form that nobody can check afterwards.
 
 ## 3. Why existing tools do not solve it
 
 | Existing approach | Limitation | What ColdProof SA does |
 |---|---|---|
 | Vaccine vial monitors | Heat only, blind to freezing, read at the point of use | Tracks heat and freezing separately and continuously, and predicts |
-| Loggers with alarms | Report the present; an alarm at 8.1 °C says nothing about how long you have | Predicts time to breach from the appliance's own learned behaviour |
+| Loggers with alarms | Report the present; an alarm at 8.1 °C says nothing about how long you have or what to do | Predicts time to breach from the appliance's own learned behaviour and gives the steps to take |
 | Twice-daily manual charts | Two readings a day; a night-time outage is invisible | Continuous, and uses the outage itself as a measurement |
-| Fleet tracking | Where the van is, nothing about the cargo | Compares cargo temperature against the prediction for that point, hours before arrival |
-| Paper cold-chain forms | Cannot be checked afterwards | Signed, tamper-evident, independently verifiable |
-
----
+| Fleet tracking | Where the van is, nothing about the cargo | Predicts cargo temperature along the route and ranks departure times |
+| Paper cold-chain and discard forms | Cannot be checked afterwards; approval is informal | Signed approvals and certificates that are tamper-evident and independently verifiable |
 
 ## 4. What ColdProof SA does
 
-Six capabilities, one system.
+Eight capabilities, one system.
 
 1. **Watches.** Collects temperature readings from probes in fridges and cooler
    boxes and records every one permanently, with where it came from.
@@ -128,204 +140,480 @@ Six capabilities, one system.
 3. **Predicts.** Says how long each appliance has, with an honest range around
    the answer, reported from the cautious end.
 4. **Ranks.** Puts the estate in the order to deal with it, and says why.
-5. **Plans.** For stock that has to move, chooses the road by vaccine damage and,
-   more valuably, the day and hour to leave.
-6. **Proves and checks itself.** Issues signed certificates, and writes down
-   every prediction before the outcome so its own accuracy can be measured.
-
----
+5. **Guides.** Tells the person at the fridge what to do now, in numbered steps
+   taken from the engine's own verdict.
+6. **Controls decisions.** Protective steps happen at once and are reviewed
+   afterwards; decisions to discard, release or move stock need a manager's
+   signed approval first, and the system will not record them without it.
+7. **Plans.** For stock that has to move, chooses the road by vaccine damage
+   and, more valuably, the day and hour to leave, with official weather
+   warnings applied hour by hour.
+8. **Proves and checks itself.** Issues signed certificates, keeps a signed
+   audit trail of every action, and writes down every prediction before the
+   outcome so its own accuracy can be measured.
 
 ## 5. Who it is for
 
 | User | Their question | Where they find the answer |
 |---|---|---|
-| Nurse or pharmacy assistant at the fridge | "Which fridge do I empty first, and how long do I have?" | Cold Chain Monitor |
-| District or provincial pharmacist | "What moves where, by which road, and when should the van leave?" | Dispatch & Routing |
-| Cold-chain or quality manager, auditor | "Can you prove this batch stayed cold?" | Proof of cold certificate |
+| Nurse or pharmacy assistant at the fridge (Clinical User) | "Which fridge do I empty first, how long do I have, and what do I do?" | Cold Chain Monitor, AI Advisory, Action Requests |
+| Facility manager or district pharmacist (Manager) | "Do I approve this discard? What moves where, and when should the van leave?" | Action Requests, Interruption Simulator, Dispatch & Routing |
+| System administrator (Administrator) | "Who did what? Are the keys set? Is the data intact?" | Audit Trail, System, Data, Users |
+| Cold-chain or quality manager, auditor | "Can you prove this batch stayed cold, and who decided to discard it?" | Certificate, signed action requests, audit trail |
 | Programme manager | "How accurate are these predictions?" | Validation |
 | Provincial stock system (SVS / RxSolution) | "What is the disposition, and on what evidence?" | Stock disposition event with the evidence hash |
 
 **Context:** the South African Expanded Programme on Immunisation, about 3,500
-public health facilities. Designed for the facilities with the least reliable
-power, connectivity and technical support, because that is where the risk and
-the wastage are highest.
+public health facilities, plus blood held in hospital blood fridges. Designed
+for the facilities with the least reliable power, connectivity and technical
+support, because that is where the risk and the wastage are highest.
 
----
+# Part B. The system
 
-## 6. How it works, screen by screen
+## 6. Architecture
 
-People use ColdProof SA through a signed-in web platform with twelve tabs, shown
-by role. A Clinical User sees the Cold Chain Monitor, AI Advisory and Action
-Requests. A Manager also approves action requests and sees the Interruption
-Simulator, Dispatch & Routing and Weather & Ambient. An Administrator sees
-everything, including Digital Twins, Validation, Audit Trail, System, Data and
-Users.
+### 6.1 Three parts
 
-### 6.1 🌡️ Cold Chain Monitor: what is happening now
+| Part | What it is | Where it runs |
+|---|---|---|
+| Device | A probe node per fridge or cooler box: ESP32 microcontroller with a temperature sensor, sending readings over MQTT with TLS and buffering through outages | In the appliance |
+| Service | The prediction and records engine: a FastAPI service with 71 endpoints over a domain library of 24 modules, and a durable store | The district or depot computer, 127.0.0.1:8000 |
+| Platform | The web application people use: Django, served by Waitress, with sign-in, roles, 12 tabs and its own database for accounts, approvals and the audit trail | The same computer, 127.0.0.1:8080 |
+
+A Kedro data pipeline (7 pipelines, 27 nodes) builds the national facility
+register and road graph and runs the offline analyses (twins, storage risk,
+routing, validation). A command-line tool, `coldproof-build`, handles every
+step that touches the network, key generation and plain-language database
+reports.
+
+### 6.2 How the layers depend on each other
+
+The dependency direction is strict: the platform calls the service; the service
+and the pipeline call the domain library; the library depends on nothing above
+it. The platform never computes a verdict itself, so there is exactly one place
+where each number is worked out.
+
+| Layer | Main components |
+|---|---|
+| Presentation | Django platform (accounts, audit, portal apps; one view module per tab); htmx for live panels; uPlot charts; Leaflet trip map |
+| Service | REST endpoints; in-memory appliance state; auto-calibration loop; forecast-and-score loop |
+| Domain library | potency, storage_risk, digital_twin, priority, stock, routing, road_names, trip_planner, telematics, sensors, weather_engine, saws, weather_warnings, custody_record, certificate_pdf, pdf, store, validation, ai_advisor, facilities, sa_boundary, estate_sim, data_sources, road_network |
+| Data | Service store (SQLite, schema v5, 12 tables); platform database (SQLite, accounts, roles, action requests, privacy decisions, audit trail); road graph bundle; facility registry |
+
+### 6.3 Deployment
+
+Everything runs on one ordinary computer, which is the point for a clinic or
+district office with unreliable power and connectivity.
+
+| Process | Command | Port |
+|---|---|---|
+| Service | `uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000` | 8000 |
+| Web platform | `uv run python web/serve.py` (Waitress) | 8080 |
+| Probe feed (demonstration) | Start live feed button, or `uv run python -m app.local_probe_feed --all` | none |
+| MQTT bridge (field) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
+
+Both processes listen only on the local machine. A container build
+(`Dockerfile`, `docker-compose.yml`) exists for the service and pipeline, with
+secrets kept out of the image.
+
+| Scale | Deployment | Status |
+|---|---|---|
+| One facility, 1 to 5 appliances | One computer, SQLite | Runs today |
+| One district, 10 to 50 appliances (about 14,400 readings a day) | One computer, SQLite | Runs today |
+| One province, hundreds of appliances | Same schema on PostgreSQL | Written for, not run at this volume |
+| National, about 385 million readings a year | PostgreSQL with partitioning | Designed for, not built |
+
+### 6.4 Size of the build
+
+| Area | Lines of Python (approximate) |
+|---|---|
+| Domain library | 14,200 |
+| Pipelines, CLI, hooks | 3,050 |
+| Service and field apps | 7,400 |
+| Web platform (excluding tests and migrations) | 6,200 |
+| Tests | 11,000 |
+| Probe firmware | 415 lines of C++ |
+
+## 7. The platform: sign-in, roles and tabs
+
+### 7.1 Roles
+
+Every page needs an account. Each account has one of three roles, and every
+route checks the role on the server; hiding a link is never the control. The
+role matrix is one file (`web/portal/rbac.py`), rebuilt into the database on
+every update, so a permission added by hand is taken away again and the change
+is audited.
+
+| Permission | Clinical User | Manager | Administrator |
+|---|---|---|---|
+| See the Cold Chain Monitor and each appliance's record | Yes | Yes | Yes |
+| Record stock going in and out (used) | Yes | Yes | Yes |
+| See guidance and plain-language explanations (AI Advisory) | Yes | Yes | Yes |
+| Submit action requests, record protective actions | Yes | Yes | Yes |
+| Approve, reject or review action requests (signed) | | Yes | Yes |
+| Record discards, transfers, returns and corrections without a request | | Yes | Yes |
+| Register, update, decommission and restore appliances | | Yes | Yes |
+| Run interruption simulations | | Yes | Yes |
+| Weather and warnings; dispatch and routing | | Yes | Yes |
+| Raise, seal and confirm consignments | | Yes | Yes |
+| Digital twins and recalibration | | | Yes |
+| Validation suite and forecast accuracy | | | Yes |
+| Audit trail: read, check, export | | | Yes |
+| System settings and key tests; Data browser | | | Yes |
+| Users: create, set role, unlock, reset authenticator, deactivate | | | Yes |
+| Start the demonstration feed; purge an appliance | | | Yes |
+
+### 7.2 The twelve tabs
+
+| Tab | Role | Purpose |
+|---|---|---|
+| Cold Chain Monitor | All | The estate in priority order, live; stock in and out; register and retire appliances |
+| AI Advisory | All | What to do now for one appliance, the actions to record or request, and a plain-language explanation |
+| Action Requests | All | Protective actions recorded and executive decisions requested, approved, rejected, carried out and printed |
+| Interruption Simulator | Manager and above | What would happen if cooling stopped for a given time and cause |
+| Digital Twins | Administrator | Each appliance's learned warming rate, its uncertainty and its calibration history |
+| Dispatch & Routing | Manager and above | Plan a move, evaluate a mixed load, rank departure times, custody certificates |
+| Weather & Ambient | Manager and above | Conditions, forecasts and official SAWS warnings for a facility or route |
+| Validation | Administrator | The 20-check validation suite and the system's own forecast accuracy |
+| Audit Trail | Administrator | Every recorded action as a sentence, filtered, chain-checked and exported |
+| System | Administrator | Which settings and keys are loaded, and a live test of each provider |
+| Data | Administrator | Read-only browser of both databases and their data models, with CSV export |
+| Users | Administrator | Accounts, roles, lockouts, authenticators, privacy status |
+
+Every page also offers **Help & training** (manuals, guides and printable
+forms), **My information** (section 17) and **Change password**.
+
+### 7.3 Behaviour that matters in a clinic
+
+- **Live panels refresh silently.** The monitor refreshes every few seconds by
+  updating the page in place: no blink, the scroll position is kept, an open
+  panel stays open, and anything typed into a form is never wiped by a refresh.
+  If a refresh fails (a slow or busy service), the last good picture stays and
+  is marked stale rather than being replaced by an error.
+- **Automatic refreshes do not keep a session alive**, so a screen left open on
+  a shared computer still signs out after 15 minutes without a person using it.
+- **Training gates.** A Manager must confirm the training guide on screen before
+  the Interruption Simulator or Dispatch & Routing opens. The platform records
+  who confirmed, when and which version.
+- **Failure is shown, not hidden.** "Service offline" in the sidebar, a clear
+  message when a key is missing, and every server error written with its cause
+  to `logs/platform-errors.log` for the administrator.
+## 8. How it works, screen by screen
+
+### 8.1 Cold Chain Monitor: what is happening now
 
 - A banner names the single appliance to go to first, or says nothing needs
-  action.
-- Appliances listed **in the order to deal with them**, refreshing every five
-  seconds without flicker.
-- Four tiers: 🛑 **Act now** (damaged, or under 30 minutes from a limit),
-  ⚠️ **At risk** (outside a limit, or under 90 minutes), ◐ **Watch** (stale feed,
-  no probe, or a verdict the sensor cannot fully support), ✔ **Nominal**.
-- Ordered by tier, then least time left, then doses. Deliberately **not** a
-  weighted score, which would let 6,000 comfortable doses outrank 120 doses
-  twelve minutes from a limit. Every card says why it sits where it does.
+  action, with a count of doses exposed.
+- Appliances are listed **in the order to deal with them**. Four tiers: **Act
+  now** (damaged, or under 30 minutes from a limit), **At risk** (outside a
+  limit, or under 90 minutes), **Watch** (stale feed, no probe, or a verdict the
+  sensor cannot fully support) and **Nominal**.
+- The order is tier, then least time left, then doses. It is deliberately
+  **not** a weighted score, which would let 6,000 comfortable doses outrank 120
+  doses twelve minutes from a limit. Every card says why it sits where it does.
+- Each card shows the current temperature against the limits that govern it,
+  the mean kinetic temperature, the heat budget used (for blood, the time
+  allowance used), the **margin if cooling stops** (to the upper limit, or to
+  the lower limit when the room is colder than the fridge), the learned warming
+  rate and how it was obtained, a chart of the probe trace with its limits, the
+  verdict (USABLE, REVIEW, DISCARD), the probe's capability, and a **What should
+  I do?** button.
 - An appliance with no probe is never shown as healthy.
-- **Two buttons to get going.** The estate starts empty, because an estate that
-  appears by itself is configuration pretending to be data. **Load demonstration
-  estate** registers seven example appliances across five facilities, holding no
-  stock. **Start live feed** then runs each of them on its own registered
-  thermal model in real time: its decay constant, its ice reserve, its
-  compressor cycle, its own door traffic and its own luck with the grid. Buttons
-  cut the power, restore it or open a door on one unit. Every reading is tagged
-  as simulated and can never count as evidence about a physical appliance.
+- **Stock by batch.** Each delivery is recorded as its own batch (product,
+  quantity, lot, expiry, packaging, arrival temperature, consignment number,
+  heat already used). Each batch counts only the readings from its own time in
+  the fridge, so fresh vials put in after damaged ones are taken out start
+  clean. The card lists every batch with its estimated vial temperature, how
+  fast it is ageing, its budget used and its status, and shows what a power cut
+  now would cost each batch. The appliance's status is its worst batch.
+- **Taking stock out** asks why: used, discarded, transferred, returned or
+  correction. Discarded, transferred and returned need an approved action
+  request number from a Clinical User (section 8.3); corrections are recorded
+  by Managers only.
 - **Registering a fridge and filling it are two different acts.** Registration
-  describes the unit: where it is, which products it may hold (several, because
-  a clinic fridge does), what it alarms at, how it behaves when the power goes.
-  It asks for no dose count. Stock goes in and out under **Stock in and out**.
-- **Stock by batch.** Each delivery into a fridge is recorded as its own batch
-  (product, quantity, lot, expiry, packaging, when it went in). Each batch only
-  counts the readings from its own time in the fridge, so fresh vials put in
-  after damaged ones are taken out start clean. The card lists every batch with
-  its estimated vial temperature, how fast it is ageing, its heat budget used and
-  its status, and shows what a power cut now would cost each batch. The
-  appliance's status is its worst batch. Putting the same product and lot in
-  again increases that batch; taking stock out decreases it, with a reason kept
-  beside the temperature history that justifies it.
-- Register, decommission (reversible, deletes nothing), restore and purge
+  describes the unit (facility, the products it may hold, its alarm band, how it
+  behaves when the power goes); stock goes in separately.
+- Register, decommission (reversible, deletes nothing), restore, and purge
   (confirmed, reports exactly what it destroyed).
+- **Demonstration controls.** The estate starts empty, because an estate that
+  appears by itself is configuration pretending to be data. **Load
+  demonstration estate** registers eight example appliances across five
+  facilities (section 19.1). **Start live feed** runs each of them on its own
+  thermal model in real time, and buttons cut the power, restore it or open a
+  door on one unit. Every simulated reading is marked SIMULATED and can never
+  count as evidence.
 
-### 6.2 ⚡ Interruption Simulator: what would happen if
+### 8.2 AI Advisory: what to do now
 
-Choose how long, what caused it, and conditions (for example a 40 °C heatwave or
-a busy clinic). The cause changes the **shape** of the duration: a published
-load-reduction window lasts its stated length; a distribution fault has a long
-tail; a compressor failure is longer still and cooling does not come back with
-the power. A Monte Carlo simulation plays the interruption out thousands of
-times and shows **likelihood beside severity**, with the planning horizon set at
-the 95th percentile of duration. Tick **Apply SAWS weather warnings** and a heat
-or cold warning naming an appliance's municipality raises or lowers that
-facility's ambient for the share of the outage it covers; a storm warning is
-flagged as making an unplanned distribution fault more likely.
+For the chosen appliance the tab shows three things, kept apart:
 
-### 6.3 🧬 Digital Twins: what we have learned
+1. **What to do now.** Numbered steps built by the deterministic engine from its
+   own verdict: a freeze excursion, a DISCARD verdict, an Act-now or At-risk
+   tier, a REVIEW verdict, a cold room. The steps are the same for every role and
+   never depend on a language model. They protect the stock and tell the
+   facility manager; they never give a nurse a manager's decision.
+2. **Record it or ask for a decision.** The actions that fit the situation, each
+   marked **do now, review after** (protective) or **needs approval first**
+   (executive), with a button that opens the request already filled in.
+3. **Explain it in plain language.** A short written explanation of the numbers.
+   It comes from a small local language model when one is installed (offline,
+   on the computer's processor) and from a written template otherwise. The model
+   is allowed to write only two sections, "Situation" and "What the numbers
+   mean"; anything else it writes, such as its own list of recommended actions,
+   is removed in code, and the briefing ends with the same general steps the
+   engine gave. **The engine decides; the model only explains.** At most two
+   explanations are written at once, one per person, so a slow model cannot
+   hold up the platform.
 
-Each appliance's learned warming rate, **how uncertain it is**, every calibration
-it has had (accepted or rejected, with the reason), and whether it is drifting.
-A rising warming rate means a failing seal or compressor, found before it costs
-a batch.
+### 8.3 Action Requests: protect first, decide with approval
 
-### 6.4 🚚 Dispatch & Routing: moving vaccine
+| Kind | Actions | Rule |
+|---|---|---|
+| Protective | Move stock to a packed cooler box; quarantine stock; prepare backup cooling; report the appliance to maintenance | Done at once and recorded. A Manager reviews and signs afterwards. Never waits for approval, because a fridge with four minutes of margin cannot wait for a signature |
+| Executive | Discard stock; release REVIEW stock for use; transfer to another facility; return to the depot; take an appliance out of service | Requested with the reasons, then **approved or rejected by a Manager's signature** before anything happens |
+
+How it is enforced:
+
+- A request records who asked, why, urgency, batch and doses where known, and
+  a **snapshot of the monitor at that moment** (temperature, limits, verdict,
+  priority, margin, MKT, heat budget, freeze flag, reading source). Its content
+  is fingerprinted (SHA-256) on submission, and it gets a number such as
+  AR-2026-0001.
+- A Manager signs by typing the current code from their authenticator app. The
+  signature is an HMAC over the fingerprint, the decision, the signer and the
+  time. If the stored request is changed afterwards, the page and the printable
+  form say the signature no longer verifies.
+- Nobody signs their own request. A rejection needs a reason. A wrong code signs
+  nothing, is audited, and counts towards the account lockout.
+- **The stock gate.** A Clinical User cannot record stock as discarded,
+  transferred or returned without quoting an approved request for that
+  appliance and that action. The approval covers only the batch and the number
+  of doses on the request, can be quoted only by the requester or a Manager, and
+  is used once: it is claimed before the removal is recorded and handed back if
+  the removal fails. The removal marks the request "carried out" and carries its
+  number into the batch record.
+- Managers see a red count on the tab when requests wait for them. Each request
+  has a printable form with signature lines and fingerprints, and a paper form
+  covers a system outage.
+
+### 8.4 Interruption Simulator: what would happen if
+
+Choose how long, what caused it, and the conditions (for example a 40 °C
+heatwave or a busy clinic with many door openings). The cause changes the
+**shape** of the duration:
+
+| Cause | Duration model | Spread | Cooling returns with power |
+|---|---|---|---|
+| Eskom load reduction (published window) | Normal around the stated length | 0.20 h standard deviation | Yes |
+| Planned municipal maintenance | Lognormal, stated length is the median | 0.30 (log scale) | Yes |
+| Unplanned distribution fault | Lognormal | 0.65 | Yes |
+| Appliance or compressor failure | Lognormal | 0.95 | **No** |
+| Cause not stated | Lognormal (conservative) | 0.50 | Yes |
+
+A Monte Carlo simulation plays the interruption out up to 20,000 times per
+appliance, drawing the duration, the room temperature, the starting point in
+the compressor cycle and the door openings, and integrating the fridge's own
+thermal model through each. It reports **likelihood beside severity**: the
+chance of a breach, the chance of a freeze, time-to-breach percentiles, peak
+temperatures and heat budget consumed. Each appliance is then triaged against
+the **95th percentile** of the duration, not the stated one:
+
+| Margin against the p95 horizon | Recommended action |
+|---|---|
+| Breach probability under 15% | Monitor (or no action) |
+| Margin reaches the horizon | Monitor: it survives on its own thermal mass |
+| 30 minutes or less | Evacuate stock now |
+| 30 to 90 minutes | Stage backup cooling |
+| More than 90 minutes but short of the horizon | Prepare contingency |
+| No stock inside | No stock to protect |
+
+With **Apply SAWS weather warnings** ticked, a heat or cold warning naming an
+appliance's municipality raises or lowers that facility's room temperature for
+the share of the outage it covers.
+
+### 8.5 Digital Twins: what has been learned
+
+Each appliance's learned warming rate, **how uncertain it is**, every
+calibration it has had (accepted or rejected, with the reason), a forecast, and
+whether it is drifting. A rising warming rate means a failing seal or
+compressor, found before it costs a batch. A twin learned only from simulated
+data may shorten a margin but is never allowed to lengthen one.
+
+### 8.6 Dispatch & Routing: moving stock
 
 - Appliances holding stock that should move appear with **Plan a move**, which
-  fills in the origin, product and doses. Any appliance can start a routine move.
+  fills in the origin, product and doses.
 - **Mixed loads**: each product is judged at the shared temperatures and the
   consignment is only as safe as its weakest product, which is named.
-- **The road is chosen for the vaccine**: the cost is the heat damage the cargo
-  would take on each road, priced against that product's own heat budget.
-- **Departure planning**: ranks departure slots across a 16-day hourly forecast,
-  under conditions from "as forecast" to "worst case". This is where the value
-  is: timing moves peak cargo temperature by degrees.
+- **The road is chosen for the vaccine**: the cost of a road is the heat damage
+  the cargo would take on it, priced against that product's own heat budget.
+- **Departure planning**: ranks departure slots across a 16-day hourly
+  forecast, under conditions from "as forecast" to "worst case". Timing moves
+  peak cargo temperature by about 2 °C in our tests; road choice by a fraction
+  of a degree.
 - **SAWS warnings, slot by slot**: every official warning that names a stop on
-  the route, or a road it uses, is applied only to the departure slots whose
-  hours it overlaps. A heat wave warms those hours; orange or red rain,
-  flooding or snow makes a slot **not advised**, so a clean slot is always
-  recommended first when one exists. Each slot says which warning touched it.
-- A map coloured by the predicted cargo temperature, with a hover readout of the
-  road name and temperature at that point.
-- **Directions for the driver**: the route one road at a time in travel order,
-  with distances, and a printable page. The live vehicle panel was removed on
-  request, because hospitals track vehicles with their own systems; the service
-  still accepts position fixes for an integration.
+  the route, or a road it uses, is applied only to the slots whose hours it
+  overlaps. Orange or red rain, flooding or snow makes a slot **not advised**,
+  so a clean slot is recommended first when one exists.
+- A map coloured by predicted cargo temperature, with the road name and
+  temperature under the pointer.
 - **Proof of cold**: raise a consignment, record events, seal at dispatch,
-  confirm on delivery, verify, download (section 8).
+  confirm on delivery, verify, download (section 11).
 
-### 6.5 🌤️ Weather & Ambient
+### 8.7 Weather & Ambient
 
-Current conditions and a route profile, always naming the provider that actually
-answered: OpenWeatherMap, then Open-Meteo, then a labelled climatology curve.
-Above them, the **official SAWS severe-weather warnings** for the chosen
-facility: event, impact level and colour band (yellow, orange, red), area, the
-reason it applies, and the public instruction. Warnings are never invented.
-Until the SAWS key arrives they can be demonstrated from a file of simulated
-warnings, and every screen then says SIMULATED.
+Current conditions and a route profile, always naming the provider that
+answered: OpenWeatherMap, then Open-Meteo, then a labelled climatology curve
+marked NOT A FORECAST. Above them, the **official SAWS severe-weather warnings**
+for the chosen facility: event, impact level and colour band, area, why it
+applies, and the public instruction. Warnings are never invented; until the
+SAWS key is live they can be shown from a file of simulated warnings, and every
+screen then says SIMULATED.
 
-### 6.6 🤖 AI Advisory and action requests
+### 8.8 Validation
 
-**What to do now**: numbered steps built by the deterministic engine from its
-own verdict on the appliance, the same with or without a language model. Below
-them, an optional plain-language briefing for a report or a message. **The
-deterministic engine makes every decision; the language model only explains a
-decision already made, from figures it is given.** It runs locally on a CPU with
-no cloud, and if it is not installed the same briefing is written from
-templates.
+The 20-check validation suite, run on demand, which publishes its own failures
+and skips; and **predict, then check**: every forecast is written down before
+the outcome and scored afterwards (mean absolute error, bias, 95% interval
+coverage), counting real instruments only.
 
-**Action requests.** Protective actions (move to a cooler box, quarantine,
-backup cooling, report a fault) are done at once and reviewed by a Manager
-afterwards. Executive decisions (discard, release REVIEW stock, transfer, return
-to the depot, take an appliance out of service) need a Manager's signed
-approval, given with an authenticator code, before they happen. A Clinical User
-cannot record stock as discarded, transferred or returned without an approved
-request number.
+### 8.9 Administration: Audit Trail, System, Data, Users
 
-### 6.7 🧪 Validation
+- **Audit Trail.** Every sign-in, page opened, change, approval, export and
+  refusal, written as a plain sentence ("mgr approved and signed request
+  AR-2026-0001 (Discard stock on JOZ-FRIDGE-03)"), chained to the entry before
+  it and signed with a key. Filter by person, kind, outcome, dates and target;
+  **Check the chain** recomputes every entry and says where it breaks if it
+  does; CSV export of what the filters show. Entries cannot be edited or deleted
+  by anyone.
+- **System.** Where each setting was read from, which keys are set (never the
+  key itself, only its last four characters and length), the weather provider
+  in use, degraded modes, and **Test every key now**.
+- **Data.** Every table in both databases with its data model and its rows,
+  newest first, filterable, with CSV export. Read-only. Password hashes,
+  authenticator secrets and session contents are never shown.
+- **Users.** Create accounts (a one-time password is shown once), set roles,
+  unlock, reset an authenticator, deactivate and reactivate, and see who has
+  confirmed the privacy notice.
 
-A 20-check evidence suite that publishes its own failures and skips, and
-"predict, then check": mean absolute error, bias and 95% interval coverage,
-counting real instruments only.
+## 9. What it monitors: products and their rules
 
-### 6.8 Running the platform
+### 9.1 The catalogue
 
-**Audit Trail**: every sign-in, page opened and change, as plain sentences,
-hash-chained and HMAC-signed, with a chain check and CSV export. **System**:
-which keys and settings were actually loaded. **Data**: both databases,
-read-only. **Users**: accounts and roles. Role manuals, training guides and
-printable forms (training record and sign-off, competency checklist, attendance
-register, action request form) are in `docs/training/`.
+| Product | Vial monitor | Storage window | Freeze-sensitive | How its verdict is decided |
+|---|---|---|---|---|
+| Hexavalent (DTaP-IPV-Hib-HepB) | VVM7 | 2 to 8 °C | Yes | Heat budget; freeze rule |
+| Hepatitis B (birth dose) | VVM30 | 2 to 8 °C | Yes | Heat budget; freeze rule |
+| Pneumococcal conjugate (PCV13) | VVM30 | 2 to 8 °C | Yes | Heat budget; freeze rule |
+| Human papillomavirus (HPV) | VVM30 | 2 to 8 °C | Yes | Heat budget; freeze rule |
+| Rotavirus (oral) | VVM14 | 2 to 8 °C | Yes | Heat budget; freeze rule |
+| Measles-rubella (MR) | VVM14 | 2 to 8 °C | No | Heat budget |
+| BCG | VVM30 | 2 to 8 °C | No | Heat budget |
+| Oral polio (bOPV) | VVM2 | 2 to 8 °C | No | Heat budget |
+| Tetanus-diphtheria (Td) | VVM30 | 2 to 8 °C | Yes | Heat budget; freeze rule |
+| Whole blood / packed red cells | None | 2 to 6 °C | Yes | Time above window; 10 °C ceiling; freeze rule |
 
----
+Product constants are programme-level defaults from labels and WHO
+prequalification, and are to be checked against each product's package insert
+before operational use.
 
-## 7. The science, simply
+### 9.2 How a vaccine verdict is reached
+
+In order, the first rule that applies decides:
+
+1. **Freeze excursion**: 15 unbroken minutes at or below −0.5 °C for a
+   freeze-sensitive product. DISCARD. Irreversible, never reset.
+2. **Heat budget exhausted**: 100% of the product's VVM heat budget used.
+   DISCARD.
+3. **Heat budget half used**: 50% or more. REVIEW, use this stock first.
+4. Otherwise USABLE, with the MKT and budget reported.
+
+A sensor that cannot measure what the rule needs holds the verdict back: a probe
+that cannot read below 0 °C cannot certify "no freeze", so the stock is REVIEW,
+not USABLE.
+
+### 9.3 Blood: red cells
+
+Red cells have no vial monitor and no gradual potency loss: a unit either stayed
+within the rules or it did not. The rules, checked against published standards
+on 24 September 2026:
+
+| Rule | Value | Source |
+|---|---|---|
+| Storage window | 2 to 6 °C | UK Guidelines for the Blood Transfusion Services; SANBS practice |
+| Ceiling | Never above 10 °C, in storage or transport. One reading above it: DISCARD | AABB Standards (1 to 10 °C in transport); UK guidelines |
+| Time above 6 °C | Any time: REVIEW (quarantine and refer). More than 30 minutes in total: DISCARD | The common 30-minute rule. A configurable programme default, not a blood-service figure |
+| Freezing | 15 unbroken minutes at or below −0.5 °C: DISCARD (haemolysis) | |
+
+For blood the card shows **Time allowance used** (the share of the 30 minutes
+already spent above 6 °C) in place of a heat budget, and no "ageing" figure,
+because there is no published ageing rate to base one on. The monitoring,
+margin, simulation, triage and action requests work exactly as for vaccines,
+judged against 6 °C. The demonstration estate includes a blood bank refrigerator
+(MAN-BLOOD-01).
+
+**Not covered, and not claimed:** platelets (kept at 20 to 24 °C with agitation,
+harmed by cold) and plasma (kept frozen). Each needs its own appliance type and
+rules. The rules above must be confirmed against the issuing blood service's
+procedures (SANBS or WCBS) before real use.
+
+## 10. The science
+
+### 10.1 In plain words
 
 | Idea | Plain version | Why it matters |
 |---|---|---|
-| Newton's law of cooling | A fridge warms quickly at first, then more slowly, at a rate set by one number, **k** | k is a property of *this* appliance: its insulation, how full it is, its door seal |
-| Latent heat | Ice holds temperature while it melts, so ice-lined fridges and cooler boxes hold before they warm | Without it, holdover is underestimated about tenfold |
-| Learning from outages | Every power cut and long door-opening is a free measurement of k | Folded in with a Kalman filter, so one odd afternoon cannot throw the estimate |
-| Arrhenius kinetics | Heat damage speeds up with temperature in a known way | Gives Mean Kinetic Temperature and a **heat budget** calibrated to WHO VVM categories |
-| Freezing | A threshold, not a budget: 15 minutes at or below −0.5 °C destroys a freeze-sensitive product | Tracked separately, never reset |
-| Vials lag the air | Vials in a carton warm and cool more slowly than the air the probe measures | Shown as an estimated vial temperature; the verdict is always the worse of the probe-based and vial-based figures |
+| Newton's law of cooling | A fridge without power warms quickly at first, then more slowly, at a rate set by one number, **k** | k is a property of this appliance: its insulation, how full it is, its door seal |
+| Latent heat | Ice holds temperature while it melts, so ice-lined fridges and packed cooler boxes hold before they warm | Without it, holdover is underestimated about tenfold |
+| Learning from outages | Every power cut and long door opening is a free measurement of k | Folded in with a Kalman filter, so one odd afternoon cannot throw the estimate |
+| Arrhenius kinetics | Heat damage speeds up with temperature in a known way | Gives mean kinetic temperature and a **heat budget** calibrated to WHO VVM categories |
+| Freezing | A threshold, not a budget | Tracked separately, never reset |
+| Vials lag the air | Vials in a carton warm and cool more slowly than the air the probe measures | An estimated vial temperature is shown; the verdict is the worse of the air-based and vial-based figures |
 
-### How the fridge model and the vial model connect
+### 10.2 The formulas
 
-The fridge model and the vial model answer different questions, and the system
-keeps them separate on purpose:
+- **Newton cooling with an ice reserve.** Without power the load holds at its
+  starting temperature for the reserve time *R*, then
+  T(t) = T_room + (T_start − T_room) · e^(−k (t − R)). The reserve scales with
+  how hard the room pushes: R = R_rated · (T_ref − T_load) / (T_room − T_load),
+  capped. The time to reach a limit L is the exact inverse:
+  t = R + ln((T_start − T_room) / (L − T_room)) / k, or "never" when the room is
+  inside the limit.
+- **Mean kinetic temperature** (ICH Q1A(R2), USP chapter 1079):
+  MKT = (ΔH/R) / −ln( Σ tᵢ e^(−ΔH/(R Tᵢ)) / Σ tᵢ ), with ΔH/R = 10,000 K, computed
+  incrementally so a long history never has to be re-read.
+- **Heat budget.** Each WHO vial monitor category publishes two points (days to
+  the endpoint at 37 °C and at 25 °C, WHO/PQS/E006/IN05.4). The activation
+  energy of each category follows from those two points, and budget used is the
+  Arrhenius-weighted exposure above the label limit, divided by the category's
+  days at 37 °C. A VVM30 product reaches 100% after 193 days at 25 °C, exactly
+  as the specification says.
+- **Learning k.** A warming episode is fitted by least squares on the log of the
+  temperature gap; the estimate of ln k is updated with a Kalman filter, so each
+  new episode narrows the uncertainty in proportion to its quality. Episodes
+  from simulated data are recorded but cannot make a twin "field calibrated".
+- **Vial lag.** The vial temperature follows the air through a first-order lag
+  whose time constant depends on the packaging chosen when the stock went in.
 
-1. **The fridge model** (its learned warming rate and ice reserve) says what the
-   **air** inside will do: how fast it warms in an outage and when it crosses
-   8 °C.
-2. **The vials** follow the air with a delay that depends on packaging.
-3. **Arrhenius kinetics** turns each vial temperature into a speed of ageing.
-   At 12 °C a vaccine ages about 2.4 times as fast as at 5 °C; above 8 °C that
+### 10.3 How the fridge model and the vial model connect
+
+1. The **fridge model** says what the air inside will do in an outage.
+2. The **vials** follow the air with a delay set by packaging.
+3. **Arrhenius kinetics** turns each vial temperature into a speed of ageing. At
+   12 °C a vaccine ages about 2.4 times as fast as at 5 °C; above 8 °C that
    ageing is taken from its heat budget, and at 37 °C oral polio vaccine spends
    about 2% of its budget every hour.
-4. **Each batch** is aged along the fridge's curve **from where it already
-   stands**. So in the same fridge and the same outage, a fresh batch may come
-   through untouched while a batch that has already used 45% of its budget
-   reaches review a few hours after the air breach. The system ranks batches so
-   the one to move first is at the top.
+4. **Each batch** is aged along the fridge's curve from where it already stands.
+   In the same fridge and the same outage, a fresh batch may come through
+   untouched while a batch that has used 45% of its budget reaches REVIEW a few
+   hours after the air breach. Batches are ranked so the one to move first is at
+   the top.
 
-Crossing the limit is when to act. It is not the moment the stock is lost.
-
-**Why mixed loads are hard:** oral polio vaccine is VVM2 (endpoint after 2 days
-at 37 °C); hepatitis B is VVM30. The same trip costs polio vaccine about fifteen
-times as much of its budget.
-
-**There is no single "spoiling temperature."** 8 °C is a label limit, not a
-destruction point, and the system never pretends otherwise.
+Crossing the limit is when to act, not the moment the stock is lost. **There is
+no single "spoiling temperature"**: 8 °C is a label limit, not a destruction
+point. Oral polio vaccine (VVM2) and hepatitis B (VVM30) in the same cooler box
+spend their budgets about fifteen times apart, which is why a mixed load is
+judged by its weakest product.
 
 **Typical warming rates**
 
@@ -336,144 +624,339 @@ destruction point, and the system never pretends otherwise.
 | Domestic fridge, near-empty or bad seal | 1.20 to 2.50 | Minutes |
 | Cooler box with the ice used up | 3.0 and above | Essentially unprotected |
 
----
+## 11. The certificate: proof of cold
 
-## 8. The certificate: proof of cold
-
-### What it proves
+### 11.1 What it proves
 
 1. **The record has not been altered.** Every event is chained to the previous
-   one with a cryptographic fingerprint. Change any page of the logbook and
-   every later page stops matching.
+   one with a SHA-256 fingerprint. Change any entry and every later one stops
+   matching.
 2. **The depot closed the record.** The chain is signed at dispatch with a key
-   held by the provincial depot.
+   held by the depot.
 3. **The receiving clinic agrees it arrived.** The clinic countersigns on
    delivery with its own key, over the depot's signature.
 
-### Two states
+### 11.2 Two states
 
 | State | Meaning | The document shows |
 |---|---|---|
-| **Provisional** | Sealed at the depot; nobody has confirmed receipt | Journey, temperatures, events. **Verdict withheld.** |
-| **Final** | The receiving facility countersigned | Everything, including the verdict: SAFE TO USE, CHECK BEFORE USE or DO NOT USE |
+| Provisional | Sealed at the depot; nobody has confirmed receipt | Journey, temperatures, events. **Verdict withheld** |
+| Final | The receiving facility countersigned | Everything, including the verdict: SAFE TO USE, CHECK BEFORE USE or DO NOT USE |
 
-The verdict is withheld, not shown with a caveat, because people act on the
-verdict and skip the caveat.
+The verdict is withheld rather than shown with a caveat, because people act on
+the verdict and skip the caveat. The record is signed and not encrypted: an
+audit record that becomes unreadable when a key is lost is worse than one
+anybody can read and nobody can forge.
 
-### Why signed and not encrypted
-
-An audit record that becomes unreadable when a key is lost is worse than one
-anybody can read and nobody can forge; and a clinic holding the only key could
-refuse to open it.
-
-### Safeguards (all verified through the running service on 18 September 2026)
+### 11.3 Safeguards, each tested
 
 - Only the facility the stock was sent to can confirm it.
-- A wrong key is refused, nothing is stored, and the real clinic can still
+- A wrong key is refused and nothing is stored; the real clinic can still
   confirm.
 - A clinic with its own key configured must enter it.
 - A consignment is sealed once and confirmed once.
 - A copy of a certificate with edited contents fails verification.
+- Without a configured signing key the service uses a demonstration key and
+  every certificate says so on its first page.
 
-### Two downloads
+### 11.4 Two downloads and one message
 
-The **JSON** is the evidence the signatures cover. The **PDF** is the same record
-for a pharmacist or auditor: a plain-language first half (verdict, what was
-delivered, the journey, the temperatures, events as sentences) and a checking
-half (signatures, fingerprints, the SHA-256 of the JSON). It says on its face
-that it is a rendering, and warns at the top of page one if the demonstration key
-was used.
+The **JSON** is the evidence the signatures cover. The **PDF** is the same
+record for a pharmacist or auditor: a plain-language first half (verdict, what
+was delivered, the journey, the temperatures, events as sentences) and a
+checking half (signatures, fingerprints, the SHA-256 of the JSON). It is
+produced by the system's own dependency-free PDF writer, so it works on a clinic
+computer with nothing extra installed. Sealing also emits a **stock disposition
+event** (usable, review or discard, reason, MKT, heat budget used, freeze flag,
+evidence hash) shaped for the Stock Visibility System or RxSolution; connecting
+it needs a provincial test instance.
 
-### Workflow integration
+## 12. Hardware and sensors
 
-Sealing emits a **stock disposition event** (usable / review / discard, reason,
-Mean Kinetic Temperature, heat budget used, freeze flag, evidence hash), shaped
-for the Stock Visibility System or RxSolution. The mapping is specified and
-needs a provincial instance to implement.
+### 12.1 The probe node
 
----
+| Item | Prototype (today) | Field unit (planned) |
+|---|---|---|
+| Microcontroller | ESP32 (Wi-Fi) | ESP32 (Wi-Fi) |
+| Sensor | DHT22 | TMP117 (±0.1 °C class) or SHT4x |
+| Transport | MQTT, TLS switch in firmware | MQTT over TLS, per-device credentials |
+| Offline behaviour | Buffers and replays readings with their original timestamps and sequence numbers | Same, with battery backup |
+| Power | USB supply | USB supply plus Li-ion cell and charge module |
+| Enclosure | Bench | Sealed enclosure, probe lead through the door seal |
 
-## 9. What makes it different
+Components cost **R400 to R800** per node at September 2026 supplier list prices
+(ESP32 board, sensor board, sealed enclosure, probe lead, battery and charger,
+power supply). The firmware (`hardware/esp32_coldproof/`) is the same on every
+node; only the appliance identity and credentials change. A Wokwi circuit
+simulation is available, and its readings are tagged so they can never become
+evidence. Facilities that already own loggers can feed the system through HTTP
+or a CSV export instead.
 
-1. **A prediction with an honest interval, not an alarm.** "43 minutes from a
-   limit that will cost 120 doses", reported from the cautious end, because being
-   told you have less time costs a cooler box and being told you have more costs
-   a batch.
-2. **Appliances that calibrate themselves** from failures that happen anyway, and
-   report drift as a maintenance finding.
-3. **A route cost that is about vaccines.** The routing engine inherited a
-   seafood cost (travel time times road roughness: a rough road bruises fish).
-   A vaccine does not bruise. The cost is now heat damage, priced per product.
-   The honest finding: for a refrigerated van the road barely matters; timing
-   does.
-4. **A custody record that is evidence, not a receipt**, with two signatures from
-   two parties.
-5. **An architecture that refuses to launder a guess into a fact** (section 10).
+### 12.2 What a sensor may certify
 
-**What is not novel, stated plainly:** Arrhenius kinetics, MKT and VVM categories
-are standard; Dijkstra routing is textbook; hash chains and HMAC are standard
-cryptography. The contribution is the system design and the engineering
-decisions, not a new algorithm. This is deliberately not a blockchain: the trust
-requirement is an append-only log and a key the clinic does not hold.
+The system knows each sensor family's range and accuracy and will not let a
+reading claim more than the sensor can support.
 
----
+| Sensor | Range | Accuracy | What it may support |
+|---|---|---|---|
+| DHT11 | 0 to 50 °C | ±2 °C | Cannot certify "no freeze"; verdicts held at REVIEW |
+| DHT22 | −40 to 80 °C | ±0.5 °C | Development and demonstration; just meets the WHO PQS bar with no margin |
+| DS18B20 | −55 to 125 °C | ±0.5 °C | As DHT22 |
+| SHT4x | −40 to 125 °C | ±0.2 °C | Field use |
+| TMP117 | −55 to 150 °C | ±0.1 °C | Field use, the planned choice |
+| PT100 | −200 to 600 °C | ±0.15 °C | Reference and freezer use |
 
-## 10. Honesty by design: what is real and what is simulated
+WHO PQS asks for ±0.5 °C over 2 to 8 °C.
 
-### Real
+## 13. Data: what is stored and where
+
+### 13.1 The service store (schema v5)
+
+| Table | Holds |
+|---|---|
+| appliance | Each registered unit: facility, products, thermal constants, alarm band, sensor, who registered it, decommissioning |
+| reading | Every reading with its measured and received time, temperature, humidity, **origin** and sensor. Repeated deliveries cannot be stored twice |
+| stock_batch | Each delivery into a fridge and its removal, with reason. Exposure is rebuilt from readings, never stored twice |
+| calibration | Every calibration attempt, accepted or not, with the reason |
+| forecast | The predict-then-check ledger: prediction, band, outcome, error |
+| consignment, custody_entry, certificate | The custody chain, one row per entry, and the certificate byte for byte |
+| weather_warning | Every SAWS warning message received, so a warning that shaped a decision can be produced later |
+| position, event, schema_version | Vehicle positions, the service's own event log, migrations |
+
+### 13.2 The platform database
+
+Accounts and roles; profiles (lockout state, encrypted authenticator secret,
+scrambled staff number where consented); privacy decisions (append-only);
+training confirmations; action requests and signed decisions; the audit trail.
+
+### 13.3 Provenance
+
+Every reading carries its origin to disk: `hardware`, `field`, `physical_probe`
+and `holdover_test` are real; `local_sim`, `simulator`, `wokwi` are simulated;
+`unspecified` is never assumed real. Screens label each (GENUINE HARDWARE PROBE,
+SIMULATED FALLBACK FEED, SIMULATED DEVICE, UNDECLARED PROBE), and `/health`
+reports the share of stored readings from real instruments. On the
+demonstration instance that share is zero, and it says so.
+
+### 13.4 Inspecting and reporting
+
+Administrators browse every table read-only on the Data tab and export CSV. On a
+central PostgreSQL deployment a database administrator should report from the
+database directly with a read-only account (pgAdmin, SQL, Metabase or Power
+BI). `coldproof-build --report <name>` gives plain-language database reports
+with no SQL. Every export from the platform is written to the audit trail.
+
+## 14. Integration with the health system
+
+| Interface | Status | Detail |
+|---|---|---|
+| REST API (JSON) | Built | 71 endpoints for every function, token-protected |
+| MQTT sensor ingest | Built | Per-device topics, TLS, public brokers refused |
+| HTTP sensor ingest and logger CSV import | Built | Lets existing loggers feed the system |
+| Vehicle positions (Traccar / OsmAnd) | Built | For an integration; the platform leaves live tracking to the fleet's own tracker |
+| SAWS warnings (AfriGIS API) | Built, live verification pending | OAuth2; feed and 31-day history |
+| Weather forecasts (OpenWeatherMap, Open-Meteo) | Built | With a labelled fallback |
+| Stock disposition message for SVS / RxSolution | Message built, not connected | Needs a provincial test instance |
+| HL7 FHIR resources (Device, Observation, SupplyDelivery) | Planned | After the pilot, following the National Health Normative Standards Framework |
+| District health information system indicators | Planned | Monthly excursions, doses at risk, completeness |
+
+In daily work: the nurse's twice-daily chart becomes a live screen that says
+which fridge to deal with first and what to do; the discard decision becomes a
+signed request with the readings attached; the depot's dispatch note becomes a
+sealed, countersigned certificate.
+# Part C. Trust
+
+## 15. Honesty by design: what is real and what is simulated
+
+### 15.1 Real
 
 - The degradation science (published methods, applied conventionally).
 - Product constants from labels and WHO prequalification.
 - **1,831 real health facilities**, all nine provinces.
-- **The national road network**: 1.6 million nodes, 1.66 million edges, real
-  road names.
+- **The national road network**: about 1.6 million nodes and 1.66 million road
+  segments, 271,549 km, with real road names.
 - The real national boundary, with Lesotho and Eswatini handled correctly.
 - Live weather when a network is available.
-- Every calculation, the learning, the routing, the planner, the certificate and
-  the cryptography.
+- Every calculation, the learning, the routing, the planner, the approvals, the
+  certificate and the cryptography.
 
-### Simulated, and labelled everywhere
+### 15.2 Simulated, and labelled everywhere
 
-- Fridge readings in the demonstration (`local_sim`, shown as SIMULATED FALLBACK
-  FEED).
+- Fridge readings in the demonstration (`local_sim`, shown as SIMULATED).
 - Fridge thermal constants start from published indicative figures.
 - Wokwi circuit builds (`wokwi`).
-- Ambient when offline (labelled climatology, NOT A FORECAST).
+- Room temperature when offline (labelled climatology, NOT A FORECAST).
+- SAWS warnings until the live key is verified (a file of simulated warnings in
+  the exact AfriGIS format, marked SIMULATED).
 
-### The rules that keep them apart
+### 15.3 The rules that keep them apart
 
-- Every reading carries its origin to disk; nothing can change it.
+- Every reading carries its origin to disk, and nothing can change it.
 - A model fed only simulation is permanently `synthetic_only` and can **never
   lengthen a safety margin**.
-- A sensor cannot certify what it cannot measure: a DHT11 (0 to 50 °C) cannot
-  support "no freeze excursion", so the verdict becomes `review`.
-- No road graph means a dashed red line labelled an estimate.
-- A skipped check is reported as SKIPPED.
-- `/health` reports how many stored readings came from real instruments. On the
-  demonstration instance: none, and it says so.
+- A sensor cannot certify what it cannot measure.
+- No road graph means a dashed line labelled an estimate, never a route.
+- A check that cannot run is reported as SKIPPED, never as passed.
+- `/health` states how many stored readings came from real instruments.
 
----
+## 16. Security
 
-## 11. The demonstration scenario and its results
+### 16.1 Controls in place
 
-### The estate
+| Area | Control |
+|---|---|
+| Access | Sign-in on every page; three roles checked on the server for every route; tests request every tab and action as every role |
+| Passwords | Argon2 hashing; at least 12 characters, not common, not all digits, not like the username; a one-time password for new accounts that must be changed at first sign-in |
+| Second factor | Authenticator app (TOTP, RFC 6238) for Managers and Administrators; a code can be used only once; the secret is encrypted in the database |
+| Lockout and rate limit | Five failures (passwords, sign-in codes or approval codes) lock an account for 15 minutes; a locked account answers exactly like a wrong password, so a lock does not reveal a username; 20 sign-in attempts per address per 5 minutes |
+| Sessions | 15 minutes idle (automatic refreshes do not count), 8 hours absolute, ended when the browser closes; HTTP-only, SameSite=Strict cookies; the session key changes at sign-in and after the second factor, and nothing carries over from an earlier sign-in |
+| Audit | Every sign-in, page, change, approval, export and refusal, hash-chained and HMAC-signed; a chain check; entries cannot be edited or deleted; the person who did it is named even for changes made through system events |
+| Decisions | Executive stock decisions need a signed approval tied to batch and doses, usable once; separation of duties enforced (nobody approves their own request) |
+| Custody | Hash-chained records, two signatures under two keys held by two parties, seal once, confirm once, destination only |
+| Service | Token required on every route except `/health`; the service refuses to answer at all without one unless open mode is chosen on purpose; probes get a narrower token that opens only the ingest routes; appliance identifiers checked; cross-origin access off; listens only on the local machine |
+| Web | Content security policy with no inline scripts, clickjacking and MIME protections, CSRF tokens, every name escaped (including road names on the trip map), a guard against spreadsheet formula injection on every CSV export, page numbers clamped |
+| Secrets | Keys in a git-ignored `.env`; never shown in full on screen or in logs; kept out of container images; the example file holds no real values |
+| Resilience | The model explanation limited to two at once so it cannot tie up the platform; errors logged with their cause |
 
-| Appliance | Facility | Type | Product | Stock | Probe |
-|---|---|---|---|---|---|
-| JOZ-ILR-01 | Jozini Clinic, uMkhanyakude (KZN) | WHO PQS ice-lined refrigerator | Hexavalent | 600 doses | DHT22 |
-| JOZ-FRIDGE-02 | Jozini Clinic | Domestic upright, water bottles in the empty space | PCV13 | 400 doses | DHT22 |
-| JOZ-FRIDGE-03 | Jozini Clinic | Domestic bar fridge, perished door seal | OPV | 30 vials (600 doses) | DHT22 |
-| MAN-ILR-01 | Manguzi Hospital Clinic (KZN) | Ice-lined refrigerator | Measles-rubella | 40 vials (400 doses) | TMP117 |
-| GIY-FRIDGE-01 | Giyani Health Centre (Limpopo) | Domestic upright | Rotavirus | 320 doses | DHT22 |
-| SPR-FRIDGE-01 | Springbok Clinic, Namakwa (NC) | Domestic upright | BCG | 15 vials (300 doses) | DS18B20 |
-| NC-COOLER-01 | Northern Cape Provincial Depot, Kimberley | Passive cooler box | Hexavalent | 180 doses | TMP117 |
+### 16.2 The security review of 24 September 2026
 
-**Three appliances in one room at Jozini, same outage, opposite advice.** That is
-the story in one sentence.
+An independent read-only review covered every view and its permission, CSRF,
+escaping, SQL, exports, sign-in and sessions, headers, the service's routes,
+secrets in logs and images, download file names and unbounded inputs. It found
+17 points. **None gave access to someone without an account.** Every one is
+fixed or was already covered, and each fix has a test
+(`web/tests/test_web_hardening.py`).
 
-### Storage triage from the pipeline run
+| Finding | Severity | Fix |
+|---|---|---|
+| One approval could remove a different batch, in full, by anyone | Medium | Approval bound to its batch, dose count and requester; claimed once, atomically |
+| "Correction" removed stock without approval | Medium | Corrections are for Managers only |
+| The idle sign-out never happened while a page was open | Medium | Automatic refreshes no longer count as activity |
+| Without a token the service answered everyone, on all network interfaces | Medium | Refuses without a token; local-only by default |
+| The container image could include the weather key | Medium | `.dockerignore` keeps secrets and data out |
+| Road names could inject markup into the trip map | Medium (suspected) | Names escaped; page data embedded safely |
+| Approval codes could be guessed without limit | Low | Count towards lockout |
+| An old second-factor flag could carry over after reactivation | Low | Cleared at every sign-in |
+| Spreadsheet formula guard missed some characters and two exports | Low | One shared guard on every export |
+| Very large page numbers caused an error | Low | Clamped |
+| Locked and wrong-password answers differed | Low | Same answer |
+| Proxy address header could be spoofed for the rate limit | Low | The proxy's own entry is used |
+| User creation and role changes were audited without the administrator's name | Low | Named |
+| Slow model explanations could occupy every platform thread | Low | Limited |
+| Probes share one ingest token; identifiers were not checked | Low | Identifiers checked; per-device tokens remain open |
+| Certificates can use the published demonstration key | Info | Already flagged on every certificate and on the System tab |
+| htmx script evaluation | Info | Already disabled |
 
-Evening load reduction, 1.5 hours stated (planning horizon 109 minutes at p95):
+### 16.3 Gaps, stated
+
+No HTTPS hosting yet (both processes listen only on the local machine, and a
+TLS reverse proxy is needed before any networked use); keys sit in a
+configuration file on one computer, which also holds both the depot's and the
+clinics' keys; custody seals use HMAC-SHA256, and Ed25519 public-key signatures
+are not built; no independent penetration test; PostgreSQL is written for but
+untested; no automated backups yet; probes share one ingest token. The weather
+key and signing key value that once sat in an example file are treated as
+disclosed and must be rotated before use.
+
+## 17. Personal information and POPIA
+
+### 17.1 What is and is not processed
+
+**No patient information at all.** The data model has no patient fields, and
+free text containing a South African ID number (13 digits with a valid check
+digit) is refused. **Staff information** is limited to what the work needs:
+
+| What | Why | Ground |
+|---|---|---|
+| Username, name, role | Who may sign in and do what; names on signatures and training records | Legitimate interest and legal duties, s11(1)(c), (f) |
+| Password hash, encrypted authenticator secret, lockout state | Account security | Security safeguards, s19 |
+| Audit trail (action, time, address, browser) | Accountability for decisions on stock; detecting misuse | s11(1)(c), (f) |
+| Privacy history, training confirmations, action requests | Proof of notice, training and decisions | s18, s11(1)(f) |
+| Handler and receiver staff numbers on certificates | Tie a delivery to a person without a name | Scrambled (salted one-way hash) |
+| Email address | Contact about the account | **Consent only**, s11(1)(a) |
+| Staff number on the account | Match to employer records | **Consent only**, scrambled |
+
+Consent is used only where refusing is a real option; the required items rest
+on legitimate interest and legal duty, and people are told about them clearly.
+
+### 17.2 What the software does
+
+- **Notice before use (s18).** Everyone confirms the privacy notice at first
+  sign-in, and again when it changes. It names the responsible party and the
+  Information Officer, and it is readable before sign-in.
+- **Optional data on consent only.** Administrators cannot enter anyone's email
+  or staff number; people add their own on **My information**, and unticking
+  deletes the value at once.
+- **A history of choices.** Every confirmation and consent change is recorded,
+  never edited, and written to the audit trail.
+- **Access and correction (s23, s24).** **My information** shows everything the
+  platform holds about the person and downloads it as a **readable PDF**.
+- **Minimality (s10).** Staff numbers only scrambled; ID numbers refused; the
+  Data tab hides password hashes, secrets and sessions.
+- **Erasure at the end of retention (s14).** A command blanks names and email,
+  removes the staff number, secret and password, deactivates the account and
+  records the erasure; the username stays as a pseudonym in the audit trail.
+- **Paper forms** carry a POPIA notice, and staff numbers were removed from them.
+
+### 17.3 What the organisation must do
+
+Register an Information Officer with the Information Regulator and put their
+details in the configuration; confirm the grounds; set retention periods; tell
+staff before rollout; sign an operator agreement with any host (s20, s21, and
+s72 if hosted abroad); keep a security-compromise procedure (s22); list the
+system in its PAIA manual; answer requests. The software supports each of
+these; only the responsible party can do them.
+
+## 18. Regulation and standards
+
+**Medical device status: not yet determined.** The system makes no clinical
+decision about a patient; it assesses stored medicine and recommends a
+disposition, which suggests quality infrastructure rather than a medical
+device, but that is our reading, not a regulator's. A formal **SAHPRA opinion**
+will be requested before deployment. If it is classified as a device, the path
+is SAHPRA's classification guidance and its 2025 guidance on AI and
+machine-learning enabled devices, an ISO 13485 quality system and a section 22C
+establishment licence. The deterministic engine is separable and auditable, the
+language model is excluded from every decision, and a person signs every
+executive decision; that is the basis of any submission.
+
+| Standard | How ColdProof SA addresses it | Status |
+|---|---|---|
+| POPIA (Act 4 of 2013) | Section 17 | Built into the software; registration pending |
+| WHO PQS temperature monitoring | ±0.5 °C sensor rule; freeze rule; VVM categories from WHO PQS E006 | In software |
+| ICH Q1A(R2), USP chapter 1079 | Mean kinetic temperature to these definitions, tested against independent calculations | In software, tested |
+| Blood storage rules (UK guidelines, AABB) | Section 9.3 | In software, tested; confirm with SANBS/WCBS |
+| ECT Act (Act 25 of 2002) | Signed, hash-chained records and signed approvals designed to stand as evidence | By design; legal review planned |
+| National Health Normative Standards Framework; HL7 FHIR | Guides the stock-system and reporting interfaces | Planned |
+| ISO 13485 | Only if classified as a device | Depends on SAHPRA |
+
+# Part D. Evidence
+
+## 19. The demonstration scenario and its results
+
+### 19.1 The demonstration estate
+
+| Appliance | Facility | Type | Commissioned for | Probe |
+|---|---|---|---|---|
+| JOZ-ILR-01 | Jozini Clinic, uMkhanyakude (KZN) | WHO PQS ice-lined refrigerator | Hexavalent, measles-rubella, BCG | DHT22 |
+| JOZ-FRIDGE-02 | Jozini Clinic | Domestic upright | PCV13, rotavirus | DHT22 |
+| JOZ-FRIDGE-03 | Jozini Clinic | Domestic bar fridge, perished door seal | OPV, Td | DHT22 |
+| MAN-ILR-01 | Manguzi Hospital Clinic (KZN) | Ice-lined refrigerator | Measles-rubella, hepatitis B | TMP117 |
+| MAN-BLOOD-01 | Manguzi Hospital Clinic | Blood bank refrigerator, 2 to 6 °C | Red cells | TMP117 |
+| GIY-FRIDGE-01 | Giyani Health Centre (Limpopo) | Domestic upright | Rotavirus, OPV | DHT22 |
+| SPR-FRIDGE-01 | Springbok Clinic, Namakwa (NC) | Domestic upright | BCG, HPV | DS18B20 |
+| NC-COOLER-01 | Northern Cape Provincial Depot, Kimberley | Passive cooler box | Hexavalent, red cells | TMP117 |
+
+The facilities are real records from the national register. None has equipment
+installed and none is involved in the project; they were chosen to show
+behaviour in hot, rural and power-affected places. **Three appliances in one
+room at Jozini, one outage, three different answers** is the story in one
+sentence.
+
+### 19.2 Storage triage from the analysis pipeline
+
+Evening load reduction, 1.5 hours stated (planning horizon 109 minutes at p95),
+with the stock levels used in the pipeline scenario:
 
 | Rank | Appliance | Product | Minutes available | Breach probability | Action |
 |---|---|---|---|---|---|
@@ -485,139 +968,271 @@ Evening load reduction, 1.5 hours stated (planning horizon 109 minutes at p95):
 | 6 | MAN-ILR-01 | Measles-rubella | 1,894.8 | 0.1% | Monitor |
 | 7 | JOZ-ILR-01 | Hexavalent | 2,080.3 | 0.1% | Monitor |
 
-For an unplanned distribution fault of the same stated four hours, the
-horizon is 686 minutes and JOZ-FRIDGE-02 moves from "monitor" to "prepare
-contingency" (73% breach probability). For a compressor failure (1,673 minutes)
-the cooler box moves to "prepare contingency" too. **The margin belongs to the
-appliance; the cause decides what it is judged against.**
+For an unplanned distribution fault of four stated hours the horizon is 686
+minutes and JOZ-FRIDGE-02 moves from "monitor" to "prepare contingency" (73%
+breach probability); for a compressor failure (1,673 minutes) the cooler box
+moves too. **The margin belongs to the appliance; the cause decides what it is
+judged against.** These margins come from indicative thermal constants and
+demonstrate the method, not a measurement of a real fridge.
 
-These margins come from thermal constants that are indicative and, for four
-appliances, learned from simulated readings. They demonstrate the method, not a
-measurement of a real fridge.
+### 19.3 Routing and departure timing
 
-### Routing and departure timing
-
-| Leg | Road distance | Departure-time spread in peak cargo temperature |
+| Leg | Road distance | Spread in peak cargo temperature from departure time |
 |---|---|---|
-| KZN depot (Mkondeni) → Jozini Clinic | 357.6 km | 2.01 °C |
-| KZN depot → Manguzi Hospital Clinic | 426.5 km | 2.05 °C |
-| Limpopo depot (Polokwane) → Giyani Health Centre | 183.1 km | 2.10 °C |
-| Eastern Cape depot (Mthatha) → Lusikisiki Village Clinic | 115.9 km | 2.12 °C |
-| Northern Cape depot (Kimberley) → Springbok Clinic | 765.8 km | 1.87 °C |
-| Western Cape depot (Milnerton) → Beaufort West Clinic | 426.1 km | 2.03 °C |
+| KZN depot (Mkondeni) to Jozini Clinic | 357.6 km | 2.01 °C |
+| KZN depot to Manguzi Hospital Clinic | 426.5 km | 2.05 °C |
+| Limpopo depot (Polokwane) to Giyani Health Centre | 183.1 km | 2.10 °C |
+| Eastern Cape depot (Mthatha) to Lusikisiki Village Clinic | 115.9 km | 2.12 °C |
+| Northern Cape depot (Kimberley) to Springbok Clinic | 765.8 km | 1.87 °C |
+| Western Cape depot (Milnerton) to Beaufort West Clinic | 426.1 km | 2.03 °C |
 
-Choosing when to leave moves the peak cargo temperature by about **2 °C** on every
+Choosing when to leave moves peak cargo temperature by about **2 °C** on every
 leg; choosing the road for a refrigerated van moves it by a fraction of a degree
-(earlier measurement: 0.4% against a 5% target). The system reports this finding
-openly and puts its weight on timing.
-
-Auckland Park (Gauteng depot) to Manguzi: **581.7 km** by road against a 480.5 km
-straight line. An earlier graph returned an impossible 446 km; the system's own
+(0.4% in an earlier measurement). The system says so and puts its weight on
+timing. Auckland Park to Manguzi is **581.7 km** by road against a 480.5 km
+straight line; an earlier graph returned an impossible 446 km, the system's own
 straight-line check caught it, and the graph was rebuilt.
 
-### Weather warnings in the plan (simulated warnings, until the key arrives)
-
-Run against the fixture of simulated SAWS warnings in the exact AfriGIS format
-(a level-4 heat wave at Jozini and Manguzi from 20 hours ahead, a level-5
-orange disruptive-rain warning over Pietermaritzburg for the next 6 to 18
-hours naming the N3 and N2, and level-4 snow at Mount Frere from 36 hours), on
-the national road graph, three days ahead in three-hour slots:
+### 19.4 Weather warnings in the plan (simulated warnings)
 
 | Trip | Warnings matched, and why | Slots touched | Not advised | Recommended |
 |---|---|---|---|---|
-| KZN depot (Mkondeni) → Jozini Clinic | Rain: origin area (Msunduzi). Heat: destination area (Jozini) | 22 of 24 | 5 | A night slot after the rain; the heat wave still covers it, but night ambient keeps peak cargo at 5.9 °C; spread 2.7 °C |
-| Gauteng depot → Manguzi Hospital Clinic | Rain: the route uses a road the warning names. Heat: destination area | 23 of 24 | 6 | A night slot after the rain, peak cargo 6.0 °C; spread 3.3 °C |
-| Eastern Cape depot (Mthatha) → Mount Frere Clinic | Snow: destination area. Rain: named road on the route | 12 of 24 | 12 | A slot before the snow; spread 5.7 °C |
+| KZN depot to Jozini Clinic | Rain in the origin area; heat at the destination | 22 of 24 | 5 | A night slot after the rain, peak cargo 5.9 °C; spread 2.7 °C |
+| Gauteng depot to Manguzi Hospital Clinic | Rain on a named road; heat at the destination | 23 of 24 | 6 | A night slot after the rain, peak 6.0 °C; spread 3.3 °C |
+| Eastern Cape depot to Mount Frere Clinic | Snow at the destination; rain on a named road | 12 of 24 | 12 | A slot before the snow; spread 5.7 °C |
 
 In the Interruption Simulator, a 30-hour interruption with warnings applied ran
-the Jozini and Manguzi appliances 3.4 °C warmer (the heat wave covers a third of
-the outage) and left every other facility unchanged. These runs used simulated
-warnings and, in the test environment, a climatology ambient in place of a live
-forecast; they demonstrate the mechanism, not a real week.
+the Jozini and Manguzi appliances 3.4 °C warmer and left every other facility
+unchanged. These runs used simulated warnings and demonstrate the mechanism.
 
----
+## 20. Testing and verification
 
-## 12. Evidence: testing, validation and the pre-deployment audit
+### 20.1 Summary
 
-### Automated testing
+| Check | Result |
+|---|---|
+| Automated tests | **786 passed, 0 failed**, across 36 test modules (24 September 2026) |
+| Physics and mathematics against independent references | 32 of 32 agree |
+| Monte Carlo simulation against exact statistics | 30 of 30 agree |
+| Blood rules | 12 of 12 |
+| Security hardening tests | 25 of 25 |
+| Real data through the validation loop | 5 of 5 |
+| Validation suite | 19 PASS, 0 FAIL, 1 SKIP of 20 (the skip needs a real probe) |
+| Django deployment check with HTTPS on | One advisory (HSTS preload, relevant only with a public domain) |
+| Database migrations | Up to date |
+| Static code check | No undefined names or defects |
+| Independent security review | 17 findings, none unauthenticated; all fixed or already covered |
 
-**777 tests across 36 modules, all passing**, run for real on 24 September 2026.
-Covered: the degradation science, the fridge learning, sensor capability, the
-durable record, the route cost model, the custody record and certificate, the
-weather providers, the appliance lifecycle, vehicle tracking, forecast scoring,
-every pipeline node, and the service itself through HTTP, including its service
-token. They include 32 physics and maths reference tests, 30 Monte Carlo tests
-checked against closed-form statistics, and 5 real-data validation-loop tests.
+### 20.2 What the automated tests cover
 
-### The platform tests
+The degradation science; the fridge learning; sensor capability; stock batches;
+the durable store; the route cost model; the custody record and certificate; the
+weather providers and SAWS warnings; the appliance lifecycle; forecast scoring;
+every pipeline node; the service through HTTP including its token rules; and on
+the platform: every page requested as every role, sign-in, the second factor,
+lockout, rate limit, session limits, action requests and the stock gate, the
+audit chain and its tamper cases, the privacy features, the PDF copy of "My
+information", and the hardening suite.
 
-Every platform page is requested as every role, and every route must either
-check the role or be on a short, explicit public list. Further tests cover
-sign-in, the second factor, lockout, the rate limit, session limits, action
-request approvals, the audit trail chain, the privacy features and a hardening
-suite. The earlier interface harness for the Streamlit dashboard (eight
-scenarios, 32 structural checks) was retired with the dashboard.
+### 20.3 The physics, checked against the textbook
 
-### The validation suite
+Each formula is written out again, independently of the engine, and compared:
+mean kinetic temperature against a two-temperature case worked by hand (5 and
+25 °C give 19.70 °C), dwell weighting, the incremental form against the batch
+form, and MKT lying between the mean and the maximum for 200 random traces; the
+activation energy of each WHO vial monitor category from its two published
+points; the heat budget reaching exactly 100% after 193 days at 25 °C for VVM30
+and at the matching times for 10, 37 and 42 °C; freezing at 14 minutes (not a
+freeze) and 15 (a freeze); Newton cooling against a 200,000-step brute-force
+integration; time-to-limit as the exact inverse of the temperature curve for
+300 random appliances; exact recovery of the decay constant from a clean trace.
+All 32 agree.
 
-**20 checks: 19 PASS, 0 FAIL, 1 SKIP.** The skip is forecast accuracy against a
-real probe, which needs hardware. Highlights: the fitter recovers a known warming
-rate to 2.1% from a noisy curve; an ice-lined fridge holds 2,090 minutes against
-18 for a plain one; tampering is detected at the exact entry; departure timing
-moves peak temperature by 2.02 °C; the interruption cause changes the p95
-duration from 4.3 to 18.5 hours.
+### 20.4 The simulation, checked against exact statistics
 
-### Also verified end to end
+- **The random inputs.** For every cause, sampled durations have the stated
+  median, spread, mean (m·e^(σ²/2)) and 95th percentile (m·e^(1.645σ)) to within
+  1 to 2% over 200,000 draws; published windows are normal and never negative;
+  the compressor-cycle start is uniform as documented.
+- **The estimate.** With room and start temperature fixed, the chance of a
+  breach has an exact answer (the chance the outage outlasts the time to the
+  limit). For four causes, set so the true answer is 15%, 30%, 50% and 70%, the
+  simulation agrees within four standard errors, in practice within one
+  percentage point. Across 40 seeds the spread matches the binomial standard
+  error. Halving the time step changes nothing that matters.
+- **Physical sense.** Breach times equal the closed-form crossing time within
+  one step; an ice lining delays the breach by exactly its reserve; the load
+  never exceeds the room without a door opening; a room below the limit never
+  breaches it; freezing counts after 15 minutes and not 12; risk rises with a
+  hotter room, a faster fridge, a longer outage and more door openings.
+- **Triage at its edges.** 30 minutes is "evacuate" and 30.1 is "stage backup";
+  90 and 90.1 likewise; a margin equal to the horizon is "monitor".
 
-- A warming episode with a deliberately wrong starting estimate (k 1.20)
-  recalibrated the twin to 0.6395 against a true 0.62, promoting it to
-  `field_calibrated`; the same curve labelled simulated left it `synthetic_only`.
-- The twin registry accumulates across runs and is never reset.
-- A custody chain survives a restart and a row edited in the database is
+### 20.5 The validation suite
+
+20 checks: 19 PASS, 0 FAIL, 1 SKIP. Highlights: the fitter recovers a known
+warming rate to 2.1% from a noisy curve (R² 0.99); an ice-lined fridge holds
+2,090 minutes against 18 for a plain one; tampering is detected at the exact
+entry; departure timing moves peak temperature by 2.02 °C; the interruption
+cause moves the p95 duration from 4.3 to 18.5 hours; the tighter of product
+label and appliance alarm governs; a freeze-blind probe downgrades a verdict to
+review. The skip is forecast accuracy against a real probe, which stays
+unmeasured until one has run longer than a forecast horizon. SKIP is not PASS.
+
+### 20.6 Also verified end to end
+
+- A warming episode with a deliberately wrong starting estimate (1.20 per hour)
+  recalibrated the twin to 0.64 against a true 0.62; the same curve labelled
+  simulated left it `synthetic_only`.
+- Hardware-tagged readings with the probe's own timestamps flowed through
+  forecasting and scoring; forecasts made during an outage were exact to
+  0.01 °C.
+- A custody chain survives a restart, and a row edited in the database is
   detected.
+- The whole approval flow in a browser: a nurse submits, a manager signs with an
+  authenticator code, the signature verifies, the printable form shows both
+  fingerprints.
+- Live refreshes under a deliberately slow and failing service: no blink, no
+  scroll jump, no lost typing.
 
-### The pre-deployment audits (18 and 24 September 2026)
+### 20.7 Defects found and fixed
 
-The system has been audited twice, end to end. The first audit found and fixed
-**22 issues**; the second, after stock batches were added, found and fixed **29
-more**, in the science as well as the service. Every one is now covered by a
-test. The most important:
+Review rounds between 18 and 24 September 2026 found and fixed **more than 70
+issues**, each now covered by a test: 22 in the first pre-deployment audit, 29
+in the second, 7 in the system check, 15 from the security review, and the
+faults reported during demonstration preparation. The most consequential:
 
-| Issue found | Why it mattered | Now |
+| Issue | Why it mattered | Now |
 |---|---|---|
-| A wrong clinic key was accepted on Confirm delivery | The certificate became final and invalid, and the real clinic could never confirm | Refused, nothing stored |
-| Any facility could confirm another's delivery | A confirmation that proves nothing | Only the destination can confirm |
-| A second seal replaced an issued certificate | A confirmed delivery's countersignature could be wiped | Sealed once |
-| Edited certificate contents kept a valid seal | A forged copy could look genuine | Detected |
-| Register changes never reached the running service | Three fridges were judged against the wrong vaccine | Configuration applies unless an operator edited the unit |
-| Blood held warm for a day was "usable" | No vial monitor meant no rule fired | 30-minute rule: review, then discard |
-| A mistyped probe id created a phantom fridge | False entries in the priority list | Reading kept, not invented into an appliance |
+| A wrong clinic key was accepted on delivery | The certificate became final and invalid | Refused, nothing stored |
+| Any facility could confirm another's delivery | A confirmation that proves nothing | Destination only |
+| The heat budget used the MKT convention | A VVM30 product ended after 110 days at 25 °C, not WHO's 193 | Each category's own published rate |
+| Freeze minutes added up over a lifetime | Noise samples months apart became a discard | An unbroken 15-minute run |
+| Blood held warm for a day was "usable" | No vial monitor meant no rule fired | Time-above-window rule, then the 10 °C ceiling |
+| Forecasts anchored to arrival time | Buffered readings scored against the wrong moment | Measured time |
+| "Margin if cooling stops" ignored cold rooms | A winter night's freeze risk showed as "never breaches" | Counts to the lower limit in a cold room |
+| An approval could be reused on any batch | A discard beyond what was approved | Bound to batch and doses, used once |
+| The AI model wrote managerial instructions | A nurse told to make a manager's decision | The model only explains; steps come from the engine |
+| Refreshes blinked, jumped and wiped typing | Unusable on a slow computer | Silent in-place updates |
+| Keys in an example file and a log line | Keys must be treated as disclosed | Removed and redacted; rotation required |
 
-From the second audit:
+## 21. Production readiness
 
-| Issue found | Why it mattered | Now |
+**Ready for a supervised pilot on one computer, with a named administrator, on
+a closed network.** Every automated test passes, the physics and simulation
+agree with independent calculations, and the security review found no way in
+for someone without an account.
+
+**Not yet ready for unsupervised production use across sites.** Nine items
+block that, none closable by more code in this project alone:
+
+| # | Blocker | What closes it | Who |
+|---|---|---|---|
+| 1 | Databases and the installed software sit in a cloud-synced (OneDrive) folder on the demonstration computer, which can damage files | Move the project to a local folder; the platform now checks its installation at start | Installer |
+| 2 | No TLS | A reverse proxy with a certificate | Hosting partner |
+| 3 | No automatic backups | A daily backup to a second disk, with a tested restore | Administrator |
+| 4 | Keys in a file on one computer, depot and clinic keys together | A secret store; clinic keys on clinic machines; Ed25519 | Hosting, then development |
+| 5 | No field calibration | One holdover test on one real fridge | Project, one afternoon |
+| 6 | No real probe has fed the forecasts | Run one physical probe past a forecast horizon | Project |
+| 7 | No independent penetration test | External test before multi-site use | External |
+| 8 | Information Officer not registered; retention not set | Organisation's POPIA duties | Organisation |
+| 9 | No SAHPRA opinion | Request it | Organisation |
+
+Acceptable limits for a pilot: one service process (state is held in memory),
+PostgreSQL untested, one shared probe token, the idle sign-out applying to an
+untouched wall monitor (configurable), map backgrounds needing the internet.
+
+# Part E. Operation
+
+## 22. Installation, operation, support and training
+
+### 22.1 Installation
+
+```
+uv sync --extra app --extra web
+uv run python web/init_platform.py          # writes the platform keys into .env
+uv run python web/manage.py migrate
+uv run python web/manage.py create_platform_user <name> --role Administrator
+uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000     # terminal 1
+uv run python web/serve.py                                       # terminal 2
+```
+
+Then sign in at http://127.0.0.1:8080. After every update: `uv sync`, `migrate`,
+restart both. Every setting lives in `.env` (documented in the configuration
+guide) and is checked on the System tab.
+
+### 22.2 Staffing and time
+
+| Role | Time | Notes |
 |---|---|---|
-| The heat budget used the mean-kinetic-temperature convention | A VVM30 product reached its end point after 110 days at 25 °C against the WHO specification's 193, so the percentage shown was not the quantity the dot on the vial integrates | Each VVM category's own two-point rate from WHO PQS E006 |
-| Freeze minutes were added up over a lifetime | Three isolated noise samples months apart became a discard | An unbroken run of 15 minutes trips it |
-| A restart rebuilt only the last 2,000 readings | A fridge forgot older heat exposure at every restart | Everything since the last deliberate reset |
-| A back-dated removal kept counting exposure | Stock taken out on Monday kept ageing until the next restart | Rebuilt at the moment of removal |
-| The appliance's own product governed a mixed fridge | Red cells (2 to 6 °C) judged against a vaccine's 8 °C limit | The tightest window among what is actually inside |
-| An emptied fridge still demanded action | "Evacuate stock now" with no stock in it | Capped at watch, and skipped by dispatch and triage |
-| A consignment could be received into stock twice | Doses counted twice | Refused, and a freeze recorded in any entry now carries in |
-| The pipeline still routed on the fish-era road-roughness cost | Pipeline and service could disagree | Both route on vaccine heat damage |
-| Real keys in the example configuration file | Keys must be treated as disclosed | Removed; rotation required |
-| A failed weather request logged the OpenWeatherMap key | Anyone with the log had the key | Keys redacted from every weather log line |
-| Any SAWS warning in the country would have driven every facility's plan | A Potchefstroom flood changing a Jozini trip | Warnings matched by municipality, road or province |
-| The warnings client used parameter names the API does not accept | It would have failed on the first live call | Rewritten to the published specification |
+| Nurse or pharmacy assistant (Clinical User) | About 5 minutes, twice a day | Replaces most paper-chart time |
+| Facility manager or district pharmacist (Manager) | About 30 minutes a day | Priority review, signing requests, stock moves |
+| Depot staff | A few minutes per consignment | Custody record |
+| Administrator | A few hours a month | Accounts, backups, keys, audit review |
 
-Documentation claims were corrected in the same pass (test counts, validation
-totals, primary track, graph status).
+Infrastructure: a probe per appliance with power; Wi-Fi or a small router at the
+facility; one district computer (modern processor, 8 GB memory, 10 GB disk,
+Windows or Linux); internet optional (forecasts, warnings, maps, remote
+support); a second disk for backups.
 
----
+### 22.3 Training materials (written and built in)
 
-## 13. Category, TRL and track alignment
+- **User manuals** for the Clinical User (about 20 minutes to read), the Manager
+  and the Administrator (about 45 minutes).
+- **Training guides** for the Interruption Simulator and Dispatch & Routing,
+  confirmed on screen before first use.
+- **Printable forms** (Word and PDF): training record and sign-off, competency
+  checklist, training attendance register, and a paper action request form for
+  outages. Each carries a POPIA notice.
+- All available in the platform under **Help & training**, and in
+  `docs/training/`.
 
-### Category A, TRL 4
+Planned programme: 45 minutes at the fridge for Clinical Users with a competency
+checklist; half a day for Managers and depot staff; half a day for
+Administrators and facility champions; train-the-trainer for later sites. No
+training has been delivered yet, because the product is not deployed.
+
+### 22.4 Support and maintenance (planned for the pilot)
+
+Three support levels: a trained facility champion, the district pharmacist,
+then Tech Trail by phone, email and remote session with a four-hour response for
+critical issues in working hours. Daily backups, monthly updates tested at one
+site first and reversible, quarterly probe checks against a reference
+thermometer, a district spare-probe pool, and a monthly service report. Pilot
+targets: at least 99.5% availability, at least 98% of readings received, a
+silent probe flagged within 30 minutes.
+
+## 23. Risks and how they are handled
+
+| Risk | Likelihood | Impact | Control |
+|---|---|---|---|
+| Thermal constants wrong for real fridges (highest) | Medium | High | Holdover test with a stop condition; twins learn per appliance; uncertainty shown |
+| Wrong usable verdict on damaged stock | Low | High | Published science with inputs recorded; model cannot change a verdict; predictions scored |
+| Stock discarded or moved without authority | Medium | High | Signed approval tied to batch and doses, used once; audit trail |
+| Freeze damage not detected | Medium | High | Separate freeze rule; freeze-blind sensors cannot certify |
+| Simulated data mistaken for real | Low | High | Permanent origin tag; excluded from evidence |
+| Probe silent or failed | Medium | Medium | Stale feed raises priority; spare probes; paper chart |
+| Power or network outage | High | Medium | Node battery and buffer; offline operation |
+| Tampered record | Low | High | Hash chains and signatures; tampering shown |
+| Unauthorised access | Medium | High | Roles, second factor, lockout, audit; HTTPS before networked use |
+| Key disclosure | Medium | High | Never shown; kept out of images; rotation; secret store planned |
+| Database lost or damaged | Medium | High | WAL mode; daily backup required; keep out of synced folders |
+| Personal information exposed | Low | Medium | Minimal data, consent, ID guard, audited exports; s22 procedure |
+| Classified as a medical device | Medium | Medium | SAHPRA opinion; ISO 13485 path prepared |
+| Single-founder dependency | High | High | Documentation, manuals and tests so another engineer can take over; hires planned |
+| Pilot site not secured | Medium | High | Several districts approached through mLab Northern Cape |
+
+Incidents are graded in four levels (stock at risk or data integrity; service
+down; degraded; minor). For the most serious, the facility and district
+pharmacist are told within one hour and fall back to the paper chart and paper
+action request form; recovery re-runs the audit chain check, custody
+verification and validation suite; every incident ends with a written review and
+a new test. A breach of personal information is reported under POPIA section 22.
+# Part F. The venture
+
+## 24. Category, TRL and track alignment
+
+### 24.1 Category A, TRL 4
 
 A complete, tested, working prototype that has never run in a clinic. TRL 5
 needs a regulatory review, TRL 6 clinical-investigation data, TRL 7 safe use in
@@ -625,222 +1240,120 @@ an operational environment; none has happened. The Challenge Q&A (Q6) confirms
 simulated device readings are acceptable at TRL 4 when clearly identified.
 Category B needs market readiness, which does not exist.
 
-### Primary track: Track 3, Secure Workflow and Referral Systems
+### 24.2 Primary track: Track 3, Secure Workflow and Referral Systems
 
 - **The primary problem** is not unmeasured temperature; loggers exist. It is
   that information never becomes a defensible decision.
-- **The main capability** is a tamper-evident, attributable, two-party custody
-  record, produced offline, that a provincial system consumes as a stock
-  disposition event.
-- **Track 3's objectives**: secure, POPIA-compliant information exchange, and
-  low-bandwidth, offline-first operation. Handler identity is a salted one-way
-  hash; the chain is built and signed with no network and verified later.
+- **The main capability** is a secure, attributable workflow: signed-in roles,
+  manager-signed approvals before stock is discarded or moved, a signed audit
+  trail, and a tamper-evident two-party custody record that a provincial system
+  consumes as a stock disposition event.
+- **Track 3's objectives**, secure POPIA-compliant information exchange and
+  low-bandwidth offline-first operation, are met by design: no patient data,
+  pseudonymised handlers, consent-based optional data, and records built and
+  signed with no network and verified later.
 
-### How the three tracks combine
+### 24.3 How the three tracks combine
 
 | Track | Component | Contribution |
 |---|---|---|
-| Track 1, device | ESP32 with TMP117 / SHT4x / DHT22 probe, capability registry for seven sensor families | A reading whose trustworthiness is known |
-| Track 2, AI | Self-calibrating digital twins, cause-shaped Monte Carlo risk, offline explanatory language model | A prediction with an honest interval |
-| **Track 3, workflow (primary)** | Hash-chained, two-signature certificate and stock disposition event | A signed, auditable decision a province can act on |
+| Track 1, device | ESP32 probe with a capability registry for seven sensor families | A reading whose trustworthiness is known |
+| Track 2, AI | Self-calibrating digital twins, cause-shaped Monte Carlo risk, an offline explanatory language model | A prediction with an honest interval, explained |
+| **Track 3, workflow (primary)** | Roles, signed approvals, audit trail, two-signature certificate, stock disposition event | A signed, auditable decision a province can act on |
 
 Take any one away and the others lose their point: a reading nobody acts on, a
 prediction nobody can check, or a certificate over data nobody can trust.
 
-### Evaluation criteria
+### 24.4 Evaluation criteria and where the evidence is
 
-| Criterion | Evidence |
+| Criterion | Evidence in this report |
 |---|---|
-| Innovation and value addition | Section 9; `docs/INNOVATION.md` |
-| Clinical utility and usability | Sections 5 and 6; `docs/PRODUCT_DESCRIPTION.md`, `docs/PLAIN_ENGLISH.md` |
-| Technical support and security robustness | Sections 8, 12 and 15; `docs/SECURITY_AND_COMPLIANCE.md`, `docs/CERTIFICATE.md`; the Technical Architecture Report |
-| Scalability and health system integration | Sections 14 and 18; `docs/IMPACT_AND_READINESS.md`; Technical Architecture Report, sections 26 to 28 |
-| Team capability | Section 17; the Comprehensive Application Report, section 27 |
-| Overall quality, clarity and completeness | The documentation set, 777 tests, and a validation report that publishes its own skip |
+| Innovation and value addition | Sections 3, 4 and 25.1 |
+| Clinical utility and usability | Sections 5, 7, 8, 9 and 22.3 |
+| Technical support and security robustness | Sections 11, 16, 20, 21 and 22 |
+| Scalability and health-system integration | Sections 6.3, 14 and 27 |
+| Team capability | Section 26 |
+| Overall quality, clarity and completeness | This report, 786 tests, and a validation suite that publishes its own skip |
 
----
+## 25. Innovation, market, impact and cost
 
-## 14. Market, impact and cost
+### 25.1 What is new, and what is not
 
-### Market
+1. **A prediction with an honest interval, not an alarm**: "43 minutes from a
+   limit that will cost 120 doses", reported from the cautious end.
+2. **Appliances that calibrate themselves** from failures that happen anyway,
+   and report drift as a maintenance finding.
+3. **A route cost that is about vaccines**: heat damage priced per product,
+   with the honest finding that timing matters more than road.
+4. **Decisions that are signed before they happen**: protective steps at once,
+   executive decisions only with a manager's authenticator signature, enforced
+   on the stock record.
+5. **A custody record that is evidence, not a receipt**, with two signatures
+   from two parties.
+6. **An architecture that refuses to launder a guess into a fact** (section 15).
+
+Not novel, stated plainly: Arrhenius kinetics, MKT and VVM categories are
+standard; Dijkstra routing is textbook; hash chains, HMAC and TOTP are standard
+cryptography. The contribution is the system design and the engineering
+decisions. It is deliberately not a blockchain: the requirement is an
+append-only log and keys held by the right parties.
+
+### 25.2 Market
 
 - **Immediate:** the South African EPI, about 3,500 public facilities plus
-  provincial and district depots and the vehicles between them.
+  depots and vehicles.
 - **Buyer:** a provincial Department of Health cold-chain or pharmaceutical
-  services unit (not the clinic, which has no procurement budget for this).
-- **Adjacent:** other temperature-sensitive medicines (insulin, oxytocin), blood
-  services (a blood profile already exists), private pharmacy chains and
-  wholesalers, SADC neighbours.
+  services unit, through normal procurement.
+- **Adjacent:** hospital blood fridges (red cells already covered), insulin and
+  oxytocin, private pharmacy chains and wholesalers, NGO and donor programmes,
+  SADC neighbours.
 
-### Impact to be measured in a pilot
+### 25.3 Impact to be measured in a pilot
 
-Doses discarded per facility per quarter before and after; excursions caught
-before stock was lost; freeze events detected at all. Health outcome: fewer
-children given stock that looks fine and is not.
+Doses discarded per facility per quarter, before and after; excursions caught
+before stock was lost; freeze events detected at all; time from excursion to
+action; share of discards carried out with a signed approval; staff time on
+temperature recording; System Usability Scale. Health outcome: fewer children
+given stock that looks fine and is not.
 
-### Cost
+### 25.4 Cost and pricing
 
 | Item | Cost |
 |---|---|
-| Probe node components per appliance | about R400 to R800 |
-| District of fifty appliances | about R40,000 of hardware plus one ordinary computer |
-| Licences, cloud, per-message fees | none |
-
-**Proposed pilot pricing** (not yet agreed with any customer):
-
-| Item | Price |
-|---|---|
-| Once-off per monitored fridge (probe, assembly, calibration, installation) | R1,500 |
-| Monthly per fridge (software, support, updates) | R150 |
-| Licence fee during the pilot | none |
+| Probe node components per appliance | R400 to R800 |
+| District of fifty appliances | About R40,000 of hardware plus one ordinary computer |
+| Licences, cloud, per-message fees | None |
+| Proposed once-off per monitored fridge (probe, assembly, calibration, installation) | R1,500 |
+| Proposed monthly per fridge (software, support, updates) | R150 |
 | Five-year cost per fridge | R10,500 |
+| Indicative three-month district pilot budget | About R233,200 (planning figures, not quotes) |
 
-**Indicative pilot budget:** about R233,200 for a three-month district pilot
-(50 calibrated nodes, reference logger, district computer, routers and data,
-travel and training, regulatory advice, an independent security review, legal
-review and 10% contingency). These are planning figures, not quotes; the line
-items are in the Comprehensive Application Report, section 11.
+Prices are proposals, not agreed with any customer. One ice-lined refrigerator's
+worth of spoiled vaccine usually costs more than instrumenting the whole
+facility; the case does not rest on an optimistic wastage figure, so none is
+quoted. Running costs are close to zero by design, so a deployment that loses
+its funding keeps running.
 
-One ice-lined refrigerator's worth of spoiled vaccine usually costs more than
-instrumenting the whole facility. The case does not rest on an optimistic
-wastage-reduction figure, so none is quoted.
-
-### Sustainability
-
-Running costs are close to zero by design. A deployment that loses its funding
-keeps running, because the usual failure of health technology in
-resource-limited settings is the second year, when a subscription lapses.
-
-### Commercial position
-
-No revenue, customers, contracts or letters of intent, and no deployments.
-Intended model: a once-off fee per monitored fridge plus a monthly support
-agreement per fridge, sold to a province, with no per-user licence. Channels
-as the product grows: direct to provincial Departments of Health, then
-cold-chain equipment suppliers and integrators, NGOs and donor programmes,
-private pharmacy groups and SADC neighbours. Today it is a working prototype
-looking for a pilot site.
-
----
-
-## 15. Security, privacy and regulation
-
-### Personal information
-
-Almost none, by design. No patient data at all. Handler identity is never stored:
-a salted one-way hash of a staff number instead. Vehicle positions are held
-against an asset, not a person (a retention limit is still to be set).
-
-The platform holds staff accounts, and the POPIA features for them are built: a
-privacy notice confirmed at first sign-in; email and staff number only on the
-person's own withdrawable consent; a "My information" page where a person sees
-their information and downloads it as a PDF; South African ID numbers refused in
-free-text notes; an erasure command (`manage.py erase_personal_data`); and POPIA
-notices on the paper forms. Details are in `docs/POPIA.md`.
-
-### Integrity
-
-Hash-chained, append-only custody records; two signatures under two keys held by
-two parties; verification from what is stored on disk; a broken chain shown, never
-discarded; every reading's provenance permanent; SQLite in write-ahead logging
-mode survives a power cut mid-write; repeated deliveries never double-count.
-
-### Transport and credentials
-
-MQTT over TLS with per-device credentials; public test brokers refused. Credential
-checks report fingerprints, never keys.
-
-**In place since 24 September 2026:** sign-in with role-based access; Argon2
-password hashing; an authenticator-app second factor for Managers and
-Administrators; lockout after 5 failures and a per-address sign-in rate limit;
-15-minute idle and 8-hour absolute sessions; a hash-chained, HMAC-signed audit
-trail of every sign-in, page and change, with a chain check and CSV export. The
-service needs a token on every route and refuses to answer without one unless
-`COLDPROOF_ALLOW_OPEN_SERVICE=1` is set; probes get a narrower ingest token.
-CORS is off by default, the service listens on 127.0.0.1, and every page carries
-security headers and a content security policy.
-
-**Gaps stated:** no TLS/HTTPS hosting yet (a reverse proxy is needed; today
-both processes listen only on the local machine); custody seals use HMAC-SHA256,
-and Ed25519 public-key signatures are not built; no independent security review
-or penetration test; PostgreSQL for production is written but untested; no
-automated backups; probes share one ingest token rather than one per device; the
-signing key is the published demonstration key until one is set, and the
-certificate says so.
-
-### Regulation
-
-Not yet determined. The system makes no clinical decision about a patient; it
-assesses stored medicine and recommends a disposition, which suggests quality
-infrastructure and not a medical device, but a formal **SAHPRA opinion** is
-needed. The deterministic engine is fully separable and auditable, and the
-language model is architecturally excluded from every decision, which would be
-the basis of any submission. If it is classified as a device, the path is
-SAHPRA's classification guidance and its 2025 guidance on AI and
-machine-learning enabled devices, an ISO 13485 quality system and a section 22C
-establishment licence. SAHPRA registration is a roadmap item, not a claim.
-
-### POPIA and other standards
-
-The founder will act as Information Officer and register with the Information
-Regulator before the first pilot. A breach would be reported under section 22.
-The system also works to WHO PQS temperature-monitoring accuracy (plus or minus
-0.5 °C), ICH Q1A and USP chapter 1079 for mean kinetic temperature, the ECT Act
-for signed electronic records, and, for integration, the National Health
-Normative Standards Framework for Interoperability. The full compliance matrix
-is in the Technical Architecture Report, section 25.
-
----
-
-## 16. Risks and how we handle them
-
-| Risk | Mitigation |
-|---|---|
-| The thermal model is not validated against a real fridge (highest risk) | One holdover test on one fridge, one afternoon; the scoring machinery is already running |
-| Cheap sensors drift | Each sensor's stated accuracy is modelled and verdicts it cannot support are held back; commissioning reference check planned |
-| Signing keys | Demonstration key flagged on every certificate; key generation built; distribution to depots is an operational step not yet done |
-| Ingest security | TLS supported, public brokers refused; device identity scheme designed |
-| Regulatory pathway | Formal SAHPRA opinion sought before deployment |
-| Scale | District scale runs today on SQLite; the same schema runs on PostgreSQL for provincial scale |
-| Adoption | Designed for a nurse with thirty seconds; not yet tested with real users in a clinic |
-| Single-founder team | Documentation, tests and run order written so another engineer can take over; advisory board and early hires in the growth plan |
-| No pilot site yet | Approach several districts in parallel through the mLab Northern Cape network |
-
-Incidents are graded in four levels (stock at risk, service down, degraded,
-minor). For the most serious, the facility and district pharmacist are told
-within one hour and fall back to the paper chart; every incident ends with a
-written review and a new test. The full risk register and procedure are in the
-Technical Architecture Report, section 23.
-
----
-
-## 17. Team, partners and funding
-
-### Team
+## 26. Team, partners and funding
 
 **Thabiso Lekwadu**, founder and CEO of Tech Trail Digital Solutions, a
-Johannesburg technology company offering data and AI solutions, web
-development, business intelligence, compliance and business systems work to
-South African small businesses and organisations. He designed and built the
-whole of ColdProof SA: sensor firmware, data pipeline, prediction models,
-web platform, routing and custody records. ColdProof SA grew out of EcoTransit NC,
-his cold-chain platform for the MICT SETA hackathon. Earlier data science work
-includes a crime hotspot prediction system built with the same pipeline tools.
-
-It is a single-founder team. Nothing has yet been scaled to many sites and no
+Johannesburg technology company offering data and AI solutions, web development,
+business intelligence, compliance and business systems work. He designed and
+built all of ColdProof SA: sensor firmware, data pipeline, prediction models,
+web platform, routing, approvals and custody records. ColdProof SA grew out of
+EcoTransit NC, his cold-chain platform for the MICT SETA hackathon. It is a
+single-founder team; nothing has yet been scaled to many sites and no
 investment has been raised.
 
-### Planned governance and hires
+**Governance today:** every change passes the full test suite; separation of
+duties and signed approvals are enforced by the software; a signed audit trail
+of every action; version-controlled settings; a written list of open risks
+(the production-readiness report); the founder will act as Information Officer.
 
-| Planned | Purpose |
-|---|---|
-| Advisory board: clinical pharmacist, cold-chain logistics specialist, regulatory and quality adviser, information security adviser | Clinical safety sign-off, operational fit, SAHPRA and ISO 13485, security and POPIA |
-| Field support technician | Installation, probe swaps, support during the district pilot |
-| Hardware and quality lead | Contract manufacturer and calibration records |
-| Part-time clinical pharmacist | Clinical input |
-| Software engineer | Reduce single-founder dependency at provincial scale |
-
-### Partners
+**Planned:** an advisory board (clinical pharmacist, cold-chain logistics
+specialist, regulatory and quality adviser, information security adviser);
+hires of a field support technician, a hardware and quality lead, a part-time
+clinical pharmacist and later a software engineer.
 
 | Organisation | Relationship |
 |---|---|
@@ -849,209 +1362,183 @@ investment has been raised.
 | OpenStreetMap, Humanitarian Data Exchange, OpenWeatherMap, Open-Meteo, Traccar | Open data and software the system builds on |
 | Provincial Department of Health, university research group, electronics contract manufacturer, regulatory adviser | Sought |
 
-Only mLab Northern Cape is a confirmed collaboration.
+**Funding:** self-funded to date. No grants, prizes, loans, equity or investors.
+The ask is funding for field validation: the holdover study, a pilot batch of
+calibrated probes and a three-month district pilot, then the regulatory opinion
+and an independent security test.
 
-### Funding
-
-Self-funded to date through the founder's time and Tech Trail Digital
-Solutions. No grants, prizes, loans or equity, and no investors. The ask is
-funding for field validation: the holdover study, a pilot batch of calibrated
-probes and a three-month district pilot.
-
----
-
-## 18. Growth plan and what is needed next
+## 27. Growth plan
 
 | Step | Duration | What it proves |
 |---|---|---|
 | 1. One fridge, one logger | One afternoon | Turns the thermal model from indicative to measured |
 | 2. One node, one clinic | Two weeks | Real predictions scored against real outcomes; the SKIP becomes a result |
-| 3. One district, 10 to 20 fridges | Three months | Whether staff use it, whether the ranking matches expert judgement, whether certificates are accepted |
+| 3. One district, 10 to 20 fridges | Three months | Whether staff use it, whether the ranking matches expert judgement, whether approvals and certificates are accepted |
 | 4. Provincial | After the pilot | PostgreSQL, stock-system integration, formal regulatory position |
 
 **Stop condition:** if measured warming rates from step 1 differ from the
 indicative ones by more than about a factor of two, the margins are not usable
 and the model is rebuilt before anything is deployed.
 
-### Timeline
-
 | When | Milestones |
 |---|---|
-| Q4 2026 | Verify SAWS warnings on the live feed; rotate disclosed keys; step 1 holdover test; register Information Officer; approach pilot districts through mLab Northern Cape |
-| Q1 2027 | Step 2 single clinic; HTTPS hosting and Ed25519; request SAHPRA opinion; form advisory board; build pilot batch |
-| Q2 to Q3 2027 | Step 3 district pilot (preferred: Northern Cape); usability study; independent security review; first hire |
-| Q4 2027 | Publish pilot results and cost-effectiveness analysis; first paid support agreement; custom circuit board; select contract manufacturer |
-| 2028 | Provincial rollout; PostgreSQL; SVS / RxSolution connection; FHIR and district indicators; blood and other medicines |
+| Q4 2026 | Verify SAWS warnings on the live feed; rotate disclosed keys; move the installation out of cloud-synced storage and set up backups; step 1 holdover test; register the Information Officer; approach pilot districts through mLab Northern Cape |
+| Q1 2027 | Step 2 single clinic; HTTPS hosting and keys in a secret store; request the SAHPRA opinion; form the advisory board; build the pilot batch |
+| Q2 to Q3 2027 | Step 3 district pilot (preferred: Northern Cape) with trained, competency-checked staff; Ed25519 signatures; usability study; independent security test; first hire |
+| Q4 2027 | Publish pilot results and cost-effectiveness; first paid support agreement; custom circuit board; select a contract manufacturer |
+| 2028 | Provincial rollout; PostgreSQL; SVS / RxSolution connection; FHIR and district indicators; platelets, plasma and other medicines |
 | 2029 onward | Further provinces; private sector; SADC neighbours |
 
-### Support and operations once deployed (planned)
-
-Three support levels: a trained facility champion, the district pharmacist,
-then Tech Trail by phone, email and remote session with a four-hour response
-for critical issues in working hours. Daily automatic backups, monthly updates
-tested at one site first, quarterly probe checks against a reference
-thermometer, a district spare-probe pool, and a monthly service report. Pilot
-targets: at least 99.5% availability, at least 98% of readings received, a
-silent probe flagged within 30 minutes. Staff time: about five minutes twice a
-day for a nurse, about 30 minutes a day for the district pharmacist; training
-takes 45 minutes for facility staff and half a day for district and depot staff.
-
-### Before deployment (action list)
-
-1. Rotate the OpenWeatherMap key ending `a947` and delete the old one from the
-   account.
-2. Generate a real depot signing key (`uv run coldproof-build --keygen`) and
-   receiver keys per clinic; treat the value that was in `.env.example` as
-   disclosed.
-3. Install with `uv sync --extra app --extra web` (a bare `uv sync` removes the
-   service and platform packages).
-4. After the first restart, check each appliance card shows its configured
-   product.
-5. Sign in to the platform and walk through every tab once, as each of the three
-   roles.
-6. When the SAWS key arrives: set `SAWS_CLIENT_ID`, `SAWS_CLIENT_SECRET` and
-   `SAWS_API_KEY`, keep `SAWS_PRODUCTS=warnings`, run
-   `uv run coldproof-build --check-keys` (it makes one real feed call and says
-   which stage failed if any), then mark the warnings adapter verified.
-7. Secure a provincial pilot partner (critical path), a hardware assembly
-   partner, and a SAHPRA opinion.
-8. Register the Information Officer with the Information Regulator and set the
-   vehicle position retention period with the pilot province.
-
----
-
-## 19. Suggested slide deck
-
-| # | Slide | Key message | Visual |
-|---|---|---|---|
-| 1 | Title | ColdProof SA: how many minutes the vaccine has left, and proof it stayed cold | Product name, Category A, TRL 4, Track 3 |
-| 2 | The invisible failure | Heat is a budget, freezing is a cliff, and the vial monitor only sees heat | Two icons: fuel gauge and cliff edge |
-| 3 | The scale | 14 to 35% of fridges expose vaccine to freezing; 47% of KZN private Janssen wastage from cold-chain failure | Three statistics |
-| 4 | What changed | Load shedding ended; load reduction, faults and failing appliances did not | Timeline |
-| 5 | The gap | Alarms report the present; nobody knows which fridge to empty first | Existing-tools table (section 3) |
-| 6 | The solution | Watch, learn, predict, rank, plan, prove | Six-step strip |
-| 7 | One room, three answers | Same outage at Jozini: 6.5 minutes, 160 minutes, 2,080 minutes | Three fridge cards |
-| 8 | The science, simply | Newton, latent heat, Arrhenius, freezing threshold | Warming curve with hold then decay |
-| 9 | Self-calibration | Every outage is a free measurement; uncertainty shrinks with evidence | Before and after: 1.20 → 0.64 (true 0.62) |
-| 10 | Triage | Evacuate, stage backup, monitor, in order, with reasons | Triage table (section 11) |
-| 11 | The cause matters | Same four hours, different tails; p95 4.3 to 18.5 h | Four duration curves |
-| 12 | Moving stock | Mixed loads judged by the weakest product; route priced in vaccine damage | Route map coloured by cargo temperature |
-| 13 | Timing beats routing | About 2 °C from departure time; a fraction of a degree from road choice | Departure-window bars |
-| 13b | Official warnings, hour by hour | SAWS warnings for the route change only the slots they overlap; orange rain makes a slot not advised | Slot table with the SAWS warnings and Advised columns |
-| 14 | Proof of cold | Chain, depot seal, clinic countersignature; provisional to final | Two-state certificate |
-| 15 | Safeguards | Wrong key, wrong clinic, second seal, edited copy: all refused | Checklist |
-| 16 | Honesty by design | Real vs simulated, and the rules that keep them apart | Two-column table |
-| 17 | Three tracks, one system | Device → AI → secure workflow | Integration diagram |
-| 18 | Architecture | Offline-first, one computer, SQLite, FastAPI, Kedro, Django web platform | Layer diagram (Technical Architecture Report, section 4) |
-| 19 | Evidence | 777 tests, 19 of 20 checks pass with 1 honest skip, 51 audit fixes | Numbers panel |
-| 20 | Security and POPIA | No patient data, hashed handlers, sign-in with roles and a second factor, signed audit trail, gaps stated (no HTTPS hosting, no independent review yet) | Icons |
-| 21 | Impact and cost | R400 to R800 per appliance, no licences, keeps running unfunded | Cost table |
-| 21b | Pricing | R1,500 once-off plus R150 a month per fridge (proposed); five-year cost R10,500 | Price card |
-| 22 | Growth plan | Afternoon → two weeks → three months → province, with a stop condition; dated timeline to 2029 | Four-step path and timeline |
-| 22b | Team and partners | Solo founder, mLab Northern Cape incubation, planned advisory board and hires | Team card and partner list |
-| 23 | The ask | Funding for field validation (about R233,200 pilot estimate), a provincial pilot district, a hardware partner, a SAHPRA opinion | Four asks |
-
-Demonstration flow for a live session (about seven minutes): Cold Chain Monitor
-with the feed running → start an outage on JOZ-FRIDGE-03 and watch it climb the
-ranking → Interruption Simulator, switch the cause → Digital Twins → Plan a move
-from the red panel → evaluate a mixed load, show the map and departure windows
-(with SAWS warnings: the not-advised slots and the warmed ones) →
-raise, seal, download the provisional PDF, confirm delivery, download the final
-PDF, verify → Validation tab.
-
----
-
-## 20. Anticipated questions and answers
+# Appendix A. Questions the panel may ask
 
 **Is any of this real data?** The facilities, road network, boundary, weather and
-science are real. The fridge readings are simulated and labelled as such
-everywhere; `/health` reports that none of the stored readings came from a real
-instrument. The next step is one real fridge.
+science are real. The fridge readings are simulated and labelled everywhere;
+`/health` reports that none of the stored readings came from a real instrument.
+The next step is one real fridge.
 
-**What happens when damaged vials are taken out and fresh ones put in?**
-Each delivery is recorded as its own batch, and each batch only counts the
-readings from its own time in the fridge. The fresh vials start clean, the
-removed ones keep the record of what they went through (so a discard can be
-justified later), and a restart rebuilds every batch the same way.
+**Does the AI make clinical decisions?** No. The deterministic engine computes
+every verdict and the "what to do now" steps. The language model only explains
+figures it is given; anything else it writes is removed in code. Decisions to
+discard or move stock are signed by a manager.
 
-**Does it actually find the best road?** It finds the road with the least
-predicted vaccine damage for that product. For a refrigerated van that is the
-fastest road, and the system says so. Departure timing is where the value is.
+**What stops a nurse discarding stock on their own?** The platform will not
+record stock as discarded, transferred or returned without an approved request
+for that appliance, batch and number of doses, signed by a manager with an
+authenticator code, and each approval is used once. Protective steps, such as
+moving stock to a cooler box, are never blocked.
 
-**What stops the language model giving a clinical instruction?** It never holds
-the decision. The disposition is computed first and written outside the
-generated text, the model is given only figures, and without the model the
-system loses nothing.
+**Does it monitor blood?** Packed red cells, yes: 2 to 6 °C, never above 10 °C,
+a 30-minute allowance above 6 °C, and a freeze rule, with the same monitoring,
+margins and approvals as vaccines. Platelets and plasma are not covered yet.
 
-**Why not a blockchain?** The requirement is an append-only log with keys the
-clinic does not hold. That needs no consensus network and costs nothing offline.
+**What happens when damaged vials are taken out and fresh ones put in?** Each
+delivery is its own batch that counts only its own time in the fridge. Fresh
+vials start clean; removed ones keep the record of what they went through.
 
-**What if the clinic loses its key?** Its certificates stay provisional until it
+**Does it find the best road?** It finds the road with the least predicted
+damage for that product, which for a refrigerated van is usually the fastest.
+Departure timing is where the value is, and the system says so.
+
+**Why not a blockchain?** The requirement is an append-only log with keys held
+by the right parties. That needs no consensus network and costs nothing
+offline.
+
+**What if a clinic loses its key?** Its certificates stay provisional until it
 has a new one. Nothing becomes unreadable, which is why the record is signed and
 not encrypted.
 
 **What if the sensor is cheap?** The system knows each sensor's range and
-accuracy. A sensor that cannot read below zero cannot support a "no freeze" claim,
-and the verdict is held at review.
+accuracy. A sensor that cannot read below zero cannot support a "no freeze"
+claim, and the verdict is held at review.
 
-**How do you know your predictions are accurate?** Every prediction is written
+**How do you know the predictions are accurate?** Every prediction is written
 down before the outcome and scored afterwards, including whether the stated
-uncertainty band held. Against real hardware that figure does not exist yet, and
-the report says SKIPPED until it does.
+band held. Against real hardware that figure does not exist yet, and the report
+says SKIPPED until it does. The engine itself is checked against independent
+calculations (section 20).
 
-**Is it a medical device?** Not determined. It makes no decision about a patient.
-A formal SAHPRA opinion is on the roadmap.
+**How is personal information protected?** No patient data; staff numbers only
+scrambled and only with consent; a privacy notice; a personal-information PDF
+on request; ID numbers refused; erasure at the end of retention (section 17).
 
-**Why Track 3?** The unsolved problem is turning a temperature into a defensible,
-signed, shareable decision. The device and the AI serve that.
+**Is it secure enough to deploy?** For a supervised pilot on a closed network,
+yes, and an independent review found no way in without an account. Before
+networked or multi-site use it needs HTTPS, a secret store, backups and an
+external penetration test (section 21).
 
-**What happens when SAWS issues a warning?** It is matched to the places it
-names, with the basis shown (municipality, a road on the route, or only the
-province, which is not applied by default). It then changes only the hours it
-covers: a heat wave warms those hours of a trip or an outage, orange or red rain,
-flooding or snow makes a departure not advised. The temperature offsets are the
-system's own stress cases, because a warning carries a category and not a
-temperature; the weather service decides which case applies, where and when.
+**Is it a medical device?** Not determined. It makes no decision about a
+patient. A formal SAHPRA opinion is on the plan.
 
-**What does it cost to run?** Hardware of R400 to R800 per appliance and one
-computer. No licences or subscriptions, so it keeps running if funding stops.
-The proposed pilot price is R1,500 once-off plus R150 a month per fridge.
+**Where is it deployed, and who funds it?** Nowhere yet. Self-funded through
+Tech Trail Digital Solutions, with incubation and mentorship from mLab Northern
+Cape. There are no investors.
 
-**Where is it deployed?** Nowhere yet. The demonstration attaches simulated
-readings to real facility records (Jozini, Manguzi, the Northern Cape depot);
-none of those facilities has equipment installed or is involved.
+**What does it cost to run?** R400 to R800 of hardware per appliance and one
+computer. No licences or subscriptions. Proposed price R1,500 once-off plus
+R150 a month per fridge.
 
-**Who is behind it and how is it funded?** Thabiso Lekwadu through Tech Trail
-Digital Solutions, self-funded, with incubation and mentorship from mLab
-Northern Cape. There are no investors.
-
-**How will you support it in the field?** Three support levels, a district
-spare-probe pool and a four-hour response for critical issues, first run in
-the pilot. See section 18.
-
----
-
-## 21. Key numbers at a glance
+# Appendix B. Key numbers
 
 | Number | What it is |
 |---|---|
 | 1,831 | Health facilities covered, all nine provinces |
-| 1.6 million / 1.66 million | Road graph nodes / edges |
+| 1.6 million / 1.66 million | Road graph nodes / segments |
 | 271,549 km | National road length in the graph |
-| 10 | Products modelled (9 vaccines plus blood) |
-| 12 | Platform tabs, shown by role |
+| 10 | Products modelled (9 vaccines and red cells) |
+| 7 | Sensor families in the capability registry |
+| 3 / 12 | Roles / platform tabs |
 | 71 | Service endpoints |
-| 777 | Automated tests across 36 modules, all passing |
-| 19 / 0 / 1 | Validation checks passed / failed / skipped (of 20) |
-| 51 | Issues found and fixed across two audits |
+| 786 | Automated tests across 36 modules, all passing |
+| 32 / 30 / 12 / 25 | Physics, simulation, blood and security tests within those |
+| 19 / 0 / 1 | Validation checks passed / failed / skipped, of 20 |
+| More than 70 | Defects found and fixed across review rounds, each with a test |
+| 17 / 0 | Security review findings / findings giving access without an account |
 | 2.1% | Error recovering a known warming rate from a noisy curve |
 | 18 vs 2,090 min | Holdover of a plain fridge against an ice-lined one |
-| 2.4x | How much faster vaccine ages at 12 °C than at 5 °C |
-| ~2 °C | Peak cargo temperature moved by departure timing |
-| 0.4% | Gain from road choice alone (earlier measurement) |
 | 6.5 / 160 / 2,080 min | Margins of three fridges in one Jozini room |
+| ~2 °C | Peak cargo temperature moved by departure timing |
+| 2 to 6 °C, 10 °C, 30 min | Red cell window, ceiling and time allowance |
 | R400 to R800 | Probe node per appliance |
 | R1,500 + R150 a month | Proposed pilot price per fridge |
-| about R233,200 | Indicative three-month district pilot budget |
+| About R233,200 | Indicative three-month district pilot budget |
 | 0 | Sites deployed today |
 | TRL 4, Category A, Track 3 | The entry |
+
+# Appendix C. Glossary
+
+| Term | Meaning |
+|---|---|
+| Action request | A recorded protective action, or a request for an executive decision, signed by a manager |
+| Arrhenius kinetics | The rule that chemical damage speeds up with temperature in a known way |
+| Audit trail | The signed, chained record of every action on the platform |
+| Custody record | The chain of events for one consignment, sealed by the depot and countersigned by the clinic |
+| Digital twin | The system's learned model of one appliance's thermal behaviour |
+| Heat budget | The share of a vaccine's permitted heat exposure used, calibrated to its WHO vial monitor category |
+| HMAC | A keyed fingerprint that proves who sealed a record and that it has not changed |
+| k (decay constant) | How fast an unpowered appliance moves towards room temperature |
+| MKT | Mean kinetic temperature: the steady temperature that would do the same total damage |
+| Monte Carlo | Estimating a probability by playing a situation out thousands of times with varying inputs |
+| p95 | The 95th percentile: the value exceeded only 5% of the time |
+| TOTP | The six-digit code from an authenticator app |
+| TRL | Technology readiness level |
+| VVM | Vaccine vial monitor, the heat-sensitive dot on a vial; VVM2 to VVM30 are its categories |
+
+# Appendix D. Document map
+
+| Document | What it covers |
+|---|---|
+| Application Form Responses | The 27 application answers |
+| Comprehensive Application Report | The supporting report, following the form |
+| Technical Architecture Report | Module-by-module engineering detail, specifications and compliance matrix |
+| Production Readiness | The final check: tests, security review, blockers and who closes them |
+| System Check | Every defect found in the checks and how it was fixed |
+| Platform guide | Stack, roles, authentication, audit trail, service lock-down, verification |
+| POPIA guide | The register of processing, what the software does, what the organisation must do |
+| Certificate guide | What the certificate proves, and how to issue and verify one |
+| Configuration guide | Every key and setting |
+| Database guide | Both databases and how to read them |
+| Run order | Every command in order |
+| User manuals and training | Clinical User, Manager and Administrator manuals; two training guides; four printable forms |
+| Plain-English guide, Simulation disclosure, Innovation, Impact and readiness, TRL and track | Short documents for specific questions |
+
+# Appendix E. Sources
+
+- Matthias D.M. et al. Freezing temperatures in the vaccine cold chain: a
+  systematic literature review. *Vaccine*, 2007.
+- Hanson C.M. et al. Maintaining the vaccine cold chain: a systematic review of
+  freeze exposure. *Vaccine*, 2017.
+- Manickum P., Mathibe M. COVID-19 vaccine wastage in KwaZulu-Natal.
+  *International Health*, 2025.
+- WHO/PQS/E006/IN05.4, vaccine vial monitor specification (VVM categories).
+- WHO PQS E006 temperature monitoring devices (±0.5 °C accuracy).
+- ICH Q1A(R2); USP chapter 1079 (mean kinetic temperature).
+- Guidelines for the Blood Transfusion Services in the UK; AABB Standards for
+  Blood Banks and Transfusion Services (red cell storage and transport).
+- Protection of Personal Information Act 4 of 2013; Electronic Communications
+  and Transactions Act 25 of 2002; Promotion of Access to Information Act.
+- SAHPRA medical device classification guidance and 2025 communication on AI and
+  machine-learning enabled medical devices.
+- National Health Normative Standards Framework for Interoperability in eHealth.
+- RFC 6238 (TOTP).
+- AfriGIS weather warnings API documentation (SAWS warnings).
+- OpenStreetMap; Humanitarian Data Exchange health facility data.

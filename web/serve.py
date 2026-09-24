@@ -20,6 +20,27 @@ sys.path.insert(0, str(WEB))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "coldproof_web.settings")
 
 
+def installation_problems() -> list[str]:
+    """Files the platform needs from its installed packages, checked before
+    serving. A package folder inside a cloud-synced directory (OneDrive,
+    Dropbox) can lose files while the sync client works on them; the first
+    sign is a "Something went wrong" page on whichever screen needs one."""
+    import django
+
+    base = Path(django.__file__).resolve().parent
+    needed = ["forms/templates/django/forms/widgets/select.html",
+              "forms/templates/django/forms/widgets/input.html",
+              "forms/templates/django/forms/widgets/select_option.html",
+              "forms/templates/django/forms/widgets/attrs.html",
+              "contrib/auth/password_validation.py"]
+    missing = [n for n in needed if not (base / n).is_file()]
+    out = [f"missing from the installed Django package: {n}" for n in missing]
+    if any(part.lower().startswith(("onedrive", "dropbox")) for part in WEB.parts):
+        out.append("the project sits in a cloud-synced folder; move it to a local "
+                   "folder such as C:\\ColdProof (see docs/PRODUCTION_READINESS.md)")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8080)
@@ -27,6 +48,15 @@ def main() -> None:
     args = ap.parse_args()
 
     from waitress import serve
+
+    problems = installation_problems()
+    for p in problems:
+        print(f"[platform] WARNING: {p}")
+    if any(p.startswith("missing") for p in problems):
+        print("[platform] The installation is damaged. Repair it with:\n"
+              "           uv sync --extra app --extra web --reinstall\n"
+              "           then start the platform again.")
+        sys.exit(2)
 
     from coldproof_web.wsgi import application
 

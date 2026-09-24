@@ -51,7 +51,6 @@ urlpatterns = [
     path("dispatch/plan/all/", v.plan_all, name="plan_all"),
     path("dispatch/plan.csv", v.plan_csv, name="plan_csv"),
     path("dispatch/nearest/", v.nearest, name="nearest"),
-    path("dispatch/directions/", v.trip_directions, name="trip_directions"),
     path("dispatch/custody/", v.custody, name="custody"),
     path("dispatch/custody/create/", v.custody_create, name="custody_create"),
     path("dispatch/custody/event/", v.custody_event, name="custody_event"),

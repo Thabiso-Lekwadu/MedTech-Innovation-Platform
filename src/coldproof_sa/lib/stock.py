@@ -136,6 +136,19 @@ def ageing_now(temp_c: float | None, product: ProductProfile,
     """How fast this product is ageing at `temp_c`, in terms a person can use."""
     if temp_c is None:
         return {"temp_c": None, "note": "No temperature yet."}
+    if product.vvm_days_at_37c is None:
+        # Blood has no published Arrhenius ageing rate and no vial monitor, so
+        # an "ageing x times faster" figure would be invented. Its rule is time
+        # above the storage window, reported by time_allowance_used_fraction.
+        limit = product.max_hours_above_window
+        above = temp_c > product.heat_accrual_threshold_c
+        return {"temp_c": round(float(temp_c), 2), "rate_vs_5c": None,
+                "budget_burn_pct_per_hour": None, "counts_against_budget": above,
+                "accrual_threshold_c": product.heat_accrual_threshold_c,
+                "note": (f"At {temp_c:.1f} degC this is "
+                         + (f"above {product.heat_accrual_threshold_c:g} degC: every minute counts "
+                            f"against the {limit * 60:.0f}-minute allowance." if above and limit
+                            else "inside the storage window: nothing is used up."))}
     factor = arrhenius_factor(temp_c, REFERENCE_STORAGE_C, product)
     burn = budget_burn_per_hour(temp_c, product)
     out = {
@@ -445,6 +458,7 @@ class StockBatch:
             "detail": verdict.get("detail", ""),
             "verdict_basis": verdict["basis"],
             "vvm_budget_used_fraction": None if used is None else round(used, 6),
+            "time_allowance_used_fraction": self.governing_exposure().time_allowance_used_fraction,
             "freeze_event": self.at_probe.freeze_event or self.in_vial.freeze_event,
             "exposure_at_probe": self.at_probe.as_dict(),
             "exposure_in_vial": self.in_vial.as_dict(),

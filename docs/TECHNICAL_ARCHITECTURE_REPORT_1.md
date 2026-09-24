@@ -9,7 +9,7 @@
 | Entry | Category A, TRL 4, **Track 3 primary** (Secure Workflow and Referral Systems), with Track 1 (device) and Track 2 (AI) integrated |
 | Report date | 18 September 2026 (Part B added 20 September; stock batches, the live estate and the second audit added 24 September 2026) |
 | Code base | `MedTech-Innovation` (Kedro project `coldproof_sa`, version 0.1.0) |
-| Verification state | 777 automated tests across 36 modules passing (24 September 2026); validation suite 19 PASS, 0 FAIL, 1 SKIP of 20; `kedro run --pipeline analysis` 15 of 15 nodes; the service's HTTP endpoints exercised with no server errors. The Streamlit dashboard and its render harness have since been retired |
+| Verification state | 786 automated tests across 36 modules passing (24 September 2026); validation suite 19 PASS, 0 FAIL, 1 SKIP of 20; `kedro run --pipeline analysis` 15 of 15 nodes; the service's HTTP endpoints exercised with no server errors. The Streamlit dashboard and its render harness have since been retired |
 | Audience | Technical judges, engineering reviewers, deployment partners |
 
 ---
@@ -800,7 +800,7 @@ every route checks the role on the server (`web/portal/rbac.py`).
 | 🤖 AI Advisory | All | What do I do now? | Deterministic "What to do now" steps from the engine's verdict; optional plain-language briefing with the boundary stated on screen; links to action requests |
 | Action Requests | All (Clinical Users see their own) | Who decided, and was it approved? | Protective actions done at once and reviewed after; executive decisions approved and signed by a Manager with an authenticator code before they happen; printable form |
 | ⚡ Interruption Simulator | Manager, Administrator | If cooling stopped now? | Duration, cause, condition presets, optional SAWS warnings per facility; Monte Carlo likelihood beside severity; triage table |
-| 🚚 Dispatch & Routing | Manager, Administrator | What to move, where, when? | Act-now / at-risk panel with Plan a move; whole-estate list; mixed consignments; route map coloured by predicted cargo temperature; departure planner with per-slot SAWS warnings; directions for the driver (the live vehicle panel was removed on request); Proof of cold panel |
+| 🚚 Dispatch & Routing | Manager, Administrator | What to move, where, when? | Act-now / at-risk panel with Plan a move; whole-estate list; mixed consignments; route map coloured by predicted cargo temperature; departure planner with per-slot SAWS warnings (the live vehicle panel and the driver directions were removed on request); Proof of cold panel |
 | 🌤️ Weather & Ambient | Manager, Administrator | What is the ambient doing? | Named source, route profile, forecast provenance, SAWS warnings for the facility with level, colour band, match basis and instruction (a SIMULATED banner in fixture mode; unavailable without credentials) |
 | 🧬 Digital Twins | Administrator | Do we know this appliance? | Learned `k` with uncertainty, calibration history, auto-detected episodes, drift |
 | 🧪 Validation | Administrator | Why believe any of this? | The 20-check suite and predict-then-check accuracy (MAE, bias, 95% interval coverage) |
@@ -1009,7 +1009,7 @@ sat in `.env.example` must be treated as disclosed and rotated.
 
 ## 15. Quality engineering and verification
 
-### 15.1 Test suite: 777 tests, 36 modules, all passing (24 September 2026)
+### 15.1 Test suite: 786 tests, 36 modules, all passing (24 September 2026)
 
 `tests/` holds 28 modules and `web/tests/` holds 8.
 
@@ -1049,7 +1049,6 @@ sat in `.env.example` must be treated as disclosed and rotated.
 | `web/tests/test_web_portal.py` | Every tab's pages, service errors, security headers, the data browser |
 | `web/tests/test_web_privacy.py` | Privacy notice, consent, "My information" PDF, ID numbers refused, erasure |
 | `web/tests/test_web_hardening.py` | Hardening suite: approval scope and single use, TOTP replay, session refresh, CSV formulas |
-| `web/tests/test_web_directions.py` | Driver directions |
 
 The suite runs with or without Kedro (a faithful stub in `conftest.py`), skips
 the FastAPI tests when FastAPI is absent, and blocks network access.
@@ -1097,7 +1096,7 @@ against a copy of the project folder with the national road graph loaded:
 
 | Check | Result |
 |---|---|
-| `pytest` | All passed (the suite has since grown to 777 tests, all passing on 24 September 2026) |
+| `pytest` | All passed (the suite has since grown to 786 tests, all passing on 24 September 2026) |
 | Dashboard harness (since retired) | 13 of 13 |
 | `kedro run --pipeline analysis` | 15 of 15 nodes, about 30 s |
 | Smoke test of every endpoint (about 70 requests, happy and error paths) | No 5xx, nothing over 3 s |
@@ -1328,9 +1327,9 @@ No custom hardware. Drivers run the free Traccar Client app, which posts to
 
 | Measure | Result | Date and basis |
 |---|---|---|
-| Automated test suite | 777 of 777 pass (36 modules) | 24 Sep 2026, test environment |
+| Automated test suite | 786 of 786 pass (36 modules) | 24 Sep 2026, test environment |
 | Internal validation suite | 19 pass, 0 fail, 1 skip of 20 | 18 Sep 2026; the skip needs a physical probe |
-| Platform tests | Every platform page requested as every role; sign-in, roles, audit chain, action requests, privacy, hardening | 24 Sep 2026, part of the 777 (the earlier dashboard harness was retired with the dashboard) |
+| Platform tests | Every platform page requested as every role; sign-in, roles, audit chain, action requests, privacy, hardening | 24 Sep 2026, part of the 786 (the earlier dashboard harness was retired with the dashboard) |
 | Analysis pipeline | 15 of 15 steps in about 26 to 31 s | 18 Sep 2026 |
 | Live API smoke test | About 70 calls, 0 server errors, all under 3 s | 18 Sep 2026, normal and error paths |
 | Trip plan on the national graph | 1 to 6 s per plan | 18 Sep 2026 |
@@ -1433,7 +1432,7 @@ yet been run in the field.
 
 ### 24.3 Release process
 
-1. Change made on a branch; the full test suite (777 tests, including the
+1. Change made on a branch; the full test suite (786 tests, including the
    platform tests for every role) must pass.
 2. `kedro run --pipeline analysis` and the validation suite re-run.
 3. Installed at one site first; watched for one working day.

@@ -1,6 +1,6 @@
 {
  "version": "1.0",
- "generated_at": "2026-09-24T11:20:07.946709+00:00",
+ "generated_at": "2026-09-24T21:48:14.392493+00:00",
  "twins": {
   "JOZ-ILR-01": {
    "asset_id": "JOZ-ILR-01",
@@ -2569,7 +2569,7 @@
     "log_value": -1.2039728043259361,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-24T11:15:48.843695+00:00"
+    "last_updated": "2026-09-24T21:48:14.392493+00:00"
    },
    "latent_reserve_hours": 18.0,
    "latent_reference_ambient_c": 43.0,
@@ -2595,7 +2595,7 @@
     "log_value": -0.05129329438755058,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-24T11:15:48.843695+00:00"
+    "last_updated": "2026-09-24T21:48:14.392493+00:00"
    },
    "latent_reserve_hours": 0.0,
    "latent_reference_ambient_c": 43.0,
@@ -2621,7 +2621,7 @@
     "log_value": 0.8754687373538999,
     "log_variance": 0.12249999999999998,
     "observations": 0,
-    "last_updated": "2026-09-24T11:15:48.843695+00:00"
+    "last_updated": "2026-09-24T21:48:14.392493+00:00"
    },
    "latent_reserve_hours": 6.0,
    "latent_reference_ambient_c": 43.0,
@@ -2634,32 +2634,6 @@
    "calibration_history": [],
    "created_at": "2026-09-17T16:36:24.286373+00:00",
    "updated_at": "2026-09-17T16:36:24.286373+00:00",
-   "process_noise_per_day": 0.0008
-  },
-  "NEW-FRIDGE-01": {
-   "asset_id": "NEW-FRIDGE-01",
-   "facility_id": "DEP-LP-01",
-   "product": "hepatitis_b",
-   "kind": "domestic_refrigerator",
-   "setpoint_c": 5.0,
-   "doses": 0,
-   "k": {
-    "log_value": -0.2231435513142097,
-    "log_variance": 0.12249999999999998,
-    "observations": 0,
-    "last_updated": "2026-09-24T11:15:48.843695+00:00"
-   },
-   "latent_reserve_hours": 0.0,
-   "latent_reference_ambient_c": 43.0,
-   "residuals": {
-    "count": 71,
-    "mean_error_c": -0.02700974167687668,
-    "mean_abs_error_c": 0.08294744989518417,
-    "decay": 0.9
-   },
-   "calibration_history": [],
-   "created_at": "2026-09-18T13:24:17.277259+00:00",
-   "updated_at": "2026-09-18T13:24:17.277259+00:00",
    "process_noise_per_day": 0.0008
   }
  }

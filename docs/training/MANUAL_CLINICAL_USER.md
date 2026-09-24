@@ -67,6 +67,10 @@ the default) or by **Facility**.
   warm spells, because warm spells do more damage than cool ones.
 - **Heat budget used**: how much of the vaccine's heat allowance has been used.
   At 100% the vial monitor on the vial would reach its discard point.
+- **Time allowance used** (blood only, in place of the heat budget): red cells
+  may spend only 30 minutes in total above 6 °C, and must never go above
+  10 °C. This shows how much of those 30 minutes is used. Any time above 6 °C
+  puts the blood on REVIEW; tell the blood bank or your facility manager.
 - **Margin if cooling stops**: how long before the fridge would cross a limit
   if the power went off now. "holds" means it would stay inside its limits.
 - A coloured line chart of the probe temperature, with the upper and lower

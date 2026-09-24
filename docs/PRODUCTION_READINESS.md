@@ -25,7 +25,7 @@ them can be closed by writing more code in this repository alone.
 
 | Check | Result |
 |---|---|
-| Automated tests | **777 passed, 0 failed** (36 modules) |
+| Automated tests | **786 passed, 0 failed** (36 modules) |
 | Physics against independent references (`tests/test_physics_reference.py`) | 32 of 32 agree |
 | Simulation against closed-form statistics (`tests/test_simulation_reference.py`) | 30 of 30 agree (new) |
 | Real data through the validation loop | 5 of 5 |
@@ -153,8 +153,8 @@ print instead of a JSON file.
   internet.
 - **The idle sign-out applies to a monitor nobody touches.** For a wall-mounted
   screen, raise `COLDPROOF_SESSION_IDLE_S` for that installation only.
-- **The map needs the internet** for its background tiles; routes and
-  directions work without it.
+- **The map needs the internet** for its background tiles; routes work
+  without it.
 - **`uv.lock`** still lists the retired Streamlit package; `uv sync` on the
   Windows machine rewrites it. It could not be regenerated in the build
   environment, which has no access to Kedro.
@@ -167,7 +167,7 @@ print instead of a JSON file.
 1. Move `data/` out of OneDrive (blocker 1) and set up the daily backup
    (blocker 3). Test a restore.
 2. Run `uv sync --extra app --extra web`, `uv run python web/manage.py migrate`
-   and `uv run pytest` on the machine that will run it. Expect 777 passed.
+   and `uv run pytest` on the machine that will run it. Expect 786 passed.
 3. Set `COLDPROOF_SIGNING_KEY` and each clinic's receiver key (see
    `docs/CERTIFICATE.md`), and the POPIA settings (`docs/CONFIGURATION.md`).
 4. Do the holdover test (blocker 5) and connect one real probe (blocker 6).
@@ -178,7 +178,7 @@ print instead of a JSON file.
 ## Re-running these checks
 
 ```powershell
-uv run pytest                                             # 777 tests
+uv run pytest                                             # 786 tests
 uv run pytest tests/test_physics_reference.py -v          # the physics
 uv run pytest tests/test_simulation_reference.py -v       # the simulation
 uv run pytest web/tests/test_web_hardening.py -v          # the security fixes

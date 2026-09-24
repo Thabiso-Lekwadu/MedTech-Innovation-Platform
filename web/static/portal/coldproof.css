@@ -313,18 +313,6 @@ dl.facts dd { margin: 0; }
 .uchart .u-select { background: rgba(31,78,156,.12); }
 .chart-hint { font-size: .75rem; color: var(--faint); margin: -.3rem 0 .6rem; }
 
-/* --- driver directions --------------------------------------------------------- */
-ol.directions { list-style: none; counter-reset: step; padding: 0; margin: .4rem 0 1rem;
-                border: 1px solid var(--line); border-radius: var(--radius); }
-ol.directions li { counter-increment: step; display: grid; grid-template-columns: 2.2rem 1fr auto;
-                   gap: .6rem; padding: .5rem .8rem; border-bottom: 1px solid var(--line); align-items: baseline; }
-ol.directions li:last-child { border-bottom: 0; font-weight: 650; }
-ol.directions li::before { content: counter(step); font-weight: 700; color: var(--green-dark);
-                           background: var(--green-tint); border-radius: 50%; width: 1.7rem; height: 1.7rem;
-                           display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; }
-ol.directions .road { font-weight: 600; }
-ol.directions .cum { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .85rem; }
-
 /* --- audit trail --------------------------------------------------------------- */
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .3rem .8rem;
            align-items: end; background: var(--surface); border: 1px solid var(--line);

@@ -1035,7 +1035,7 @@ scenario. It is no longer how you start a feed.
 uv run pytest
 ```
 
-777 tests across 36 modules, including every platform page requested as every
+786 tests across 36 modules, including every platform page requested as every
 role. Then sign in and click through every tab once, as each of the three roles.
 That catches the class of error that otherwise appears when somebody clicks a
 tab in front of an audience.

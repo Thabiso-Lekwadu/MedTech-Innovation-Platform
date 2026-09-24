@@ -1396,7 +1396,7 @@ def _shutdown() -> None:
     _flush_telemetry(force=True)
 
 
-# The demonstration estate. Seven appliances across five facilities, chosen so
+# The demonstration estate. Eight appliances across five facilities, chosen so
 # that three of them sit in ONE room on ONE feeder and give three different
 # answers in the same outage. Every thermal constant here is indicative, none of
 # these installations is real, and none of them holds any stock until somebody
@@ -1434,6 +1434,11 @@ DEMO_ESTATE = [
      "k_per_hour": 0.95, "latent_reserve_hours": 0.0,
      "alarm_min_c": 2.0, "alarm_max_c": 8.0, "sensor": "ds18b20",
      "appliance_model": "Domestic upright, consulting room"},
+    {"asset_id": "MAN-BLOOD-01", "facility_id": "CLIN-KZN-02",
+     "kind": "blood_bank_refrigerator", "products": ["whole_blood_red_cells"],
+     "k_per_hour": 0.45, "latent_reserve_hours": 0.5, "setpoint_c": 4.0,
+     "alarm_min_c": 2.0, "alarm_max_c": 6.0, "sensor": "tmp117",
+     "appliance_model": "Blood bank refrigerator, forced-air, 2-6 degC"},
     {"asset_id": "NC-COOLER-01", "facility_id": "DEP-NC-01",
      "kind": "cooler_box",
      "products": ["hexavalent_dtp_hepb_hib_ipv", "whole_blood_red_cells"],
@@ -5334,7 +5339,7 @@ def simulator_event(body: SimulatorEventIn):
 
 @app.post("/v1/demo/estate")
 def demo_estate():
-    """Register the demonstration estate: seven appliances, five facilities.
+    """Register the demonstration estate: eight appliances, five facilities.
 
     Kept out of the boot path deliberately. An estate that appears by itself is
     configuration pretending to be data, and on a judged system it is the first

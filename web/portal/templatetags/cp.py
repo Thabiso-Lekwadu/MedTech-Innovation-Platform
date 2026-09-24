@@ -124,3 +124,12 @@ def signed(value, digits=2):
 @register.filter
 def label(key):
     return str(key or "").replace("_", " ")
+
+
+@register.filter
+def mul(value, factor):
+    """value × factor, or "" when either is missing (hours to minutes, etc.)."""
+    try:
+        return float(value) * float(factor)
+    except (TypeError, ValueError):
+        return ""
