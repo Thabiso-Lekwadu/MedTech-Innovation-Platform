@@ -1,0 +1,42 @@
+{% load cp %}
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% if card %}
+<div class="metrics">
+  <div class="metric"><div class="label">In production</div><div class="value">{{ card.version }}</div><span class="delta off">{{ card.provenance.label }} data</span></div>
+  <div class="metric"><div class="label">Ranking (C-index, 30 d) <span class="help" title="How often the appliance that broke down first was ranked above the others, on later data the model never saw. 0.5 is chance, 1 is perfect.">?</span></div><div class="value">{{ m.c_index|num:3 }}</div><span class="delta off">baseline {{ b.c_index|num:2 }}</span></div>
+  <div class="metric"><div class="label">Probability error (IBS) <span class="help" title="Integrated Brier score: how far the predicted probabilities were from what happened, lower is better. The baseline gives every appliance the same average risk.">?</span></div><div class="value">{{ m.integrated_brier|num:3 }}</div><span class="delta off">baseline {{ b.integrated_brier|num:3 }}</span></div>
+  <div class="metric"><div class="label">Validated on</div><div class="value">{{ m.breakdowns }}</div><span class="delta off">breakdowns, {{ m.appliances }} appliances</span></div>
+</div>
+<h4>Promotion gate</h4>
+<ul>{% for c in card.gate.checks %}<li><span class="tag {% if c.passed %}ok{% else %}bad{% endif %}">{% if c.passed %}passed{% else %}failed{% endif %}</span> {{ c.check|label }}: {{ c.detail }}</li>{% endfor %}</ul>
+{% else %}<div class="callout info">No model in production yet.</div>{% endif %}
+
+<p class="caption">Retraining happens on its own when {{ status.policy.retrain_after_new_readings }} new readings or a new breakdown arrive, every {{ status.policy.retrain_every_hours|num:0 }} hours, or when drift is detected.{% if status.next_training_reason %} Next run: <strong>{{ status.next_training_reason|label }}</strong>{% if status.cooldown_until %} (after {{ status.cooldown_until|stamp }}){% endif %}.{% endif %}</p>
+<form hx-post="{% url 'portal:ml_retrain' %}" hx-target="closest .body">{% csrf_token %}<button type="submit" class="secondary">Retrain now</button></form>
+
+{% if drift %}
+<h4>Drift <span class="small muted">checked {{ drift.checked_at|stamp }}</span></h4>
+<ul>
+  <li>Input data: <span class="tag {% if drift.data_drift.status == 'significant' %}bad{% elif drift.data_drift.status == 'moderate' %}warn{% elif drift.data_drift.status == 'stable' %}ok{% else %}muted{% endif %}">{{ drift.data_drift.status|label }}</span>{% if drift.data_drift.significant_features %} in {{ drift.data_drift.significant_features|join:", " }}{% endif %}</li>
+  <li>Predictions: <span class="tag {% if drift.prediction_drift.status == 'significant' %}bad{% elif drift.prediction_drift.status == 'stable' %}ok{% else %}muted{% endif %}">{{ drift.prediction_drift.status|label }}</span></li>
+  <li>Accuracy on new outcomes: <span class="tag {% if drift.performance_drift.status == 'degraded' %}bad{% elif drift.performance_drift.status == 'stable' %}ok{% else %}muted{% endif %}">{{ drift.performance_drift.status|label }}</span>{% if drift.performance_drift.note %} <span class="small muted">{{ drift.performance_drift.note }}</span>{% endif %}</li>
+</ul>
+{% endif %}
+
+{% if versions %}
+<h4>Versions</h4>
+<div class="table-scroll"><table class="data"><thead><tr><th>Version</th><th>Stage</th><th>Data</th><th>C-index</th><th>IBS</th><th>Registered</th><th></th></tr></thead><tbody>
+{% for v in versions %}
+<tr><td>{{ v.version }}</td><td><span class="tag {% if v.stage == 'production' %}ok{% elif v.stage == 'rejected' %}bad{% else %}muted{% endif %}">{{ v.stage }}</span></td>
+<td>{{ v.provenance|default:"" }}</td><td>{{ v.c_index|num:3 }}</td><td>{{ v.integrated_brier|num:3 }}</td><td class="small">{{ v.registered_at|stamp }}</td>
+<td>{% if v.stage != "production" and not v.artefacts_removed %}<form class="inline-form" hx-post="{% url 'portal:ml_promote' v.version %}" hx-target="closest .body">{% csrf_token %}<input type="text" name="reason" minlength="3" maxlength="500" placeholder="Why?" required aria-label="Reason"> <button type="submit" class="secondary small">Put in production</button></form>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+{% if runs %}
+<h4>Training runs</h4>
+<div class="table-scroll"><table class="data"><thead><tr><th>Started</th><th>Trigger</th><th>Outcome</th><th>Version</th></tr></thead><tbody>
+{% for r in runs %}<tr><td class="small">{{ r.started_at|stamp }}</td><td>{{ r.trigger|label }}</td><td><span class="tag {% if r.status == 'promoted' %}ok{% elif r.status == 'failed' or r.status == 'rejected' %}bad{% else %}muted{% endif %}">{{ r.status }}</span></td><td>{{ r.model_version|default:"" }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}

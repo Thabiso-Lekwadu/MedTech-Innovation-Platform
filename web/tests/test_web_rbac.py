@@ -11,7 +11,8 @@ from portal.rbac import (ADMINISTRATOR, AREAS, CLINICAL, MANAGER, PERMISSIONS,
 
 EXPECTED = {
     CLINICAL: {"monitor", "advisory", "actions"},
-    MANAGER: {"monitor", "advisory", "actions", "simulation", "weather", "dispatch"},
+    MANAGER: {"monitor", "advisory", "actions", "simulation", "weather", "dispatch",
+              "breakdown"},
     ADMINISTRATOR: {a.key for a in AREAS},
 }
 

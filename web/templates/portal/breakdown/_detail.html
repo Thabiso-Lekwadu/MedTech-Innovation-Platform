@@ -1,0 +1,25 @@
+{% load cp %}
+{% if error %}<div class="callout error">{{ error }}</div>{% else %}
+{% if d.status == "ok" or d.status == "stale" %}
+<div class="metrics">
+  <div class="metric"><div class="label">Within 7 days</div><div class="value">{{ d.p_7d|pct:1 }}</div></div>
+  <div class="metric"><div class="label">Within 30 days</div><div class="value">{{ d.p_30d|pct:1 }}</div><span class="tag {{ d.tier_tag }}">{{ d.tier_label }}</span></div>
+  <div class="metric"><div class="label">Within 90 days</div><div class="value">{{ d.p_90d|pct:1 }}</div></div>
+  <div class="metric"><div class="label">Expected breakdown <span class="help" title="The median time to breakdown when it falls within 90 days. Expected working days out of the next 90: {{ d.rmst_days|num:0 }}.">?</span></div><div class="value">{{ d.when }}</div></div>
+</div>
+{% if chart %}<p class="caption">How the risk builds over the next 90 days.</p>{{ chart }}{% endif %}
+{% if explain %}
+<h4>What the model is reading</h4>
+<div class="table-scroll"><table class="data sheet"><tbody>
+{% for e in explain %}<tr><th>{{ e.label }}</th><td>{{ e.value|num:2 }}{% if e.unit %} {{ e.unit }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="caption">A warm or rising average, more time out of range, longer excursions and slower compressor cycling are the patterns that came before breakdowns in the data the model learned from. A sudden electrical fault shows none of them and cannot be foreseen from temperature.</p>
+{% endif %}
+{% else %}
+<div class="callout info">{{ d.status_label }}. {{ d.note|default:"" }}</div>
+{% endif %}
+<h4>Breakdown log</h4>
+{% if log %}
+<ul>{% for b in log %}<li>{{ b.occurred_at|stamp }}: {{ b.failure_mode|label }}{% if b.restored_at %}, back in service {{ b.restored_at|stamp }}{% else %}, <strong>still under repair</strong>{% endif %}{% if b.note %}. {{ b.note }}{% endif %}</li>{% endfor %}</ul>
+{% else %}<p class="small muted">No breakdown recorded for {{ asset_id }}.</p>{% endif %}
+{% endif %}

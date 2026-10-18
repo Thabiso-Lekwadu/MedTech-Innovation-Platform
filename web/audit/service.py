@@ -52,6 +52,9 @@ ACTIONS = frozenset({
     "consignment_created", "consignment_event", "consignment_sealed",
     "consignment_confirmed", "consignment_verified", "validation_run",
     "consignment_vehicle_assigned", "consignment_risk_recorded",
+    # The breakdown prediction model and its labels.
+    "breakdown_recorded", "breakdown_restored", "breakdown_predicted",
+    "ml_retrain_requested", "ml_model_promoted",
     # Action requests: recommendation -> request -> signed decision -> done.
     "action_requested", "action_recorded", "action_approved", "action_rejected",
     "action_reviewed", "action_completed", "action_cancelled", "action_signature_failed",

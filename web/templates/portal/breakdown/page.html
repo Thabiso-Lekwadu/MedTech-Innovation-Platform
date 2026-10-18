@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Breakdown Risk{% endblock %}
+{% block content %}
+<h1>Breakdown Risk</h1>
+<p class="caption">Which appliance is likely to break down, and when. A machine-learning model reads each appliance's temperature history and estimates the chance it breaks down within 7, 30 and 90 days, so repairs, spares and replacements can be planned before a failure costs stock. It decides nothing about stock: that stays with the potency model.</p>
+<div id="breakdown-list">{% include "portal/breakdown/_list.html" %}</div>
+
+<h2>Predict from uploaded readings</h2>
+<p class="caption">For an appliance this installation does not monitor (a spare, or one at another site). Upload a CSV with <code>measured_at,temp_c</code> and optionally <code>humidity_pct</code>, at least 7 days of it. The readings are cleaned and scored exactly as the monitored ones are.</p>
+<div id="breakdown-predict">{% include "portal/breakdown/_predict.html" %}</div>
+
+{% if manage_ml_model %}
+<h2>The model</h2>
+<details class="expander" id="ml-model"><summary>Validation, versions, training runs and drift</summary>
+  <div class="body" hx-get="{% url 'portal:ml_model' %}" hx-trigger="revealed" hx-swap="innerHTML"><p class="spinner">Loading…</p></div>
+</details>
+{% endif %}
+{% endblock %}

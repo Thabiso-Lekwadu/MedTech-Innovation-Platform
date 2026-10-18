@@ -34,8 +34,10 @@ without reloading the page.
 
 **October 2026:** the transformer language model was removed. The tab formerly
 called AI Advisory is now **Guidance**; its steps and briefing are written by the
-deterministic engine only (section 8). Breakdown prediction is a service API,
-`/v1/ml/*` (`docs/ML_BREAKDOWN_MODEL.md`).
+deterministic engine only (section 8). Breakdown prediction has its own tab,
+**Breakdown Risk** (Managers and Administrators), over the service's `/v1/ml/*`
+API (`docs/ML_BREAKDOWN_MODEL.md`, section 3.1). A new migration,
+`portal 0007`, adds its three permissions: run `uv run python web/manage.py migrate`.
 
 **Removed on request (24 September):** the live vehicle panel. The AI Advisory
 tab was removed and then **brought back the same day in a new form** (section 8):

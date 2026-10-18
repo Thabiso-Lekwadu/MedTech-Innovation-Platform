@@ -1,0 +1,19 @@
+{% load cp %}
+<form class="cols cols-3" hx-post="{% url 'portal:breakdown_predict' %}" hx-target="#breakdown-predict" hx-encoding="multipart/form-data" enctype="multipart/form-data">{% csrf_token %}
+  <div class="field"><label for="pr-kind">Kind of appliance</label><select id="pr-kind" name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="pr-file">Readings (CSV)</label><input id="pr-file" type="file" name="readings" accept=".csv,text/csv" required></div>
+  <div class="field"><label>&nbsp;</label><button type="submit">Predict</button><span class="spinner">Scoring…</span></div>
+</form>
+{% if error %}<div class="callout error">{{ error }}</div>{% endif %}
+{% if p %}
+{% if p.status == "ok" %}
+<div class="metrics">
+  <div class="metric"><div class="label">Within 7 days</div><div class="value">{{ p.p_7d|pct:1 }}</div></div>
+  <div class="metric"><div class="label">Within 30 days</div><div class="value">{{ p.p_30d|pct:1 }}</div><span class="tag {{ p.tier_tag }}">{{ p.tier_label }}</span></div>
+  <div class="metric"><div class="label">Within 90 days</div><div class="value">{{ p.p_90d|pct:1 }}</div></div>
+  <div class="metric"><div class="label">Expected breakdown</div><div class="value">{{ p.when }}</div></div>
+</div>
+{% if chart %}{{ chart }}{% endif %}
+{% else %}<div class="callout info">{{ p.status_label }}. {{ p.note|default:"" }}</div>{% endif %}
+<p class="caption">Readings received {{ q.received }}, used {{ q.kept }}{% if q.quarantined %}; set aside: {% for k, v in q.quarantined.items %}{{ v }} {{ k|label }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}. {{ p.provenance_note }}</p>
+{% endif %}

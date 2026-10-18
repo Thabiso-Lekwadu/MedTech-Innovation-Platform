@@ -40,13 +40,17 @@ PERMISSIONS: dict[str, str] = {
     "view_system": "See which keys and settings the system has loaded, and test them",
     "manage_users": "Create users, assign roles, unlock and deactivate accounts",
     "configure_deployment": "Set the deployment's reference place (the city this installation serves)",
+    "view_breakdown": "See predicted appliance breakdowns and ask the model for a prediction",
+    "record_breakdown": "Log an appliance breakdown and its repair (the model's labels)",
+    "manage_ml_model": "Retrain, roll back and monitor the breakdown prediction model",
 }
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     CLINICAL: frozenset({"view_monitor", "record_stock", "use_advisory", "request_action"}),
     MANAGER: frozenset({"view_monitor", "record_stock", "use_advisory", "request_action", "approve_action",
                         "manage_appliances", "view_simulation", "view_weather",
-                        "view_dispatch", "manage_consignments"}),
+                        "view_dispatch", "manage_consignments", "view_breakdown",
+                        "record_breakdown"}),
     ADMINISTRATOR: frozenset(PERMISSIONS),
 }
 
@@ -88,6 +92,12 @@ AREAS: tuple[Area, ...] = (
     Area("twin", "Digital Twins", "portal:twin", "view_twin", "live",
          ("GET /v1/twins", "GET /v1/twins/{id}", "GET /v1/twins/{id}/forecast",
           "POST /v1/twins/calibrate")),
+    Area("breakdown", "Breakdown Risk", "portal:breakdown", "view_breakdown", "live",
+         ("GET /v1/ml/status", "GET /v1/ml/predictions", "GET /v1/ml/predictions/{id}",
+          "POST /v1/ml/predict", "GET|POST /v1/maintenance/breakdowns",
+          "POST /v1/maintenance/breakdowns/{id}/restore", "GET /v1/ml/model",
+          "GET /v1/ml/models", "POST /v1/ml/models/{v}/promote", "POST /v1/ml/retrain",
+          "GET /v1/ml/runs", "GET /v1/ml/drift")),
     Area("dispatch", "Dispatch & Routing", "portal:dispatch", "view_dispatch", "live",
          ("GET /v1/dispatch/candidates", "POST /v1/trip/evaluate", "GET /v1/trip/conditions",
           "POST /v1/trip/plan", "GET /v1/facilities/nearest",

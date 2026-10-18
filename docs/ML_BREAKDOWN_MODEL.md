@@ -492,6 +492,22 @@ modes are `compressor`, `door_seal`, `thermostat`, `electrical`,
 `refrigerant_leak`, `fan`, `other` and `unknown`. Logging the same
 (appliance, time) twice is a no-op.
 
+### 3.1 In the platform: the Breakdown Risk tab
+
+The web platform shows all of this on the **Breakdown Risk** tab. Managers
+and Administrators can see it.
+
+| Part | Who | What it does |
+|---|---|---|
+| Ranked list | Manager, Administrator | Every appliance ranked by 30-day risk, with its 7, 30 and 90-day probabilities and expected time to breakdown. The tab also shows the high and elevated counts, and the **expected number of breakdowns in the next 30 days** (the sum of the probabilities, for planning spares and call-outs) |
+| Appliance detail | Manager, Administrator | The risk curve over 90 days, the readings behind the prediction in plain words, and the appliance's breakdown log |
+| Log a breakdown or a repair | Manager, Administrator | Times are entered in South African time. This is the model's label, and logging one triggers a retrain |
+| Predict from uploaded readings | Manager, Administrator | Upload a CSV of `measured_at,temp_c[,humidity_pct]` for an appliance this installation doesn't monitor |
+| The model | Administrator | Validation against the baseline, the promotion gate, versions with "Put in production" (rollback, with a reason), training runs, drift, and **Retrain now** |
+
+There are three permissions: `view_breakdown`, `record_breakdown` and
+`manage_ml_model`. Each action is written to the audit trail.
+
 ---
 
 ## 4. Running it

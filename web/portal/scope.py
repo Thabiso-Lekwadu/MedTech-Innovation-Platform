@@ -21,7 +21,7 @@ from . import backend
 
 #: Tabs whose content is the monitored facility's stock, consignments or warnings.
 SCOPED_AREAS = frozenset({"monitor", "advisory", "actions", "simulation", "twin",
-                          "dispatch", "weather"})
+                          "breakdown", "dispatch", "weather"})
 
 #: Session keys holding state that belongs to one place.
 _PLACE_SESSION_KEYS = ("cp_dispatch", "cp_consignment")

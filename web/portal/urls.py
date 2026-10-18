@@ -34,6 +34,14 @@ urlpatterns = [
     path("simulation/run/", v.simulation_run, name="simulation_run"),
 
     # 3. Digital Twins
+    path("breakdown/", v.breakdown, name="breakdown"),
+    path("breakdown/record/", v.breakdown_record, name="breakdown_record"),
+    path("breakdown/predict/", v.breakdown_predict, name="breakdown_predict"),
+    path("breakdown/model/", v.ml_model, name="ml_model"),
+    path("breakdown/model/retrain/", v.ml_retrain, name="ml_retrain"),
+    path("breakdown/model/<str:version>/promote/", v.ml_promote, name="ml_promote"),
+    path("breakdown/repair/<int:breakdown_id>/", v.breakdown_restore, name="breakdown_restore"),
+    path("breakdown/<str:asset_id>/", v.breakdown_detail, name="breakdown_detail"),
     path("twin/", v.twin, name="twin"),
     path("twin/<str:asset_id>/", v.twin_detail, name="twin_detail"),
     path("twin/<str:asset_id>/calibrate/", v.twin_calibrate, name="twin_calibrate"),

@@ -1,0 +1,65 @@
+{% load cp %}
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% if ml_error %}<div class="callout error"><strong>The ColdProof service is not available.</strong> {{ ml_error }}</div>
+{% elif no_model %}
+<div class="callout info"><strong>The first model is being trained.</strong> It is trained automatically about a minute after the service starts, then retrained as new readings and breakdowns arrive. Refresh this page shortly.{% if status.last_error %} Last error: {{ status.last_error }}{% endif %}</div>
+{% else %}
+{% if simulated %}<div class="callout warning"><strong>Trained on simulated data.</strong> No real breakdowns have been logged at this installation yet, so the model learned from a simulated fleet of wearing-out appliances. Its rankings show the method working; treat the probabilities as indicative until real breakdowns are logged below. Real data replaces the simulation automatically from 5 logged breakdowns.</div>{% endif %}
+<div class="metrics">
+  <div class="metric"><div class="label">High risk <span class="help" title="30% or more chance of a breakdown in the next 30 days.">?</span></div><div class="value">{{ counts.high }}</div>{% if counts.high %}<span class="delta bad">plan now</span>{% endif %}</div>
+  <div class="metric"><div class="label">Elevated <span class="help" title="10% to 30% chance of a breakdown in the next 30 days.">?</span></div><div class="value">{{ counts.elevated }}</div></div>
+  <div class="metric"><div class="label">Expected breakdowns, 30 days <span class="help" title="The sum of every appliance's 30-day probability: how many breakdowns to expect across the facility. The number to plan spares and call-outs against.">?</span></div><div class="value">{{ expected_30d|num:1 }}</div></div>
+  <div class="metric"><div class="label">Model</div><div class="value">{{ body.model_version }}</div><span class="delta off">{% if status.last_training %}trained {{ status.last_training|stamp }}{% endif %}</span></div>
+</div>
+
+{% if scored %}
+<div class="table-scroll"><table class="data"><thead><tr>
+  <th>Appliance</th><th>Kind</th><th>Risk</th><th>7 days</th><th>30 days</th><th>90 days</th><th>Expected breakdown</th><th>Readings</th>
+</tr></thead><tbody>
+{% for r in scored %}
+<tr><td><a href="#bd-{{ r.asset_id }}">{{ r.asset_id }}</a>{% if r.status == "stale" %} <span class="tag muted" title="{{ r.note }}">old data</span>{% endif %}</td>
+  <td class="small">{{ r.kind|label }}</td>
+  <td><span class="tag {{ r.tier_tag }}">{{ r.tier_label }}</span></td>
+  <td>{{ r.p_7d|pct:0 }}</td><td><strong>{{ r.p_30d|pct:0 }}</strong></td><td>{{ r.p_90d|pct:0 }}</td>
+  <td>{{ r.when }}</td><td class="small">{{ r.coverage_7d|pct:0 }} of the last 7 days</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% for r in scored %}
+<details class="expander" id="bd-{{ r.asset_id }}"><summary>{{ r.asset_id }}: {{ r.p_30d|pct:0 }} in 30 days, {{ r.when }} · why, and its breakdown log</summary>
+  <div class="body" hx-get="{% url 'portal:breakdown_detail' r.asset_id %}" hx-trigger="revealed" hx-swap="innerHTML"><p class="spinner">Loading…</p></div>
+</details>
+{% endfor %}
+{% else %}
+<div class="callout info">No appliance can be scored yet. An appliance needs at least 7 days of readings.</div>
+{% endif %}
+{% if unscored %}
+<p class="caption">Not scored: {% for r in unscored %}<strong>{{ r.asset_id }}</strong> ({{ r.status_label|lower }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+<p class="caption">{{ body.provenance_note }}</p>
+{% endif %}
+
+{% if record_breakdown and not ml_error %}
+<h2>Log a breakdown</h2>
+<p class="caption">Every breakdown logged here teaches the model; one that is not logged teaches it that a failing appliance was healthy. Log it when it happens, and its repair when the appliance is back in service.</p>
+<form class="cols cols-4" hx-post="{% url 'portal:breakdown_record' %}" hx-target="#breakdown-list">{% csrf_token %}
+  <div class="field"><label for="bd-asset">Appliance</label><select id="bd-asset" name="asset_id" required>{% for r in rows %}{% if r.status != "not_applicable" %}<option value="{{ r.asset_id }}">{{ r.asset_id }}</option>{% endif %}{% endfor %}</select></div>
+  <div class="field"><label for="bd-when">Stopped cooling at</label><input id="bd-when" type="datetime-local" name="occurred_at" max="{{ now_local }}" required></div>
+  <div class="field"><label for="bd-mode">Cause</label><select id="bd-mode" name="failure_mode">{% for k, l in failure_modes %}<option value="{{ k }}"{% if k == "unknown" %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="bd-back">Back in service at <span class="help" title="Leave empty while it is still being repaired, and record it later.">?</span></label><input id="bd-back" type="datetime-local" name="restored_at" max="{{ now_local }}"></div>
+  <div class="field"><label for="bd-by">Reported by</label><input id="bd-by" type="text" name="reported_by" maxlength="120" placeholder="Name or technician number"></div>
+  <div class="field" style="grid-column: span 2"><label for="bd-note">Note</label><input id="bd-note" type="text" name="note" maxlength="2000" placeholder="What the technician found"></div>
+  <div class="field"><label>&nbsp;</label><button type="submit">Log breakdown</button></div>
+</form>
+{% endif %}
+
+{% if log %}
+<h3>Recent breakdowns</h3>
+<div class="table-scroll"><table class="data"><thead><tr><th>Appliance</th><th>Stopped cooling</th><th>Cause</th><th>Back in service</th><th>Reported by</th></tr></thead><tbody>
+{% for b in log %}
+<tr><td>{{ b.asset_id }}</td><td>{{ b.occurred_at|stamp }}</td><td>{{ b.failure_mode|label }}</td>
+<td>{% if b.restored_at %}{{ b.restored_at|stamp }}{% elif record_breakdown %}
+  <form class="inline-form" hx-post="{% url 'portal:breakdown_restore' b.id %}" hx-target="#breakdown-list">{% csrf_token %}<input type="datetime-local" name="restored_at" max="{{ now_local }}" required aria-label="Back in service at"> <button type="submit" class="secondary small">Record repair</button></form>
+{% else %}<span class="tag warn">under repair</span>{% endif %}</td><td>{{ b.reported_by|default:"" }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endif %}

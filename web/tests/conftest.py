@@ -28,6 +28,12 @@ ASSET = {
 }
 
 
+ML_PREDICTION = {"asset_id": "TEST-FRIDGE-01", "kind": "domestic_refrigerator", "status": "ok",
+                 "p_7d": 0.05, "p_30d": 0.41, "p_90d": 0.85, "median_days": 37.0,
+                 "rmst_days": 51.0, "tier": "high", "coverage_7d": 0.98,
+                 "as_of": "2026-10-18T10:00:00+00:00", "model_version": "v0002"}
+
+
 class FakeService:
     """Records every call the platform makes and answers like the service."""
 
@@ -37,6 +43,7 @@ class FakeService:
         self.fail_remove = False
         self.unconfigured = False
         self.ref_version = 1
+        self.no_model = False
 
     def __call__(self, method, path, *, params=None, json=None, timeout=None):
         from portal import backend
@@ -73,6 +80,53 @@ class FakeService:
                     "exposure_at_removal": {"disposition": "usable"}}
         if path.startswith("/v1/assets/"):
             raise backend.BackendError(404, "Unknown asset")
+        if path == "/v1/ml/status":
+            return {"production_version": "v0002", "provenance": "simulated",
+                    "trained_on_simulated_data": True, "last_training": "2026-10-18T10:00:00+00:00",
+                    "next_training_reason": None, "cooldown_until": None, "last_error": None,
+                    "policy": {"retrain_after_new_readings": 5000, "retrain_every_hours": 24.0}}
+        if path == "/v1/ml/predictions" and method == "GET":
+            if self.no_model:
+                raise backend.BackendError(503, "No breakdown model is in production yet.")
+            return {"model_version": "v0002", "provenance": "simulated",
+                    "provenance_note": "Trained on a SIMULATED run-to-failure fleet.",
+                    "predictions": [ML_PREDICTION,
+                                    {"asset_id": "BOX-01", "kind": "cooler_box",
+                                     "status": "not_applicable", "p_30d": None}]}
+        if path == "/v1/ml/predictions/TEST-FRIDGE-01":
+            return dict(ML_PREDICTION, survival_curve=[
+                {"day": d, "survival": 1 - p, "p_breakdown": p}
+                for d, p in ((0, 0), (7, .05), (14, .12), (30, .41), (60, .7), (90, .85))],
+                features={"temp_mean_7d": 7.2, "frac_above_7d": 0.12, "excursions_30d": 9.0},
+                breakdowns=[])
+        if path == "/v1/maintenance/breakdowns" and method == "GET":
+            return {"count": 1, "breakdowns": [{"id": 1, "asset_id": "TEST-FRIDGE-01",
+                                                "occurred_at": "2026-10-01T06:00:00+00:00",
+                                                "restored_at": None, "failure_mode": "door_seal",
+                                                "reported_by": "tech"}]}
+        if path == "/v1/maintenance/breakdowns" and method == "POST":
+            return {"id": 2, "created": True, **(json or {})}
+        if path == "/v1/maintenance/breakdowns/1/restore":
+            return {"id": 1, "asset_id": "TEST-FRIDGE-01", **(json or {})}
+        if path == "/v1/ml/predict":
+            return dict(ML_PREDICTION, survival_curve=[{"day": 0, "p_breakdown": 0},
+                                                       {"day": 30, "p_breakdown": .4}],
+                        data_quality={"received": 3, "kept": 2,
+                                      "quarantined": {"out_of_range": 1}})
+        if path == "/v1/ml/model":
+            return {"version": "v0002", "provenance": {"label": "simulated"},
+                    "metrics": {"candidate": {"c_index": 0.91, "integrated_brier": 0.084,
+                                              "breakdowns": 32, "appliances": 48},
+                                "baseline": {"c_index": 0.5, "integrated_brier": 0.173}},
+                    "gate": {"passed": True, "checks": [
+                        {"check": "beats_life_table_baseline", "passed": True, "detail": "x"}]}}
+        if path == "/v1/ml/models":
+            return {"production": "v0002", "versions": [
+                {"version": "v0001", "stage": "archived", "c_index": 0.9},
+                {"version": "v0002", "stage": "production", "c_index": 0.91}]}
+        if path in ("/v1/ml/retrain",) or (path.startswith("/v1/ml/models/")
+                                           and path.endswith("/promote")):
+            return {"accepted": True, "production": path.split("/")[-2]}
         if path == "/v1/briefing":
             return {"markdown": "# Briefing\n\n**Disposition: USABLE**\n\n1. Keep monitoring.",
                     "mode": "deterministic"}

@@ -38,6 +38,11 @@ PHRASES = {
     "appliance_restored": "returned to service appliance",
     "demo_estate_loaded": "loaded the demonstration appliances",
     "stock_in": "recorded stock going into",
+    "breakdown_recorded": "logged a breakdown of",
+    "breakdown_restored": "recorded the repair of",
+    "breakdown_predicted": "asked the breakdown model for a prediction from uploaded readings",
+    "ml_retrain_requested": "asked the breakdown model to retrain",
+    "ml_model_promoted": "put into production breakdown model",
     "stock_out": "recorded stock leaving",
     "simulator_started": "started the simulated feed",
     "simulator_stopped": "stopped the simulated feed",
@@ -74,7 +79,7 @@ PHRASES = {
 
 AREAS = {"monitor": "the Cold Chain Monitor", "simulation": "the Interruption Simulator",
          "twin": "Digital Twins", "dispatch": "Dispatch & Routing", "weather": "Weather & Ambient",
-         "advisory": "Guidance", "validation": "Validation", "audit": "the Audit Trail",
+         "advisory": "Guidance", "breakdown": "Breakdown Risk", "validation": "Validation", "audit": "the Audit Trail",
          "users": "Users", "system": "System", "data": "the Data browser"}
 
 

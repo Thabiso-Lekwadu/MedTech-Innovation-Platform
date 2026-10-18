@@ -16,3 +16,7 @@ from .weather import en_route_weather, facility_weather, weather  # noqa: F401
 from .data import data, data_csv  # noqa: F401,E402
 from .actions import action_detail, action_new, action_print, actions  # noqa: F401,E402
 from .advisory import advisory, briefing_download  # noqa: F401,E402
+from .breakdown import (  # noqa: F401,E402
+    breakdown, breakdown_detail, breakdown_predict, breakdown_record, breakdown_restore,
+    ml_model, ml_promote, ml_retrain,
+)
