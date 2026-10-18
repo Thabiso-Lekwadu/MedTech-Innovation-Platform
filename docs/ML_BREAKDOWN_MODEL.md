@@ -23,9 +23,266 @@ about to fail, and when?
 | API | `/v1/ml/*`, `/v1/maintenance/breakdowns` |
 | CLI | `uv run coldproof-ml …` |
 | Tests | `tests/test_breakdown_model.py`, `tests/test_breakdown_api.py`, `tests/test_pipeline_contract.py` |
+| Platform tab | **Breakdown Risk** (Managers and Administrators); see section 0 |
 | Replaces | The transformer language model (`ai_advisor.py`, Qwen2.5-1.5B), removed in October 2026 |
 
 ---
+
+## 0. Using the Breakdown Risk tab
+
+This part is for the people who use the tab: facility managers and
+administrators. Sections 1 to 5 explain the model itself, for anyone who
+needs to check it.
+
+### 0.1 The short answer: do I have to upload anything?
+
+**No.** Predictions for the fridges this installation monitors are made
+**automatically**. You don't upload anything, press anything or run anything:
+
+1. The probes send their readings to the service as usual.
+2. Every hour, the service cleans the newest readings and scores every fridge.
+3. When you open the tab, you see the latest scores.
+
+**The CSV upload is only for a fridge this installation does *not* monitor.**
+That might be a spare in a store room, a fridge at another clinic, or a
+logger file someone emailed you. It's a way to ask "what would the model say
+about this one?". It changes nothing in your own list.
+
+Logging breakdowns isn't needed to *get* predictions either, but it is how
+the predictions get *better* (section 0.5).
+
+### 0.2 How a reading becomes a prediction
+
+```
+ fridge probe ──► MQTT bridge or POST /v1/telemetry/incoming
+                         │
+                         ▼
+               durable store (reading table)           every reading kept, tagged
+                         │                             real or simulated
+     ┌───────────────────┴───────────────────┐
+     ▼ every hour (and after each new model)  ▼ when enough has changed
+  SCORING                                   TRAINING
+  clean the readings (0.3)                  clean every reading (0.3)
+  build today's features for each fridge    build daily features
+  production model ─► 7/30/90-day risk      train, validate, gate (1.6, 1.7)
+  check for drift (2.6)                     passes? becomes the production model
+     │                                            │
+     ▼                                            └──► scored straight away
+  Breakdown Risk tab  ◄── reads the latest scores when you open it
+```
+
+**Scoring** happens every hour, straight after a new model goes into
+production, and within a minute of a breakdown or repair being logged. So the
+list is never more than about an hour behind the readings. A fridge whose
+newest reading is more than 2 days old is marked *old data*, because its
+probability describes how it was then, not now.
+
+**Training** happens on its own when any of these occurs:
+- 5,000 new readings have arrived
+- a breakdown has been logged
+- 24 hours have passed
+- drift has been detected
+
+It never runs more than once an hour. A newly trained model replaces the
+current one **only if it passes the promotion gate**: it must beat a no-skill
+baseline and must not be worse than the model already in use. Otherwise the
+current model keeps working. After the service starts for the first time,
+the first model takes about a minute; until then the tab says *The first
+model is being trained*.
+
+All of this runs inside the ColdProof service (`uv run uvicorn app.backend:app`).
+If the service isn't running, nothing is scored and the tab says the service
+is not available.
+
+### 0.3 How the readings are cleaned before the model sees them
+
+Real probes produce messy data, so every reading is cleaned the same way for
+training, for the hourly scoring and for an uploaded CSV. In plain words:
+
+| What can go wrong | What the cleaning does |
+|---|---|
+| A reading with no time, an unreadable time, or no temperature | Set aside, and counted |
+| Times in different formats (with or without a time zone, epoch seconds or milliseconds) | All understood. A time without a zone is read as South African time |
+| A decimal comma ("4,5") | Read as 4.5 |
+| A device clock that has drifted into the future, or reset to 1970 | Set aside |
+| A temperature in Kelvin (around 278) | Converted to °C |
+| A probe fault code (85.0, −127) or an impossible value outside −40 to 60 °C | Set aside |
+| The same reading delivered twice after a reconnect | Kept once |
+| Two different readings at the same instant | Replaced by their middle value |
+| Readings arriving out of order | Put back in time order |
+| A single wild reading between two normal ones | Removed. A real warm spell lasts longer than one reading, and is kept |
+| A stuck probe repeating exactly the same value for 6 hours or more | Those readings are blanked |
+| Humidity below 0% or above 100% | Blanked |
+| Probes logging at different rates (every 5 minutes, every 30) | Put on one 30-minute grid. Gaps stay gaps; nothing is invented to fill them |
+| Values that look like Fahrenheit | **Flagged, not converted.** A broken fridge at 35 °C and a working one at 41 °F look alike, and converting would hide a real failure |
+
+Readings taken while a fridge is logged as broken are left out, because they
+describe the failure, not the fridge's condition. After a repair, the fridge
+starts afresh (section 0.5).
+
+The cleaning reports exactly what it did: so many received, so many used, so
+many set aside and why. For an uploaded CSV, that report appears under the
+result.
+
+### 0.4 What each part of the tab means
+
+**The yellow banner, "Trained on simulated data".** This installation has no
+logged breakdowns yet, so the model learned from a simulated fleet of fridges
+that wear out the way real ones do. The *ranking* (which fridge looks worst)
+shows the method working. Treat the *percentages* as indicative until real
+breakdowns are logged. The banner disappears once the model is trained on
+this installation's own breakdowns (section 1.5).
+
+**The summary boxes:**
+
+| Box | Meaning |
+|---|---|
+| High risk | Fridges with a 30% or greater chance of breaking down in the next 30 days. Plan for these now |
+| Elevated | Fridges with a 10–30% chance in the next 30 days. Keep an eye on them |
+| Expected breakdowns, 30 days | The sum of every fridge's 30-day chance: how many breakdowns to expect across the facility. For example, 0.4 means "probably none, possibly one". Plan spares, technician call-outs and backup cooling against this number |
+| Model | The model version in use, and when it was last trained |
+
+**The ranked list.** Every fridge that can be scored, with the most at risk
+first.
+
+| Column | Meaning |
+|---|---|
+| Risk | High, Elevated or Low, from the 30-day chance |
+| 7 days / 30 days / 90 days | The chance it breaks down within that time. They can only go up: 90 days is never lower than 30 |
+| Expected breakdown | "about N days" is the point where the chance passes 50%. "more than 90 days" means it's unlikely within the next 90 |
+| Readings | How much of the last 7 days actually arrived. A low figure means the prediction rests on thin data |
+
+**Below the list, "Not scored".** These are fridges the model can't score yet,
+each with the reason:
+
+| Reason | Meaning |
+|---|---|
+| Too little history | It needs at least 7 days of readings, counted from installation or from its last repair |
+| No readings yet | Nothing has arrived from its probe |
+| Under repair | A breakdown is logged and the repair isn't recorded yet |
+| Not covered | A cooler box or cargo box. These have no compressor to break; how long their ice lasts is covered on the Interruption Simulator |
+
+**Opening a fridge** (the line under the list) shows:
+* **The four probabilities** again, with the expected time.
+* **How the risk builds over the next 90 days.** The curve rises steeply when
+  a failure looks close.
+* **What the model is reading:** the figures behind the prediction, in plain
+  words. These are the average temperature, how far it is holding above or
+  below its setpoint, time above or below its limits, how many times and how
+  long it left its range, whether its temperature is trending up, whether the
+  compressor is cycling differently from its normal, how much data arrived,
+  how long since it was installed or repaired, and its earlier breakdowns.
+  Warm or rising averages, more time out of range, longer excursions and
+  changed cycling are the patterns that came before breakdowns in the training
+  data.
+* **Its breakdown log.**
+
+**Log a breakdown** (Managers and Administrators):
+
+| Field | What to enter |
+|---|---|
+| Appliance | The fridge that broke down |
+| Stopped cooling at | When it stopped cooling, in South African time |
+| Cause | Compressor, door seal, thermostat or controller, electrical, refrigerant leak, fan, other, or unknown. Use unknown if the technician hasn't said yet |
+| Back in service at | Leave this empty while it's still being repaired, and fill it in later from *Recent breakdowns* → **Record repair** |
+| Reported by, Note | Optional, kept with the record |
+
+Logging the same fridge and time twice records it once. Logging starts a
+retrain (within the hour) and rescores the list.
+
+**Predict from uploaded readings:**
+1. Choose the kind of appliance.
+2. Choose a CSV file with one reading per line: `measured_at,temp_c`, and
+   optionally `humidity_pct`. A header line is allowed.
+
+   ```
+   measured_at,temp_c,humidity_pct
+   2026-10-01T08:00:00+02:00,5.1,48
+   2026-10-01 08:30,5.3,
+   1759298400,5.2,
+   ```
+   Times can be in any of the formats in section 0.3.
+3. Press **Predict**.
+
+You need at least 7 days of readings, and the file can be up to 20 MB. The
+result shows the same probabilities and curve as for a monitored fridge,
+plus the cleaning report. The uploaded readings are **not stored** and don't
+affect your list or the model. The upload itself is written to the audit
+trail.
+
+**The model** (Administrators only, under *Validation, versions, training runs
+and drift*):
+
+| Part | Meaning |
+|---|---|
+| In production | The version in use, and whether it was trained on simulated, mixed or field data |
+| Ranking (C-index) | On later data the model never saw, how often it put the fridge that broke down first above the others. 0.5 is a coin toss and 1.0 is perfect; the baseline is shown beside it |
+| Probability error (IBS) | How far its percentages were from what actually happened. Lower is better |
+| Validated on | How many breakdowns, and how many appliances, the model was judged on |
+| Promotion gate | Each check a new version had to pass, and whether it passed |
+| Retrain now | Starts a training run at once (about a minute). The new version goes live only if it passes the gate |
+| Drift | Whether the incoming readings, or the model's predictions, have moved away from what it was trained on, and whether its accuracy on new outcomes has dropped. Accuracy can only be checked once real breakdowns have been logged after training, so until then it says *not assessable* |
+| Versions | Every model version and its stage. **Put in production** brings back an earlier one (a rollback), after you type why. The reason is kept |
+| Training runs | Every run, what started it (first start, new readings, new breakdowns, schedule, drift, or by hand), and the outcome: promoted, rejected (failed the gate), skipped (not enough breakdowns) or failed |
+
+### 0.5 Making the predictions better
+
+The model learns what comes before a breakdown from the breakdowns that are
+logged. So:
+
+* **Log every breakdown, and its repair.** A breakdown that isn't logged
+  teaches the model that a failing fridge was healthy.
+* **Log it promptly, with the time cooling stopped**, not the time someone
+  noticed, if you know it.
+* **Give a cause when the technician knows it.** "Unknown" is still useful.
+
+At **5 logged breakdowns**, this installation's own readings and breakdowns
+join the training data. At **30**, the simulated fleet is dropped and the
+model learns only from your fridges. The yellow banner goes away then.
+
+After a repair, a fridge needs **7 days of new readings** before it's scored
+again. Its earlier readings described the part that failed, and the model
+shouldn't judge the repaired fridge by them.
+
+### 0.6 Who can do what
+
+| | Clinical User | Manager | Administrator |
+|---|---|---|---|
+| See the tab, the list and each fridge | | ✓ | ✓ |
+| Upload a CSV for a prediction | | ✓ | ✓ |
+| Log a breakdown or a repair | | ✓ | ✓ |
+| See the model's validation, versions, runs and drift; retrain; roll back | | | ✓ |
+
+The permissions are `view_breakdown`, `record_breakdown` and `manage_ml_model`.
+Logging, repairs, uploads, retraining and rollbacks are all written to the
+audit trail. Like the rest of the platform, the tab shows only the fridges at
+the facility this installation monitors.
+
+### 0.7 Common questions
+
+**The tab says "The first model is being trained".** The service has just
+started for the first time. Wait a minute and refresh. If the message stays,
+check that the service is running with `COLDPROOF_ML_AUTO` not set to `0`, or
+ask an administrator to press **Retrain now**.
+
+**A fridge isn't in the list.** Look under *Not scored* for the reason. It's
+most often too little history (under 7 days) or under repair.
+
+**A fridge shows "old data".** Its probe hasn't sent readings for over 2 days.
+Fix the probe first; the prediction can't be trusted until it does.
+
+**The percentages look very high or very low.** While the banner says
+*simulated*, read the order of the list rather than the exact numbers.
+
+**Can it predict a sudden electrical fault?** No. A temperature probe can't
+see one coming (section 1.6).
+
+**Does the model decide what to do with the vaccines?** No. Stock decisions
+stay with the potency model and the Guidance tab. This tab is for planning
+maintenance.
+
+---
+
 
 ## 1. Model card
 
@@ -492,21 +749,10 @@ modes are `compressor`, `door_seal`, `thermostat`, `electrical`,
 `refrigerant_leak`, `fan`, `other` and `unknown`. Logging the same
 (appliance, time) twice is a no-op.
 
-### 3.1 In the platform: the Breakdown Risk tab
+### 3.1 In the platform
 
-The web platform shows all of this on the **Breakdown Risk** tab. Managers
-and Administrators can see it.
-
-| Part | Who | What it does |
-|---|---|---|
-| Ranked list | Manager, Administrator | Every appliance ranked by 30-day risk, with its 7, 30 and 90-day probabilities and expected time to breakdown. The tab also shows the high and elevated counts, and the **expected number of breakdowns in the next 30 days** (the sum of the probabilities, for planning spares and call-outs) |
-| Appliance detail | Manager, Administrator | The risk curve over 90 days, the readings behind the prediction in plain words, and the appliance's breakdown log |
-| Log a breakdown or a repair | Manager, Administrator | Times are entered in South African time. This is the model's label, and logging one triggers a retrain |
-| Predict from uploaded readings | Manager, Administrator | Upload a CSV of `measured_at,temp_c[,humidity_pct]` for an appliance this installation doesn't monitor |
-| The model | Administrator | Validation against the baseline, the promotion gate, versions with "Put in production" (rollback, with a reason), training runs, drift, and **Retrain now** |
-
-There are three permissions: `view_breakdown`, `record_breakdown` and
-`manage_ml_model`. Each action is written to the audit trail.
+The **Breakdown Risk** tab uses these routes. What each part shows, and who
+can use it, is in section 0.
 
 ---
 
