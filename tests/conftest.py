@@ -32,6 +32,9 @@ import os  # noqa: E402
 os.environ["COLDPROOF_NO_DOTENV"] = "1"
 # Most service tests run without a token, which a real service refuses.
 os.environ.setdefault("COLDPROOF_ALLOW_OPEN_SERVICE", "1")
+# The breakdown model's continuous-training worker would start a training run
+# in the background of every service test. Tests that need it drive it directly.
+os.environ.setdefault("COLDPROOF_ML_AUTO", "0")
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Set up your authenticator{% endblock %}
+{% block content %}
+<div class="signin">
+<h1>Set up your authenticator</h1>
+<p>Your role needs a second factor. Install an authenticator app on your phone (Microsoft Authenticator, Google Authenticator, FreeOTP or Aegis all work), then add an account:</p>
+<ol>
+  <li>Scan this code with the app{% if not qr %} (the QR image is not available on this installation, so use the key below){% endif %}.</li>
+  <li>Or type this key into the app by hand: <span class="mono">{{ secret }}</span></li>
+  <li>Enter the six-digit code the app now shows.</li>
+</ol>
+{% if qr %}<div class="qr" role="img" aria-label="QR code for your authenticator app">{{ qr }}</div>{% endif %}
+<form method="post" class="stack" novalidate>{% csrf_token %}
+  <label for="id_code">Code from the app</label>{{ form.code }}{{ form.code.errors }}
+  <div class="actions"><button type="submit">Confirm</button></div>
+</form>
+<p class="small muted">If you lose your phone, an administrator can reset your authenticator. Nobody can read your key once it is set up.</p>
+</div>
+{% endblock %}

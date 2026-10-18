@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-20T11:08:54.733343+00:00",
+  "generated_at": "2026-10-06T08:54:30.981779+00:00",
   "product": "hexavalent_dtp_hepb_hib_ipv",
   "weighting": "thermal",
   "ambient_source": "configured",
@@ -43,7 +43,7 @@
             "min_c": 27.0,
             "max_c": 27.0,
             "is_constant": true,
-            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+            "note": "One sample, this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
           },
           "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
@@ -63,7 +63,9 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "minutes_in_current_freeze_run": 0.0,
         "hours_above_threshold": 0.0,
+        "time_allowance_used_fraction": null,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -184,7 +186,7 @@
             "min_c": 27.0,
             "max_c": 27.0,
             "is_constant": true,
-            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+            "note": "One sample, this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
           },
           "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
@@ -204,7 +206,9 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "minutes_in_current_freeze_run": 0.0,
         "hours_above_threshold": 0.0,
+        "time_allowance_used_fraction": null,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -327,7 +331,7 @@
             "min_c": 27.0,
             "max_c": 27.0,
             "is_constant": true,
-            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+            "note": "One sample, this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
           },
           "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
@@ -347,7 +351,9 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "minutes_in_current_freeze_run": 0.0,
         "hours_above_threshold": 0.0,
+        "time_allowance_used_fraction": null,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -464,7 +470,7 @@
             "min_c": 27.0,
             "max_c": 27.0,
             "is_constant": true,
-            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+            "note": "One sample, this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
           },
           "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
@@ -484,7 +490,9 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "minutes_in_current_freeze_run": 0.0,
         "hours_above_threshold": 0.0,
+        "time_allowance_used_fraction": null,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -591,7 +599,7 @@
             "min_c": 27.0,
             "max_c": 27.0,
             "is_constant": true,
-            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+            "note": "One sample, this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
           },
           "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
@@ -611,7 +619,9 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "minutes_in_current_freeze_run": 0.0,
         "hours_above_threshold": 0.0,
+        "time_allowance_used_fraction": null,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {
@@ -727,7 +737,7 @@
             "min_c": 27.0,
             "max_c": 27.0,
             "is_constant": true,
-            "note": "One sample \u2014 this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
+            "note": "One sample, this is a single ambient figure applied to the whole route, not a field. Route choice cannot respond to temperature that does not vary."
           },
           "explanation": "Minimises travel time plus the potency lost to the ambient each road passes through, priced against THIS product's own heat budget (VVM7, 168 equivalent hours at 37 degC). The exchange rate is 1 hour(s) of extra driving per 1% of that budget saved. Below 8 degC cargo temperature nothing accrues and the cost is travel time alone."
         },
@@ -747,7 +757,9 @@
         "vvm_budget_used_fraction": 0.0,
         "freeze_event": false,
         "minutes_below_freeze_point": 0.0,
+        "minutes_in_current_freeze_run": 0.0,
         "hours_above_threshold": 0.0,
+        "time_allowance_used_fraction": null,
         "min_temp_c": 5.0,
         "max_temp_c": 6.266478420896563,
         "verdict": {

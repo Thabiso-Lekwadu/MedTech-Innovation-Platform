@@ -9,7 +9,7 @@ Only `road_network` pulls a heavy optional dependency (geopandas), and only on
 the build path, so it is NOT imported here.
 """
 from . import (  # noqa: F401
-    ai_advisor,
+    briefing,
     data_sources,
     custody_record,
     facilities,
@@ -47,7 +47,7 @@ from .storage_risk import (
 from .validation import run_suite, to_markdown
 
 __all__ = [
-    "ai_advisor", "data_sources", "custody_record", "facilities", "potency", "routing",
+    "briefing", "data_sources", "custody_record", "facilities", "potency", "routing",
     "sa_boundary", "storage_risk", "validation", "weather_engine",
     "EPI_PRODUCTS", "ExposureState", "ProductProfile", "mean_kinetic_temperature_c",
     "FridgeThermalProfile", "InterruptionWindow", "InterruptionCause",

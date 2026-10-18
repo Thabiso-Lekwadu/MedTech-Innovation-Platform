@@ -35,12 +35,22 @@ class FakeService:
         self.calls: list[tuple[str, str, dict | None, dict | None]] = []
         self.down = False
         self.fail_remove = False
+        self.unconfigured = False
+        self.ref_version = 1
 
     def __call__(self, method, path, *, params=None, json=None, timeout=None):
         from portal import backend
         self.calls.append((method, path, params, json))
         if self.down:
             raise backend.BackendUnavailable("The ColdProof service is not answering.")
+        if path == "/v1/deployment/reference":
+            if self.unconfigured:
+                return {"configured": False, "reference": None, "history": []}
+            return {"configured": True, "facilities_in_scope": 2, "history": [],
+                    "reference": {"facility_id": "CLIN-TEST-01", "name": "Test Clinic",
+                                  "city_label": "Testville", "radius_km": 30.0,
+                                  "lon": 24.7, "lat": -28.7, "saws_areas": ["Testville"],
+                                  "version": self.ref_version}}
         if path == "/v1/assets":
             return {"count": 1, "assets": [ASSET],
                     "summary": {"appliances": 1, "act_now": 0, "at_risk": 0,
@@ -63,11 +73,9 @@ class FakeService:
                     "exposure_at_removal": {"disposition": "usable"}}
         if path.startswith("/v1/assets/"):
             raise backend.BackendError(404, "Unknown asset")
-        if path == "/v1/ai/status":
-            return {"mode": "deterministic", "model": None}
-        if path == "/v1/ai/advisory":
+        if path == "/v1/briefing":
             return {"markdown": "# Briefing\n\n**Disposition: USABLE**\n\n1. Keep monitoring.",
-                    "mode": "deterministic", "model": None}
+                    "mode": "deterministic"}
         if path == "/v1/twins":
             return {"count": 0, "field_calibrated": 0, "twins": []}
         if path == "/v1/validation/run":

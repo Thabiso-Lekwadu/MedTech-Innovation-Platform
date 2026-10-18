@@ -7,6 +7,12 @@
 > The AI Advisory tab is back, with deterministic "What to do now" steps and
 > action requests. The science, the numbers and the reasoning below are
 > unchanged. To start the system, follow `docs/RUN_ORDER.md` or Part 6 below.
+>
+> **Note, October 2026.** The transformer language model has been removed. The
+> tab described in section 6 is now called **Guidance** and its briefing is
+> always the written template. A machine-learning model that predicts which
+> appliance will break down, and when, has been added beside the digital twin:
+> see `docs/ML_BREAKDOWN_MODEL.md`.
 
 **Written for someone who knows nothing about vaccines, refrigeration or
 software.** We assume no prior knowledge. We explain every technical term the
@@ -402,7 +408,7 @@ allows:
 
 | Role | Tabs |
 |---|---|
-| Clinical User | Cold Chain Monitor, AI Advisory, Action Requests (their own requests) |
+| Clinical User | Cold Chain Monitor, Guidance, Action Requests (their own requests) |
 | Manager | The above, plus approving action requests, Interruption Simulator, Dispatch & Routing, Weather & Ambient |
 | Administrator | Everything, including Digital Twins, Validation, Audit Trail, System, Data and Users |
 
@@ -818,7 +824,7 @@ AfriGIS shape can be switched on with `SAWS_WARNINGS_FIXTURE`. Every warning
 from it is labelled SIMULATED on every screen, and it is ignored once real
 credentials are set.
 
-### 6. 🤖 AI Advisory, *what to do now, and the same numbers in sentences*
+### 6. Guidance (formerly AI Advisory), *what to do now, and the same numbers in sentences*
 
 **The question it answers:** this fridge is alarming, what do I do, and can I
 have it as a paragraph I can send to someone?
@@ -826,17 +832,15 @@ have it as a paragraph I can send to someone?
 The tab has two parts, kept apart. **What to do now** is a list of numbered
 steps built by the deterministic engine from its own verdicts on the appliance
 (a freeze excursion, a DISCARD verdict, an Act-now or At-risk tier, a REVIEW
-verdict). It is the same with or without a language model. Below it, **Explain
-it in plain language** turns the disposition into readable operational text.
-The boundary is stated on the screen and enforced in code:
+verdict). Below it, **Explain it in plain language** turns the disposition into
+readable operational text from a fixed template, using only figures the engine
+has already calculated:
 
-> **The deterministic engine makes every decision. The language model only
-> explains a decision already made, from figures it is passed, and never
-> re-derives one.**
+> **The deterministic engine makes every decision. The briefing only restates a
+> decision already made.**
 
-If no language model is installed, we write the briefing from templates instead
-and lose nothing. This is deliberately a presentation layer, not
-a decision layer. Every appliance card on the monitor has a **What should I
+(Until October 2026 an optional local language model could write this text; it
+was removed.) This is deliberately a presentation layer, not a decision layer. Every appliance card on the monitor has a **What should I
 do?** button that opens this tab for that appliance, and the tab links to an
 action request for the steps that need one.
 
@@ -1175,8 +1179,10 @@ should not be.
   agreement between predicted and observed *temperatures*, not clinical
   outcomes.
 - **Its facility coordinates are approximate** at building level.
-- **The AI layer explains; it does not decide.** Removing it entirely changes no
-  disposition.
+- **The breakdown model predicts appliance failures; it decides nothing about
+  stock.** Its probabilities come from a model trained on a simulated fleet until
+  real breakdowns are logged, and every prediction says so
+  (`docs/ML_BREAKDOWN_MODEL.md`).
 
 ---
 

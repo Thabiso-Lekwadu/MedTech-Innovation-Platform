@@ -60,14 +60,14 @@ def registry():
 def test_every_pipeline_registers(registry):
     expected = {"facilities", "road_network", "data_audit", "storage_risk",
                 "routing", "reporting", "analysis", "geography", "validation",
-                "__default__"}
+                "breakdown_model", "__default__"}
     assert expected <= set(registry)
 
 
 def test_default_pipeline_contains_every_stage(registry):
     default_nodes = {n.name for n in registry["__default__"].nodes}
     for name in ("facilities", "road_network", "data_audit", "storage_risk",
-                 "routing", "reporting"):
+                 "routing", "reporting", "breakdown_model"):
         stage_nodes = {n.name for n in registry[name].nodes}
         assert stage_nodes <= default_nodes, f"{name} missing from __default__"
 
@@ -504,6 +504,15 @@ def _isolated_parameters(parameters: dict, root) -> dict:
             twin["registry_path"] = str(root / "asset_twins.json")
         if "telemetry_path" in twin:
             twin["telemetry_path"] = str(root / "telemetry_readings.json")
+    if "breakdown_model" in isolated:
+        # Never the working copy's store or model registry. And a smaller
+        # simulated fleet: this run proves the wiring; the model's quality is
+        # tested in tests/test_breakdown_model.py.
+        ml = isolated["breakdown_model"]
+        ml["store_path"] = str(root / "absent_store.sqlite3")
+        ml["registry_path"] = str(root / "breakdown_registry")
+        ml["config"] = dict(ml.get("config") or {}, sim_appliances=30, sim_days=400,
+                            max_iter=150, min_train_events=12)
     return isolated
 
 
@@ -520,8 +529,20 @@ def test_full_pipeline_runs_offline(run_store):
                     "road_graph_bundle", "graph_metrics", "facility_snap",
                     "data_quality_report", "asset_register", "storage_risk_results",
                     "storage_triage", "routing_od_pairs", "route_evaluations",
-                    "departure_windows", "validation_report", "system_status"):
+                    "departure_windows", "validation_report", "system_status",
+                    "breakdown_model_input", "breakdown_data_quality",
+                    "breakdown_training_result", "breakdown_predictions",
+                    "breakdown_drift_report"):
         assert dataset in run_store, f"{dataset} was never produced"
+
+
+def test_breakdown_pipeline_trains_and_promotes_a_model_offline(run_store):
+    result = run_store["breakdown_training_result"]
+    assert result["status"] == "promoted", result
+    assert result["provenance"] == "simulated"          # no store, so no field data
+    assert run_store["breakdown_data_quality"]["provenance"]["simulated_fleet_used"]
+    drift = run_store["breakdown_drift_report"]
+    assert drift["model_version"] == result["version"]
 
 
 def test_outputs_match_their_declared_dataset_type(run_store, catalog):

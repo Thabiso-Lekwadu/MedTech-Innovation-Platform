@@ -1,0 +1,4 @@
+{% if conditions.live.available and conditions.live.driven_by %}<div class="callout error"><strong>SAWS has warnings in force for {{ t.origin }}{% if conditions.live.simulated %} (SIMULATED fixture){% endif %}.</strong> The planner suggests the <strong>{{ conditions.live.recommended_label|default:"n/a" }}</strong> scenario. {{ conditions.live.reason }}</div>{% endif %}
+<div class="field"><label for="p-cond">Conditions</label>
+  <select id="p-cond" name="scenario">{% for c in conditions.list %}<option value="{{ c.key }}" title="{{ c.description|default:'' }}">{{ c.label }}</option>{% endfor %}</select></div>
+{% for c in conditions.list %}{% if forloop.first and c.description %}<p class="caption"><strong>{{ c.label }}</strong>, {{ c.description }} (hover a condition to read what it assumes)</p>{% endif %}{% endfor %}

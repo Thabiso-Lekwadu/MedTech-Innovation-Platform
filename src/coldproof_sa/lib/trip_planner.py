@@ -292,6 +292,7 @@ def evaluate_consignment(
             "freeze_event": bool(outcome["exposure"].get("freeze_event")),
             "exposure": outcome["exposure"],
         })
+        apply_excursion_rule(results[-1])
 
     worst = max(results,
                 key=lambda r: (DISPOSITION_SEVERITY.get(r["disposition"], 0),
@@ -326,6 +327,43 @@ def evaluate_consignment(
         "exposure": worst["exposure"],
         "summary": _consignment_summary(results, worst, doses_total, doses_lost),
     }
+
+
+def apply_excursion_rule(line: dict) -> dict:
+    """A simulated temperature excursion is never reported as within range.
+
+    The potency model judges stability budget, and can rate a load USABLE
+    ("within_specification") after a short trip above 8 degC because little of
+    the heat budget was spent. That verdict is about potency, not about the
+    storage window, and a load that left its window is a load a pharmacist has
+    to review before use (WHO cold-chain practice). So any excursion outside
+    the product's storage window lifts USABLE to REVIEW and says why. A REVIEW
+    or DISCARD verdict is never softened.
+    """
+    lo, hi = line.get("storage_window_c") or (None, None)
+    peak, low = line.get("peak_temp_c"), line.get("min_temp_c")
+    above = hi is not None and peak is not None and peak > hi
+    below = lo is not None and low is not None and low < lo
+    line["excursion"] = bool(above or below)
+    line["within_range"] = not line["excursion"]
+    if line["excursion"]:
+        parts = []
+        if above:
+            parts.append("peak %.1f degC above the %.0f degC limit" % (peak, hi))
+        if below:
+            parts.append("low %.1f degC below the %.0f degC limit" % (low, lo))
+        text = "Simulated temperature excursion: " + " and ".join(parts) + "."
+        line["excursion_detail"] = text
+        if line.get("disposition") == "usable":
+            line["potency_verdict"] = {"disposition": "usable",
+                                       "reason": line.get("reason"),
+                                       "detail": line.get("detail")}
+            line["disposition"] = "review"
+            line["reason"] = "temperature_excursion"
+            line["detail"] = (text + " The heat budget used is small, but stock "
+                              "that left its storage window is reviewed by a "
+                              "pharmacist before use.")
+    return line
 
 
 def _consignment_summary(results, worst, doses_total, doses_lost) -> str:

@@ -1,8 +1,12 @@
 # Configuration: where every key and setting goes
 
 Everything ColdProof SA needs to know about your installation lives in two
-files in the project folder. Nothing is set inside the program, and nothing is
-set through the web pages.
+files in the project folder, with one exception: the **reference place** (the
+hospital, clinic or depot the installation monitors), which an Administrator
+sets on the System tab
+because it has to change without a restart and every change has to be in the
+audit trail. It is stored in the service database (`deployment_reference`).
+See `docs/training/MANUAL_ADMINISTRATOR.md`, "Setting the reference place".
 
 | File | What goes in it | Kept out of git? |
 |---|---|---|
@@ -85,13 +89,23 @@ Make keys with `uv run coldproof-build --keygen`. The full walk-through is in
 | `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | Only for `app/mqtt_bridge.py`. The broker your probes publish to |
 | `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | Only for polling an existing Traccar server with `app/traccar_client.py`. The platform itself no longer shows live vehicles |
 
-### Local AI model (optional)
+### Breakdown prediction model
 
-The AI Advisory tab works without any model: its "What to do now" steps come
-from the engine, and its plain-language explanation falls back to a written
-template. To have the explanation written by a local model instead, install it
-with `uv sync --extra app --extra web --extra ai` and restart the service. The
-first explanation downloads the model (about 3 GB) once. `COLDPROOF_AI_MODEL` and `COLDPROOF_AI_MAX_TOKENS` configure it.
+The breakdown model trains itself: on first start the service's worker trains
+and validates a model in about a minute, then retrains as readings and logged
+breakdowns arrive. Its settings are `breakdown_model.config` in
+`conf/base/parameters.yml` (read by the Kedro pipeline and the service alike).
+
+| Setting | What it does |
+|---|---|
+| `COLDPROOF_ML_AUTO` | `1` (default) runs the continuous-training worker in the service. `0` switches it off, for an external scheduler running `uv run coldproof-ml run` |
+| `COLDPROOF_ML_REGISTRY` | Where model versions are kept. Default `data/06_models/breakdown` |
+| `COLDPROOF_ML_CONFIG` | Optional JSON overriding `breakdown_model.config`, for one-off runs |
+
+The transformer language model that used to write the Guidance tab's
+explanation has been removed, together with the `ai` install extra and the
+`COLDPROOF_AI_MODEL` / `COLDPROOF_AI_MAX_TOKENS` settings. See
+`docs/ML_BREAKDOWN_MODEL.md`.
 
 ### POPIA (shown on the privacy notice)
 

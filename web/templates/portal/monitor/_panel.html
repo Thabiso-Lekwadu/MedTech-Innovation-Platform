@@ -1,0 +1,37 @@
+{% load cp %}
+<p class="live{% if panel_error %} stale{% endif %}"><span class="dot"></span>{% if panel_error %}live · the service did not answer the last poll ({{ panel_error }}){% else %}live · updated {{ updated }} · refreshing every {{ refresh_s }}s{% endif %}</p>
+{% if panel_error %}
+{% elif not rows %}
+  <div class="callout info">No appliances registered yet. Register one below, or load the demonstration estate from the Live feed panel.</div>
+{% else %}
+  {% if summary.act_now or summary.at_risk %}
+  <div class="callout error"><strong>{{ summary.headline }}</strong><br>{{ summary.first_action.why }}</div>
+  {% elif summary %}
+  <div class="callout success">{{ summary.headline|default:"Nothing needs attention." }}</div>
+  {% endif %}
+  <div class="metrics">
+    <div class="metric"><div class="label">Appliances</div><div class="value">{{ rows|length }}</div></div>
+    <div class="metric"><div class="label">Reporting <span class="help" title="Appliances that have delivered at least one reading. The rest are registered and modelled but have no probe fitted, their live KPIs read n/a, which is correct.">?</span></div><div class="value">{{ reporting }}/{{ rows|length }}</div></div>
+    <div class="metric"><div class="label">Act now <span class="help" title="Already damaged, or minutes from a limit. Ranked lexicographically by action tier, then by least remaining time, then by most doses, never by a weighted score, so the order can always be explained.">?</span></div><div class="value">{{ summary.act_now|default:0 }}</div>{% if summary.at_risk %}<span class="delta bad">{{ summary.at_risk }} more at risk</span>{% endif %}</div>
+    <div class="metric"><div class="label">Doses exposed <span class="help" title="Doses held by appliances in the act-now and at-risk tiers. Stock sitting comfortably is not counted, however much of it there is.">?</span></div><div class="value">{{ summary.doses_at_risk|default:0|thousands }}</div></div>
+    <div class="metric"><div class="label">For discard</div><div class="value">{{ discard_count }}</div></div>
+  </div>
+  {% if reporting < rows|length %}<p class="caption">{{ rows|length|add:0 }} appliances registered, {{ reporting }} reporting. The rest have no probe yet. They are still modelled, the risk engine uses their registered thermal parameters, but nothing on their card is a measurement. Each one below says how to start a feed.</p>{% endif %}
+  <div class="row-actions">
+    <div><span class="label-text">Order by <span class="help" title="Priority is the order to deal with them in, and it re-sorts itself on every refresh as conditions change. Facility groups them by site, which is how a stock-take reads.">?</span></span>
+      <div class="segmented" role="group" aria-label="Order by">
+        <a href="?order=priority" hx-get="{% url 'portal:monitor_panel' %}?order=priority" hx-target="#monitor-panel" class="{% if order == 'priority' %}on{% endif %}">Priority</a>
+        <a href="?order=facility" hx-get="{% url 'portal:monitor_panel' %}?order=facility" hx-target="#monitor-panel" class="{% if order == 'facility' %}on{% endif %}">Facility</a>
+      </div>
+    </div>
+  </div>
+  <hr>
+  {% if order == "facility" %}
+    {% for g in groups %}
+      <h3 class="group-head">{{ g.facility }} <span>&nbsp;{{ g.cards|length }} appliance{{ g.cards|length|pluralize }} · {{ g.doses|thousands }} doses</span></h3>
+      {% for c in g.cards %}{% include "portal/monitor/_card.html" %}{% endfor %}
+    {% endfor %}
+  {% else %}
+    {% for c in cards %}{% include "portal/monitor/_card.html" %}{% endfor %}
+  {% endif %}
+{% endif %}

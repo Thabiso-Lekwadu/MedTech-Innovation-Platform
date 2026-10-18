@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10,<3.14"
 license = { text = "Proprietary" }
 authors = [{ name = "ColdProof SA" }]
-keywords = ["cold-chain", "vaccines", "kedro", "south-africa", "medtech"]
+keywords = ["cold-chain", "vaccines", "kedro", "south-africa", "medtech", "predictive-maintenance"]
 
 # Core runtime. Deliberately small: the domain library (potency, storage risk,
 # custody record, boundary, routing) runs on numpy/pandas/networkx alone, so it
@@ -24,6 +24,12 @@ dependencies = [
     "requests>=2.31",
     "PyYAML>=6.0",
     "kedro-viz==11.1.0",
+    # The breakdown model (lib/breakdown): gradient-boosted discrete-time
+    # survival model, drift statistics (scipy comes with scikit-learn) and the
+    # model registry's artefacts (joblib, likewise).
+    "scikit-learn>=1.4,<2",
+    "scipy>=1.11",
+    "joblib>=1.3",
 ]
 
 [project.optional-dependencies]
@@ -59,15 +65,7 @@ web = [
     "requests>=2.31",
 ]
 
-# Local offline LLM behind the service's /v1/ai endpoints. The platform no
-# longer shows an AI tab, so nothing needs this; kept for the service API.
-# Large download, never pulled in by default.
-ai = [
-    "transformers>=4.40",
-    "torch>=2.2",
-]
-
-# Everything except the AI weights. Dev tooling is a dependency-group
+# Everything. Dev tooling is a dependency-group
 # (`[dependency-groups].dev`), not an extra, so it is NOT listed here — uv
 # installs it by default and it must never be a runtime dependency.
 all = [
@@ -77,6 +75,9 @@ all = [
 [project.scripts]
 # `uv run coldproof-build --all` builds the national data layer.
 coldproof-build = "coldproof_sa.cli:main"
+# `uv run coldproof-ml run` trains, validates, scores and checks drift once
+# (for an external scheduler); see docs/ML_BREAKDOWN_MODEL.md.
+coldproof-ml = "coldproof_sa.ml_cli:main"
 
 [tool.kedro]
 package_name = "coldproof_sa"

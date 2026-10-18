@@ -1,0 +1,13 @@
+{% load cp %}
+{% if none %}<p class="caption">Choose a consignment to see the weather along its journey.</p>
+{% elif error %}<div class="callout error">{{ error }}</div>
+{% elif r.state == "no_vehicle_assigned" %}<div class="callout info"><strong>No tracker assigned.</strong> {{ r.note }} Assign one on the Dispatch &amp; Routing tab, under the consignment.</div>
+{% elif r.state == "no_tracker_data" %}<div class="callout info"><strong>No tracker data yet.</strong> {{ r.note }}</div>
+{% else %}
+{% if r.warnings_simulated %}<div class="callout info">These warnings are <strong>SIMULATED</strong> (fixture file).</div>{% endif %}
+{% if not r.warnings_available %}<div class="callout info">{{ r.note }}</div>{% endif %}
+<p class="caption">{{ r.fixes_used }} position{{ r.fixes_used|pluralize }} from tracker {{ r.vehicle_id }}{% if day %}, warnings for {{ day }}{% endif %}.</p>
+<div class="table-scroll"><table class="data"><thead><tr><th>Place passed</th><th>From</th><th>Until</th><th class="num">Fixes</th><th>Warnings</th></tr></thead><tbody>
+{% for s in r.stretches %}<tr><td>{{ s.label }}</td><td>{{ s.from|stamp }}</td><td>{{ s.to|stamp }}</td><td class="num">{{ s.fixes }}</td><td>{% for w in s.warnings %}<span class="tag warn">{{ w.event }} ({{ w.alert_type|default:"level ?" }})</span> {% empty %}none{% endfor %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}

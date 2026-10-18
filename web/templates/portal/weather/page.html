@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Weather & Ambient{% endblock %}
+{% block content %}
+<h1>Weather &amp; Ambient Risk</h1>
+<p class="caption">Ambient drives everything downstream: how fast an appliance warms when it loses power, and how long a cooler box holds. The provider chain is <strong>SAWS → OpenWeatherMap → Open-Meteo → labelled climatology</strong>, and every reading names the provider that actually served it, not the one this build would have preferred.</p>
+<form id="wx-form" class="cols cols-3" hx-get="{% url 'portal:facility_weather' %}" hx-target="#wx-box" hx-trigger="load, change from:#wx-sel, change from:#wx-date">
+  <div class="field"><label for="wx-q">Search facility</label><input id="wx-q" type="search" name="q" placeholder="clinic, hospital or depot name" hx-get="{% url 'portal:facility_options' %}" hx-trigger="input changed delay:350ms" hx-target="#wx-sel" hx-include="this"></div>
+  <div class="field"><label for="wx-sel">Facility{% if reference.facility_id %} (starts at the reference place){% endif %}</label><select id="wx-sel" name="facility_id">{% for f in facilities %}<option value="{{ f.facility_id }}"{% if f.facility_id == selected %} selected{% endif %}>{{ f.name }} · {{ f.facility_id }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="wx-date">Day <span class="help" title="Warnings SAWS has issued that are in force on this day. Beyond what SAWS has issued, the page says so instead of saying there are none.">?</span></label><input id="wx-date" type="date" name="date" value="{{ today }}"></div>
+</form>
+<div id="wx-box"><p class="spinner">Loading…</p></div>
+<hr>
+<h2>Consignments en route</h2>
+<p class="caption">Warnings for each place a consignment's tracker has passed. A tracker is assigned to a consignment on the Dispatch &amp; Routing tab.</p>
+<form id="er-form" class="cols cols-2" hx-get="{% url 'portal:en_route_weather' %}" hx-target="#er-box" hx-trigger="change, load" hx-include="#wx-date">
+  <div class="field"><label for="er-sel">Consignment</label><select id="er-sel" name="consignment_id"><option value="">Choose a sealed consignment</option>{% for c in consignments %}<option value="{{ c.consignment_id }}">{{ c.consignment_id }} · {{ c.origin_id }} → {{ c.destination_id }}{% if c.vehicle_id %} · tracker {{ c.vehicle_id }}{% endif %}</option>{% endfor %}</select></div>
+</form>
+<div id="er-box"></div>
+<hr>
+<h2>Ambient along a route</h2>
+{% if route_points %}
+<div class="table-scroll"><table class="data"><thead><tr><th>Point</th><th class="num">Ambient (°C)</th><th class="num">Rain (mm)</th><th>Alert</th><th>Source</th></tr></thead>
+<tbody>{% for p in route_points %}<tr><td>{{ p.label }}</td><td class="num">{{ p.temp_c }}</td><td class="num">{{ p.rain_mm }}</td><td>{{ p.alert }}</td><td>{{ p.source }}</td></tr>{% endfor %}</tbody></table></div>
+{{ route_chart }}
+{% elif has_trip %}<div class="callout warning">The route profile is not available from the service right now.</div>
+{% else %}<div class="callout info">Evaluate a trip on the <strong>Dispatch &amp; Routing</strong> tab to see the ambient profile along its route.</div>{% endif %}
+{% endblock %}

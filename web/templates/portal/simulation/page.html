@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Interruption Simulator{% endblock %}
+{% block content %}
+<h1>Interruption Simulator</h1>
+<p class="caption">Will this appliance breach before the cooling comes back, and how many minutes does the person standing in front of it have? This is the question no threshold alarm can answer, because the answer is a property of the appliance, not of the reading.</p>
+<div class="callout info"><strong>This tab is a simulation, run against your real appliances.</strong> It takes each appliance's own thermal parameters, measured where the appliance has taught the system anything, assumed where it has not, and asks what would happen if cooling stopped now. The Cold Chain Monitor tab shows what is <em>actually</em> happening. Nothing here is a measurement of the future; the value is that the uncertainty is quantified rather than hidden.</div>
+<details class="expander" id="loadshed"><summary>On load shedding, load reduction, and why the cause matters</summary><div class="body">
+<p><strong>National load shedding has not been implemented in South Africa since 16 May 2025</strong>, Eskom reported 441 consecutive days without it as at 31 July 2026. Generation shortfall is no longer the main threat to a clinic fridge.</p>
+<p>What has <em>not</em> gone away:</p>
+<ul><li><strong>Load reduction</strong>, targeted cuts to overloaded distribution networks, still applied to roughly 7% of Eskom's 7.2 million customers, down from a peak of 23.5%. <strong>KwaZulu-Natal, Gauteng and the Eastern Cape are the only three provinces where it is still in force.</strong></li>
+<li><strong>Municipal maintenance and local distribution faults</strong>, which are unscheduled and heavy-tailed.</li>
+<li><strong>The appliance failing on its own</strong>, a compressor or a door seal, which no amount of grid stability fixes.</li></ul>
+<p>So the engine takes an interruption <em>window</em> rather than a load-shedding stage. But it is <strong>not</strong> indifferent to the cause: the cause sets the shape of the duration distribution, and that is what decides how much risk sits in the tail. A published four-hour window and a fault "expected to take about four hours" have the same expectation and very different consequences.</p>
+</div></details>
+
+<form hx-post="{% url 'portal:simulation_run' %}" hx-target="#sim-results" data-stale-watch="sim-stale">
+  <div class="cols cols-2">
+    <div class="field"><label for="sim-hours">Expected duration (hours) <span class="help" title="For a published window this is its length. For anything unplanned it is the MEDIAN, half of those outages run longer.">?</span></label><input id="sim-hours" type="number" name="hours" min="0.25" max="48" step="0.25" value="{{ v.hours }}"></div>
+    <div class="field"><label for="sim-cause">Cause of the interruption</label>
+      <select id="sim-cause" name="source" hx-get="{% url 'portal:cause_note' %}" hx-trigger="change" hx-target="#cause-note">{% for c in causes %}<option value="{{ c.key }}"{% if c.key == v.source %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select></div>
+  </div>
+  <div id="cause-note">{% include "portal/simulation/_cause.html" %}</div>
+  <div class="cols cols-3">
+    <div class="field"><label for="sim-amb">Ambient (°C, 0 = live) <span class="help" title="Leave at 0 to look the outdoor temperature up per facility. A fixed number here makes the run reproducible offline.">?</span></label><input id="sim-amb" type="number" name="ambient" min="0" max="50" step="0.5" value="{{ v.ambient }}"></div>
+    <div class="field"><label for="sim-doors">Door openings (mean count) <span class="help" title="Each opening injects warm air as an instantaneous step and costs phase-change reserve. Sampled as a Poisson count.">?</span></label><input id="sim-doors" type="number" name="doors" min="0" max="20" step="0.5" value="{{ v.doors }}"></div>
+    <div class="field"><label for="sim-trials">Monte-Carlo trials</label><select id="sim-trials" name="trials">{% for t in trials %}<option value="{{ t }}"{% if t == v.trials %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  </div>
+  <label class="check"><input type="checkbox" name="apply_warnings"{% if v.apply_warnings %} checked{% endif %}> Apply SAWS weather warnings for each appliance's facility <span class="help" title="Heat or cold warnings that name an appliance's municipality and overlap the interruption shift that facility's ambient by this system's own stress offsets, for the share of the interruption they cover. Storm-type warnings are reported as suggesting an unplanned distribution fault; the cause you chose is kept.">?</span></label>
+  <div class="actions"><button type="submit">Run simulation</button><span class="spinner">Running the Monte Carlo simulation…</span></div>
+</form>
+<div id="sim-stale" class="callout warning" hidden data-has-result="0"><strong>The inputs have changed since this was run.</strong> What is shown below is the previous answer, not the one your current selection would produce. Press <strong>Run simulation</strong> again.</div>
+<div id="sim-results"><div class="callout info">Set the interruption above and press <strong>Run simulation</strong>.</div></div>
+{% endblock %}

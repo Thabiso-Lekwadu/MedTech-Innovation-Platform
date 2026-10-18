@@ -1,0 +1,8 @@
+{% load cp %}{% if fc %}
+<div class="metrics">
+  <div class="metric"><div class="label">Predicted after {{ f.hours }} h <span class="help" title="The expected value. The band beside it is what the parameter's own uncertainty implies.">?</span></div><div class="value">{{ fc.expected_c|num:2 }} °C</div></div>
+  <div class="metric"><div class="label">Range</div><div class="value">{{ fc.cool_bound_c|num:1 }} – {{ fc.warm_bound_c|num:1 }} °C</div></div>
+  <div class="metric"><div class="label">Minutes to {{ f.threshold }} °C</div><div class="value">{% if fc.minutes_to_threshold_conservative is not None %}{{ fc.minutes_to_threshold_conservative|floatformat:0 }}{% else %}never{% endif %}</div>{% if fc.minutes_to_threshold_expected is not None and fc.minutes_to_threshold_conservative is not None %}<span class="delta off">expected {{ fc.minutes_to_threshold_expected|floatformat:0 }}</span>{% endif %}</div>
+</div>
+<p class="caption">{{ fc.margin_note }}</p>
+{% else %}<p class="caption">The forecast is not available from the service right now.</p>{% endif %}

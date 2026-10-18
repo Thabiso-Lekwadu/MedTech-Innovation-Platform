@@ -244,7 +244,12 @@ def resolve_owm_api_key() -> str:
     return ""
 
 
-def credential_status(probe: bool = False) -> dict:
+# Where the live provider checks look. Durban until a deployment says
+# otherwise: the service passes its reference place in.
+PROBE_POINT = {"lat": -29.8587, "lon": 31.0218, "label": "Durban"}
+
+
+def credential_status(probe: bool = False, probe_point: dict | None = None) -> dict:
     """What is configured, where it came from, and, optionally, whether it
     actually works. The key itself is never returned, logged or echoed; only its
     length and last four characters, which is enough to tell two keys apart and
@@ -279,20 +284,22 @@ def credential_status(probe: bool = False) -> dict:
     }
 
     if probe:
-        status["openweathermap"]["live_check"] = _probe_openweathermap()
-        status["open_meteo"]["live_check"] = _probe_open_meteo()
+        point = probe_point or PROBE_POINT
+        status["openweathermap"]["live_check"] = _probe_openweathermap(point)
+        status["open_meteo"]["live_check"] = _probe_open_meteo(point)
         if saws.is_configured() and "warnings" in saws.products():
             status["saws"]["live_check"] = saws.probe_warnings()
     return status
 
 
-def _probe_openweathermap() -> dict:
+def _probe_openweathermap(point: dict | None = None) -> dict:
     """One real call against a known coordinate. Reports the ACTUAL outcome."""
     if not OPENWEATHERMAP_API_KEY:
         return {"ok": None, "detail": "No key configured, so nothing to check."}
     try:
         resp = requests.get(OPENWEATHERMAP_BASE_URL,
-                            params={"lat": -29.8587, "lon": 31.0218,
+                            params={"lat": (point or PROBE_POINT)["lat"],
+                                    "lon": (point or PROBE_POINT)["lon"],
                                     "appid": OPENWEATHERMAP_API_KEY, "units": "metric"},
                             timeout=10)
         if resp.status_code == 401:
@@ -307,18 +314,20 @@ def _probe_openweathermap() -> dict:
         resp.raise_for_status()
         temp = resp.json().get("main", {}).get("temp")
         return {"ok": True, "status": resp.status_code,
-                "detail": f"Key works. Durban currently {temp} degC."}
+                "detail": f"Key works. {(point or PROBE_POINT)['label']} "
+                          f"currently {temp} degC."}
     except requests.RequestException as exc:
         return {"ok": False,
                 "detail": redact(f"Could not reach OpenWeatherMap: {exc}")}
 
 
-def _probe_open_meteo() -> dict:
+def _probe_open_meteo(point: dict | None = None) -> dict:
+    point = point or PROBE_POINT
     try:
-        reading = _fetch_open_meteo(-29.8587, 31.0218)
+        reading = _fetch_open_meteo(point["lat"], point["lon"])
         if reading is None:
             return {"ok": False, "detail": "Open-Meteo returned nothing usable."}
-        return {"ok": True, "detail": f"Keyless provider works. Durban "
+        return {"ok": True, "detail": f"Keyless provider works. {point['label']} "
                                       f"currently {reading['temp_c']} degC."}
     except Exception as exc:                                     # pragma: no cover
         return {"ok": False, "detail": f"Could not reach Open-Meteo: {exc}"}

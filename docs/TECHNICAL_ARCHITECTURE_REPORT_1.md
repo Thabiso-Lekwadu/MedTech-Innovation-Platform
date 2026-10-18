@@ -1,5 +1,7 @@
 # ColdProof SA: Technical Architecture Report
 
+> **Update, October 2026.** The transformer language model described in earlier versions of this document has been removed, and a machine-learning breakdown-prediction model has been added beside the digital twin (`docs/ML_BREAKDOWN_MODEL.md`). Where this document still mentions the language model, read it as historical.
+
 **Predictive cold-chain integrity for vaccines and perishable medicines, nationally.**
 
 | | |
@@ -72,7 +74,8 @@ framework-free domain library:
 | Batch pipeline | Kedro 0.19.15 (7 pipelines, 27 nodes) | Reproducible national data layer and offline analysis |
 | Persistence | SQLite in WAL mode (schema v5, 12 tables) plus Kedro catalog artefacts | Durable record of readings, forecasts, calibrations, custody chains |
 | Presentation | Django 5.2 web platform (12 tabs shown by role, served by Waitress on 127.0.0.1:8080) with a hand-built Leaflet route map | Signed-in, role-based operator interface with an audit trail |
-| Explanation | Optional local LLM (Qwen2.5-1.5B-Instruct, CPU) with deterministic fallback | Writes briefings about decisions it never makes |
+| Explanation | Deterministic briefing template (`lib/briefing.py`) | Restates decisions the engine has made |
+| Breakdown prediction | scikit-learn gradient-boosted discrete-time survival model, continuously retrained (`lib/breakdown/`) | Which appliance is likely to break down, and when |
 
 Scale of the real data it runs on:
 
@@ -198,7 +201,8 @@ flowchart TB
         CR[custody_record + certificate_pdf + pdf]
         STO[store]
         VAL[validation]
-        AI[ai_advisor]
+        BR[briefing]
+        ML[breakdown: survival model + MLOps]
         FAC[facilities + sa_boundary]
     end
     subgraph Pipeline["Kedro pipelines"]
@@ -239,7 +243,7 @@ or district office with unreliable power and connectivity.
 
 Environment: Python 3.11 managed by `uv` (`requires-python >=3.10,<3.14`).
 Install with `uv sync --extra app --extra web` for the service and platform,
-`--extra geo` to build the road graph, `--extra ai` for the local model. A bare
+`--extra geo` to build the road graph. A bare
 `uv sync` removes the extras, which is a documented trap (section 16).
 
 ### 5.2 Container deployment
@@ -591,14 +595,13 @@ note on what it does not demonstrate. Current result with the national graph:
 **19 PASS, 0 WARN, 0 FAIL, 1 SKIP** (forecast error against real observations,
 which needs a physical probe). Full list in section 15.3.
 
-### 7.14 `ai_advisor.py`: explanation only
+### 7.14 `briefing.py` and `breakdown/`: explanation, and breakdown prediction
 
-Qwen2.5-1.5B-Instruct loaded lazily in-process, CPU only, no cloud call. The
-fence: every figure is passed in; the disposition is decided by `potency.py`
-before the model is called and written into the memo header *outside* the
-generated text; the model is never asked a clinical question; any failure
-returns a deterministic template memo with `ai_available: False`. Removing the
-model changes no disposition.
+`briefing.py` is the deterministic template that the removed language model used
+to sit beside: every figure is passed in, the disposition is decided by
+`potency.py` and restated unchanged, and the "What to do" steps come from the
+verdict. `breakdown/` is the machine-learning breakdown model, its pipelines,
+registry and drift monitoring; see `docs/ML_BREAKDOWN_MODEL.md`.
 
 ### 7.15 `data_sources.py`: the whole network surface in one file
 
@@ -746,7 +749,8 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 | Sensors | `GET /v1/sensors`, `GET /v1/sensors/assess` |
 | Weather | `GET /v1/weather`, `GET /v1/weather/facility/{id}`, `GET /v1/weather/route`, `GET /v1/weather/forecast`, `GET /v1/weather/warnings` (feed; `facility_id`; `origin_id` + `destination_id`; `start` + `end` history up to 31 days; `since`; `include_province`; `refresh`) |
 | Custody | `POST /v1/consignments`, `GET /v1/consignments`, `GET /v1/consignments/{id}`, `POST .../event`, `POST .../seal` (optional `batch_id` seals that batch's own exposure), `GET .../verify`, `POST .../confirm`, `GET .../certificate.pdf` |
-| AI | `GET /v1/ai/status`, `POST /v1/ai/advisory` |
+| Briefing | `POST /v1/briefing` |
+| Breakdown model | `GET /v1/ml/status`, `GET /v1/ml/model`, `GET /v1/ml/models[/{v}]`, `POST /v1/ml/models/{v}/promote`, `GET /v1/ml/predictions[/{id}]`, `POST /v1/ml/predict`, `POST /v1/ml/retrain`, `GET /v1/ml/runs`, `GET|POST /v1/ml/drift[/check]`, `GET|POST /v1/maintenance/breakdowns`, `POST /v1/maintenance/breakdowns/{id}/restore` |
 | Validation | `GET /v1/validation/run`, `GET /v1/validation/markdown`, `GET /v1/validation/forecasts` |
 
 ### 9.2 Status-code conventions
@@ -1163,7 +1167,7 @@ security documents.
 | `COLDPROOF_FORECAST`, `_FORECAST_EVERY`, `_FORECAST_HORIZONS` | on, 6, 0.5,2.0 | Predict-then-check |
 | `COLDPROOF_AUTOREGISTER` | off | Turn unknown ids into appliances (not recommended) |
 | `COLDPROOF_TELEMETRY_FLUSH`, `_TELEMETRY_MAX`, `_REHYDRATE` | 20, 12,000, 2,000 | Stream management |
-| `COLDPROOF_AI_MODEL`, `_AI_MAX_TOKENS` | Qwen2.5-1.5B-Instruct, 700 | Local model |
+| `COLDPROOF_ML_AUTO`, `COLDPROOF_ML_REGISTRY`, `COLDPROOF_ML_CONFIG` | 1, `data/06_models/breakdown`, none | Breakdown model: continuous training, registry, overrides |
 | `OPENWEATHERMAP_API_KEY` (or `OWM_API_KEY`) | none | Optional; Open-Meteo otherwise |
 | `SAWS_CLIENT_ID`, `_CLIENT_SECRET`, `_API_KEY` | none | All three together, or treated as absent |
 | `SAWS_PRODUCTS` | warnings | AfriGIS products the account holds; `forecast` is never called unless listed |

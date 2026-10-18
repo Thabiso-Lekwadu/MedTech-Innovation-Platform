@@ -1,0 +1,36 @@
+{% load cp %}
+{% if error %}<div class="callout error">{{ error }}</div>{% else %}
+<span data-result-mark="sim-stale" hidden></span>
+{% if warn_info.applied %}
+  <div class="callout {% if touched %}warning{% else %}success{% endif %}"><strong>SAWS warnings {% if touched %}applied{% else %}checked{% endif %}{% if warn_info.simulated %} (SIMULATED fixture){% endif %}.</strong> {% for r in touched %}{{ r.asset_id }}: {{ r.warnings.note }}{% if not forloop.last %}; {% endif %}{% empty %}None names these facilities during the interruption.{% endfor %}</div>
+{% elif warn_info.note and warn_info.note != "Not requested." %}<div class="callout info">{{ warn_info.note }}</div>{% endif %}
+
+<h2>What this cause means for the duration</h2>
+<div class="metrics">
+  <div class="metric"><div class="label">You entered <span class="help" title="Treated as the median for an unplanned cause.">?</span></div><div class="value">{% firstof window.expected_hours v.hours %} h</div></div>
+  <div class="metric"><div class="label">Median sampled</div><div class="value">{% if window.duration_hours_p50 is not None %}{{ window.duration_hours_p50|num:2 }} h{% else %}n/a{% endif %}</div></div>
+  <div class="metric"><div class="label">95th percentile <span class="help" title="The duration to hold backup cooling ready for. Planning against the median means being wrong half the time.">?</span></div><div class="value">{% if window.duration_hours_p95 is not None %}{{ window.duration_hours_p95|num:2 }} h{% else %}n/a{% endif %}</div></div>
+  <div class="metric"><div class="label">Distribution <span class="help" title="A published window is symmetric about its stated length. Repair times are multiplicative and strongly right-skewed, so they are drawn lognormally.">?</span></div><div class="value">{% if used.duration_shape == "normal" %}symmetric{% else %}long-tailed{% endif %}</div>{% if used.dispersion is not None %}<span class="delta off">σ = {{ used.dispersion }}</span>{% endif %}</div>
+</div>
+{% if used.cooling_returns is False %}<p class="caption">Cooling does <strong>not</strong> resume when grid power does, the appliance itself has failed, so the duration above is time-to-intervention, not time-to-restoration.</p>{% endif %}
+
+<h2>Triage, the order to act in</h2>
+<p class="caption">A district pharmacist with one cooler box and four hours does not need forty readings. They need an order.</p>
+{% for row in triage %}
+<div class="card {% if row.tag == 'bad' %}tier-act{% elif row.tag == 'warn' %}tier-risk{% elif row.tag == 'ok' %}tier-ok{% endif %}">
+  <strong>{{ row.rank }}. {{ row.asset_id }}</strong> &nbsp; <span class="tag {{ row.tag }}">{{ row.label }}</span><br>
+  <span class="small muted">{% if row.minutes_available is None %}{% if row.window_minutes is not None %}holds through the {{ row.window_minutes|floatformat:0 }}-minute horizon, no breach predicted{% else %}no breach predicted within the horizon{% endif %}{% elif row.window_minutes is not None %}{{ row.minutes_available|floatformat:0 }} minutes of margin against a {{ row.window_minutes|floatformat:0 }}-minute planning horizon{% else %}{{ row.minutes_available|floatformat:0 }} minutes of margin{% endif %} · P(breach) {{ row.prob_breach|default:0|pct:0 }}{% if row.p95_peak_temp_c is not None %} · reaches {{ row.p95_peak_temp_c|num:1 }} °C in the worst 5%{% endif %}</span>
+</div>
+{% endfor %}
+{% if basis %}<p class="caption">Margins are judged against the <strong>{{ basis }}</strong>, not the stated duration. The margin itself is a property of the appliance, the load temperature and the room, an appliance holds for as long as it holds, whatever knocked the power out. What the cause changes is the horizon that margin is measured against, and that is enough to move an appliance between actions.</p>{% endif %}
+
+<h2>Likelihood and severity are different questions</h2>
+<p class="caption">Read these two columns together. At the same stated duration, a long-tailed cause can be <strong>less likely</strong> to breach than a published window and <strong>much worse</strong> when it does, half of all faults are restored sooner than the median, so fewer runs cross the limit at all, but the ones that do run far longer and end far hotter. That is the arithmetic of a skewed distribution, not a defect. A published window, by contrast, lasts its stated length essentially every time, so it breaches almost always and lands in the same place each time.</p>
+<div class="table-scroll"><table class="data"><thead><tr><th>Appliance</th><th>Facility</th><th class="num">Doses</th><th class="num">k (/h)</th><th>Breach limits (°C)</th><th>Limit set by</th><th class="num">P(breach)</th><th class="num">P(freeze)</th><th class="num">Never breached</th><th class="num">Margin (min)</th><th class="num">Peak p95 (°C)</th><th class="num">Peak p99 (°C)</th><th class="num">Heat budget mean</th><th class="num">Heat budget p95</th></tr></thead>
+<tbody>{% for r in results %}<tr><td>{{ r.asset_id }}</td><td>{{ r.facility_id|default:"n/a" }}</td><td class="num">{{ r.doses|default:0|thousands }}</td><td class="num">{{ r.k_per_hour }}</td><td>{{ r.limits.lower_c|default:2.0 }} – {{ r.limits.upper_c|default:8.0 }}</td><td>{{ r.limits.upper_source|default:"n/a" }}</td><td class="num">{{ r.prob_breach|pct:1 }}</td><td class="num">{{ r.prob_freeze|pct:1 }}</td><td class="num">{{ r.no_breach_fraction|default:0|pct:0 }}</td><td class="num">{{ r.safe_margin_minutes|default_if_none:"" }}</td><td class="num">{{ r.p95_peak_temp_c|default_if_none:"" }}</td><td class="num">{{ r.p99_peak_temp_c|default_if_none:"" }}</td><td class="num">{{ r.mean_vvm_budget_consumed|pct:3 }}</td><td class="num">{{ r.p95_vvm_budget_consumed|default:0|pct:3 }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="caption"><em>Never breached</em> is the share of runs in which the load stayed inside its limits for the whole outage. It matters because the time-to-breach percentiles are conditional on breaching: a worst case drawn from 2% of runs is a statement about that 2%, not about the appliance.</p>
+{{ margin_chart }}
+<p class="caption">Same room, same interruption, different answers. The difference is each appliance's own thermal decay constant and phase-change reserve, fitted from its own history where it has one.</p>
+{% if guessed %}<div class="callout warning"><strong>{{ guessed }} of {{ results|length }} of these results rest on UNCALIBRATED parameters.</strong> Those margins are order-of-magnitude guides, not measurements of the appliance in front of you. They become measurements as soon as each appliance lives through one outage with a probe fitted, the system folds that curve in by itself. See the Digital Twins tab.</div>{% endif %}
+{% if bounded %}<div class="callout info"><strong>{{ bounded }} appliance(s) had a learned parameter overridden.</strong> Their twins were calibrated from simulated telemetry only, and the learned value would have LENGTHENED the margin. Simulated data may tighten a margin; it may never loosen one, so the configured value was used instead.</div>{% endif %}
+{% endif %}

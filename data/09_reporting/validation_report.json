@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-20T11:08:16.382259+00:00",
+  "generated_at": "2026-10-06T08:54:08.599247+00:00",
   "checks": [
     {
       "suite": "Potency model",
@@ -47,7 +47,7 @@
       "value": "2.1% error (fitted 1.322 vs true 1.350 /h, R^2=0.9924)",
       "tolerance": "<= 10% error",
       "status": "PASS",
-      "notes": "Synthetic trace with 0.15 degC RMS sensor noise. Demonstrates the estimator, NOT agreement with any real appliance \u2014 that requires the field holdover test (see Open items)."
+      "notes": "Synthetic trace with 0.15 degC RMS sensor noise. Demonstrates the estimator, NOT agreement with any real appliance, that requires the field holdover test (see Open items)."
     },
     {
       "suite": "Storage risk",
@@ -87,7 +87,7 @@
       "value": "clean=True, detected_at_seq=1",
       "tolerance": "clean valid, tamper detected at seq 1",
       "status": "PASS",
-      "notes": "Detects alteration. It does not prevent it, and HMAC is symmetric \u2014 an inter-organisation deployment should move to Ed25519."
+      "notes": "Detects alteration. It does not prevent it, and HMAC is symmetric, an inter-organisation deployment should move to Ed25519."
     },
     {
       "suite": "Custody record",
@@ -95,7 +95,7 @@
       "value": "correct=True, wrong_key=False, altered_head=False",
       "tolerance": "True / False / False",
       "status": "PASS",
-      "notes": "Signing keys sit with the provincial depot, not the reporting facility \u2014 that is what makes the record attributable rather than merely hashed."
+      "notes": "Signing keys sit with the provincial depot, not the reporting facility, that is what makes the record attributable rather than merely hashed."
     },
     {
       "suite": "National coverage",
@@ -111,7 +111,7 @@
       "value": "2.02 degC spread across 8 windows (best 00:00)",
       "tolerance": ">= 1.0 degC spread",
       "status": "PASS",
-      "notes": "Uses a synthetic diurnal ambient curve, not a forecast. Establishes that dispatch timing carries a real decision \u2014 which is the transport contribution this system claims, rather than road choice."
+      "notes": "Uses a synthetic diurnal ambient curve, not a forecast. Establishes that dispatch timing carries a real decision, which is the transport contribution this system claims, rather than road choice."
     },
     {
       "suite": "Routing",
@@ -151,7 +151,7 @@
       "value": "no forecast scored against a physical probe yet",
       "tolerance": "MAE reported with 95% interval coverage",
       "status": "SKIP",
-      "notes": "The system records every prediction and scores it once the appliance has lived through the horizon. Nothing has been scored from real hardware yet, so predictive accuracy is UNMEASURED \u2014 which is not the same as good. Run a probe for longer than one forecast horizon. SKIP is not PASS."
+      "notes": "The system records every prediction and scores it once the appliance has lived through the horizon. Nothing has been scored from real hardware yet, so predictive accuracy is UNMEASURED, which is not the same as good. Run a probe for longer than one forecast horizon. SKIP is not PASS."
     },
     {
       "suite": "National coverage",

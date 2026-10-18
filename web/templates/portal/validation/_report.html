@@ -1,0 +1,13 @@
+{% if error %}<div class="callout error">{{ error }}</div>{% elif report %}
+<div class="metrics">
+  <div class="metric"><div class="label">Pass</div><div class="value">{{ report.tally.PASS|default:0 }}</div></div>
+  <div class="metric"><div class="label">Warn</div><div class="value">{{ report.tally.WARN|default:0 }}</div></div>
+  <div class="metric"><div class="label">Fail</div><div class="value">{{ report.tally.FAIL|default:0 }}</div></div>
+  <div class="metric"><div class="label">Skip</div><div class="value">{{ report.tally.SKIP|default:0 }}</div></div>
+</div>
+<p class="caption"><strong>{{ report.headline }}</strong> Run at {{ report.generated_at|slice:":19" }} UTC.</p>
+<div class="table-scroll tall"><table class="data"><thead><tr><th>Status</th><th>Suite</th><th>Check</th><th>Result</th><th>Tolerance</th></tr></thead>
+<tbody>{% for c in report.checks %}<tr><td><span class="tag {% if c.status == 'PASS' %}ok{% elif c.status == 'FAIL' %}bad{% elif c.status == 'WARN' %}warn{% else %}muted{% endif %}">{{ c.status }}</span></td><td>{{ c.suite }}</td><td>{{ c.metric }}</td><td class="small">{{ c.value }}</td><td class="small">{{ c.tolerance }}</td></tr>{% endfor %}</tbody></table></div>
+<details class="expander" id="val-notes"><summary>What each check does, and does not, demonstrate</summary><div class="body">{% for c in report.checks %}{% if c.notes %}<p><strong>{{ c.metric }}</strong>, {{ c.notes }}</p>{% endif %}{% endfor %}</div></details>
+<p><a class="button secondary" href="{% url 'portal:validation_markdown' %}">Download the report (.md)</a></p>
+{% endif %}

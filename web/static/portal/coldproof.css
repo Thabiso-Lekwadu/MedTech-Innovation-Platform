@@ -111,7 +111,16 @@ hr, .divider { border: 0; border-top: 1px solid var(--line); margin: 1.2rem 0; }
 .delta.off { color: var(--muted); background: var(--surface); }
 .help { cursor: help; color: var(--faint); border: 1px solid var(--line-strong); border-radius: 50%;
         width: 1.05em; height: 1.05em; display: inline-flex; align-items: center; justify-content: center;
-        font-size: .72rem; font-weight: 700; }
+        font-size: .72rem; font-weight: 700; position: relative; }
+.help[data-tip]:hover, .help[data-tip]:focus-visible, .help.open { color: var(--ink); border-color: var(--ink); }
+/* The explanation: shown on hover, on keyboard focus, and on click or tap
+   (app.js toggles .open). Text, not colour, carries it. */
+.help[data-tip]:hover::after, .help[data-tip]:focus-visible::after, .help.open::after {
+  content: attr(data-tip); position: absolute; left: -.4rem; top: calc(100% + .35rem); z-index: 60;
+  width: max-content; max-width: min(22rem, 80vw); white-space: normal; text-align: left;
+  background: var(--ink); color: #fff; font-size: .8rem; font-weight: 400; line-height: 1.4;
+  padding: .5rem .65rem; border-radius: 6px; pointer-events: none; }
+@media print { .help::after { display: none !important; } }
 
 /* --- callouts (st.error / warning / info / success) ---------------------------- */
 .callout { border-radius: var(--radius); padding: .7rem 1rem; margin: 0 0 .8rem;

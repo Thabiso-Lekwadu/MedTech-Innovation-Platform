@@ -62,7 +62,7 @@ def test_posting_to_a_refused_area_is_refused(as_role, service):
 def test_navigation_lists_only_the_role_s_areas(as_role, service):
     client, _ = as_role(CLINICAL)
     html = client.get(reverse("portal:monitor")).content.decode()
-    assert "Cold Chain Monitor" in html and "AI Advisory" in html
+    assert "Cold Chain Monitor" in html and "Guidance" in html
     for label in ("Digital Twin", "Validation Suite", "Dispatch", "Audit Trail", "Users"):
         assert label not in html
 

@@ -1,0 +1,13 @@
+{% load cp %}
+<div class="field"><span class="label-text">Products in this load <span class="help" title="Tick every product travelling together. Each is evaluated at the same temperatures, and the consignment's verdict is set by whichever copes least well, named, so you know what is limiting the load.">?</span></span>
+  <div class="chips" hx-get="{% url 'portal:dispatch_setup' %}" hx-trigger="change" hx-target="#consignment" hx-include="#trip-form">
+  {% for k, p in t.catalogue.items %}<label class="chip"><input type="checkbox" name="products" value="{{ k }}"{% if k in t.chosen %} checked{% endif %}><span>{{ p.label|default:k }}</span></label>{% endfor %}
+  </div></div>
+<div class="cols cols-4">
+{% for ln in line_rows %}
+  <div class="field"><label for="d-{{ ln.key }}">{% firstof ln.p.label ln.key %}, doses <span class="help" title="{{ ln.p.presentation|default:'n/a' }} · window {{ ln.p.storage_window_c.0|default:2 }}–{{ ln.p.storage_window_c.1|default:8 }} °C · {{ ln.p.vvm_class|default:'no VVM' }}">?</span></label>
+    <input id="d-{{ ln.key }}" type="number" name="doses_{{ ln.key }}" min="0" max="1000000" step="50" value="{{ ln.doses }}"></div>
+{% endfor %}
+</div>
+{% if windows %}<div class="callout warning"><strong>These products do not share one storage window</strong> ({% for w in windows %}{{ w.0 }}–{{ w.1 }} °C{% if not forloop.last %} and {% endif %}{% endfor %}). No single transport temperature satisfies all of them equally, so the verdict below is set by the tightest, check which product is named as limiting before deciding the load is fine.</div>{% endif %}
+{% if freezers %}<p class="caption">This load mixes freeze-sensitive products ({{ freezers|join:", " }}) with freeze-tolerant ones ({{ tolerant|join:", " }}). Packing conditioned ice packs against the freeze-sensitive cartons is the classic way a consignment is destroyed while its vial monitors stay unchanged.</p>{% endif %}

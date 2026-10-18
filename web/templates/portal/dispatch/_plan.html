@@ -1,0 +1,33 @@
+{% load cp %}
+{% if error %}<div class="callout warning">{{ error }}</div>{% elif plan %}
+{% if forecast.is_forecast %}<p class="caption">Forecast: <strong>{{ forecast.source }}</strong>, {{ forecast.hours }} hourly readings covering {{ forecast.days }} days, {{ forecast.min_temp_c|default:0|num:1 }}–{{ forecast.max_temp_c|default:0|num:1 }} °C along the route.</p>
+{% else %}<div class="callout error"><strong>This is not a forecast.</strong> {{ forecast.note }}</div>{% endif %}
+{% if warn.used and warn.matched_to_route %}
+<div class="callout warning"><strong>{{ warn.note }}</strong>{% if warn.simulated %} These are SIMULATED warnings from the fixture file, not issued by SAWS.{% endif %}</div>
+<details class="expander" id="plan-warn"><summary>SAWS warnings on this route ({{ warn.matched_to_route }})</summary><div class="body"><div class="table-scroll"><table class="data"><thead><tr><th>Event</th><th>Level</th><th>Colour</th><th>From</th><th>Until</th><th>Area</th><th>Why it applies</th></tr></thead><tbody>{% for w in warn.warnings %}<tr><td>{{ w.event }}</td><td>{{ w.level|default:"n/a" }}</td><td>{{ w.colour|default:"n/a" }}</td><td>{{ w.start_time|stamp }}</td><td>{{ w.expires|stamp }}</td><td>{{ w.area|default:"n/a" }}</td><td>{{ w.match_detail|default:"n/a" }}</td></tr>{% endfor %}</tbody></table></div></div></details>
+{% elif warn.note %}<p class="caption">{{ warn.note }}</p>{% endif %}
+{% if summary.headline %}<div class="callout {% if summary.best.doses_at_discard %}error{% else %}success{% endif %}">{{ summary.headline }}</div>{% endif %}
+{% if best %}
+<div class="metrics">
+  <div class="metric"><div class="label">Depart</div><div class="value sm">{{ best.depart_label }}</div></div>
+  <div class="metric"><div class="label">Peak cargo</div><div class="value">{{ best.peak_cargo_temp_c|num:1 }} °C</div></div>
+  <div class="metric"><div class="label">Mean ambient</div><div class="value">{{ best.mean_ambient_c|num:1 }} °C</div></div>
+  <div class="metric"><div class="label">Limited by <span class="help" title="The product in this load that copes least well. A mixed consignment is exactly as good as its most vulnerable line.">?</span></div><div class="value sm">{{ best.limiting_product_label|default:"n/a" }}</div></div>
+  <div class="metric"><div class="label">Safe slots <span class="help" title="Slots where every product in the load arrives usable with nothing discarded.">?</span></div><div class="value">{{ summary.safe_slots|default:0 }}/{{ summary.slots|default:0 }}</div></div>
+</div>
+<div class="table-scroll tall"><table class="data"><thead><tr><th class="num">Rank</th><th>Depart</th><th class="num">Days ahead</th><th class="num">Mean ambient (°C)</th><th class="num">Max ambient (°C)</th><th class="num">Peak cargo (°C)</th><th class="num">Arrival (°C)</th><th>Disposition</th><th>Limited by</th><th class="num">Doses lost</th><th class="num">Heat budget</th><th>Freeze risk</th><th>SAWS warnings</th><th>Advised</th></tr></thead>
+<tbody>{% for s in slots %}<tr><td class="num">{{ s.rank }}</td><td>{{ s.depart_label }}</td><td class="num">{{ s.days_ahead }}</td><td class="num">{{ s.mean_ambient_c }}</td><td class="num">{{ s.max_ambient_c }}</td><td class="num">{{ s.peak_cargo_temp_c }}</td><td class="num">{{ s.arrival_temp_c }}</td><td><span class="tag {{ s.disposition|disp_class }}">{{ s.disposition }}</span></td><td>{{ s.limiting_product_label }}</td><td class="num">{{ s.doses_at_discard }}</td><td class="num">{{ s.vvm_budget_used_pct|pctv:3 }}</td><td>{% if s.any_freeze %}yes{% endif %}</td><td>{% for w in s.warnings %}{{ w.event }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td>{% if s.not_advised %}NO{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{{ slot_chart }}
+<p class="caption">Same road, same van, same load, only the departure slot changes. The spread across this chart is what timing is worth, and it is free.</p>
+<p><a class="button secondary" href="{% url 'portal:plan_csv' %}">Download the plan (.csv)</a></p>
+{% if hourly_chart %}
+<details class="expander" id="plan-hourly"><summary>The forecast this plan was built on</summary><div class="body">{{ hourly_chart }}
+<p class="caption">Averaged hour by hour between the origin and the destination. A 380 km leg can span a coastal depot and an interior clinic ten degrees apart, so planning the whole drive against the depot's weather is how a van leaves into conditions nobody looked up.</p></div></details>
+{% endif %}
+<details class="expander" id="plan-all-exp"><summary>Compare every condition side by side</summary><div class="body">
+<p class="caption">The same slots, re-scored under each scenario. A departure that is optimal as forecast and catastrophic if the refrigeration fails is worth knowing about before the van leaves.</p>
+<form hx-post="{% url 'portal:plan_all' %}" hx-target="#plan-all" hx-include="#trip-form, #plan-form"><button type="submit" class="secondary">Run every condition</button> <span class="spinner">Running each scenario…</span></form>
+<div id="plan-all"></div>
+</div></details>
+{% else %}<div class="callout warning">No departure slot fell inside the working window. Widen the earliest/latest hours.</div>{% endif %}
+{% endif %}

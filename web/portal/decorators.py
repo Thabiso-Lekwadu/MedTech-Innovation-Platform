@@ -19,7 +19,9 @@ from django.shortcuts import redirect, render
 from accounts.models import TrainingAcknowledgement
 from audit.service import record
 
-from .rbac import AREAS_BY_KEY, MANAGER, PERMISSIONS, TRAINING_STATEMENT_VERSION, can, roles_of
+from . import scope
+from .rbac import (ADMINISTRATOR, AREAS_BY_KEY, MANAGER, PERMISSIONS, TRAINING_STATEMENT_VERSION,
+                   can, roles_of)
 
 
 def is_partial(request) -> bool:
@@ -47,6 +49,14 @@ def area(key: str, *, permission: str | None = None, audit_view: bool = True):
                 template = "portal/denied_part.html" if is_partial(request) else "portal/denied.html"
                 return render(request, template,
                               {"area": spec, "permission": PERMISSIONS[missing]}, status=403)
+            if key in scope.SCOPED_AREAS:
+                scope.sync_session(request)
+                ref = scope.reference()
+                if (ref["answered"] and not ref["configured"]
+                        and ADMINISTRATOR not in roles_of(request.user)):
+                    template = ("portal/not_configured_part.html" if is_partial(request)
+                                else "portal/not_configured.html")
+                    return render(request, template, {"area": spec}, status=409)
             if (spec.needs_training and MANAGER in roles_of(request.user)
                     and not TrainingAcknowledgement.objects.filter(
                         user=request.user, area=spec.key,

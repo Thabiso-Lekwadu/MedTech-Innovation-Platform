@@ -70,6 +70,9 @@ TRAINING_DOCS = {
                                         "Training: Interruption Simulator", (MANAGER, ADMINISTRATOR)),
     "training-dispatch-and-routing": ("TRAINING_DISPATCH_AND_ROUTING.md",
                                       "Training: Dispatch & Routing", (MANAGER, ADMINISTRATOR)),
+    "guide-consignment-and-signing": ("GUIDE_CONSIGNMENT_AND_SIGNING.md",
+                                      "Guide: sending a consignment and signing for it",
+                                      (MANAGER, ADMINISTRATOR)),
 }
 #: The guide behind each training gate.
 TRAINING_GUIDES = {"simulation": "training-interruption-simulator",

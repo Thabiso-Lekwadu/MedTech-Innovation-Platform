@@ -57,14 +57,17 @@ urlpatterns = [
     path("dispatch/custody/seal/", v.custody_seal, name="custody_seal"),
     path("dispatch/custody/confirm/", v.custody_confirm, name="custody_confirm"),
     path("dispatch/custody/verify/", v.custody_verify, name="custody_verify"),
+    path("dispatch/custody/open/", v.custody_open, name="custody_open"),
+    path("dispatch/custody/vehicle/", v.custody_vehicle, name="custody_vehicle"),
     path("dispatch/custody/clear/", v.custody_clear, name="custody_clear"),
     path("dispatch/certificate.<str:fmt>", v.certificate, name="certificate"),
 
     # 5. Weather & Ambient
     path("weather/", v.weather, name="weather"),
     path("weather/facility/", v.facility_weather, name="facility_weather"),
+    path("weather/en-route/", v.en_route_weather, name="en_route_weather"),
 
-    # 6. AI Advisory
+    # 6. Guidance
 
     # 7. Validation
     path("validation/", v.validation, name="validation"),
@@ -81,6 +84,8 @@ urlpatterns = [
     path("actions/<str:ref>/", v.action_detail, name="action_detail"),
     path("actions/<str:ref>/print/", v.action_print, name="action_print"),
     path("system/", v.system, name="system"),
+    path("system/reference/candidates/", v.reference_candidates, name="reference_candidates"),
+    path("system/reference/set/", v.reference_set, name="reference_set"),
     path("data/", v.data, name="data"),
     path("data/export.csv", v.data_csv, name="data_csv"),
     path("audit/", v.audit, name="audit"),

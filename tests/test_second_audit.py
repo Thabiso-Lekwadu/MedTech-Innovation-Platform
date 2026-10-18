@@ -305,7 +305,7 @@ def test_an_empty_appliance_asks_for_nothing(api):
     ids = [c["asset_id"] for c in api.get(
         "/v1/dispatch/candidates", params={"max_tier": 3}).json()["candidates"]]
     assert "AUD-7" not in ids
-    memo = api.post("/v1/ai/advisory", json={"asset_id": "AUD-7"}).json()
+    memo = api.post("/v1/briefing", json={"asset_id": "AUD-7"}).json()
     assert "holds no recorded stock" in str(memo)
     sim = api.post("/v1/storage/simulate", json={"asset_ids": ["AUD-7"],
                                                  "expected_hours": 6, "trials": 100}).json()
@@ -356,5 +356,5 @@ def test_the_seal_checks_what_it_is_given(api):
 
 def test_an_unsealed_consignment_is_never_called_usable(api):
     _chain(api, "AUD-C3")
-    memo = api.post("/v1/ai/advisory", json={"consignment_id": "AUD-C3"}).json()
+    memo = api.post("/v1/briefing", json={"consignment_id": "AUD-C3"}).json()
     assert "not been assessed" in str(memo)

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}New action request{% endblock %}
+{% block content %}
+<h1>New action request</h1>
+{% if service_error %}<div class="callout error">{{ service_error }}</div>{% else %}
+<div class="callout info"><strong>Two kinds of action.</strong> <strong>Protective</strong>: do it now to protect the stock, then record it here; a Manager reviews and signs it afterwards. Never wait for approval to move stock out of a failing fridge. <strong>Executive</strong>: a decision about the stock or the appliance. Submit it here and <strong>do not carry it out until a Manager has approved it</strong>.</div>
+
+{% if asset and guide %}
+<section class="guide-panel level-{{ guide.level }}">
+  <h2>What the monitor shows for {{ asset.asset_id }}</h2>
+  <p class="lead">{{ guide.summary }}</p>
+  <p class="caption">Temperature {{ asset.last_temp_c|num:1 }} °C · verdict {{ asset.disposition|upper }} · {{ asset.doses|default:0|thousands }} doses. This is captured with your request, exactly as it is now.</p>
+</section>
+{% endif %}
+
+<form method="post" class="stack">{% csrf_token %}
+  <div class="cols cols-2">
+    <div class="field"><label for="id_asset_id">Appliance</label>{{ form.asset_id }}{{ form.asset_id.errors }}</div>
+    <div class="field"><label for="id_action">Action</label>{{ form.action }}{{ form.action.errors }}</div>
+    <div class="field"><label for="id_batch_id">Batch (optional)</label>{{ form.batch_id }}</div>
+    <div class="field"><label for="id_doses">Doses affected (optional)</label>{{ form.doses }}{{ form.doses.errors }}</div>
+    <div class="field"><label for="id_destination">Destination (for transfer or return)</label>{{ form.destination }}{{ form.destination.errors }}</div>
+    <div class="field"><label for="id_urgency">Urgency</label>{{ form.urgency }}</div>
+  </div>
+  <p class="hint">Protective: move to cooler, quarantine, backup cooling, report a fault. Executive (needs approval first): discard, release REVIEW stock, transfer, return to depot, take out of service.</p>
+  <div class="field"><label for="id_observations">What you saw and why this action</label>{{ form.observations }}{{ form.observations.errors }}
+    <p class="hint">For example: "Fridge alarm at 13:40, door seal torn, temperature 9.1 °C and rising. Moved 300 BCG doses to cooler box CB-2 at 13:45." Do not write patient names, ID numbers or anyone's health information.</p></div>
+  <label class="check"><input type="checkbox" name="done" id="id_done"{% if form.done.value %} checked{% endif %}> <span>For a <strong>protective</strong> action: I have done this, or am doing it now.</span></label>{{ form.done.errors }}
+  <div class="actions"><button type="submit">Submit</button><a href="{% url 'portal:actions' %}">Cancel</a></div>
+</form>
+{% endif %}
+{% endblock %}

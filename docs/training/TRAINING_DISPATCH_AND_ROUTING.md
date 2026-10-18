@@ -1,6 +1,6 @@
 # ColdProof SA training: Dispatch & Routing
 
-Training statement version 2026-09-24. For Managers, before first use of the
+Training statement version 2026-10-06. For Managers, before first use of the
 Dispatch & Routing tab. About 40 minutes, including the practice runs.
 
 When you finish this guide you tick the box on the training screen. The
@@ -44,8 +44,9 @@ most urgent first, with their doses and margin.
 
 - **Origin**: where the stock is now. Type part of a name in the search box to
   narrow the list.
-- **Destination (drop point)**: where it is going. Any facility in the national
-  register can be chosen.
+- **Destination (drop point)**: where it is going. Any facility in the
+  country can be chosen. The **origin** starts at the facility this
+  installation monitors; a consignment must leave from it or arrive at it.
 - **Consignment**: tick the products in the load. The doses box for each
   appears below. The strictest product in the load governs the verdict.
 
@@ -54,7 +55,10 @@ road from the origin when you do not yet know where to take the stock.
 
 ## 4. Evaluate the trip
 
-1. **Expected stop time (hours)**: how long the vehicle will stand still on the
+1. **Day of travel** and **Departure hour**: the day the vehicle will drive.
+   The SAWS warnings issued for that day on this route are applied to the
+   simulation. Leave it on today to plan a departure now.
+2. **Expected stop time (hours)**: how long the vehicle will stand still on the
    way, for example loading and a fuel stop.
 2. **Cargo**: the container, for example an active refrigerated van or a cooler
    box. It decides how fast the load warms.
@@ -64,6 +68,15 @@ Read the result from the top:
 
 - **Distance**, **Drive time**, **Arrival temp**, **Peak temp** and
   **Disposition** (USABLE, REVIEW or DISCARD).
+- **Why each product got its result**: the reasons per product, including any
+  SAWS warning for that day and the road estimate. A load that leaves its
+  storage window at any point is REVIEW, never USABLE, even if little of its
+  heat budget was used.
+- **Road quality estimate (from map data)**: a score out of 100 with a
+  confidence. It comes from OpenStreetMap map data, which is static: it knows
+  nothing about closures, potholes, accidents or traffic. Unknown road surface
+  counts against the score, never for it, and a worse road is simulated as
+  extra stopped or slow time.
 - A yellow **Straight-line estimate** box means the national road network was
   not available and the distance is a flagged estimate, not a road route.
 - The **map** colours the route by predicted cargo temperature. **Run the trip**
@@ -100,14 +113,25 @@ This part produces the signed certificate. The full explanation is in
 2. **Add an event**: choose `leg_summary` and press **Append**. That puts the
    evaluated trip into the record. Add `excursion` or `intervention` only if
    something actually happened.
-3. **Seal at dispatch**: check **Consigned to** names the destination, then
-   seal. The record is closed and signed by the depot. The certificate is now
-   provisional: it shows the journey but not the verdict.
-4. **At the receiving clinic**: **Confirm at facility**, paste the clinic's
-   **Receiving facility key**, type **Received by**, and press **Confirm
-   delivery**. The certificate becomes final and shows the verdict.
-5. **Verify**, then download the certificate as PDF (to read) and JSON (the
+3. **Seal at dispatch**: the panel shows the **Simulated risk before
+   dispatch** for this consignment's own origin and destination. It must have
+   been evaluated first. A DISCARD result cannot be sealed; a REVIEW result
+   needs the box confirming the pharmacist was consulted. Sealing writes the
+   risk you saw into the record (`risk_assessment`), then closes it and signs
+   it with the depot key. The certificate is now provisional.
+4. **Tracker** (optional): type the id of the tracker carrying the load and
+   press **Assign tracker**. The Weather tab then shows the warnings for each
+   place it passes.
+5. **At the receiving facility**: the **receiving facility's Manager** (a
+   Manager whose home facility is the destination, and not the person who
+   sealed it) opens the consignment, types the facility's **Receiving
+   facility key** and the current code from their **authenticator app**, and
+   presses **Sign and confirm delivery**. The certificate becomes final.
+6. **Verify**, then download the certificate as PDF (to read) and JSON (the
    file a verifier checks).
+
+The step-by-step version for staff is "Guide: sending a consignment and
+signing for it" in Help & training.
 
 When the stock arrives, the clinic types the consignment ID into **Arrived on
 consignment** as they record the delivery on the Cold Chain Monitor. The
@@ -152,4 +176,4 @@ Open Dispatch & Routing. The platform shows the training statement. Tick the
 box to confirm you have completed this training and understand that the tab
 supports your judgement and does not replace provincial policy or a
 pharmacist's decision. The confirmation is written to the audit trail with your
-name, the time and statement version 2026-09-24.
+name, the time and statement version 2026-10-06.

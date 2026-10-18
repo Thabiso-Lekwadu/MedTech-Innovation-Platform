@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Help & training{% endblock %}
+{% block content %}
+<h1>Help &amp; training</h1>
+<p class="caption">The manuals, training guides and printable forms for ColdProof SA. The same files are in the project folder under <code>docs/training/</code>, so the copy you print and the copy on screen are always the same.</p>
+
+<h2>For your role{% if role %}: {{ role }}{% endif %}</h2>
+<ul class="doc-list">
+{% for d in mine %}<li><a href="{% url 'portal:help_doc' d.slug %}">{{ d.title }}</a> <span class="caption mono">{{ d.file }}</span></li>{% endfor %}
+</ul>
+{% if other %}
+<h2>Other roles</h2>
+<ul class="doc-list">
+{% for d in other %}<li><a href="{% url 'portal:help_doc' d.slug %}">{{ d.title }}</a> <span class="caption mono">{{ d.file }}</span></li>{% endfor %}
+</ul>
+{% endif %}
+
+<h2>Printable forms</h2>
+<p class="caption">Kept in <code>docs/training/forms/</code>. Word to fill in on a computer, PDF to print. The platform also records each Manager's on-screen training confirmation; the signed form is the facility's own record that the training took place.</p>
+<div class="table-scroll"><table class="data"><thead><tr><th>Form</th><th>What it is for</th><th>Download</th></tr></thead><tbody>
+{% for name, title, why in forms %}<tr><td><strong>{{ title }}</strong></td><td>{{ why }}</td>
+<td class="nowrap"><a href="{% url 'portal:help_form' name 'docx' %}">Word</a> · <a href="{% url 'portal:help_form' name 'pdf' %}">PDF</a></td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Other guides in the project folder</h2>
+<ul class="doc-list plain">
+  <li><strong>Issuing a certificate</strong> (plain-English quick start): <span class="mono">docs/CERTIFICATE.md</span></li>
+  <li><strong>Where every key and setting goes</strong>: <span class="mono">docs/CONFIGURATION.md</span></li>
+  <li><strong>Starting the system, in order</strong>: <span class="mono">docs/RUN_ORDER.md</span></li>
+</ul>
+{% endblock %}

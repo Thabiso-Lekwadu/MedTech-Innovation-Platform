@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}System{% endblock %}
+{% block content %}
+<h1>System</h1>
+<p class="caption">What the platform and the service have actually loaded. Keys are never shown: the service reports each by its last four characters and length, which is enough to tell two keys apart and not enough to use one. After changing <code>.env</code>, restart <strong>both</strong> terminals, then check here.</p>
+
+<h2>Reference place (the facility this installation monitors)</h2>
+{% if ref.configured %}
+<dl class="facts">
+  <dt>Monitoring</dt><dd>{{ ref.reference.name }} <span class="mono">{{ ref.reference.facility_id }}</span> ({{ ref.appliances_monitored|default:0 }} appliance{{ ref.appliances_monitored|default:0|pluralize }} registered)</dd>
+  <dt>Name shown</dt><dd>{{ ref.reference.city_label }}</dd>
+  <dt>SAWS warning areas</dt><dd>{{ ref.reference.saws_areas|join:", "|default:"none named: warnings match on the facility's name and town only" }}</dd>
+  <dt>Set by</dt><dd>{{ ref.reference.set_by|default:"?" }}, {{ ref.reference.set_at|default:"" }} (version {{ ref.reference.version }})</dd>
+</dl>
+{% else %}
+<div class="callout warning"><strong>No reference place is set.</strong> Until one is, Managers and Clinical Users cannot open the stock tabs, and this installation is not limited to one facility's stock.</div>
+{% endif %}
+<details class="expander"><summary>{% if ref.configured %}Change the reference place{% else %}Set the reference place{% endif %}</summary><div class="body">
+<p class="caption">Pick the hospital, clinic or depot whose stock this installation monitors. Everyone then sees only that facility's fridges, stock and consignments (those leaving from it or arriving at it). Stock can still be sent to any facility in the country. Changing it takes effect at once: the simulated feed stops, and nothing of the previous facility's stock is shown again. Records are not deleted.</p>
+<form method="post" action="{% url 'portal:reference_set' %}" class="cols cols-2">{% csrf_token %}
+  <div class="field"><label for="ref-q">Search hospital, clinic or depot</label><input id="ref-q" type="search" name="q" placeholder="e.g. Robert Mangaliso Sobukwe" hx-get="{% url 'portal:reference_candidates' %}" hx-trigger="input changed delay:350ms" hx-target="#ref-sel" hx-include="this"></div>
+  <div class="field"><label for="ref-sel">Facility this installation monitors</label><select id="ref-sel" name="facility_id" required>{% if ref.configured %}<option value="{{ ref.reference.facility_id }}">{{ ref.reference.name }} · {{ ref.reference.facility_id }}</option>{% else %}<option value="">Type in the search box</option>{% endif %}</select></div>
+  <div class="field"><label for="ref-c">Name shown (optional)</label><input id="ref-c" type="text" name="city_label" maxlength="80" value="{{ ref.reference.city_label|default:'' }}" placeholder="e.g. Kimberley Hospital"></div>
+  <div class="field"><label for="ref-a">SAWS warning areas (comma-separated, optional)</label><input id="ref-a" type="text" name="saws_areas" value="{{ ref.reference.saws_areas|join:', ' }}" placeholder="e.g. Sol Plaatje, Kimberley"><span class="hint">The municipality and town the facility is in, as SAWS writes them. Known names for the chosen facility are added automatically.</span></div>
+  <div class="actions"><button type="submit">Save reference place</button></div>
+</form>
+{% if ref.history|length > 1 %}<p class="caption">Earlier: {% for h in ref.history|slice:"1:" %}{{ h.facility_id }} ({{ h.set_at|slice:":10" }}){% if not forloop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+</div></details>
+
+<h2>Where settings live</h2>
+<dl class="facts">
+  <dt>Keys and switches</dt><dd class="mono">{{ platform.env_file }}</dd>
+  <dt>Weather provider keys (alternative)</dt><dd class="mono">{{ platform.credentials_file }}</dd>
+  <dt>Platform database</dt><dd class="mono">{{ platform.db }}</dd>
+  <dt>Service address</dt><dd class="mono">{{ platform.backend }}</dd>
+</dl>
+<p class="caption">The full list of settings, with what each does, is in <code>docs/CONFIGURATION.md</code>.</p>
+
+{% if health %}
+<h2>The service</h2>
+<div class="metrics">
+  <div class="metric"><div class="label">Status</div><div class="value sm">{{ health.status }}</div>{% if health.service_auth == "token" %}<span class="delta good">token required</span>{% else %}<span class="delta bad">open to any caller</span>{% endif %}</div>
+  <div class="metric"><div class="label">Road graph</div><div class="value sm">{% if health.graph_loaded %}loaded, {{ health.graph_meta.edges_main|thousands }} edges{% else %}not loaded{% endif %}</div></div>
+  <div class="metric"><div class="label">Weather provider in use</div><div class="value sm">{{ health.weather_provider }}</div></div>
+  <div class="metric"><div class="label">Durable store</div><div class="value sm">schema v{{ health.store.schema_version }}</div><span class="delta off">{{ health.store.readings_total|default:0|thousands }} readings, {{ health.store.readings_from_real_instruments|default:0|thousands }} from real probes</span></div>
+</div>
+{% if health.degraded %}<div class="callout warning"><strong>Running below full capability in {{ health.degraded|length }} way{{ health.degraded|length|pluralize }}:</strong><ul>{% for d in health.degraded %}<li>{{ d }}</li>{% endfor %}</ul></div>{% endif %}
+{% endif %}
+
+{% if creds %}
+<h2>Provider keys</h2>
+<div class="actions"><a class="button secondary" href="?probe=1">Test every key now (one real call each)</a>{% if probe %}<span class="tag info">tested just now</span>{% endif %}</div>
+<div class="table-scroll"><table class="data"><thead><tr><th>Provider</th><th>Configured</th><th>Read from</th><th>Key</th><th>Working</th><th>Notes</th></tr></thead><tbody>
+<tr><td>OpenWeatherMap</td><td>{{ creds.openweathermap.configured|yesno:"yes,no" }}</td><td>{{ creds.openweathermap.source|default:"" }}</td><td class="mono">{{ creds.openweathermap.fingerprint|default:"" }}</td><td>{% if creds.openweathermap.live_check %}{{ creds.openweathermap.live_check.ok|yesno:"yes,NO,untested" }} {{ creds.openweathermap.live_check.detail|default:"" }}{% else %}untested{% endif %}</td><td class="small">{{ creds.openweathermap.note }}</td></tr>
+<tr><td>SAWS (warnings)</td><td>{{ creds.saws.configured|yesno:"yes,no" }}</td><td>{{ creds.saws.source|default:"" }}</td><td class="mono">{{ creds.saws.fingerprint|default:"" }}</td><td>{% if creds.saws.live_check %}{{ creds.saws.live_check.ok|yesno:"yes,NO,untested" }} {{ creds.saws.live_check.detail|default:"" }}{% else %}untested{% endif %}</td><td class="small">{{ creds.saws.note }}</td></tr>
+<tr><td>Open-Meteo</td><td>keyless</td><td></td><td></td><td>{% if creds.open_meteo.live_check %}{{ creds.open_meteo.live_check.ok|yesno:"yes,NO,untested" }}{% else %}untested{% endif %}</td><td class="small">{{ creds.open_meteo.note }}</td></tr>
+<tr><td>MQTT broker</td><td>{% if creds.mqtt.host %}yes{% else %}no{% endif %}</td><td>.env</td><td class="mono">{{ creds.mqtt.host|default:"" }}</td><td>n/a</td><td class="small">{{ creds.mqtt.note }}</td></tr>
+<tr><td>Custody signing key</td><td>{% if creds.signing_key.configured %}yes{% else %}<strong>no, demo key in use</strong>{% endif %}</td><td>.env</td><td></td><td>n/a</td><td class="small">{{ creds.signing_key.note }}</td></tr>
+</tbody></table></div>
+{% endif %}
+
+<h2>Platform keys</h2>
+<div class="table-scroll"><table class="data"><thead><tr><th>Setting</th><th>What it does</th><th>Set</th></tr></thead><tbody>
+{% for name, why, ok in platform_keys %}<tr><td class="mono">{{ name }}</td><td>{{ why }}</td><td>{% if ok %}<span class="tag ok">set</span>{% else %}<span class="tag bad">missing</span>{% endif %}</td></tr>{% endfor %}
+<tr><td class="mono">COLDPROOF_RECEIVER_KEY_&lt;FACILITY&gt;</td><td>Countersigns a delivery at that facility</td><td>{% for r in receiver_keys %}<span class="tag ok">{{ r }}</span> {% empty %}<span class="tag warn">none: derived demo keys in use</span>{% endfor %}</td></tr>
+</tbody></table></div>
+
+
+<h2>Platform settings</h2>
+<dl class="facts">
+  <dt>Allowed host names</dt><dd>{{ platform.hosts }}</dd>
+  <dt>HTTPS</dt><dd>{% if platform.https %}on{% else %}off (this computer only){% endif %}</dd>
+  <dt>Session</dt><dd>{{ platform.idle }} minutes idle, {{ platform.absolute }} hours at most</dd>
+  <dt>Lockout</dt><dd>{{ platform.lockout }}</dd>
+  <dt>Sign-in rate limit</dt><dd>{{ platform.rate }}</dd>
+</dl>
+{% endblock %}

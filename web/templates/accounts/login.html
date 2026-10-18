@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="signin">
+<h1>Sign in</h1>
+<p class="muted">Access is for authorised facility, depot and programme staff. Every sign-in and every page viewed is recorded.</p>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+  <label for="id_username">Username</label>{{ form.username }}{{ form.username.errors }}
+  <label for="id_password">Password</label>{{ form.password }}{{ form.password.errors }}
+  <div class="actions"><button type="submit">Sign in</button></div>
+</form>
+<p class="small muted">Forgotten your password or locked out? Ask your ColdProof administrator. Managers and administrators also need an authenticator app.</p>
+<p class="small"><a href="{% url 'accounts:privacy_notice' %}">Privacy notice</a>: what the platform keeps about you and why.</p>
+</div>
+{% endblock %}

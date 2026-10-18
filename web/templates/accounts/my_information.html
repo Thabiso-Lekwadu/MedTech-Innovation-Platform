@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}My information{% endblock %}
+{% block content %}
+<h1>My information</h1>
+<p class="caption">Everything the platform's database keeps about you, your choices, and a copy you can download (POPIA sections 23 and 24).</p>
+
+<h2>Your account</h2>
+<dl class="facts">
+  <dt>Username</dt><dd>{{ data.account.username }}</dd>
+  <dt>Name</dt><dd>{% if data.account.first_name or data.account.last_name %}{{ data.account.first_name }} {{ data.account.last_name }}{% else %}not given{% endif %} <span class="caption">(ask the Administrator to correct it)</span></dd>
+  <dt>Role</dt><dd>{{ data.account.roles|join:", " }}</dd>
+  <dt>Email</dt><dd>{{ data.account.email|default:"none kept" }}</dd>
+  <dt>Staff number</dt><dd>{{ data.account.staff_number_stored }}</dd>
+  <dt>Authenticator app</dt><dd>{% if data.account.authenticator_set_up %}set up{% else %}not set up{% endif %}</dd>
+  <dt>Account created</dt><dd>{{ data.account.date_joined|slice:":10" }}</dd>
+</dl>
+
+<h2>Records that name you</h2>
+<dl class="facts">
+  <dt>Audit trail entries</dt><dd>{{ data.audit_trail.entries }} (the most recent 200 are in the download)</dd>
+  <dt>Training confirmations</dt><dd>{{ data.training_confirmations|length }}</dd>
+  <dt>Action requests you made</dt><dd>{{ data.action_requests_made|length }}</dd>
+  <dt>Action requests you signed</dt><dd>{{ data.action_requests_signed|length }}</dd>
+  <dt>Privacy choices on record</dt><dd>{{ data.privacy_decisions|length }}{% if decision %}, latest {{ decision.decided_at|date:"j F Y, H:i" }} (notice {{ decision.notice_version }}){% endif %}</dd>
+</dl>
+<form method="post">{% csrf_token %}<input type="hidden" name="download" value="1"><button type="submit" class="secondary">Download a copy of my information (PDF)</button></form>
+
+<h2>Your optional consents</h2>
+<form method="post" class="stack privacy-form">{% csrf_token %}<input type="hidden" name="acknowledged" value="on">
+  <label class="check"><input type="checkbox" name="consent_email" value="on"{% if form.consent_email.value %} checked{% endif %}> <span>Keep my email address, to contact me about my account.</span></label>
+  <div class="field"><label for="m-email">Email address</label><input id="m-email" type="email" name="email" value="{{ form.email.value|default:'' }}">{{ form.email.errors }}</div>
+  <label class="check"><input type="checkbox" name="consent_staff_number" value="on"{% if form.consent_staff_number.value %} checked{% endif %}> <span>Keep my staff number, scrambled.</span></label>
+  <div class="field"><label for="m-staff">Staff number {% if existing_staff %}(one is kept; leave blank to keep it){% endif %}</label><input id="m-staff" type="text" name="staff_number" autocomplete="off">{{ form.staff_number.errors }}</div>
+  <p class="caption">Untick a box and save to withdraw consent: the value is deleted at once, and the withdrawal is recorded.</p>
+  <div class="actions"><button type="submit">Save my choices</button></div>
+</form>
+
+<details class="expander"><summary>Read the privacy notice again</summary><div class="body">{% include "accounts/_privacy_body.html" %}</div></details>
+{% endblock %}

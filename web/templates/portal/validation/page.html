@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Validation{% endblock %}
+{% block content %}
+<h1>Validation &amp; Evidence</h1>
+<p class="caption">Failures and skips are reported, not suppressed. A SKIP is not a PASS.</p>
+<div class="callout info">This tab exists because the predecessor project's most credible artefact was a validation report that showed <strong>two failing checks with their root-cause analysis</strong>. An applicant who shows a failing test is more believable than one who shows only green ticks.</div>
+<form hx-post="{% url 'portal:validation_run' %}" hx-target="#report-box"><button type="submit">Run the validation suite</button> <span class="spinner">Running twenty checks…</span></form>
+<div id="report-box">{% if report %}{% include "portal/validation/_report.html" %}{% else %}<div class="callout info">Run the suite to generate a report you can submit as evidence.</div>{% endif %}</div>
+<hr>
+<h2>Predict, then check, the system's own accuracy</h2>
+<p class="caption">Every few readings, each appliance's twin writes down what that appliance will be at +30 minutes and +2 hours, with the uncertainty band it gave. When the appliance has lived through that horizon, the real reading nearest the target time is matched to the prediction and the error recorded. These are measurements of this instance's predictions, not a claim about the method in general.</p>
+<form class="cols cols-3" hx-get="{% url 'portal:forecasts' %}" hx-target="#fc-box" hx-trigger="load, change">
+  <div class="field"><label for="fc-asset">Appliance</label><select id="fc-asset" name="asset"><option value="">All appliances</option>{% for i in asset_ids %}<option>{{ i }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="fc-regime">Regime <span class="help" title="excursion keeps only forecasts where the model committed to a temperature materially different from the starting one. That is the honest headline. steady is a working fridge staying put, correct almost by default.">?</span></label><select id="fc-regime" name="regime">{% for r in regimes %}<option>{{ r }}</option>{% endfor %}</select></div>
+  <div class="field"><input type="hidden" name="hardware" value="off"><label class="check"><input type="checkbox" name="hardware" value="on" checked> Real probes only <span class="help" title="Off, this pools in forecasts scored against simulated readings. Those measure the simulator, not the appliance.">?</span></label></div>
+</form>
+<div id="fc-box"><p class="spinner">Loading…</p></div>
+<div class="callout info"><strong>What this does and does not prove.</strong> It measures whether this system's predictions matched what its appliances actually did, over the forecasts it has made so far. It does not establish clinical outcomes, it is not a controlled study, and a figure computed over a handful of forecasts from one appliance is indicative rather than conclusive, which is why the count is shown next to every number.</div>
+{% endblock %}

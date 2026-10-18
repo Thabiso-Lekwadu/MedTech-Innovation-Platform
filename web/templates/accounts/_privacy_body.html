@@ -1,0 +1,16 @@
+<p><strong>Who is responsible.</strong> {{ officer.org|capfirst }} is the responsible party for the personal information in this installation of ColdProof SA.{% if officer.name %} The Information Officer is <strong>{{ officer.name }}</strong>{% if officer.email %}, <a href="mailto:{{ officer.email }}">{{ officer.email }}</a>{% endif %}{% if officer.phone %}, {{ officer.phone }}{% endif %}.{% else %} <em>The Information Officer's name and contact details have not been set on this installation (COLDPROOF_INFO_OFFICER_NAME in .env).</em>{% endif %}</p>
+<p><strong>Why.</strong> To keep vaccines and medicines safe and to be able to show, later, who did what with them. The platform is used at work, by staff, about stock and fridges.</p>
+<div class="callout warning"><strong>{{ not_collected }}</strong></div>
+<h2>What is kept, why, and for how long</h2>
+{% include "accounts/_privacy_register.html" %}
+<h2>Your rights</h2>
+<ul>
+  <li><strong>See what is kept about you</strong> and download a copy: <em>My information</em>, top right, once signed in (POPIA s23).</li>
+  <li><strong>Have it corrected</strong>: change your email or staff number yourself; ask the Administrator to correct your name (s24).</li>
+  <li><strong>Withdraw consent</strong> for the optional items at any time on <em>My information</em>. The value is deleted at once (s11(2)(b)).</li>
+  <li><strong>Object</strong> to processing, or ask for deletion, through the Information Officer (s11(3), s24). Records the organisation must keep for accountability, such as the audit trail and signed decisions, are kept for their retention period and then erased.</li>
+  <li><strong>Complain</strong> to the Information Regulator (South Africa), <a href="https://inforegulator.org.za" rel="noopener">inforegulator.org.za</a>, if you believe your information was mishandled.</li>
+</ul>
+<h2>How it is protected</h2>
+<p>Passwords are stored only as one-way hashes, authenticator secrets encrypted, staff numbers scrambled. Access follows your role. Every access is recorded in an audit trail that cannot be edited. The platform runs on the site's own computer; nothing is sent to other organisations. If the platform is ever hosted elsewhere, the host signs an operator agreement first (s21).</p>
+<p class="caption">Notice version {{ version }}.</p>

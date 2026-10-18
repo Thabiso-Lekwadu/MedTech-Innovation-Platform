@@ -1,0 +1,36 @@
+{% load cp %}
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% if load_error %}<div class="callout error"><strong>The service did not answer, so the appliance list could not be loaded.</strong> {{ load_error }} <button type="button" class="secondary" hx-get="{% url 'portal:decommission' %}" hx-target="#decom-box">Try again</button></div>{% endif %}
+{% if load_error %}{% elif not decom_rows %}<p class="caption">No appliances in service.</p>{% else %}
+<form hx-get="{% url 'portal:decommission' %}" hx-target="#decom-box" class="cols cols-2">
+  <div class="field"><label for="dc-asset">Appliance</label>
+    <select id="dc-asset" name="asset" data-autosubmit>{% for r in decom_rows %}<option value="{{ r.asset_id }}"{% if r.asset_id == asset_id %} selected{% endif %}>{{ r.asset_id }} · {{ r.facility_id|default:"n/a" }} · {{ r.doses|default:0|thousands }} doses</option>{% endfor %}</select></div>
+  <div class="field"><span class="label-text">What should happen to its record? <span class="help" title="Decommissioning takes the appliance out of the live estate, the priority ranking and the dispatch panel while leaving its evidence intact, and can be undone. Purging cannot.">?</span></span>
+    <div class="radio-row">
+      <label><input type="radio" name="mode" value="decommission" data-autosubmit{% if mode == "decommission" %} checked{% endif %}> Decommission, keep every reading</label>
+      {% if purge_appliances %}<label><input type="radio" name="mode" value="purge" data-autosubmit{% if mode == "purge" %} checked{% endif %}> Purge, destroy the record permanently</label>{% endif %}
+    </div></div>
+</form>
+<p class="caption"><strong>{{ asset_id }}</strong>, {% firstof detail.product_detail.label detail.product "n/a" %} at {{ detail.facility_id|default:"n/a" }}. {{ detail.doses|default:0|thousands }} doses on the books.{% if detail.reading_count %} {{ detail.reading_count|thousands }} reading(s) held.{% endif %}</p>
+{% if mode == "purge" and purge_appliances %}
+<div class="callout error"><strong>This destroys the record.</strong> Every reading, GPS fix, calibration and scored forecast recorded for <strong>{{ asset_id }}</strong> is deleted and cannot be recovered. If the unit was ever in real service, decommission it instead, the custody record for stock that sat in it is the thing this system exists to be able to produce.</div>
+<form hx-post="{% url 'portal:purge_submit' asset_id %}" hx-target="#decom-box" class="cols cols-2">
+  <div class="field"><label for="dc-confirm">Type the asset id to confirm</label><input id="dc-confirm" type="text" name="confirm" placeholder="{{ asset_id }}" data-must-equal="{{ asset_id }}" data-enables="dc-purge-btn" autocomplete="off"></div>
+  <div class="field"><button id="dc-purge-btn" type="submit" class="danger" disabled>Purge permanently</button></div>
+</form>
+{% else %}
+<form hx-post="{% url 'portal:decommission_submit' asset_id %}" hx-target="#decom-box" class="cols cols-2">
+  <div class="field"><label for="dc-reason">Reason (recorded against the retirement)</label><input id="dc-reason" type="text" name="reason" maxlength="300" placeholder="e.g. compressor failed, unit removed from site"></div>
+  <div class="field"><button type="submit">Decommission</button></div>
+</form>
+{% endif %}
+{% endif %}
+{% if retired %}
+<hr>
+<p><strong>Out of service</strong>, {{ retired|length }} appliance(s)</p>
+<p class="caption">Nothing recorded for these has been deleted. They are simply not part of the live estate, so they do not rank, do not alarm and do not appear on the dispatch panel. Any of them can be put back with its history intact.</p>
+<div class="table-scroll"><table class="data"><thead><tr><th>Appliance</th><th>Facility</th><th>Retired</th><th>Reason</th><th class="num">Readings kept</th><th></th></tr></thead><tbody>
+{% for e in retired %}<tr><td>{{ e.asset_id }}</td><td>{% firstof e.facility_name e.facility_id %}</td><td>{{ e.decommissioned_at|stamp }}</td><td>{{ e.reason|default:"no reason recorded" }}</td><td class="num">{{ e.readings_kept|default:0|thousands }}</td>
+<td>{% if manage_appliances %}<form hx-post="{% url 'portal:restore_submit' e.asset_id %}" hx-target="#decom-box"><button type="submit" class="secondary">Restore</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}

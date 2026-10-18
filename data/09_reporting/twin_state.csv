@@ -1,9 +1,8 @@
 asset_id,facility_id,k_per_hour,k_ci95_low,k_ci95_high,k_uncertainty_pct,observations,calibration_status,field_calibrated,drift,drift_change_pct,residual_bias_c,updated_at
-GIY-FRIDGE-01,CLIN-LP-01,1.19474,1.10769,1.28863,3.9,10,synthetic_only,False,degrading,56.2,-0.108,2026-09-16T18:25:35.644664+00:00
-JOZ-FRIDGE-02,CLIN-KZN-01,1.15799,1.05658,1.26914,4.8,10,synthetic_only,False,degrading,126.2,-0.109,2026-09-16T18:25:18.188439+00:00
-JOZ-FRIDGE-03,CLIN-KZN-01,1.11378,1.04266,1.18976,3.4,133,synthetic_only,False,stable,-30.1,0.201,2026-09-17T16:13:17.776374+00:00
-JOZ-ILR-01,CLIN-KZN-01,1.22936,1.13941,1.3264,4.0,11,synthetic_only,False,degrading,385.1,-0.111,2026-09-16T18:24:36.759982+00:00
-MAN-ILR-01,CLIN-KZN-02,0.3,0.15108,0.59573,41.9,0,uncalibrated,False,insufficient_data,,0.0,2026-09-17T16:36:24.283366+00:00
-NC-COOLER-01,DEP-NC-01,2.4,1.20861,4.76582,41.9,0,uncalibrated,False,insufficient_data,,0.0,2026-09-17T16:36:24.286373+00:00
-NEW-FRIDGE-01,DEP-LP-01,0.8,0.40287,1.58861,41.9,0,uncalibrated,False,insufficient_data,,0.0,2026-09-18T13:24:17.277259+00:00
-SPR-FRIDGE-01,CLIN-NC-01,0.95,0.47841,1.88647,41.9,0,uncalibrated,False,insufficient_data,,0.0,2026-09-17T16:36:24.284885+00:00
+GIY-FRIDGE-01,CLIN-LP-01,1.19628,1.12454,1.2726,3.2,12,synthetic_only,False,degrading,75.5,-0.018,2026-09-16T18:25:35.644664+00:00
+JOZ-FRIDGE-02,CLIN-KZN-01,1.16161,1.07772,1.25204,3.9,12,synthetic_only,False,degrading,164.6,-0.001,2026-09-16T18:25:18.188439+00:00
+JOZ-FRIDGE-03,CLIN-KZN-01,1.14598,1.03941,1.26348,5.1,152,synthetic_only,False,stable,1.2,-0.023,2026-09-21T11:21:26.342361+00:00
+JOZ-ILR-01,CLIN-KZN-01,1.17126,1.1038,1.24285,3.1,14,synthetic_only,False,degrading,234.5,0.008,2026-09-16T18:24:36.759982+00:00
+MAN-ILR-01,CLIN-KZN-02,0.3,0.15108,0.59573,41.9,0,uncalibrated,False,insufficient_data,,-0.007,2026-09-17T16:36:24.283366+00:00
+NC-COOLER-01,DEP-NC-01,2.4,1.20861,4.76582,41.9,0,uncalibrated,False,insufficient_data,,-0.0,2026-09-17T16:36:24.286373+00:00
+SPR-FRIDGE-01,CLIN-NC-01,0.95,0.47841,1.88647,41.9,0,uncalibrated,False,insufficient_data,,-0.008,2026-09-17T16:36:24.284885+00:00

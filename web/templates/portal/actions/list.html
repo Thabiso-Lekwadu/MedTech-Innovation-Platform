@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}Action Requests{% endblock %}
+{% block content %}
+<h1>Action Requests</h1>
+<p class="caption">The record between a recommendation and what was done. <strong>Protective actions</strong> (moving stock to a cooler box, quarantining it) are done at once and signed off by a Manager afterwards. <strong>Executive decisions</strong> (discarding, releasing, transferring or returning stock, taking an appliance out of service) wait for a Manager's approval, signed with their authenticator code.{% if not approver %} You see the requests you made.{% endif %}</p>
+<p class="actions"><a class="button" href="{% url 'portal:action_new' %}">New action request</a></p>
+
+{% if approver %}
+<h2>Waiting for you <span class="tag {% if pending %}warn{% else %}muted{% endif %}">{{ pending|length }}</span></h2>
+{% if pending %}<ul class="audit-list">{% for r in pending %}
+<li class="audit-item"><div class="mono">{{ r.ref }}<br><span class="caption">{{ r.created_at|date:"j M Y H:i" }}</span></div>
+<div><a href="{% url 'portal:action_detail' r.ref %}"><strong>{{ labels|get:r.action }}</strong></a> on {{ r.asset_id }}{% if r.urgency == "urgent" %} <span class="tag bad">urgent</span>{% endif %}
+<div class="caption">{{ r.get_status_display }} · requested by {{ r.requested_by.get_username }}</div></div></li>
+{% endfor %}</ul>{% else %}<p class="caption">Nothing is waiting for a signature.</p>{% endif %}
+{% endif %}
+
+<h2>All requests</h2>
+<form method="get" class="filters"><label>Status<select name="status" data-autosubmit><option value="">Any</option>{% for k, v in statuses %}<option value="{{ k }}"{% if k == status %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label></form>
+{% if rows %}
+<div class="table-scroll"><table class="data"><thead><tr><th>Number</th><th>When</th><th>Action</th><th>Appliance</th><th>Kind</th><th>Status</th><th>Requested by</th><th>Signed by</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="mono"><a href="{% url 'portal:action_detail' r.ref %}">{{ r.ref }}</a></td><td>{{ r.created_at|date:"j M H:i" }}</td>
+<td>{{ labels|get:r.action }}</td><td class="mono">{{ r.asset_id }}</td>
+<td>{% if r.kind == "executive" %}<span class="tag warn">executive</span>{% else %}<span class="tag ok">protective</span>{% endif %}</td>
+<td>{{ r.get_status_display }}</td><td>{{ r.requested_by.get_username }}</td><td>{{ r.decided_by.get_username|default:"" }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<p class="caption">No action requests yet.</p>{% endif %}
+{% endblock %}

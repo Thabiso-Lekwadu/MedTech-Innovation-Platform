@@ -9,12 +9,15 @@ from __future__ import annotations
 import os
 
 from django.conf import settings
-from django.shortcuts import render
-from django.views.decorators.http import require_GET
+from django.contrib import messages
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.utils.html import escape
+from django.views.decorators.http import require_GET, require_POST
 
 from audit.service import record
 
-from .. import backend
+from .. import backend, scope
 from ..decorators import area
 from .common import SERVICE_ERRORS, error_text
 
@@ -41,6 +44,7 @@ def system(request):
     if probe:
         record("config_changed", request=request, target_type="system", target_id="credentials",
                detail={"checked": "provider keys tested with one real call each"})
+    ctx["ref"] = scope.reference()
     ctx["platform_keys"] = [(n, why, bool(os.environ.get(n, "").strip())) for n, why in PLATFORM_KEYS]
     ctx["receiver_keys"] = sorted(k[len("COLDPROOF_RECEIVER_KEY_"):] for k in os.environ
                                   if k.startswith("COLDPROOF_RECEIVER_KEY_") and os.environ[k].strip())
@@ -56,3 +60,49 @@ def system(request):
         "rate": f"{settings.COLDPROOF_LOGIN_RATE} attempts per {settings.COLDPROOF_LOGIN_RATE_WINDOW_S // 60} min",
     }
     return render(request, "portal/system.html", ctx)
+
+
+@area("system", audit_view=False)
+@require_GET
+def reference_candidates(request):
+    """<option>s of facilities that can anchor the deployment (national search)."""
+    q = request.GET.get("q", "").strip()[:80]
+    data = backend.try_get("/v1/deployment/candidates", default={}, q=q, limit=40) or {}
+    rows = data.get("candidates") or []
+    if not rows:
+        return HttpResponse('<option value="">No clinic, hospital or depot matches that</option>')
+    return HttpResponse("".join(
+        f'<option value="{escape(r["facility_id"])}">{escape(r["name"])} · {escape(r["kind"])} · '
+        f'{escape(r.get("province") or "")} · {escape(r["facility_id"])}</option>' for r in rows))
+
+
+@area("system", permission="configure_deployment")
+@require_POST
+def reference_set(request):
+    """Set or change the facility this installation monitors. The service
+    enforces it at once; the platform then forgets every cached read and,
+    through scope.sync_session, every session's state from the previous one."""
+    fid = request.POST.get("facility_id", "").strip()
+    label = request.POST.get("city_label", "").strip()[:80]
+    areas = [a.strip() for a in request.POST.get("saws_areas", "").split(",") if a.strip()][:20]
+    before = (scope.reference().get("reference") or {})
+    try:
+        out = backend.post("/v1/deployment/reference", {
+            "facility_id": fid, "city_label": label,
+            "saws_areas": areas, "set_by": request.user.username})
+    except SERVICE_ERRORS as exc:
+        messages.error(request, error_text(exc))
+        return redirect("portal:system")
+    scope.forget_everything()
+    from django.core.cache import cache
+    cache.delete("cp:health")
+    ref = out.get("reference") or {}
+    record("reference_place_set", request=request, target_type="deployment",
+           target_id=ref.get("facility_id", fid),
+           detail={"facility": ref.get("facility_id", fid), "name": ref.get("name"),
+                   "version": out.get("version"),
+                   "previous": before.get("facility_id") or ""})
+    messages.success(request, f"This installation now monitors {ref.get('name')} "
+                              f"({ref.get('facility_id')}). Stock can be sent to any facility "
+                              "in the country.")
+    return redirect("portal:system")

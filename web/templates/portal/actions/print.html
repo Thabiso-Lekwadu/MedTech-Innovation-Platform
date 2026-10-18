@@ -1,0 +1,34 @@
+{% load cp %}<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{ req.ref }} action request</title>
+{% load static %}<link rel="stylesheet" href="{% static 'portal/coldproof.css' %}"></head>
+<body class="print-form"><main class="form-sheet">
+<p class="brandline">ColdProof SA · Action request form</p>
+<h1>{{ req.ref }}: {{ label }}</h1>
+<table class="data sheet"><tbody>
+<tr><th>Kind</th><td>{{ req.kind|capfirst }}{% if req.kind == "executive" %}: must be approved before it is carried out{% else %}: done at once to protect the stock, reviewed afterwards{% endif %}</td></tr>
+<tr><th>Status</th><td>{{ statuses|get:req.status }}</td></tr>
+<tr><th>Appliance</th><td>{{ req.asset_id }}{% if req.facility_id %}, facility {{ req.facility_id }}{% endif %}</td></tr>
+{% if req.batch_id %}<tr><th>Batch</th><td>{{ req.batch_id }}</td></tr>{% endif %}
+{% if req.doses is not None %}<tr><th>Doses affected</th><td>{{ req.doses|thousands }}</td></tr>{% endif %}
+{% if req.destination %}<tr><th>Destination</th><td>{{ req.destination }}</td></tr>{% endif %}
+<tr><th>Urgency</th><td>{{ req.urgency|capfirst }}</td></tr>
+<tr><th>Requested by</th><td>{{ req.requested_by.get_username }} on {{ req.created_at|date:"j F Y, H:i" }}</td></tr>
+<tr><th>What the engine said</th><td>{{ req.engine_recommendation }}</td></tr>
+<tr><th>What was seen and why</th><td>{{ req.observations|linebreaksbr }}</td></tr>
+<tr><th>Monitor at the time</th><td>{{ req.snapshot.temperature_c|num:1 }} °C, verdict {{ req.snapshot.disposition|upper }}, {{ req.snapshot.priority|default:"" }}, heat budget {{ req.snapshot.heat_budget_used|pct:1 }}, freeze {% if req.snapshot.freeze_event %}yes{% else %}no{% endif %}, source {{ req.snapshot.probe_origin|default:"n/a" }}</td></tr>
+</tbody></table>
+
+<h2>Signatures</h2>
+<table class="data sheet"><tbody>
+<tr><th>Requested by</th><td>{{ req.requested_by.get_full_name|default:req.requested_by.get_username }}</td><td class="sig">Signature</td><td class="sig">Date</td></tr>
+<tr><th>{% if req.kind == "executive" %}Approved by (Manager){% else %}Reviewed by (Manager){% endif %}</th>
+<td>{% if req.decided_by %}{{ req.decided_by.get_full_name|default:req.decided_by.get_username }}, {{ req.decided_at|date:"j F Y, H:i" }}, digitally signed ({{ statuses|get:req.status }}){% endif %}</td><td class="sig">Signature</td><td class="sig">Date</td></tr>
+<tr><th>Carried out by</th><td>{% if req.completed_by %}{{ req.completed_by.get_username }}, {{ req.completed_at|date:"j F Y, H:i" }}: {{ req.outcome_note }}{% endif %}</td><td class="sig">Signature</td><td class="sig">Date</td></tr>
+</tbody></table>
+{% if req.decision_note %}<p><strong>Manager's note:</strong> {{ req.decision_note }}</p>{% endif %}
+
+<h2>Checking this form</h2>
+<p class="small">Content fingerprint (SHA-256 of the request as submitted): <span class="mono">{{ req.content_hash }}</span></p>
+<p class="small">Digital signature: <span class="mono">{{ req.decision_signature|default:"not signed yet" }}</span>{% if req.decision_signature %}, {% if signature_ok %}valid{% else %}DOES NOT VERIFY{% endif %}{% endif %}.
+The signature covers the fingerprint, the decision, who made it and when. The record in the platform is the authority; this page is a copy of it, printed {{ now|date:"j F Y, H:i" }}. File the signed paper copy with the facility's cold chain records.</p>
+<p class="small">ColdProof SA supports the decision; it does not replace the provincial cold chain policy or a pharmacist's decision. TRL 4 prototype.</p>
+</main></body></html>

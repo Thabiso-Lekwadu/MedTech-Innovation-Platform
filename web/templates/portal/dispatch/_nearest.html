@@ -1,0 +1,4 @@
+{% load cp %}{% if error %}<div class="callout error">{{ error }}</div>{% elif near %}
+<div class="table-scroll"><table class="data"><thead><tr><th>Facility</th><th class="num">Straight line (km)</th><th class="num">Road (km)</th><th class="num">Drive (h)</th><th>Estimated?</th></tr></thead>
+<tbody>{% for c in near %}<tr><td>{{ c.facility.name }}</td><td class="num">{{ c.straight_line_km }}</td><td class="num">{{ c.road_km }}</td><td class="num">{{ c.drive_hours }}</td><td>{{ c.estimated|yesno:"yes,no" }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="caption">No reachable clinic found.</p>{% endif %}

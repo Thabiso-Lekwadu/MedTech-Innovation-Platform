@@ -203,12 +203,14 @@ maintenance window is symmetric around its announced duration. An unplanned
 distribution fault is lognormal with a long tail, because a crew has to be
 dispatched and the fault found. The cause changes the shape, not just a label.
 
-**An offline language model, for explanation only.** It turns a decision into
-readable operational text. We state the boundary on screen and enforce it in
-code: the deterministic engine makes every disposition decision, and the
-language model only explains a decision already made, from figures we pass it.
-It never re-derives one. It runs locally with no cloud dependency, and if no
-model is installed we write the same briefing from templates and lose nothing.
+**Breakdown prediction, machine learning.** A survival model, trained and
+validated automatically as sensor data arrives, predicts which appliance is
+likely to break down and when (probability within 7, 30 and 90 days). It runs
+offline on the installation's own computer, monitors itself for data and model
+drift, and decides nothing about stock. Until real breakdowns are logged it is
+trained on a simulated fleet, and says so. (The offline language model that
+used to write explanations has been removed; explanations come from a fixed
+template over the engine's own figures.)
 
 ### Secure workflow
 

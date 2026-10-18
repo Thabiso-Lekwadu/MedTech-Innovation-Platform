@@ -175,3 +175,33 @@ system_status:
   type: json.JSONDataset
   filepath: data/09_reporting/system_status.json
   metadata: {kedro-viz: {layer: "09_reporting"}}
+
+# --- breakdown_model ---------------------------------------------------------
+# Model artefacts are NOT catalog datasets: they live in the versioned registry
+# at data/06_models/breakdown/ (see lib/breakdown/registry.py). These are the
+# run's reports and outputs.
+breakdown_model_input:
+  type: pickle.PickleDataset
+  filepath: data/05_model_input/breakdown_model_input.pkl
+  metadata: {kedro-viz: {layer: "05_model_input"}}
+
+breakdown_data_quality:
+  type: json.JSONDataset
+  filepath: data/09_reporting/breakdown_data_quality.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}
+
+breakdown_training_result:
+  type: json.JSONDataset
+  filepath: data/09_reporting/breakdown_training_result.json
+  metadata: {kedro-viz: {layer: "06_models"}}
+
+breakdown_predictions:
+  type: pandas.CSVDataset
+  filepath: data/07_model_output/breakdown_predictions.csv
+  save_args: {index: false}
+  metadata: {kedro-viz: {layer: "07_model_output"}}
+
+breakdown_drift_report:
+  type: json.JSONDataset
+  filepath: data/09_reporting/breakdown_drift_report.json
+  metadata: {kedro-viz: {layer: "09_reporting"}}

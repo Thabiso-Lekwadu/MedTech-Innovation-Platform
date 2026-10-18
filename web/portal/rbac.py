@@ -39,6 +39,7 @@ PERMISSIONS: dict[str, str] = {
     "view_audit": "Read and export the audit trail",
     "view_system": "See which keys and settings the system has loaded, and test them",
     "manage_users": "Create users, assign roles, unlock and deactivate accounts",
+    "configure_deployment": "Set the deployment's reference place (the city this installation serves)",
 }
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
@@ -77,8 +78,8 @@ AREAS: tuple[Area, ...] = (
           "POST /v1/assets/{id}/restore", "GET /v1/simulator",
           "POST /v1/simulator/start|stop|event", "POST /v1/demo/estate",
           "GET /v1/facilities", "GET /v1/products")),
-    Area("advisory", "AI Advisory", "portal:advisory", "use_advisory", "live",
-         ("GET /v1/assets", "GET /v1/ai/status", "POST /v1/ai/advisory")),
+    Area("advisory", "Guidance", "portal:advisory", "use_advisory", "live",
+         ("GET /v1/assets", "POST /v1/briefing")),
     Area("actions", "Action Requests", "portal:actions", "request_action", "live",
          ("GET /v1/assets",)),
     Area("simulation", "Interruption Simulator", "portal:simulation", "view_simulation",
@@ -108,7 +109,7 @@ AREAS_BY_KEY = {a.key: a for a in AREAS}
 
 #: Version of the Manager training statement. Raising it makes every Manager
 #: acknowledge the new wording before their next use of a gated area.
-TRAINING_STATEMENT_VERSION = "2026-09-24"
+TRAINING_STATEMENT_VERSION = "2026-10-06"
 
 
 def roles_of(user) -> list[str]:

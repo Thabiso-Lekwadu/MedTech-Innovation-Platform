@@ -1,5 +1,8 @@
 **ColdProof SA**
 
+> **Update, October 2026.** The transformer language model described in earlier versions of this document has been removed, and a machine-learning breakdown-prediction model has been added beside the digital twin (`docs/ML_BREAKDOWN_MODEL.md`). Where this document still mentions the language model, read it as historical.
+
+
 Comprehensive System Report
 
 **Product:** ColdProof SA, a predictive cold-chain integrity system for vaccines, blood and other temperature-sensitive medicines

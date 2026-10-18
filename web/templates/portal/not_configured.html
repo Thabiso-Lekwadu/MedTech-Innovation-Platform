@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Not set up yet{% endblock %}
+{% block content %}
+<h1>This installation is not set up yet</h1>
+<p>{{ area.label }} shows the fridges, stock and consignments of the one hospital, clinic or depot this installation monitors. No reference place has been set yet, so the system does not know whose stock it is monitoring.</p>
+<p>Ask your ColdProof administrator to set the reference place on the <strong>System</strong> tab.</p>
+<p><a href="{% url 'portal:home' %}">Go to your start page</a></p>
+{% endblock %}

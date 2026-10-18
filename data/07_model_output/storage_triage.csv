@@ -1,29 +1,29 @@
 window,rank,asset_id,facility,product,doses,prob_breach_pct,minutes_available,window_minutes,recommended_action,parameter_source,field_calibrated,k_uncertainty_pct
-compressor_failure,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,1673,evacuate_stock_now,digital_twin_conservative_bound,False,3.4
-compressor_failure,2,SPR-FRIDGE-01,Springbok Clinic (Namakwa),bcg,0,99.9,9.3,1673,evacuate_stock_now,configured,False,
-compressor_failure,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,96.7,59.2,1673,stage_backup_cooling,digital_twin,False,3.9
-compressor_failure,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,79.9,160.4,1673,prepare_contingency,digital_twin,False,4.8
+compressor_failure,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,1673,evacuate_stock_now,digital_twin_conservative_bound,False,5.1
+compressor_failure,2,SPR-FRIDGE-01,Springbok Clinic (Namakwa),bcg,0,100.0,9.3,1673,evacuate_stock_now,configured,False,
+compressor_failure,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,97.0,59.2,1673,stage_backup_cooling,digital_twin,False,3.2
+compressor_failure,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,80.9,160.4,1673,prepare_contingency,digital_twin,False,3.9
 compressor_failure,5,NC-COOLER-01,Northern Cape Provincial Depot (Kimberley),hexavalent_dtp_hepb_hib_ipv,180,27.7,615.2,1673,prepare_contingency,configured,False,
 compressor_failure,6,MAN-ILR-01,Manguzi Hospital Clinic (uMhlabuyalingana),measles_rubella,0,4.3,1894.8,1673,monitor,configured,False,
-compressor_failure,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,3.2,2079.9,1673,monitor,digital_twin,False,4.0
-distribution_fault,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,686,evacuate_stock_now,digital_twin_conservative_bound,False,3.4
+compressor_failure,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,3.3,2080.2,1673,monitor,digital_twin,False,3.1
+distribution_fault,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,686,evacuate_stock_now,digital_twin_conservative_bound,False,5.1
 distribution_fault,2,SPR-FRIDGE-01,Springbok Clinic (Namakwa),bcg,0,100.0,9.3,686,evacuate_stock_now,configured,False,
-distribution_fault,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,98.0,59.2,686,stage_backup_cooling,digital_twin,False,3.9
-distribution_fault,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,73.5,160.4,686,prepare_contingency,digital_twin,False,4.8
-distribution_fault,5,NC-COOLER-01,Northern Cape Provincial Depot (Kimberley),hexavalent_dtp_hepb_hib_ipv,180,7.7,615.2,686,monitor,configured,False,
+distribution_fault,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,98.4,59.2,686,stage_backup_cooling,digital_twin,False,3.2
+distribution_fault,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,74.4,160.4,686,prepare_contingency,digital_twin,False,3.9
+distribution_fault,5,NC-COOLER-01,Northern Cape Provincial Depot (Kimberley),hexavalent_dtp_hepb_hib_ipv,180,7.9,615.2,686,monitor,configured,False,
 distribution_fault,6,MAN-ILR-01,Manguzi Hospital Clinic (uMhlabuyalingana),measles_rubella,0,0.2,1894.8,686,monitor,configured,False,
-distribution_fault,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.2,2079.9,686,monitor,digital_twin,False,4.0
-evening_load_reduction,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,109,evacuate_stock_now,digital_twin_conservative_bound,False,3.4
+distribution_fault,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.2,2080.2,686,monitor,digital_twin,False,3.1
+evening_load_reduction,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,109,evacuate_stock_now,digital_twin_conservative_bound,False,5.1
 evening_load_reduction,2,SPR-FRIDGE-01,Springbok Clinic (Namakwa),bcg,0,100.0,9.3,109,evacuate_stock_now,configured,False,
-evening_load_reduction,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,97.3,59.2,109,stage_backup_cooling,digital_twin,False,3.9
-evening_load_reduction,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,2.7,160.4,109,monitor,digital_twin,False,4.8
+evening_load_reduction,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,98.4,59.2,109,stage_backup_cooling,digital_twin,False,3.2
+evening_load_reduction,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,2.9,160.4,109,monitor,digital_twin,False,3.9
 evening_load_reduction,5,NC-COOLER-01,Northern Cape Provincial Depot (Kimberley),hexavalent_dtp_hepb_hib_ipv,180,0.0,615.2,109,no_action,configured,False,
 evening_load_reduction,6,MAN-ILR-01,Manguzi Hospital Clinic (uMhlabuyalingana),measles_rubella,0,0.1,1894.8,109,monitor,configured,False,
-evening_load_reduction,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.1,2079.9,109,monitor,digital_twin,False,4.0
-municipal_maintenance,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,390,evacuate_stock_now,digital_twin_conservative_bound,False,3.4
+evening_load_reduction,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.1,2080.2,109,monitor,digital_twin,False,3.1
+municipal_maintenance,1,JOZ-FRIDGE-03,Jozini Clinic (uMkhanyakude),opv,0,100.0,6.5,390,evacuate_stock_now,digital_twin_conservative_bound,False,5.1
 municipal_maintenance,2,SPR-FRIDGE-01,Springbok Clinic (Namakwa),bcg,0,100.0,9.3,390,evacuate_stock_now,configured,False,
-municipal_maintenance,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,100.0,59.2,390,stage_backup_cooling,digital_twin,False,3.9
-municipal_maintenance,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,89.9,160.4,390,prepare_contingency,digital_twin,False,4.8
+municipal_maintenance,3,GIY-FRIDGE-01,Giyani Health Centre,rotavirus,320,100.0,59.2,390,stage_backup_cooling,digital_twin,False,3.2
+municipal_maintenance,4,JOZ-FRIDGE-02,Jozini Clinic (uMkhanyakude),pcv13,400,90.6,160.4,390,prepare_contingency,digital_twin,False,3.9
 municipal_maintenance,5,NC-COOLER-01,Northern Cape Provincial Depot (Kimberley),hexavalent_dtp_hepb_hib_ipv,180,0.1,615.2,390,monitor,configured,False,
 municipal_maintenance,6,MAN-ILR-01,Manguzi Hospital Clinic (uMhlabuyalingana),measles_rubella,0,0.1,1894.8,390,monitor,configured,False,
-municipal_maintenance,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.1,2079.9,390,monitor,digital_twin,False,4.0
+municipal_maintenance,7,JOZ-ILR-01,Jozini Clinic (uMkhanyakude),hexavalent_dtp_hepb_hib_ipv,600,0.1,2080.2,390,monitor,digital_twin,False,3.1

@@ -49,7 +49,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from coldproof_sa.lib import ai_advisor, saws, weather_engine
+from coldproof_sa.lib import briefing, en_route, road_quality, saws, weather_engine
 from coldproof_sa.lib.custody_record import (
     CustodyChain,
     CustodyEntry,
@@ -64,6 +64,10 @@ from coldproof_sa.lib.digital_twin import (
     detect_warming_episodes,
 )
 from coldproof_sa.lib.facilities import FacilityRegistry, nearest_province, province_of
+from coldproof_sa.lib.deployment import (
+    DEFAULT_RADIUS_KM, ELIGIBLE_REFERENCE_KINDS, ReferenceError_, ReferencePlace,
+    build_reference,
+)
 from coldproof_sa.lib import weather_warnings as ww
 from coldproof_sa.lib.potency import EPI_PRODUCTS, ExposureState
 from coldproof_sa.lib.priority import TIERS, fleet_summary, rank_appliances
@@ -128,6 +132,16 @@ from coldproof_sa.lib.storage_risk import (
     triage_assets,
 )
 from coldproof_sa.lib.validation import run_suite, to_markdown
+from coldproof_sa.lib.breakdown import pipeline as ml_pipeline
+from coldproof_sa.lib.breakdown.config import (
+    ELIGIBLE_KINDS as ML_ELIGIBLE_KINDS,
+    FAILURE_MODES,
+    BreakdownConfig,
+)
+from coldproof_sa.lib.breakdown.preprocess import clean_readings
+from coldproof_sa.lib.breakdown.features import build_features
+from coldproof_sa.lib.breakdown.registry import ModelRegistry, RegistryError
+from coldproof_sa.lib.breakdown.service import BreakdownService, store_data_source
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s | %(message)s")
@@ -391,6 +405,9 @@ async def _require_service_token(request, call_next):
         # the custody record. That is allowed only when someone has said so on
         # purpose (a developer's machine, the test suite), never by omission.
         if os.environ.get("COLDPROOF_ALLOW_OPEN_SERVICE", "").strip() == "1":
+            refusal = _scope_refusal(request)
+            if refusal is not None:
+                return refusal
             return await call_next(request)
         from fastapi.responses import JSONResponse
         return JSONResponse({"detail": "The service has no COLDPROOF_SERVICE_TOKEN set, so it refuses "
@@ -410,7 +427,70 @@ async def _require_service_token(request, call_next):
         return JSONResponse({"detail": "A valid service token is required."},
                             status_code=401,
                             headers={"WWW-Authenticate": "Bearer"})
+    refusal = _scope_refusal(request)
+    if refusal is not None:
+        return refusal
     return await call_next(request)
+
+
+# Path segments that are collection routes, not ids, under each prefix.
+_ASSET_COLLECTION_SEGMENTS = frozenset({"priority", "decommissioned", "fit"})
+_TWIN_COLLECTION_SEGMENTS = frozenset({"calibrate"})
+_FLEET_COLLECTION_SEGMENTS = frozenset({"position", "progress"})
+
+
+def _not_found(detail: str):
+    from fastapi.responses import JSONResponse
+    return JSONResponse({"detail": detail}, status_code=404)
+
+
+def _asset_id_in_scope(asset_id: str) -> bool:
+    st = STATE.get(asset_id)
+    if st is not None:
+        return _state_visible(st)
+    try:
+        row = _db().appliance(asset_id)
+    except Exception:                                            # pragma: no cover
+        row = None
+    if row is not None:
+        return _monitored(row.get("facility_id"))
+    return True        # unknown everywhere: the handler answers 404 itself
+
+
+def _scope_refusal(request):
+    """The one gate every id-bearing request passes, before its handler runs.
+
+    Out of scope answers 404 with the same words as unknown, so a caller
+    holding the token cannot even learn that an id exists elsewhere.
+    """
+    place = reference_place()
+    if place is None:
+        return None
+    # Facilities, points and routes are NOT scoped: any facility in the
+    # country can receive stock or sit on a route. What is scoped is stock:
+    # appliances, twins, consignments and the vehicles carrying them.
+    parts = [p for p in request.url.path.split("/") if p]
+    q = request.query_params
+    if q.get("asset_id") and not _asset_id_in_scope(q.get("asset_id")):
+        return _not_found("Unknown asset '%s'" % q.get("asset_id"))
+    if len(parts) >= 3 and parts[0] == "v1":
+        kind, ident = parts[1], parts[2]
+        if kind == "assets" and ident not in _ASSET_COLLECTION_SEGMENTS:
+            if not _asset_id_in_scope(ident):
+                return _not_found("Unknown asset '%s'" % ident)
+        elif kind == "twins" and ident not in _TWIN_COLLECTION_SEGMENTS:
+            if not _asset_id_in_scope(ident):
+                return _not_found("No twin for '%s'" % ident)
+        elif kind == "fleet" and ident not in _FLEET_COLLECTION_SEGMENTS:
+            if ident in TRACKS and not _vehicle_visible(ident):
+                return _not_found("No position fix has been received for '%s'." % ident)
+        elif kind == "consignments":
+            if not _consignment_in_scope(ident):
+                return _not_found("Unknown consignment '%s'" % ident)
+        elif kind == "ml" and ident == "predictions" and len(parts) >= 4:
+            if not _asset_id_in_scope(parts[3]):
+                return _not_found("Unknown asset '%s'" % parts[3])
+    return None
 
 _lock = threading.Lock()
 
@@ -1139,7 +1219,10 @@ def _flush_telemetry(force: bool = False) -> None:
         logger.error("Could not write telemetry to %s (%s).", TELEMETRY_PATH, exc)
 
 
-def registry() -> FacilityRegistry:
+def full_registry() -> FacilityRegistry:
+    """Every facility in the country. Internal use only: setting the reference
+    place, snapping facilities to the road graph, ambient for the physics. A
+    route that answers a caller uses `registry()` (the same, national)."""
     global _registry
     if _registry is None:
         if FACILITIES_PATH.exists():
@@ -1152,6 +1235,148 @@ def registry() -> FacilityRegistry:
                            "national registry.",
                            FACILITIES_PATH, len(_registry))
     return _registry
+
+
+# ---------------------------------------------------------------------------
+# Deployment reference place and scope
+# ---------------------------------------------------------------------------
+# One installation monitors one facility (lib/deployment.py): the hospital,
+# clinic or depot the System Administrator chose when setting it up. With a
+# reference place set, only that facility's appliances (with their stock,
+# twins and simulations) and only consignments leaving from it or arriving at
+# it are returned or accepted; anything else answers exactly like an unknown
+# id (404), so hospital A's installation cannot read hospital B's stock, not
+# even through a direct API call. The facility REGISTRY stays national: stock
+# may be sent anywhere in the country, and routes and weather need every
+# facility. With no reference place set the service behaves as before, and
+# /health lists that as a degraded mode.
+_REFERENCE: dict = {"place": None}
+_reference_lock = threading.RLock()
+
+
+def reference_place() -> "ReferencePlace | None":
+    return _REFERENCE["place"]
+
+
+def _configured_areas(facility_id: str) -> list:
+    return list(_FACILITY_AREAS.get(facility_id) or [])
+
+
+def _load_reference() -> None:
+    """The reference place in force, from the durable store."""
+    try:
+        row = _db().reference()
+    except Exception as exc:                                     # pragma: no cover
+        logger.warning("Could not read the reference place (%s).", exc)
+        row = None
+    if not row:
+        _REFERENCE["place"] = None
+        return
+    facility = full_registry().get(row["facility_id"])
+    if facility is None:
+        logger.error("The stored reference place %s is not in the facility "
+                     "registry. The service stays unscoped until an "
+                     "Administrator sets a new one.", row["facility_id"])
+        _REFERENCE["place"] = None
+        return
+    try:
+        _REFERENCE["place"] = build_reference(
+            facility, row["radius_km"], city_label=row["city_label"],
+            saws_areas=row["saws_areas"],
+            configured_areas=_configured_areas(facility.facility_id),
+            version=row["version"], set_by=row.get("set_by"),
+            set_at=row.get("set_at"))
+    except ReferenceError_ as exc:
+        logger.error("Stored reference place rejected (%s).", exc)
+        _REFERENCE["place"] = None
+
+
+def registry() -> FacilityRegistry:
+    """Every facility in the country. Not scoped: any of them can receive
+    stock, sit on a route or carry a weather warning."""
+    return full_registry()
+
+
+def _monitored(facility_id: str | None) -> bool:
+    """Is this the facility the installation monitors? (Always, when unset.)"""
+    place = reference_place()
+    if place is None:
+        return True
+    return place.monitors(facility_id)
+
+
+def _state_visible(st) -> bool:
+    return st is not None and _monitored(getattr(st, "facility_id", None))
+
+
+def _visible_states() -> list:
+    return [st for st in STATE.values() if _state_visible(st)]
+
+
+def _visible_state(asset_id: str):
+    """The appliance, if it exists AND belongs to the monitored facility.
+    Otherwise 404, with the same words an unknown id gets."""
+    st = STATE.get(asset_id)
+    if not _state_visible(st):
+        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    return st
+
+
+def _consignment_ends(consignment_id: str) -> tuple:
+    origin = destination = None
+    try:
+        for row in _db().consignments(limit=100000):
+            if row.get("consignment_id") == consignment_id:
+                origin, destination = row.get("origin_id"), row.get("destination_id")
+                break
+    except Exception:                                            # pragma: no cover
+        pass
+    if origin is None and destination is None:
+        chain = CHAINS.get(consignment_id)
+        for entry in (chain.entries if chain else []):
+            if entry.event_type == "dispatch":
+                origin = (entry.payload or {}).get("from_facility")
+                destination = (entry.payload or {}).get("to_facility")
+                break
+    return origin, destination
+
+
+def _consignment_in_scope(consignment_id: str) -> bool:
+    """Ours when it leaves from, or arrives at, the monitored facility."""
+    if reference_place() is None:
+        return True
+    origin, destination = _consignment_ends(consignment_id)
+    return _monitored(origin) or _monitored(destination)
+
+
+def _our_vehicles() -> set:
+    """Trackers assigned to consignments of the monitored facility."""
+    out = set()
+    try:
+        for row in _db().consignments(limit=100000):
+            if row.get("vehicle_id") and (_monitored(row.get("origin_id"))
+                                          or _monitored(row.get("destination_id"))):
+                out.add(row["vehicle_id"])
+    except Exception:                                            # pragma: no cover
+        pass
+    return out
+
+
+def _vehicle_visible(asset_id: str) -> bool:
+    """A vehicle is visible while it carries one of our consignments."""
+    if reference_place() is None:
+        return True
+    return asset_id in _our_vehicles()
+
+
+def _clear_place_caches() -> dict:
+    """Everything computed for the previous place, dropped."""
+    cleared = {"ambient": len(_AMBIENT_CACHE),
+               "ambient_fields": len(_ambient_field_cache)}
+    _AMBIENT_CACHE.clear()
+    _ambient_field_cache.clear()
+    clear_route_cache()
+    return cleared
 
 
 def bundle():
@@ -1191,9 +1416,9 @@ def bundle():
         except Exception as exc:
             logger.warning("Could not read %s (%s), recomputing the snap.",
                            SNAP_PATH, exc)
-            _snapped = snap_facilities(_bundle, registry())
+            _snapped = snap_facilities(_bundle, full_registry())
     else:
-        _snapped = snap_facilities(_bundle, registry())
+        _snapped = snap_facilities(_bundle, full_registry())
 
     logger.info("Loaded national graph: %d nodes / %d edges",
                 _bundle.node_count, _bundle.edge_count)
@@ -1215,6 +1440,8 @@ def _startup() -> None:
     _load_device_map()
     _load_warning_config()
     _open_store_and_rehydrate()
+    _load_reference()
+    _start_ml()
 
 
 def _ensure_twins() -> None:
@@ -1394,6 +1621,8 @@ def _parse_iso_epoch(value: str | None) -> float | None:
 def _shutdown() -> None:
     """Never lose readings that were recorded but not yet appended."""
     _flush_telemetry(force=True)
+    if _ML is not None:
+        _ML.stop()
 
 
 # The demonstration estate. Eight appliances across five facilities, chosen so
@@ -1733,6 +1962,14 @@ class TripIn(BaseModel):
     idle_hours: float = Field(0.5, ge=0.0, le=24.0)
     active_cooling: bool = True
     doses: int = 0
+    # The day of travel (YYYY-MM-DD, local). Omitted: today, leaving now.
+    # Selects the SAWS warnings in force on that day for this route.
+    date: str | None = None
+    depart_hour: int = Field(8, ge=0, le=23)
+    # Fold the SAWS warnings for that day into the simulation.
+    use_warnings: bool = True
+    # Fold the road quality estimate (from map data) into the simulation.
+    road_quality: bool = True
 
 
 class TripPlanIn(BaseModel):
@@ -1757,6 +1994,10 @@ class TripPlanIn(BaseModel):
     # slot's hours. On by default: when no warnings are available the plan is
     # identical, and the response says why none were used.
     use_warnings: bool = True
+    # Plan one specific day (YYYY-MM-DD, local) instead of the next `days`.
+    date: str | None = None
+    # Add the road quality estimate's extra stopped time to every slot.
+    road_quality: bool = True
     # Also apply warnings that match only by province. Off by default: a
     # warning for one municipality says little about the rest of a province.
     warnings_province_level: bool = False
@@ -1771,10 +2012,9 @@ class WindowsIn(BaseModel):
     idle_hours: float = Field(0.5, ge=0.0, le=24.0)
 
 
-class AdvisoryIn(BaseModel):
+class BriefingIn(BaseModel):
     asset_id: str | None = None
     consignment_id: str | None = None
-    force_deterministic: bool = False
 
 
 class ConsignmentIn(BaseModel):
@@ -1827,12 +2067,13 @@ def health():
         "graph_meta": _public_meta(_graph_meta),
         "facilities": len(registry()),
         "facility_sources": registry().source_counts(),
-        "assets_monitored": len(STATE),
-        "ai": ai_advisor.ai_status(),
+        "assets_monitored": len(_visible_states()),
+        "reference_place": (reference_place().as_dict()
+                            if reference_place() else None),
         "weather_provider": weather_engine.ACTIVE_PROVIDER,
         "national_bbox": SA_BBOX_DICT,
         "boundary": _public_boundary(),
-        "fleet": {"vehicles_tracked": len(TRACKS),
+        "fleet": {"vehicles_tracked": sum(1 for a in TRACKS if _vehicle_visible(a)),
                   "devices_mapped": len(DEVICE_MAP)},
         "twins": {
             "count": len(twins()),
@@ -1879,6 +2120,11 @@ def _degraded_modes() -> list[str]:
     same either way.
     """
     notes = []
+    if reference_place() is None:
+        notes.append("No reference place is set, so this installation is not "
+                     "limited to one facility and shows every appliance and "
+                     "consignment on record. An "
+                     "Administrator sets it on the System tab.")
     if service_auth_mode() == "open":
         notes.append("No service token is set (COLDPROOF_SERVICE_TOKEN), so this "
                      "service answers any caller that can reach its port. Keep it "
@@ -1886,7 +2132,8 @@ def _degraded_modes() -> list[str]:
     if bundle() is None:
         notes.append("No national road graph, routing returns flagged "
                      "straight-line estimates.")
-    uncalibrated = [t.asset_id for t in twins() if not t.is_field_calibrated]
+    uncalibrated = [t.asset_id for t in twins() if not t.is_field_calibrated
+                    and _asset_id_in_scope(t.asset_id)]
     if not len(twins()):
         notes.append("No digital twins, every appliance uses the configured "
                      "indicative constants. Run `kedro run --pipeline digital_twin`.")
@@ -2034,7 +2281,7 @@ STOCK_OUTLOOK_HOURS = float(os.environ.get("COLDPROOF_STOCK_OUTLOOK_H", "24"))
 @app.get("/v1/assets")
 def assets():
     with _lock:
-        rows = [_augment(st.snapshot(), st) for st in STATE.values()]
+        rows = [_augment(st.snapshot(), st) for st in _visible_states()]
     ranked = rank_appliances(rows)
     order = {entry["asset_id"]: entry for entry in ranked}
     for row in rows:
@@ -2057,7 +2304,7 @@ def assets_priority():
     argued with rather than merely obeyed.
     """
     with _lock:
-        rows = [_augment(st.snapshot(), st) for st in STATE.values()]
+        rows = [_augment(st.snapshot(), st) for st in _visible_states()]
     ranked = rank_appliances(rows)
     return {"generated_at": datetime.now(timezone.utc).isoformat(),
             "summary": fleet_summary(ranked), "ranked": ranked,
@@ -2162,6 +2409,12 @@ def upsert_asset(body: AssetIn):
         raise HTTPException(
             404, f"Unknown facility '{body.facility_id}'. Search for one with "
                  f"GET /v1/facilities?q=<name>, and use its facility_id.")
+    place = reference_place()
+    if place is not None and not place.monitors(body.facility_id):
+        raise HTTPException(
+            422, f"This installation monitors {place.name} ({place.facility_id}) "
+                 f"only. Appliances at {body.facility_id} are registered on that "
+                 "facility's own installation.")
 
     product = EPI_PRODUCTS[primary]
     profile = FridgeThermalProfile(
@@ -2279,7 +2532,8 @@ def decommissioned_assets():
     """Appliances that have left service, with what is still held on them."""
     try:
         rows = [r for r in _db().appliances(include_decommissioned=True)
-                if r.get("decommissioned_at")]
+                if r.get("decommissioned_at")
+                and _monitored(r.get("facility_id"))]
         counts = _db().reading_counts()
     except Exception as exc:                                     # pragma: no cover
         raise HTTPException(503, f"The durable store is unavailable ({exc}).")
@@ -2305,9 +2559,7 @@ def decommissioned_assets():
 
 @app.get("/v1/assets/{asset_id}")
 def asset(asset_id: str):
-    st = STATE.get(asset_id)
-    if st is None:
-        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    st = _visible_state(asset_id)
     snap = _augment(st.snapshot(), st)
     snap["priority"] = rank_appliances([snap])[0]
     return snap
@@ -2315,9 +2567,7 @@ def asset(asset_id: str):
 
 @app.get("/v1/assets/{asset_id}/history")
 def asset_history(asset_id: str, limit: int = Query(500, ge=1, le=5000)):
-    st = STATE.get(asset_id)
-    if st is None:
-        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    st = _visible_state(asset_id)
     return {"asset_id": asset_id, "readings": st.history[-limit:]}
 
 
@@ -2364,9 +2614,7 @@ class StockRemoveIn(BaseModel):
 
 
 def _stock_state(asset_id: str) -> "AssetState":
-    st = STATE.get(asset_id)
-    if st is None:
-        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    st = _visible_state(asset_id)
     return st
 
 
@@ -3298,9 +3546,7 @@ def fit_decay_constant(body: FitIn):
     the truth. The twin persists, so the next curve builds on this one instead
     of discarding it.
     """
-    st = STATE.get(body.asset_id)
-    if st is None:
-        raise HTTPException(404, f"Unknown asset '{body.asset_id}'")
+    st = _visible_state(body.asset_id)
 
     with _lock:
         registry_ = twins()
@@ -3353,7 +3599,8 @@ def fit_decay_constant(body: FitIn):
 def list_twins():
     """Every appliance twin, with what it knows and how well it knows it."""
     registry_ = twins()
-    summaries = registry_.summary()
+    summaries = [t for t in registry_.summary()
+                 if _asset_id_in_scope(t.get("asset_id", ""))]
     return {
         "registry_path": str(TWIN_REGISTRY_PATH),
         "count": len(summaries),
@@ -3371,7 +3618,28 @@ def get_twin(asset_id: str):
         raise HTTPException(404, f"No twin for '{asset_id}'. It is created on the "
                                  f"first pipeline run or first calibration.")
     return {**twin.summary(),
-            "calibration_history": [e.as_dict() for e in twin.calibration_history]}
+            "calibration_history": [e.as_dict() for e in twin.calibration_history],
+            "breakdown_forecast": _twin_breakdown_forecast(asset_id)}
+
+
+def _twin_breakdown_forecast(asset_id: str) -> dict | None:
+    """The breakdown model's latest prediction for this twin, if one is cached.
+
+    Added beside the deterministic thermal twin, not into it: the twin's
+    parameters, calibration and forecasts are exactly what they were. This only
+    answers the question the thermal model cannot: is the appliance itself
+    likely to fail, and when.
+    """
+    svc = _ML
+    preds = None if svc is None else svc.state.predictions
+    if preds is None:
+        return None
+    match = preds[preds["asset_id"] == asset_id]
+    if match.empty:
+        return None
+    rec = _clean_record(match.iloc[0].to_dict())
+    rec.pop("asset_id", None)
+    return rec | {"detail": f"/v1/ml/predictions/{asset_id}"}
 
 
 @app.get("/v1/twins/{asset_id}/forecast")
@@ -3426,9 +3694,7 @@ def calibrate_twin(body: CalibrateIn):
     every long door-open already in the stream is a free measurement of this
     appliance's decay constant.
     """
-    st = STATE.get(body.asset_id)
-    if st is None:
-        raise HTTPException(404, f"Unknown asset '{body.asset_id}'")
+    st = _visible_state(body.asset_id)
     if len(st.history) < 6:
         raise HTTPException(400, f"Only {len(st.history)} reading(s) recorded for "
                                  f"'{body.asset_id}', not enough to find an episode.")
@@ -3478,9 +3744,7 @@ def twin_episodes(asset_id: str, ambient_c: float | None = None):
     """Preview the calibration opportunities in the recorded stream, without
     folding any of them in. Useful when deciding whether a feed is worth
     trusting before it is allowed to move a parameter."""
-    st = STATE.get(asset_id)
-    if st is None:
-        raise HTTPException(404, f"Unknown asset '{asset_id}'")
+    st = _visible_state(asset_id)
     ambient = ambient_c if ambient_c is not None else _ambient_cached(st.facility_id)
     episodes = detect_warming_episodes(st.history, ambient)
     return {"asset_id": asset_id, "readings": len(st.history),
@@ -3534,9 +3798,12 @@ def twin_autocalibration(asset_id: str):
 @app.post("/v1/storage/simulate")
 def storage_simulate(body: InterruptionIn):
     """Will these appliances breach during an interruption, and in how long?"""
-    ids = body.asset_ids or list(STATE.keys())
+    ids = body.asset_ids or [st.asset_id for st in _visible_states()]
     if not ids:
         raise HTTPException(400, "No assets registered.")
+    for asset_id in ids:
+        if asset_id in STATE:
+            _visible_state(asset_id)
 
     # The CAUSE sets the duration distribution's shape and dispersion. This used
     # to pass an explicit std derived from `scheduled`, which collapsed four
@@ -3741,7 +4008,7 @@ def storage_triage(expected_hours: float = Query(2.0, gt=0, le=72),
 
 
 def _ambient_for_facility(facility_id: str) -> float:
-    f = registry().get(facility_id)
+    f = full_registry().get(facility_id)
     if f is None:
         return 25.0
     try:
@@ -3855,6 +4122,84 @@ def _require_distinct(origin_id: str, destination_id: str) -> None:
                  f"({origin_id}). Pick a different drop point.")
 
 
+def _road_quality_for(leg) -> dict:
+    """Road quality estimate (from map data) for a resolved leg."""
+    g = getattr(bundle(), "G_main", None) if not leg.estimated else None
+    segments = road_quality.segments_from_path(g, leg.path_nodes) if g is not None else []
+    return road_quality.score_route(segments, estimated_length_km=leg.distance_km)
+
+
+def _trip_day(value: str | None):
+    """(local date, departure instant UTC) for a trip. Today and now when
+    omitted. A past day is refused: this is planning, not replay."""
+    today = datetime.now(timezone.utc).astimezone(ww.LOCAL_TZ).date()
+    if not value:
+        return today, None
+    day = ww.parse_day(value)
+    if day is None:
+        raise HTTPException(400, "`date` must be YYYY-MM-DD.")
+    if day < today:
+        raise HTTPException(400, "That date has passed. Pick today or a later day.")
+    if (day - today).days > 15:
+        raise HTTPException(400, "Forecasts reach 16 days ahead at most.")
+    return day, today
+
+
+def _journey_factors(leg, origin, destination, *, day, depart, on_road_hours,
+                     use_warnings: bool, use_road: bool) -> dict:
+    """Everything outside the cargo model that changes this journey, with
+    the reason for each, so the verdict can be explained line by line."""
+    quality = _road_quality_for(leg)
+    road = (road_quality.journey_effect(quality, leg.drive_hours) if use_road
+            else {"extra_stop_hours": 0.0, "effective_score": None, "reason": None})
+    out = {"road_quality": quality, "road_effect": road, "warnings": [],
+           "warnings_note": None, "ambient_offset_c": 0.0,
+           "warning_delay_hours": 0.0, "not_advised": False, "reasons": []}
+    if road["reason"]:
+        out["reasons"].append(road["reason"])
+    if not use_warnings:
+        out["warnings_note"] = "SAWS warnings were not applied (switched off)."
+        return out
+    feed, meta = _warnings_feed()
+    if feed is None:
+        out["warnings_note"] = _warnings_unavailable_note(meta)
+        out["reasons"].append(out["warnings_note"])
+        return out
+    context = _route_context(leg, origin, destination)
+    matched = _warnings_for_route(feed, context, _WARNINGS_PROVINCE_DEFAULT)
+    on_day = ww.warnings_for_day(matched, day)
+    effect = ww.slot_effect(on_day, depart, on_road_hours) if on_day else None
+    offset, drivers = 0.0, []
+    for w in on_day:
+        if ww.overlaps(w, depart, depart + timedelta(hours=max(0.1, on_road_hours))):
+            o = ww.THERMAL_OFFSETS_C.get(w.get("class", ""))
+            if o is not None and abs(o) > abs(offset):
+                offset = o
+            if o is not None:
+                drivers.append(w)
+    out.update({
+        "warnings": [ww.brief(w) for w in on_day],
+        "simulated_warnings": bool(meta.get("simulated")),
+        "ambient_offset_c": offset,
+        "warning_delay_hours": effect["extra_delay_hours"] if effect else 0.0,
+        "not_advised": bool(effect and effect["not_advised"]),
+        "day_status": ww.day_status(matched, on_day, day),
+    })
+    for w in drivers:
+        b = ww.brief(w)
+        out["reasons"].append("SAWS %s (%s) on the route: ambient %+.0f degC for "
+                              "this trip%s." % (b.get("event"), b.get("alert_type") or
+                                                "level ?", offset,
+                                                " [SIMULATED warning]" if meta.get("simulated") else ""))
+    if out["warning_delay_hours"]:
+        out["reasons"].append("SAWS road warning on the route: %.1f h delay planned%s."
+                              % (out["warning_delay_hours"],
+                                 ", travel not advised" if out["not_advised"] else ""))
+    if not on_day:
+        out["reasons"].append(out["day_status"]["note"])
+    return out
+
+
 @app.post("/v1/trip/evaluate")
 def trip_evaluate(body: TripIn):
     reg = registry()
@@ -3891,9 +4236,40 @@ def trip_evaluate(body: TripIn):
         lo, hi = field_.span()
         ambient = (lo + hi) / 2.0
 
+    day, today = _trip_day(body.date)
+    if today is None:
+        depart = datetime.now(timezone.utc)
+    else:
+        depart = datetime(day.year, day.month, day.day, body.depart_hour,
+                          tzinfo=ww.LOCAL_TZ).astimezone(timezone.utc)
+    factors = _journey_factors(
+        leg, origin, dest, day=day, depart=depart,
+        on_road_hours=leg.drive_hours + body.idle_hours,
+        use_warnings=body.use_warnings,
+        use_road=body.road_quality)
+    sim_ambient = ambient + factors["ambient_offset_c"]
+    sim_idle = (body.idle_hours + factors["road_effect"]["extra_stop_hours"]
+                + factors["warning_delay_hours"])
+
     result = evaluate_consignment(
-        leg, lines, ambient_c=ambient, idle_hours=body.idle_hours,
+        leg, lines, ambient_c=sim_ambient, idle_hours=sim_idle,
         active_cooling=body.active_cooling, trace_points=90)
+    for line in result["lines"]:
+        reasons = ["%s: %s (%s)." % (line["product_label"], line["disposition"].upper(),
+                                      line["detail"])]
+        if line.get("excursion"):
+            reasons.append(line["excursion_detail"])
+        line["reasons"] = reasons + factors["reasons"]
+    result["journey"] = {
+        "date": day.isoformat(), "depart_at": depart.isoformat(),
+        "forecast_ambient_c": round(ambient, 2), "simulated_ambient_c": round(sim_ambient, 2),
+        "planned_stop_hours": body.idle_hours, "simulated_stop_hours": round(sim_idle, 3),
+        "not_advised": factors["not_advised"],
+    }
+    result["road_quality"] = {**factors["road_quality"], "effect": factors["road_effect"]}
+    result["warnings_applied"] = factors["warnings"]
+    result["warnings_note"] = factors["warnings_note"]
+    result["warnings_day"] = factors.get("day_status")
     result["geometry"] = _leg_geometry(leg, origin, dest)
     # What the road was chosen for, returned beside the verdict. A route is a
     # decision; a decision whose criterion is not stated cannot be checked.
@@ -4087,6 +4463,31 @@ def _place(facility) -> "ww.Place":
     return ww.place_for_facility(facility, _FACILITY_AREAS.get(facility.facility_id))
 
 
+def _city_places() -> list:
+    """What the default warning view is matched against: the monitored
+    facility, with its SAWS area names and town."""
+    place = reference_place()
+    if place is None:
+        return []
+    ref_facility = full_registry().get(place.facility_id)
+    anchor = ww.Place(label=place.city_label,
+                      province=getattr(ref_facility, "province", None),
+                      areas=tuple(place.saws_areas),
+                      names=(place.city_label, place.name))
+    return [anchor] + ([_place(ref_facility)] if ref_facility else [])
+
+
+def _warnings_for_city(rows: list, include_province: bool) -> list:
+    places = _city_places()
+    out = []
+    for row in rows or []:
+        found = ww.match_any(row, places)
+        if ww.applies(found, include_province):
+            out.append({**row, "match_basis": found["basis"],
+                        "match_detail": found["detail"]})
+    return out
+
+
 def _warnings_for_facility(rows: list, facility, include_province: bool) -> list:
     out = []
     for row in rows or []:
@@ -4203,6 +4604,8 @@ def trip_conditions(facility_id: str | None = None):
         rows = (_warnings_for_facility(rows, facility,
                                        _WARNINGS_PROVINCE_DEFAULT)
                 if facility is not None else [])
+    elif reference_place() is not None:
+        rows = _warnings_for_city(rows, _WARNINGS_PROVINCE_DEFAULT)
     picked = condition_for_warnings(rows)
     payload["live"] = {
         "available": True,
@@ -4225,7 +4628,8 @@ def weather_warnings(facility_id: str | None = None,
                      start: str | None = None,
                      end: str | None = None,
                      include_province: bool | None = None,
-                     refresh: bool = False):
+                     refresh: bool = False,
+                     date: str | None = None):
     """Severe-weather warnings issued by SAWS, split by what they affect.
 
     Three ways to ask:
@@ -4277,6 +4681,11 @@ def weather_warnings(facility_id: str | None = None,
     if bool(origin_id) != bool(destination_id):
         raise HTTPException(400, "A route needs both origin_id and destination_id.")
 
+    day = None
+    if date:
+        day = ww.parse_day(date)
+        if day is None:
+            raise HTTPException(400, "`date` must be YYYY-MM-DD.")
     history = False
     if (start and not end) or (end and not start):
         raise HTTPException(
@@ -4320,6 +4729,21 @@ def weather_warnings(facility_id: str | None = None,
             rows = ww.current_set(rows)
     else:
         rows, meta = _warnings_feed(force=refresh)
+        if day is not None:
+            today = datetime.now(timezone.utc).astimezone(ww.LOCAL_TZ).date()
+            if day < today:
+                # A past day comes from the history endpoint, not the feed.
+                d_start, d_end = ww.day_window(day)
+                if (datetime.now(timezone.utc) - d_start) > timedelta(
+                        days=saws.WARNINGS_HISTORY_MAX_DAYS):
+                    raise HTTPException(
+                        400, "SAWS history reaches back %d days."
+                        % saws.WARNINGS_HISTORY_MAX_DAYS)
+                past = saws.warnings(start=d_start.isoformat(), end=d_end.isoformat())
+                history = True
+                rows = (ww.current_set(past, include_expired=True)
+                        if past is not None else None)
+                meta = {**(meta or {}), "available": rows is not None}
 
     if rows is None:
         return {"available": False, "warnings": [], "count": 0,
@@ -4344,6 +4768,12 @@ def weather_warnings(facility_id: str | None = None,
         rows = _warnings_for_route(rows, _route_context(leg, o, d),
                                    include_province)
         scope = "route"
+    elif reference_place() is not None:
+        rows = _warnings_for_city(rows, include_province)
+        scope = "reference"
+    day_all = list(rows)
+    if day is not None:
+        rows = ww.warnings_for_day(rows, day)
 
     thermal = [w for w in rows if w.get("affects_cold_chain")]
     transit = [w for w in rows if w.get("affects_transit")]
@@ -4352,6 +4782,8 @@ def weather_warnings(facility_id: str | None = None,
         "available": True, "count": len(rows), "warnings": rows,
         "scope": scope, "national_count": national_count,
         "history": history,
+        "monitoring": (reference_place().name if reference_place() else None),
+        "day": (ww.day_status(day_all, rows, day) if day is not None else None),
         "include_province": include_province,
         "simulated": bool(meta.get("simulated")),
         "provider": saws.PROVIDER_NAME,
@@ -4443,9 +4875,24 @@ def trip_plan(body: TripPlanIn):
                         product=_limiting_product(lines),
                         ambient=_ambient_field(origin, destination),
                         active_cooling=body.active_cooling)
-    rows = _route_forecast(origin, destination, body.days)
+    day, today = _trip_day(body.date)
+    plan_start, plan_days = None, body.days
+    if body.date:
+        # One chosen day. Slots start at that local midnight (or now, if it
+        # is today), and the forecast must reach to the end of it.
+        plan_days = 1
+        if day > today:
+            plan_start = datetime(day.year, day.month, day.day,
+                                  tzinfo=ww.LOCAL_TZ).astimezone(timezone.utc) \
+                - timedelta(hours=1)
+    forecast_days = ((day - today).days + 1) if (body.date and today) else body.days
+    rows = _route_forecast(origin, destination, max(1, forecast_days))
     lookup = weather_engine.ambient_lookup_from_forecast(rows)
     scenario = trip_condition(body.scenario)
+    quality = _road_quality_for(leg)
+    road_effect = (road_quality.journey_effect(quality, leg.drive_hours)
+                   if body.road_quality else
+                   {"extra_stop_hours": 0.0, "effective_score": None, "reason": None})
 
     applied: list = []
     warnings_block: dict = {"used": False}
@@ -4459,6 +4906,8 @@ def trip_plan(body: TripPlanIn):
                                 or _WARNINGS_PROVINCE_DEFAULT)
             context = _route_context(leg, origin, destination)
             applied = _warnings_for_route(feed, context, include_province)
+            if body.date:
+                applied = ww.warnings_for_day(applied, day)
             warnings_block = {
                 "used": True, "available": True,
                 "simulated": bool(meta.get("simulated")),
@@ -4483,13 +4932,25 @@ def trip_plan(body: TripPlanIn):
             }
 
     slots = plan_departures(
-        leg, lines, lookup, days=body.days, slot_hours=body.slot_hours,
-        idle_hours=body.idle_hours, active_cooling=body.active_cooling,
+        leg, lines, lookup, start=plan_start, days=plan_days,
+        slot_hours=body.slot_hours,
+        idle_hours=body.idle_hours + road_effect["extra_stop_hours"],
+        active_cooling=body.active_cooling,
         scenario=scenario, earliest_hour=body.earliest_hour,
         latest_hour=body.latest_hour, warnings=applied)
 
+    if body.date:
+        slots = [s_ for s_ in slots
+                 if datetime.fromisoformat(s_["depart_at"]).astimezone(
+                     ww.LOCAL_TZ).date() == day]
+        if isinstance(warnings_block, dict) and warnings_block.get("used"):
+            warnings_block["day"] = ww.day_status(
+                _warnings_for_route(feed, context, include_province),
+                applied, day)
     forecast_meta = weather_engine.forecast_summary(rows)
     return {
+        "date": day.isoformat() if body.date else None,
+        "road_quality": {**quality, "effect": road_effect},
         "warnings": warnings_block,
         "leg": leg.as_dict(),
         "geometry": _leg_geometry(leg, origin, destination),
@@ -4546,7 +5007,7 @@ def dispatch_candidates(limit: int = Query(10, ge=1, le=500),
     never changes its explanation depending on which list you found it in.
     """
     with _lock:
-        rows = [_augment(st.snapshot(), st) for st in STATE.values()]
+        rows = [_augment(st.snapshot(), st) for st in _visible_states()]
     ranked = rank_appliances(rows)
     by_id = {row["asset_id"]: row for row in rows}
 
@@ -4975,6 +5436,8 @@ def fleet():
     """Every vehicle the system has heard from."""
     rows = []
     for asset_id, track in TRACKS.items():
+        if not _vehicle_visible(asset_id):
+            continue
         latest = track.latest
         st = STATE.get(asset_id)
         rows.append({
@@ -5042,6 +5505,8 @@ def fleet_progress(body: ProgressIn):
     point of watching a trip rather than auditing it afterwards.
     """
     track = TRACKS.get(body.asset_id)
+    if track is not None and not _vehicle_visible(body.asset_id):
+        track = None
     if track is None:
         raise HTTPException(404, f"No position fix has been received for "
                                  f"'{body.asset_id}'.")
@@ -5218,7 +5683,10 @@ class _EstateFeed:
     def start(self, body: SimulatorIn) -> dict:
         if self.running:
             raise HTTPException(409, "The feed is already running. Stop it first.")
-        ids = body.asset_ids or list(STATE)
+        ids = body.asset_ids or [st.asset_id for st in _visible_states()]
+        for asset_id in ids:
+            if asset_id in STATE:
+                _visible_state(asset_id)
         missing = [a for a in ids if a not in STATE]
         if missing:
             raise HTTPException(404, f"Not registered: {', '.join(missing)}")
@@ -5259,7 +5727,8 @@ class _EstateFeed:
         return {
             "running": self.running,
             "settings": self.settings,
-            "appliances": [sim.as_dict() for sim in self.sims.values()],
+            "appliances": [sim.as_dict() for aid, sim in self.sims.items()
+                           if _state_visible(STATE.get(aid))],
             "readings_published": self.published,
             "errors": self.errors,
             "last_error": self.last_error,
@@ -5270,6 +5739,7 @@ class _EstateFeed:
         }
 
     def event(self, body: SimulatorEventIn) -> dict:
+        _visible_state(body.asset_id)
         sim = self.sims.get(body.asset_id)
         if sim is None:
             raise HTTPException(404, f"'{body.asset_id}' is not in the running feed.")
@@ -5347,7 +5817,7 @@ def demo_estate():
     registered until somebody asks for it, here or through the register screen.
     """
     created, updated = [], []
-    for entry in DEMO_ESTATE:
+    for entry in _demo_estate_entries():
         body = AssetIn(**entry)
         before = entry["asset_id"] in STATE
         upsert_asset(body)
@@ -5393,7 +5863,11 @@ def system_credentials(probe: bool = Query(
     No secret is returned. A key is reported by length and last four characters,
     which distinguishes two keys without being usable as one.
     """
-    status = weather_engine.credential_status(probe=probe)
+    place = reference_place()
+    status = weather_engine.credential_status(
+        probe=probe, probe_point=({"lat": place.lat, "lon": place.lon,
+                                   "label": place.city_label}
+                                  if place else None))
     status["mqtt"] = {
         "host": os.environ.get("COLDPROOF_MQTT_HOST") or None,
         "user_configured": bool(os.environ.get("COLDPROOF_MQTT_USER")),
@@ -5529,6 +6003,16 @@ def create_consignment(body: ConsignmentIn):
     _require_distinct(body.origin_id, body.destination_id)
     if body.product not in EPI_PRODUCTS:
         raise HTTPException(400, f"Unknown product '{body.product}'")
+    place = reference_place()
+    if place is not None and not (place.monitors(o.facility_id)
+                                  or place.monitors(d.facility_id)):
+        # Anywhere in the country, as long as this installation's facility is
+        # one end of it: a consignment between two other facilities is their
+        # stock, not ours.
+        raise HTTPException(
+            422, f"This installation monitors {place.name} ({place.facility_id}). "
+                 "A consignment must leave from it or arrive at it; the other "
+                 "end can be any facility in the country.")
 
     if body.consignment_id in CHAINS:
         raise HTTPException(
@@ -5561,6 +6045,13 @@ def list_consignments():
     rows = []
     for cid, c in CHAINS.items():
         record = stored.get(cid, {})
+        if reference_place() is not None:
+            ends = (record.get("origin_id"), record.get("destination_id"))
+            if not all(ends):
+                if not _consignment_in_scope(cid):
+                    continue
+            elif not (_monitored(ends[0]) or _monitored(ends[1])):
+                continue
         rows.append({
             "consignment_id": cid, "product": c.product,
             "entries": len(c.entries), "head_hash": c.head_hash,
@@ -5568,6 +6059,7 @@ def list_consignments():
             "origin_id": record.get("origin_id"),
             "destination_id": record.get("destination_id"),
             "doses": record.get("doses"),
+            "vehicle_id": record.get("vehicle_id"),
             "created_at": record.get("created_at"),
             "sealed_at": record.get("sealed_at"),
             # A chain held only in this process is not a custody record. Say
@@ -5595,7 +6087,10 @@ def get_consignment(consignment_id: str):
 # The events a chain may carry after it has been raised. `dispatch` is written
 # once, by POST /v1/consignments; a second one would contradict the first.
 CUSTODY_EVENT_TYPES = ("leg_summary", "receipt", "storage_summary", "excursion",
-                       "intervention", "disposition")
+                       "intervention", "disposition",
+                       # The simulated journey risk the dispatcher saw before
+                       # sealing (platform: Dispatch, Seal at dispatch).
+                       "risk_assessment")
 
 
 @app.post("/v1/consignments/{consignment_id}/event")
@@ -5698,6 +6193,96 @@ def seal_consignment(consignment_id: str, facility_id: str, asset_id: str | None
             "signature_valid": CustodyChain.verify_seal(cert, _DEMO_KEY),
             "durable": durable,
             "key_status": _signing_key_status()}
+
+
+class VehicleIn(BaseModel):
+    vehicle_id: str = Field("", max_length=64, pattern=r"^[A-Za-z0-9_.\-]{0,64}$")
+
+
+EN_ROUTE_PLACE_KM = 10.0
+
+
+def _consignment_row(consignment_id: str) -> dict | None:
+    try:
+        for row in _db().consignments(limit=100000):
+            if row.get("consignment_id") == consignment_id:
+                return row
+    except Exception:                                            # pragma: no cover
+        pass
+    return None
+
+
+@app.post("/v1/consignments/{consignment_id}/vehicle")
+def assign_vehicle(consignment_id: str, body: VehicleIn):
+    """Say which tracker (vehicle asset id) is carrying this consignment.
+
+    This is the link the fleet routes never had: with it, the tracker's fixes
+    are read as THIS consignment en route, and the weather warnings for the
+    places it passes can be shown. Allowed until delivery is confirmed.
+    """
+    if consignment_id not in CHAINS:
+        raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
+    cert = CERTIFICATES.get(consignment_id)
+    if cert is not None and CustodyChain.certificate_state(cert) == "final":
+        raise HTTPException(409, "Delivery is already confirmed; the journey is over.")
+    if not _db().set_consignment_vehicle(consignment_id, body.vehicle_id or None):
+        raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
+    return {"consignment_id": consignment_id, "vehicle_id": body.vehicle_id or None}
+
+
+@app.get("/v1/consignments/{consignment_id}/en-route")
+def consignment_en_route(consignment_id: str, date: str | None = None):
+    """The places this consignment's tracker has passed, and the SAWS warnings
+    for each. States `no_vehicle_assigned` or `no_tracker_data` plainly."""
+    if consignment_id not in CHAINS:
+        raise HTTPException(404, f"Unknown consignment '{consignment_id}'")
+    row = _consignment_row(consignment_id) or {}
+    vehicle = row.get("vehicle_id")
+    base = {"consignment_id": consignment_id, "vehicle_id": vehicle,
+            "origin_id": row.get("origin_id"),
+            "destination_id": row.get("destination_id")}
+    if not vehicle:
+        return {**base, "state": en_route.NO_VEHICLE, "stretches": [],
+                "note": "No tracker is assigned to this consignment yet."}
+    since = _parse_iso_epoch(row.get("created_at")) or 0.0
+    track = TRACKS.get(vehicle)
+    fixes = [en_route.Fix(f.lon, f.lat, f.measured_epoch or f.received_epoch)
+             for f in (track.fixes if track else [])
+             if (f.measured_epoch or f.received_epoch) >= since]
+    if not fixes:
+        return {**base, "state": en_route.NO_TRACKER_DATA, "stretches": [],
+                "note": ("No tracker position has arrived for %s since this "
+                         "consignment was raised. Warnings are shown for the "
+                         "reference place until it does." % vehicle)}
+    reg_all = registry()
+
+    def resolve(lon, lat):
+        near = reg_all.nearest(lon, lat, limit=1)
+        if near and near[0][1] <= EN_ROUTE_PLACE_KM:
+            f = near[0][0]
+            return (f.name, _place(f))
+        return None
+
+    # The whole journey, wherever it goes: the consignment is ours.
+    track_out = en_route.segment_track(fixes, resolve, lambda lon, lat: True)
+    feed, meta = _warnings_feed()
+    day = ww.parse_day(date) if date else None
+    for stretch in track_out["stretches"]:
+        p = stretch.pop("place")
+        rows = []
+        if feed is not None and p is not None:
+            for w in feed:
+                found = ww.match_place(w, p)
+                if ww.applies(found, _WARNINGS_PROVINCE_DEFAULT):
+                    rows.append({**ww.brief(w), "match_basis": found["basis"],
+                                 "match_detail": found["detail"]})
+            if day is not None:
+                rows = ww.warnings_for_day(rows, day)
+        stretch["warnings"] = rows
+    return {**base, "state": en_route.TRACKED, **track_out,
+            "warnings_available": feed is not None,
+            "warnings_simulated": bool(meta.get("simulated")) if feed is not None else False,
+            "note": (None if feed is not None else _warnings_unavailable_note(meta))}
 
 
 @app.get("/v1/consignments/{consignment_id}/verify")
@@ -5892,25 +6477,18 @@ def certificate_document(consignment_id: str):
 
 
 # ---------------------------------------------------------------------------
-# AI advisory
+# Briefing (deterministic)
 # ---------------------------------------------------------------------------
-@app.get("/v1/ai/status")
-def ai_status():
-    return ai_advisor.ai_status()
+@app.post("/v1/briefing")
+def briefing_for(body: BriefingIn):
+    """Plain-language briefing for an appliance or a consignment.
 
-
-@app.post("/v1/ai/advisory")
-def ai_advisory(body: AdvisoryIn):
-    """Generate an operational briefing.
-
-    The disposition is decided before this is called and is written outside the
-    generated text. The model explains; it does not decide.
+    The disposition is decided by the potency model before this is called and
+    the briefing only restates the figures it was given. No model writes text.
     """
     ctx: dict = {}
     if body.asset_id:
-        st = STATE.get(body.asset_id)
-        if st is None:
-            raise HTTPException(404, f"Unknown asset '{body.asset_id}'")
+        st = _visible_state(body.asset_id)
         snap = _augment(st.snapshot(), st)
         facility = registry().get(st.facility_id)
         exposure = snap.get("exposure") or {}
@@ -5965,7 +6543,359 @@ def ai_advisory(body: AdvisoryIn):
     else:
         raise HTTPException(400, "Provide asset_id or consignment_id.")
 
-    return ai_advisor.generate_advisory(ctx, force_deterministic=body.force_deterministic)
+    return briefing.generate_briefing(ctx)
+
+
+# ---------------------------------------------------------------------------
+# Breakdown prediction (machine learning) and the breakdown log
+# ---------------------------------------------------------------------------
+# What the model is, how it is trained, validated and monitored, and why each
+# choice was made: docs/ML_BREAKDOWN_MODEL.md and src/coldproof_sa/lib/breakdown/.
+ML_REGISTRY_PATH = Path(os.environ.get("COLDPROOF_ML_REGISTRY",
+                                       str(DATA_DIR / "06_models" / "breakdown")))
+#: Set COLDPROOF_ML_AUTO=0 to switch the continuous-training worker off (for an
+#: external scheduler running `coldproof-ml run`, or for tests).
+ML_AUTO = os.environ.get("COLDPROOF_ML_AUTO", "1") not in ("0", "false", "False")
+_ML: BreakdownService | None = None
+_ML_LOCK = threading.Lock()
+
+
+def _ml_config() -> BreakdownConfig:
+    """The same settings the Kedro pipeline uses: `breakdown_model.config` in
+    conf/base/parameters.yml, then any JSON in COLDPROOF_ML_CONFIG on top."""
+    params: dict = {}
+    path = Path("conf/base/parameters.yml")
+    if path.exists():
+        try:
+            import yaml
+            with open(path, encoding="utf-8") as fh:
+                params = dict(((yaml.safe_load(fh) or {}).get("breakdown_model") or {})
+                              .get("config") or {})
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("[ML] Could not read breakdown_model from %s (%s); "
+                           "using defaults.", path, exc)
+    override = os.environ.get("COLDPROOF_ML_CONFIG", "").strip()
+    if override:
+        params.update(json.loads(override))
+    return BreakdownConfig.from_params(params)
+
+
+ML_CONFIG = _ml_config()
+
+
+def ml_service() -> BreakdownService:
+    global _ML
+    if _ML is None:
+        with _ML_LOCK:
+            if _ML is None:
+                _ML = BreakdownService(ModelRegistry(ML_REGISTRY_PATH),
+                                       store_data_source(_db()), ML_CONFIG)
+                _ML.restore()
+    return _ML
+
+
+def _start_ml() -> None:
+    svc = ml_service()
+    if ML_AUTO:
+        svc.start()
+    else:
+        logger.info("[ML] Continuous training is OFF (COLDPROOF_ML_AUTO=0). Run "
+                    "`uv run coldproof-ml run` or POST /v1/ml/retrain to train.")
+
+
+def _ml_production_or_503():
+    prod = ml_service().registry.production()
+    if prod is None:
+        raise HTTPException(503, "No breakdown model is in production yet. The first one "
+                                 "is trained automatically after start-up (it takes about a "
+                                 "minute), or POST /v1/ml/retrain to train one now.")
+    return prod
+
+
+def _ml_predictions_or_503():
+    svc = ml_service()
+    _ml_production_or_503()
+    if svc.state.predictions is None:
+        svc.score()
+    return svc.state.predictions
+
+
+def _clean_record(rec: dict) -> dict:
+    """JSON-safe: NaN and NaT become null, numpy scalars become Python ones."""
+    out = {}
+    for k, v in rec.items():
+        if hasattr(v, "item") and not isinstance(v, (str, bytes)):
+            try:
+                v = v.item()
+            except (ValueError, AttributeError):
+                pass
+        if isinstance(v, float):
+            out[k] = round(v, 5) if math.isfinite(v) else None
+        elif v is None or (not isinstance(v, (str, bool, int)) and str(v) in ("NaT", "nan")):
+            out[k] = None
+        else:
+            out[k] = v
+    return out
+
+
+def _provenance_note(card: dict) -> str:
+    label = (card.get("provenance") or {}).get("label")
+    if label == "field":
+        return "Trained on breakdowns recorded at this installation."
+    if label == "mixed":
+        return ("Trained on this installation's recorded breakdowns together with a simulated "
+                "fleet. Validation scores partly describe the simulation.")
+    return ("Trained on a SIMULATED run-to-failure fleet because no real breakdowns are "
+            "recorded yet. Treat these probabilities as indicative until field breakdowns "
+            "are logged through POST /v1/maintenance/breakdowns.")
+
+
+@app.get("/v1/ml/status")
+def ml_status():
+    """Is there a model, where did it come from, and what will trigger the next run?"""
+    return ml_service().status()
+
+
+@app.get("/v1/ml/model")
+def ml_model():
+    """The production model's card: data, provenance, validation, gate, limits."""
+    _, card, _ = _ml_production_or_503()
+    return card
+
+
+@app.get("/v1/ml/models")
+def ml_models():
+    reg = ml_service().registry
+    return {"production": reg.production_version(), "versions": reg.versions()}
+
+
+@app.get("/v1/ml/models/{version}")
+def ml_model_version(version: str):
+    reg = ml_service().registry
+    try:
+        entry = reg.entry(version)
+        card = reg.card(version)
+    except (RegistryError, FileNotFoundError) as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"entry": entry, "card": card}
+
+
+class PromoteIn(BaseModel):
+    reason: str = Field(..., min_length=3, max_length=500)
+
+
+@app.post("/v1/ml/models/{version}/promote")
+def ml_promote(version: str, body: PromoteIn):
+    """Put a registered version into production by hand (a rollback, typically).
+
+    A version that failed the promotion gate can be promoted only by saying why,
+    and the reason is kept in the registry's history.
+    """
+    svc = ml_service()
+    try:
+        result = svc.registry.promote(version, reason=f"manual: {body.reason}")
+    except RegistryError as exc:
+        raise HTTPException(404 if "No model version" in str(exc) else 409, str(exc)) from exc
+    _db().record_event("ml_model_promoted", {"version": version, "reason": body.reason,
+                                             "previous": result.get("previous")})
+    svc.score()
+    return result
+
+
+@app.get("/v1/ml/predictions")
+def ml_predictions(tier: str | None = Query(None, pattern="^(high|elevated|low)$"),
+                   limit: int = Query(100, ge=1, le=2000)):
+    """Every appliance at the monitored facility, ranked by 30-day breakdown risk."""
+    preds = _ml_predictions_or_503()
+    _, card, _ = _ml_production_or_503()
+    visible = {st.asset_id for st in _visible_states()}
+    rows = [_clean_record(r) for r in preds.to_dict(orient="records")
+            if r["asset_id"] in visible]
+    if tier:
+        rows = [r for r in rows if r.get("tier") == tier]
+    svc = ml_service()
+    return {"model_version": card.get("version"),
+            "provenance": (card.get("provenance") or {}).get("label"),
+            "provenance_note": _provenance_note(card),
+            "scored_at": svc.status()["last_scoring"],
+            "horizons_days": list(ML_CONFIG.horizons_days),
+            "count": len(rows[:limit]), "predictions": rows[:limit]}
+
+
+@app.get("/v1/ml/predictions/{asset_id}")
+def ml_prediction(asset_id: str):
+    """One appliance: probabilities, survival curve, the features behind them."""
+    _visible_state(asset_id)
+    model, card, _ = _ml_production_or_503()
+    preds = _ml_predictions_or_503()
+    match = preds[preds["asset_id"] == asset_id]
+    if match.empty:
+        ml_service().score()
+        preds = ml_service().state.predictions
+        match = preds[preds["asset_id"] == asset_id]
+    if match.empty:
+        raise HTTPException(404, f"No prediction for '{asset_id}'.")
+    out = _clean_record(match.iloc[0].to_dict())
+    feats = ml_service().state.features
+    curve, used = None, None
+    if out.get("status") in ("ok", "stale") and feats is not None:
+        latest = feats[feats["asset_id"] == asset_id].sort_values("landmark_at").tail(1)
+        if len(latest):
+            curve = ml_pipeline.survival_curve(model, latest, ML_CONFIG)
+            used = _clean_record({f: latest.iloc[0][f] for f in card.get("features", [])})
+    return {**out, "survival_curve": curve, "features": used,
+            "model_version": card.get("version"),
+            "provenance_note": _provenance_note(card),
+            "breakdowns": _db().breakdowns(asset_id=asset_id)}
+
+
+class ReadingPoint(BaseModel):
+    measured_at: str | float
+    temp_c: float | str | None = None
+    humidity_pct: float | str | None = None
+
+
+class PredictIn(BaseModel):
+    kind: str = "domestic_refrigerator"
+    setpoint_c: float | None = None
+    lower_c: float | None = None
+    upper_c: float | None = None
+    commissioned_at: str | None = None
+    readings: list[ReadingPoint] = Field(..., min_length=1, max_length=200_000)
+    breakdowns: list[dict] = Field(default_factory=list)
+
+
+@app.post("/v1/ml/predict")
+def ml_predict(body: PredictIn):
+    """Predict from readings supplied in the request, for an appliance not monitored here.
+
+    The readings go through the same cleaning and features as the monitored
+    estate, so the answer is the one the model would give if it were.
+    """
+    model, card, _ = _ml_production_or_503()
+    if body.kind not in ML_ELIGIBLE_KINDS:
+        raise HTTPException(422, f"'{body.kind}' has no mechanism to break down. Covered: "
+                                 f"{', '.join(ML_ELIGIBLE_KINDS)}.")
+    aid = "REQUEST"
+    rows = [{"asset_id": aid, "measured_at": r.measured_at, "temp_c": r.temp_c,
+             "humidity_pct": r.humidity_pct, "probe_origin": "api"} for r in body.readings]
+    cleaned = clean_readings(rows, ML_CONFIG)
+    appliance = {"asset_id": aid, "kind": body.kind, "setpoint_c": body.setpoint_c,
+                 "lower_c": body.lower_c, "upper_c": body.upper_c,
+                 "commissioned_at": body.commissioned_at}
+    bds = [dict(b, asset_id=aid) for b in body.breakdowns]
+    feats = build_features(cleaned.grid, [appliance], bds, ML_CONFIG)
+    preds = ml_pipeline.score_latest(model, card, feats, [appliance], ML_CONFIG,
+                                     stale_days=float("inf"))
+    out = _clean_record(preds.iloc[0].to_dict())
+    out.pop("asset_id", None)
+    curve = None
+    if out.get("status") == "ok":
+        curve = ml_pipeline.survival_curve(
+            model, feats.sort_values("landmark_at").tail(1), ML_CONFIG)
+    return {**out, "survival_curve": curve, "model_version": card.get("version"),
+            "provenance_note": _provenance_note(card),
+            "data_quality": {k: cleaned.report.get(k) for k in (
+                "received", "kept", "quarantined", "repaired", "blanked", "flags",
+                "quality_score")}}
+
+
+@app.post("/v1/ml/retrain")
+def ml_retrain(wait: bool = Query(False)):
+    """Run the training pipeline now. Returns at once unless `wait=true`."""
+    svc = ml_service()
+    if svc.state.running:
+        raise HTTPException(409, f"A training run is already in progress ({svc.state.running}).")
+    if wait:
+        return svc.train("manual")
+    threading.Thread(target=svc.train, args=("manual",), name="ml-retrain",
+                     daemon=True).start()
+    return JSONResponse(status_code=202, content={"accepted": True, "trigger": "manual",
+                                                  "follow": "GET /v1/ml/runs"})
+
+
+@app.get("/v1/ml/runs")
+def ml_runs(limit: int = Query(20, ge=1, le=200)):
+    return {"runs": _db().ml_runs(limit=limit)}
+
+
+@app.get("/v1/ml/drift")
+def ml_drift(limit: int = Query(1, ge=1, le=50)):
+    reports = _db().drift_reports(limit=limit)
+    if not reports:
+        raise HTTPException(404, "No drift check has run yet. It runs after every scoring, "
+                                 "or POST /v1/ml/drift/check.")
+    return reports[0] if limit == 1 else {"reports": reports}
+
+
+@app.post("/v1/ml/drift/check")
+def ml_drift_check():
+    _ml_production_or_503()
+    return ml_service().check_drift()
+
+
+class BreakdownIn(BaseModel):
+    asset_id: str = Field(..., min_length=1, max_length=64)
+    occurred_at: str
+    failure_mode: str = "unknown"
+    restored_at: str | None = None
+    reported_by: str | None = Field(None, max_length=120)
+    note: str | None = Field(None, max_length=2000)
+
+
+def _iso_or_422(value: str, name: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, f"{name} must be an ISO-8601 time.") from exc
+    if parsed.tzinfo is None:
+        raise HTTPException(422, f"{name} needs a UTC offset, e.g. 2026-10-18T09:30:00+02:00.")
+    if parsed.timestamp() > time.time() + MAX_CLOCK_SKEW_AHEAD_S:
+        raise HTTPException(422, f"{name} is in the future.")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+@app.post("/v1/maintenance/breakdowns")
+def record_breakdown(body: BreakdownIn):
+    """Log a breakdown: the label the model learns from. Recording it is a retrain trigger."""
+    _visible_state(body.asset_id)
+    if body.failure_mode not in FAILURE_MODES:
+        raise HTTPException(422, f"failure_mode must be one of {', '.join(FAILURE_MODES)}.")
+    occurred = _iso_or_422(body.occurred_at, "occurred_at")
+    restored = _iso_or_422(body.restored_at, "restored_at") if body.restored_at else None
+    if restored and restored < occurred:
+        raise HTTPException(422, "restored_at is before occurred_at.")
+    row = _db().record_breakdown(body.asset_id, occurred, body.failure_mode, source="field",
+                                 restored_at=restored, reported_by=body.reported_by,
+                                 note=body.note)
+    _db().record_event("breakdown_recorded", {"id": row["id"], "mode": body.failure_mode},
+                       asset_id=body.asset_id)
+    ml_service().invalidate()
+    return row
+
+
+@app.get("/v1/maintenance/breakdowns")
+def list_breakdowns(asset_id: str | None = None):
+    visible = {st.asset_id for st in _visible_states()}
+    rows = [r for r in _db().breakdowns(asset_id=asset_id) if r["asset_id"] in visible]
+    return {"count": len(rows), "breakdowns": rows, "failure_modes": list(FAILURE_MODES)}
+
+
+class RestoreIn(BaseModel):
+    restored_at: str
+
+
+@app.post("/v1/maintenance/breakdowns/{breakdown_id}/restore")
+def restore_breakdown(breakdown_id: int, body: RestoreIn):
+    row = _db().breakdown(breakdown_id)
+    if row is None or row["asset_id"] not in {st.asset_id for st in _visible_states()}:
+        raise HTTPException(404, f"Unknown breakdown {breakdown_id}.")
+    restored = _iso_or_422(body.restored_at, "restored_at")
+    if restored < row["occurred_at"]:
+        raise HTTPException(422, "restored_at is before occurred_at.")
+    row = _db().mark_restored(breakdown_id, restored)
+    ml_service().invalidate()
+    return row
 
 
 # ---------------------------------------------------------------------------
@@ -5984,7 +6914,119 @@ def validation_markdown():
 
 @app.get("/v1/map/centre")
 def map_centre():
+    place = reference_place()
+    if place is not None:
+        return {"lon": place.lon, "lat": place.lat, "bbox": SA_BBOX_DICT,
+                "radius_km": place.radius_km, "city": place.city_label}
     return {"lon": SA_CENTRE[0], "lat": SA_CENTRE[1], "bbox": SA_BBOX_DICT}
+
+
+# ---------------------------------------------------------------------------
+# Deployment reference place (set by the System Administrator)
+# ---------------------------------------------------------------------------
+def _demo_estate_entries() -> list[dict]:
+    """The demonstration estate, at the monitored facility.
+
+    Without a reference place this is the original estate (KwaZulu-Natal,
+    Limpopo, Northern Cape). With one, the same eight appliance profiles are
+    all registered at the facility this installation monitors, so the
+    simulated feed only ever runs on this installation's own stock.
+    """
+    place = reference_place()
+    if place is None:
+        return [dict(e) for e in DEMO_ESTATE]
+    out = []
+    for i, template in enumerate(DEMO_ESTATE):
+        entry = dict(template)
+        entry["asset_id"] = f"{place.facility_id}-DEMO-{i + 1:02d}"[-64:]
+        entry["facility_id"] = place.facility_id
+        out.append(entry)
+    return out
+
+
+class ReferenceIn(BaseModel):
+    facility_id: str = Field(..., min_length=1, max_length=64)
+    radius_km: float = DEFAULT_RADIUS_KM
+    city_label: str = Field("", max_length=80)
+    saws_areas: list[str] = Field(default_factory=list, max_length=20)
+    set_by: str = Field("", max_length=150)
+
+
+@app.get("/v1/deployment/reference")
+def get_reference():
+    place = reference_place()
+    try:
+        history = _db().reference_history(limit=20)
+    except Exception:                                            # pragma: no cover
+        history = []
+    return {"configured": place is not None,
+            "reference": place.as_dict() if place else None,
+            "appliances_monitored": len(_visible_states()) if place else None,
+            "history": history,
+            "eligible_kinds": list(ELIGIBLE_REFERENCE_KINDS),
+            "default_radius_km": DEFAULT_RADIUS_KM}
+
+
+@app.get("/v1/deployment/candidates")
+def reference_candidates(q: str = "", limit: int = Query(40, ge=1, le=200)):
+    """Facilities that can anchor the deployment, searched nationally.
+
+    Names, ids, kinds and provinces only.
+    """
+    full = full_registry()
+    pool = full.search(q, limit=limit * 5) if q.strip() else full.facilities
+    out = []
+    for f in pool:
+        if f.kind not in ELIGIBLE_REFERENCE_KINDS:
+            continue
+        prov, _exact = province_of(f)
+        out.append({"facility_id": f.facility_id, "name": f.name,
+                    "kind": f.kind, "province": prov})
+        if len(out) >= limit:
+            break
+    return {"count": len(out), "candidates": out}
+
+
+@app.post("/v1/deployment/reference")
+def set_reference(body: ReferenceIn):
+    """Set or change the facility this installation monitors. At once.
+
+    On a change: every cache computed for the previous facility is dropped,
+    the simulated feed is stopped (its appliances belonged to the old
+    facility), and no appliance, stock, twin, consignment or vehicle of the
+    old facility is returned by any route again. Stored records are not
+    deleted: custody records and readings are evidence. They are simply
+    outside the scope.
+    """
+    facility = full_registry().get(body.facility_id)
+    if facility is None:
+        raise HTTPException(404, f"Unknown facility '{body.facility_id}'")
+    try:
+        candidate = build_reference(
+            facility, body.radius_km, city_label=body.city_label,
+            saws_areas=body.saws_areas,
+            configured_areas=_configured_areas(facility.facility_id))
+    except ReferenceError_ as exc:
+        raise HTTPException(422, str(exc))
+    with _reference_lock:
+        previous = reference_place()
+        record = _db().record_reference(
+            candidate.facility_id, candidate.radius_km, candidate.city_label,
+            list(candidate.saws_areas), set_by=body.set_by or None)
+        feed_stopped = False
+        if FEED.running:
+            FEED.stop()
+            feed_stopped = True
+        # The feed's simulated appliances belonged to the old facility.
+        FEED.sims.clear()
+        cleared = _clear_place_caches()
+        _load_reference()
+    place = reference_place()
+    return {"reference": place.as_dict() if place else None,
+            "previous": previous.as_dict() if previous else None,
+            "version": record["version"],
+            "appliances_monitored": len(_visible_states()),
+            "feed_stopped": feed_stopped, "caches_cleared": cleared}
 
 
 if __name__ == "__main__":

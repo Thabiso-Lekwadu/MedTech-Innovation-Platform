@@ -148,15 +148,21 @@ def users(request):
             u.groups.set([Group.objects.get(name=form.cleaned_data["role"])])
         issued = {"username": u.username, "password": temp}
         form = NewUserForm()
+    if issued is None:
+        # Shown once: popped from the session the first time the page renders.
+        issued = request.session.pop("cp_issued_password", None)
     people = []
     for u in User.objects.order_by("username").prefetch_related("groups"):
         prof = Profile.objects.filter(user=u).first()
         pd = u.privacy_decisions.first()
         people.append({"u": u, "role": primary_role(u) or "(none)", "privacy": pd,
+                       "home": (prof.home_facility_id if prof else ""),
                        "locked": bool(prof and prof.is_locked()),
                        "mfa": bool(prof and prof.totp_confirmed), "superuser": u.is_superuser})
+    from .dispatch import _facility_list
     return render(request, "portal/users.html", {"form": form, "people": people,
-                                                 "issued": issued, "roles": ROLES})
+                                                 "issued": issued, "roles": ROLES,
+                                                 "all_facilities": _facility_list()})
 
 
 @area("users")
@@ -165,8 +171,9 @@ def user_action(request, user_id: int):
     User = get_user_model()
     target = get_object_or_404(User, pk=user_id)
     op = request.POST.get("op", "")
-    if target.pk == request.user.pk and op in {"deactivate", "role"}:
-        messages.error(request, "You cannot deactivate or change the role of your own account.")
+    if target.pk == request.user.pk and op in {"deactivate", "role", "new_password"}:
+        messages.error(request, "You cannot deactivate, change the role of, or issue a temporary "
+                                "password for your own account. Use Change password instead.")
         return redirect("portal:users")
     profile, _ = Profile.objects.get_or_create(user=target)
     if op == "role":
@@ -176,6 +183,21 @@ def user_action(request, user_id: int):
         else:
             target.groups.set([Group.objects.get(name=role)])
             messages.success(request, f"{target.username} is now {role}.")
+    elif op == "new_password":
+        # A new temporary password, shown once to the administrator, that the
+        # person must change at their next sign-in. The administrator never
+        # learns the password the person goes on to use.
+        temp = generate_temporary_password()
+        target.set_password(temp)
+        target.save(update_fields=["password"])
+        profile.must_change_password = True
+        profile.failed_attempts = 0
+        profile.locked_until = None
+        profile.save(update_fields=["must_change_password", "failed_attempts", "locked_until"])
+        record("password_reset", request=request, target_type="user", target_id=target.pk,
+               detail={"username": target.username})
+        request.session["cp_issued_password"] = {"username": target.username, "password": temp,
+                                                  "reset": True}
     elif op == "unlock":
         profile.failed_attempts = 0
         profile.locked_until = None
@@ -189,6 +211,24 @@ def user_action(request, user_id: int):
         profile.save(update_fields=["totp_secret_enc", "totp_confirmed", "totp_last_step"])
         record("mfa_reset", request=request, target_type="user", target_id=target.pk)
         messages.success(request, f"{target.username} will set up a new authenticator at next sign-in.")
+    elif op == "home_facility":
+        # Which facility this person manages: any registered facility. A
+        # Manager of another hospital who signs for deliveries sent from here
+        # has an account here with that hospital as their home facility.
+        fid = request.POST.get("home_facility_id", "").strip()
+        from .dispatch import FAC_ID, _facility_list
+        known = {f["facility_id"] for f in _facility_list()}
+        if fid and (not FAC_ID.match(fid) or fid not in known):
+            messages.error(request, "Choose a registered facility (type its id or pick it from the list).")
+        else:
+            before = profile.home_facility_id
+            profile.home_facility_id = fid
+            profile.save(update_fields=["home_facility_id"])
+            record("home_facility_set", request=request, target_type="user", target_id=target.pk,
+                   detail={"username": target.username, "facility": fid or "(none)",
+                           "previous": before or "(none)"})
+            messages.success(request, f"{target.username} now manages {fid}." if fid
+                             else f"{target.username} no longer has a home facility.")
     elif op in {"deactivate", "reactivate"}:
         target.is_active = op == "reactivate"
         target.save(update_fields=["is_active"])

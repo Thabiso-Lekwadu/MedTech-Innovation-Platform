@@ -57,8 +57,7 @@ def test_advisory_shows_what_to_do_and_links_to_a_request(people, service):
     r = people["nurse"].post(reverse("portal:advisory"), {"asset_id": "TEST-FRIDGE-01"})
     assert b"Keep monitoring" in r.content
     posts = [c for c in service.calls if c[0] == "POST"]
-    assert posts == [("POST", "/v1/ai/advisory", None,
-                      {"asset_id": "TEST-FRIDGE-01", "force_deterministic": False})]
+    assert posts == [("POST", "/v1/briefing", None, {"asset_id": "TEST-FRIDGE-01"})]
 
 
 @pytest.mark.django_db

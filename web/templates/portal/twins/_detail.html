@@ -1,0 +1,19 @@
+{% load cp %}
+{% if history %}
+<div class="table-scroll tall"><table class="data"><thead><tr><th>Timestamp</th><th>Source</th><th class="num">Samples</th><th class="num">k measured</th><th class="num">R²</th><th class="num">k before</th><th class="num">k after</th><th>Accepted</th><th>Reason</th></tr></thead>
+<tbody>{% for h in history %}<tr><td>{{ h.timestamp|stamp:19 }}</td><td>{{ h.source }}</td><td class="num">{{ h.samples }}</td><td class="num">{{ h.k_measured|num:3 }}</td><td class="num">{{ h.r_squared|num:3 }}</td><td class="num">{{ h.k_before|num:3 }}</td><td class="num">{{ h.k_after|num:3 }}</td><td>{{ h.accepted|yesno:"yes,no" }}</td><td class="small">{{ h.reason|default:"" }}</td></tr>{% endfor %}</tbody></table></div>
+{% if chart %}{{ chart }}<p class="caption">The twin does not chase each measurement. It folds each one in against how well it already knew the appliance and how fast a fridge can plausibly change, which is what separates real drift from a noisy afternoon.</p>{% endif %}
+{% else %}<p class="caption">No calibration episodes recorded for {{ asset_id }} yet.</p>{% endif %}
+<form class="cols cols-3" hx-get="{% url 'portal:twin_detail' asset_id %}" hx-target="#fc-{{ asset_id }}" hx-trigger="change, submit">
+  <input type="hidden" name="only" value="forecast">
+  <div class="field"><label for="fh-{{ asset_id }}">Hours without power</label><input id="fh-{{ asset_id }}" type="number" name="hours" min="0.5" max="48" step="0.5" value="{{ f.hours }}"></div>
+  <div class="field"><label for="fa-{{ asset_id }}">Ambient (°C)</label><input id="fa-{{ asset_id }}" type="number" name="ambient" min="5" max="50" step="0.5" value="{{ f.ambient }}"></div>
+  <div class="field"><label for="ft-{{ asset_id }}">Threshold (°C)</label><input id="ft-{{ asset_id }}" type="number" name="threshold" min="2" max="40" step="0.5" value="{{ f.threshold }}"></div>
+</form>
+<div id="fc-{{ asset_id }}">{% include "portal/twins/_forecast.html" %}</div>
+{% if calibrate_twin %}
+<div class="actions">
+  <form hx-post="{% url 'portal:twin_calibrate' asset_id %}" hx-target="#twin-list"><button type="submit" class="secondary">Calibrate from recorded readings</button> <span class="spinner">Scanning…</span></form>
+  <span class="caption">Scans the readings this service has recorded for warming episodes, power cuts, long door-opens, defrost cycles, and folds each one in. The source of the readings decides whether the result counts as field evidence.</span>
+</div>
+{% endif %}

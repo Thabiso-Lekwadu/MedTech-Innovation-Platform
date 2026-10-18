@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Privacy notice{% endblock %}
+{% block content %}
+<article class="guide">
+<h1>Privacy notice</h1>
+<p class="caption">What ColdProof SA keeps about the people who use it, and why. Required by the Protection of Personal Information Act (POPIA), section 18.</p>
+{% include "accounts/_privacy_body.html" %}
+<p><a href="{% url 'accounts:login' %}">Back to sign in</a></p>
+</article>
+{% endblock %}

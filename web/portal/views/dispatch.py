@@ -22,7 +22,7 @@ from django.views.decorators.http import require_GET, require_POST
 from audit.service import record
 
 from accounts.privacy import ID_MESSAGE, contains_id_number
-from .. import backend
+from .. import backend, scope
 from ..charts import bar_chart, line_chart
 from ..csvsafe import SafeWriter
 from ..decorators import area
@@ -63,10 +63,13 @@ def _save_state(request, **changes) -> dict:
 
 
 def _facility_list() -> list[dict]:
-    data = cache.get("cp:facilities:all")
+    # Keyed by the reference place, so a change of place can never serve the
+    # previous city's list (portal/scope.py).
+    key = scope.cache_key("facilities:all")
+    data = cache.get(key)
     if data is None:
         data = (backend.try_get("/v1/facilities", default={}, limit=3000) or {}).get("facilities") or []
-        cache.set("cp:facilities:all", data, 300)
+        cache.set(key, data, 300)
     return data
 
 
@@ -105,22 +108,38 @@ def _trip_inputs(request, data) -> dict:
         idle = 0.5
     cargo = data.get("cargo") or st.get("cargo") or "active"
     cooling = cargo != "passive"
+    trip_date = (data.get("trip_date") or st.get("trip_date") or "").strip()
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", trip_date):
+        trip_date = ""
+    try:
+        depart_hour = max(0, min(int(data.get("depart_hour", st.get("depart_hour", 8))), 23))
+    except (TypeError, ValueError):
+        depart_hour = 8
     return {"origin": origin, "destination": dest, "lines": lines, "chosen": chosen,
             "idle": idle, "cargo": "active" if cooling else "passive", "cooling": cooling,
-            "catalogue": catalogue}
+            "catalogue": catalogue, "trip_date": trip_date, "depart_hour": depart_hour}
+
+
+def _today() -> str:
+    """Today in South Africa, the day the service plans in."""
+    return timezone.localtime().date().isoformat()
 
 
 def _setup_context(request, inputs: dict) -> dict:
     facs = _facility_list()
     by_id = {f["facility_id"]: f for f in facs}
     hubs = [f for f in facs if _is_hub(f["facility_id"])]
-    origin = inputs["origin"] or (hubs[0]["facility_id"] if hubs else (facs[0]["facility_id"] if facs else ""))
+    # Stock leaves from the facility this installation monitors, by default.
+    ref_id = (scope.reference().get("reference") or {}).get("facility_id")
+    if ref_id and ref_id in by_id:
+        hubs = [by_id[ref_id]] + [f for f in hubs if f["facility_id"] != ref_id]
+    origin = inputs["origin"] or ref_id or (hubs[0]["facility_id"] if hubs else (facs[0]["facility_id"] if facs else ""))
     dest = inputs["destination"] or (facs[min(len(facs) - 1, 24)]["facility_id"] if facs else "")
     inputs = {**inputs, "origin": origin, "destination": dest}
     cat = inputs["catalogue"]
     windows = {tuple((cat.get(k) or {}).get("storage_window_c") or [2.0, 8.0]) for k in inputs["chosen"]}
-    freezers = [cat[k].get("label", k) for k in inputs["chosen"] if (cat.get(k) or {}).get("freeze_sensitive")]
-    tolerant = [cat[k].get("label", k) for k in inputs["chosen"] if not (cat.get(k) or {}).get("freeze_sensitive")]
+    freezers = [(cat.get(k) or {}).get("label", k) for k in inputs["chosen"] if (cat.get(k) or {}).get("freeze_sensitive")]
+    tolerant = [(cat.get(k) or {}).get("label", k) for k in inputs["chosen"] if not (cat.get(k) or {}).get("freeze_sensitive")]
     return {
         "t": inputs, "hubs": hubs, "origin_f": by_id.get(origin), "dest_f": by_id.get(dest),
         "origin_list": _around(hubs, by_id.get(origin)), "dest_list": _around(facs[:40], by_id.get(dest)),
@@ -128,7 +147,7 @@ def _setup_context(request, inputs: dict) -> dict:
                       for ln in inputs["lines"]],
         "windows": sorted(windows) if len(windows) > 1 else None,
         "freezers": freezers if freezers and tolerant else None, "tolerant": tolerant,
-        "note": _state(request).get("note"),
+        "note": _state(request).get("note"), "today": _today(),
     }
 
 
@@ -238,7 +257,8 @@ def _trip_result_context(request, trip: dict, inputs: dict) -> dict:
 def evaluate(request):
     inputs = _trip_inputs(request, request.POST)
     _save_state(request, origin=inputs["origin"], destination=inputs["destination"],
-                lines=inputs["lines"], idle=inputs["idle"], cargo=inputs["cargo"])
+                lines=inputs["lines"], idle=inputs["idle"], cargo=inputs["cargo"],
+                trip_date=inputs["trip_date"], depart_hour=inputs["depart_hour"])
     ctx = {"t": inputs}
     if not inputs["origin"] or not inputs["destination"]:
         ctx["error"] = "Choose an origin and a destination."
@@ -249,7 +269,9 @@ def evaluate(request):
             trip = backend.post("/v1/trip/evaluate", {
                 "origin_id": inputs["origin"], "destination_id": inputs["destination"],
                 "products": inputs["lines"], "idle_hours": inputs["idle"],
-                "active_cooling": inputs["cooling"]})
+                "active_cooling": inputs["cooling"],
+                **({"date": inputs["trip_date"], "depart_hour": inputs["depart_hour"]}
+                   if inputs["trip_date"] and inputs["trip_date"] != _today() else {})})
             cache.set(_key(request, "trip"), trip, CACHE_TTL)
             record("trip_evaluated", request=request, detail={
                 "origin": inputs["origin"], "destination": inputs["destination"],
@@ -333,6 +355,7 @@ def _plan_body(inputs, data, scenario):
         "active_cooling": inputs["cooling"], "scenario": scenario,
         "earliest_hour": num("earliest", 0, 23, 5, int), "latest_hour": num("latest", 0, 23, 18, int),
         "use_warnings": data.get("use_warnings") == "on",
+        **({"date": data.get("plan_date")} if re.match(r"^\d{4}-\d{2}-\d{2}$", data.get("plan_date") or "") else {}),
         "warnings_province_level": data.get("province_level") == "on"}
 
 
@@ -462,6 +485,13 @@ def _custody_context(request, inputs: dict | None = None, result=None) -> dict:
         "product_label": (cat.get((chain or {}).get("product")) or {}).get("label", (chain or {}).get("product")),
         "event_types": EVENT_TYPES, "t": inputs, "custody_result": result,
         "manage_consignments": perms(request, "manage_consignments")["manage_consignments"],
+        "risk": _risk_for(request, chain) if chain and not cert else None,
+        "destination": _chain_ends(chain)[1],
+        "sign_problem": (_receiving_manager_problem(request, cid, _chain_ends(chain)[1])
+                         if chain and cert and not receipt.get("countersignature") else None),
+        "consignments": [c for c in (existing.get("consignments") or [])][:50],
+        "vehicle_id": next((c.get("vehicle_id") for c in (existing.get("consignments") or [])
+                            if c.get("consignment_id") == cid), None),
     }
 
 
@@ -524,31 +554,176 @@ def custody_event(request):
         return _custody_after(request, ("error", error_text(exc)))
 
 
+def _chain_ends(chain: dict | None) -> tuple[str | None, str | None]:
+    """(origin, destination) from the chain's own dispatch entry."""
+    for e in (chain or {}).get("entries") or []:
+        if e.get("event_type") == "dispatch":
+            p = e.get("payload") or {}
+            return p.get("from_facility"), p.get("to_facility")
+    return None, None
+
+
+def _risk_for(request, chain: dict | None) -> dict | None:
+    """The simulated journey risk for THIS consignment, if it was evaluated.
+
+    The evaluated trip must have the same origin and destination as the
+    consignment. A trip evaluated for some other pair is not this journey's
+    risk, and showing it before dispatch would be worse than showing nothing.
+    """
+    trip = cache.get(_key(request, "trip"))
+    origin, dest = _chain_ends(chain)
+    if not trip or not origin or not dest:
+        return None
+    if ((trip.get("origin") or {}).get("facility_id") != origin
+            or (trip.get("destination") or {}).get("facility_id") != dest):
+        return None
+    rq = trip.get("road_quality") or {}
+    return {
+        "disposition": trip.get("disposition"),
+        "limiting_product": trip.get("limiting_product_label") or trip.get("limiting_product"),
+        "arrival_temp_c": trip.get("arrival_temp_c"), "peak_temp_c": trip.get("peak_temp_c"),
+        "lines": [{"product": ln.get("product_label") or ln.get("product"),
+                   "disposition": ln.get("disposition"),
+                   "within_range": ln.get("within_range", True),
+                   "reasons": ln.get("reasons") or [ln.get("detail")]}
+                  for ln in trip.get("lines") or []],
+        "road_quality": {"label": rq.get("label"), "score": rq.get("score"),
+                         "band": rq.get("band"), "confidence": rq.get("confidence"),
+                         "unknown_share": rq.get("unknown_share")},
+        "warnings": [{"id": w.get("id"), "event": w.get("event"),
+                      "alert_type": w.get("alert_type"), "simulated": w.get("simulated")}
+                     for w in trip.get("warnings_applied") or []],
+        "warnings_note": trip.get("warnings_note"),
+        "journey": trip.get("journey") or {},
+    }
+
+
 @area("dispatch", permission="manage_consignments")
 @require_POST
 def custody_seal(request):
+    """Seal at dispatch, only after the simulated risk has been seen.
+
+    The evaluated trip for this consignment's own origin and destination is
+    required. DISCARD refuses the seal (send nothing that the simulation says
+    arrives unusable); REVIEW needs an explicit acknowledgement. The risk that
+    was shown is written into the chain as a `risk_assessment` entry before
+    the seal, so the certificate carries what the dispatcher saw.
+    """
     cid = request.session.get("cp_consignment")
     facility = request.POST.get("facility_id", "")
     if not cid or not FAC_ID.match(facility or "x!"):
         return _custody_after(request, ("error", "Name the facility this consignment is addressed to."))
+    chain = backend.try_get(f"/v1/consignments/{cid}", default=None)
+    _origin, dest = _chain_ends(chain)
+    if dest and facility != dest:
+        return _custody_after(request, ("error", f"This consignment was raised for {dest}. "
+                                                 "It can only be consigned to that facility."))
+    risk = _risk_for(request, chain)
+    if risk is None:
+        return _custody_after(request, ("error", "Evaluate this trip first (same origin and destination, "
+                                                 "and the day it will travel). The simulated risk must be "
+                                                 "seen before dispatch."))
+    disposition = (risk.get("disposition") or "").lower()
+    if disposition == "discard":
+        return _custody_after(request, ("error", "The simulation says this load would arrive DISCARD. "
+                                                 "Do not send it: change the cargo container, the day or "
+                                                 "time, and evaluate again."))
+    if disposition == "review" and request.POST.get("risk_ack") != "on":
+        return _custody_after(request, ("error", "The simulation says REVIEW. Tick the box to confirm the "
+                                                 "pharmacist has been consulted before sealing."))
     try:
+        backend.post(f"/v1/consignments/{cid}/event",
+                     {**risk, "acknowledged_review": disposition == "review"},
+                     event_type="risk_assessment")
+        record("consignment_risk_recorded", request=request, target_type="consignment", target_id=cid,
+               detail={"disposition": disposition,
+                       "road_quality": risk["road_quality"].get("score"),
+                       "warnings": len(risk["warnings"])})
         backend.post(f"/v1/consignments/{cid}/seal", None, facility_id=facility)
         return _custody_after(request, None, "consignment_sealed", facility=facility)
     except SERVICE_ERRORS as exc:
         return _custody_after(request, ("error", error_text(exc)))
 
 
+def _sealer_of(cid: str) -> str | None:
+    from audit.models import AuditEvent
+    ev = (AuditEvent.objects.filter(action="consignment_sealed", target_type="consignment",
+                                    target_id=cid, outcome="success")
+          .order_by("-seq").first())
+    return ev.actor_username if ev else None
+
+
+def _receiving_manager_problem(request, cid: str, destination: str | None) -> str | None:
+    """Why this person may not sign the delivery, or None if they may.
+
+    The receiving facility manager signs: a Manager whose home facility (set
+    by an Administrator on the Users tab) is this consignment's destination,
+    who did not seal it.
+    """
+    from accounts.views import profile_for
+    from ..rbac import MANAGER, roles_of
+    if MANAGER not in roles_of(request.user):
+        return ("Only the receiving facility's Manager can sign for this delivery. "
+                "Your role is not Manager.")
+    home = (profile_for(request.user).home_facility_id or "").strip()
+    if not destination:
+        return "This consignment does not name its destination, so nobody can sign for it."
+    if home != destination:
+        return (f"Only the Manager of {destination} can sign for this delivery. "
+                + (f"Your home facility is {home}." if home else
+                   "You have no home facility; an Administrator sets it on the Users tab."))
+    if _sealer_of(cid) == request.user.get_username():
+        return "You sealed this consignment, so you cannot also sign for its delivery."
+    return None
+
+
 @area("dispatch", permission="manage_consignments")
 @require_POST
 def custody_confirm(request):
+    """The receiving facility manager signs for the delivery.
+
+    Three things together: the person (a Manager whose home facility is the
+    destination, not the person who sealed it), their authenticator code (the
+    same second-factor signature as an action request, with replay protection
+    and lockout), and the facility's receiving key (checked by the service).
+    """
+    from django.conf import settings as dj_settings
+    from accounts import security
+    from accounts.views import profile_for
     cid = request.session.get("cp_consignment")
-    facility = request.POST.get("facility_id", "")
-    if not cid or not FAC_ID.match(facility or "x!"):
-        return _custody_after(request, ("error", "Name the facility taking receipt."))
+    if not cid:
+        return _custody_after(request, ("error", "Open a consignment first."))
+    chain = backend.try_get(f"/v1/consignments/{cid}", default=None)
+    _origin, facility = _chain_ends(chain)
+    problem = _receiving_manager_problem(request, cid, facility)
+    if problem:
+        record("access_denied", request=request, outcome="denied", target_type="consignment",
+               target_id=cid, detail={"reason": "not the receiving facility manager"})
+        return _custody_after(request, ("error", problem))
+    profile = profile_for(request.user)
+    code = (request.POST.get("code") or "").strip()
+    secret = security.decrypt(profile.totp_secret_enc) if profile.totp_secret_enc else None
+    step = security.verify_totp(secret, code, profile.totp_last_step) if (secret and code) else None
+    if step is None or not security.accept_totp_step(profile, step):
+        record("action_signature_failed", request=request, outcome="failure",
+               target_type="consignment", target_id=cid)
+        if security.register_failure(profile):
+            record("account_locked", request=request, outcome="success", target_type="user",
+                   target_id=request.user.pk,
+                   detail={"minutes": dj_settings.COLDPROOF_LOCKOUT_MINUTES,
+                           "reason": "wrong delivery signature codes"})
+            from django.contrib.auth import logout
+            logout(request)
+            resp = HttpResponse(status=204)
+            resp["HX-Redirect"] = "/accounts/login/"
+            return resp
+        return _custody_after(request, ("error", "That code did not match. Use the current code from "
+                                                 "your authenticator app. Nothing was signed."))
+    security.clear_failures(profile)
     try:
         out = backend.post(f"/v1/consignments/{cid}/confirm", {
             "facility_id": facility, "key": request.POST.get("key", "")[:256],
-            "received_by": (request.POST.get("received_by") or "")[:64]})
+            "received_by": request.user.get_username()})
         request.session.pop("cp_custody_proof", None)
         result = None
         if not out.get("receiver_key_configured"):
@@ -556,6 +731,36 @@ def custody_confirm(request):
                                  f"COLDPROOF_RECEIVER_KEY_{facility.upper().replace('-', '_')} is set. That "
                                  "demonstrates the mechanism; it does not prove the facility was present.")
         return _custody_after(request, result, "consignment_confirmed", facility=facility)
+    except SERVICE_ERRORS as exc:
+        return _custody_after(request, ("error", error_text(exc)))
+
+
+@area("dispatch", permission="manage_consignments")
+@require_POST
+def custody_open(request):
+    """Open an existing consignment (one of this city's) by its id."""
+    cid = request.POST.get("consignment_id", "").strip()
+    if not FAC_ID.match(cid or "x!"):
+        return _custody_after(request, ("error", "Choose a consignment."))
+    if backend.try_get(f"/v1/consignments/{cid}", default=None) is None:
+        return _custody_after(request, ("error", f"No consignment {cid} in this city."))
+    request.session["cp_consignment"] = cid
+    request.session.pop("cp_custody_proof", None)
+    return _custody_after(request, None)
+
+
+@area("dispatch", permission="manage_consignments")
+@require_POST
+def custody_vehicle(request):
+    """Say which tracker is carrying the open consignment."""
+    cid = request.session.get("cp_consignment")
+    vehicle = request.POST.get("vehicle_id", "").strip()
+    if not cid or (vehicle and not FAC_ID.match(vehicle)):
+        return _custody_after(request, ("error", "Tracker ids use letters, digits, dot, dash and underscore."))
+    try:
+        backend.post(f"/v1/consignments/{cid}/vehicle", {"vehicle_id": vehicle})
+        return _custody_after(request, ("success", f"Tracker {vehicle or '(none)'} assigned."),
+                              "consignment_vehicle_assigned", vehicle=vehicle or "(none)")
     except SERVICE_ERRORS as exc:
         return _custody_after(request, ("error", error_text(exc)))
 

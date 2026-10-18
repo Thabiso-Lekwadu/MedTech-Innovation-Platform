@@ -1,0 +1,17 @@
+{% load cp %}{% with p=first_product %}{% if p %}
+<div class="metrics">
+  <div class="metric"><div class="label">Storage window <span class="help" title="The manufacturer's label limits. A regulatory boundary, not a destruction threshold.">?</span></div><div class="value">{{ p.storage_window_c.0 }} to {{ p.storage_window_c.1 }} °C</div></div>
+  {% if p.freeze_sensitive %}
+  <div class="metric"><div class="label">Freeze point <span class="help" title="Freeze-sensitive. {{ p.freeze_dwell_minutes|floatformat:0 }} minutes below this point is irreversible, and a vaccine vial monitor registers nothing at all.">?</span></div><div class="value">{{ p.freeze_point_c }} °C</div><span class="delta bad">destroyed by one freeze</span></div>
+  {% else %}
+  <div class="metric"><div class="label">Freeze point <span class="help" title="Freeze-dried. The sealed vial survives freezing, but the diluent does not, and a reconstituted vial does not.">?</span></div><div class="value">tolerates freezing</div></div>
+  {% endif %}
+  <div class="metric"><div class="label">Heat budget <span class="help" title="Heat damage is cumulative, not a threshold. This is the WHO vial-monitor category: days to the discard endpoint at a sustained 37 degC.">?</span></div><div class="value">{% if p.vvm_class and p.vvm_class != "none" %}{{ p.vvm_class }}{% else %}no VVM{% endif %}</div>{% if p.vvm_days_at_37c is not None %}<span class="delta off">{{ p.vvm_days_at_37c }} days at 37 °C</span>{% endif %}</div>
+</div>
+<div class="callout info">
+  <p><strong>Why there is no single spoiling temperature</strong><br>{{ p.spoil_point_note }}</p>
+  {% if p.storage_note %}<p><strong>This product:</strong> {{ p.storage_note }}</p>{% endif %}
+  {% if p.presentation %}<p class="small">Presentation: {{ p.presentation }} · {{ p.doses_per_vial|default:1 }} dose(s) per vial{% if p.epi_schedule %} · EPI schedule: {{ p.epi_schedule }}{% endif %}</p>{% endif %}
+  {% if p.stability_source %}<p class="small">Thermal figures from: {{ p.stability_source }}</p>{% endif %}
+</div>
+{% endif %}{% endwith %}

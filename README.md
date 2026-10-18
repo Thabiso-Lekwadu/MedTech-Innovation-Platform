@@ -82,8 +82,13 @@ Field hardware (ESP32 probe over MQTT; Traccar Client for vehicle positions) is
 in [`hardware/README.md`](hardware/README.md). Nothing in this repository ships
 an API key.
 
-Optional local LLM (`uv sync --extra ai`). Without it the advisory layer uses a
-deterministic briefing and the system is fully functional, which is the point.
+**Breakdown prediction.** A machine-learning model predicts which appliance is
+likely to break down and when (probability within 7, 30 and 90 days, and the
+expected time to breakdown), retrained automatically as sensor data and the
+breakdown log grow. It sits beside the deterministic models and decides nothing
+about stock. See [`docs/ML_BREAKDOWN_MODEL.md`](docs/ML_BREAKDOWN_MODEL.md) for
+the model card, the pipelines and MLOps, and the `/v1/ml/*` API. The earlier
+transformer language model has been removed.
 
 ---
 
@@ -93,6 +98,7 @@ deterministic briefing and the system is fully functional, which is the point.
 |---|---|
 | **[`docs/SYSTEM_REPORT.md`](docs/SYSTEM_REPORT.md)** | The comprehensive system report for the evaluation panel: everything about the system in one document. Also as `docs/ColdProof_SA_Comprehensive_System_Report.docx` and `.pdf`. The slide outline is in `docs/SLIDE_OUTLINE.md`. |
 | **[`docs/TECHNICAL_ARCHITECTURE_REPORT_1.md`](docs/TECHNICAL_ARCHITECTURE_REPORT_1.md)** | The architecture, module by module, and Part B: the deployment, compliance and growth specifications. |
+| **[`docs/ML_BREAKDOWN_MODEL.md`](docs/ML_BREAKDOWN_MODEL.md)** | The breakdown prediction model: model card, validation, pipelines and MLOps, drift monitoring, and the `/v1/ml/*` API. |
 | **[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md)** | Every number the system uses, where it came from, and whether anyone has checked it against reality. **Read §1 and §6.** |
 | [`hardware/README.md`](hardware/README.md) | Probe firmware, sensor choice, Traccar setup. |
 | `data/09_reporting/validation_report.md` | Generated evidence. Failures and skips included. |

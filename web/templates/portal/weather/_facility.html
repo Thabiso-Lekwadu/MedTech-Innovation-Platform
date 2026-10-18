@@ -1,0 +1,31 @@
+{% load cp %}
+{% if warnings %}
+  {% if not warnings.available %}
+  <details class="expander" id="wx-warn-na"><summary>Severe-weather warnings, not available</summary><div class="body">
+    <div class="callout info">{% firstof warnings.note warnings.credential_status.note %}</div>
+    {% if warnings.events_covered %}<p class="caption">SAWS issues warnings for: {{ warnings.events_covered|join:", " }}.</p>{% endif %}
+  </div></details>
+  {% elif not warnings.count %}
+  {% if warnings.day %}<div class="callout {% if warnings.day.state == 'none_issued_yet' %}info{% else %}success{% endif %}">{{ warnings.day.note }}</div>
+  {% else %}<div class="callout success"><strong>No severe-weather warnings</strong> in force for this area.</div>{% endif %}
+  {% else %}
+    {% if warnings.day %}<p class="caption"><strong>{{ warnings.day.note }}</strong></p>{% endif %}
+    {% if warnings.affecting_cold_chain %}<div class="callout error"><strong>{{ warnings.affecting_cold_chain|length }} warning(s) affecting the cold chain.</strong> Appliances warm faster and cooler boxes hold for less time under these conditions.</div>{% endif %}
+    {% if warnings.affecting_transit %}<div class="callout warning"><strong>{{ warnings.affecting_transit|length }} warning(s) affecting transit.</strong> These do not change the thermal problem, they change whether the van arrives, which the planner models as a delay.</div>{% endif %}
+    {% if warnings.simulated %}<div class="callout info">These warnings are <strong>SIMULATED</strong>, read from the fixture file named by SAWS_WARNINGS_FIXTURE. They were not issued by SAWS.</div>{% endif %}
+    <div class="table-scroll"><table class="data"><thead><tr><th>Event</th><th>Affects</th><th>Level</th><th>Colour</th><th>Area</th><th>Match</th><th>From</th><th>Until</th></tr></thead>
+    <tbody>{% for w in warnings.warnings %}<tr><td>{{ w.event }}</td><td>{% if w.affects_cold_chain %}cold chain{% elif w.affects_transit %}transit{% else %}n/a{% endif %}</td><td>{{ w.level|default:"n/a" }}</td><td>{{ w.colour|default:"n/a" }}</td><td>{{ w.area|default:"n/a" }}</td><td>{{ w.match_basis|default:"n/a" }}</td><td>{{ w.start_time|stamp }}</td><td>{{ w.expires|stamp }}</td></tr>{% endfor %}</tbody></table></div>
+    {% for w in warnings.warnings %}{% if w.instruction %}<p class="caption"><strong>{{ w.event }}, {{ w.area|default:"" }}:</strong> {{ w.instruction }}</p>{% endif %}{% endfor %}
+    {% if warnings.unrecognised_events %}<p class="caption"><strong>{{ warnings.unrecognised_events|join:", " }}</strong>, this build does not recognise these as published event types, so they are shown without being classified. Hiding a warning the system does not understand is the opposite of what a warning is for.</p>{% endif %}
+  {% endif %}
+{% endif %}
+{% if error %}<div class="callout error">{{ error }}</div>{% elif wx %}
+<div class="metrics">
+  <div class="metric"><div class="label">Ambient</div><div class="value">{{ wx.temp_c|num:1 }} °C</div></div>
+  <div class="metric"><div class="label">Rain</div><div class="value">{{ wx.rain_mm|num:1 }} mm</div></div>
+  <div class="metric"><div class="label">Alert</div><div class="value sm">{{ wx.alert }}</div></div>
+  <div class="metric"><div class="label">Source</div><div class="value sm">{{ wx.source }}</div></div>
+</div>
+<div class="callout {% if wx.alert == 'Extreme Heat' or wx.alert == 'Freeze Risk' %}error{% elif wx.alert == 'Elevated Heat' or wx.alert == 'Heavy Rain / Access Risk' %}warning{% else %}success{% endif %}"><strong>{{ wx.alert }}</strong>, {{ wx.cold_chain_note }}</div>
+<p class="caption">A 2–8 °C vaccine fails in both directions. The cold direction matters most because vaccine vial monitors cannot see it: they record heat only.</p>
+{% endif %}

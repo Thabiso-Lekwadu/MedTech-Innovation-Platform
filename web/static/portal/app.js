@@ -197,7 +197,7 @@
         var f = el.form;
         if (!f) return;
         // htmx only acts on a submit event for a form it manages. A plain
-        // GET form (the AI Advisory appliance picker, the request filter)
+        // GET form (the Guidance appliance picker, the request filter)
         // ignores a synthetic event, so the page never changed: submit it
         // for real instead.
         var managed = f.hasAttribute("hx-get") || f.hasAttribute("hx-post") ||
@@ -209,8 +209,53 @@
     });
   }
 
+  // --- "?" help icons -----------------------------------------------------------
+  // Each "?" carries its explanation in a title attribute, which a browser shows
+  // only after a slow hover with a mouse: never on a click, a tap or the
+  // keyboard. So the text is moved to data-tip and shown by CSS on hover, on
+  // keyboard focus, and on click or tap (toggled). Re-run after every swap,
+  // because a live refresh can bring the title attribute back.
+  function initHelp(root) {
+    root.querySelectorAll(".help[title]").forEach(function (el) {
+      var tip = el.getAttribute("title");
+      el.removeAttribute("title");
+      if (!tip) return;
+      el.dataset.tip = tip;
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", "More information: " + tip);
+    });
+  }
+  function closeHelp(except) {
+    document.querySelectorAll(".help.open").forEach(function (el) {
+      if (el !== except) el.classList.remove("open");
+    });
+  }
+  document.addEventListener("click", function (evt) {
+    var el = evt.target.closest && evt.target.closest(".help[data-tip]");
+    if (el) {
+      // A "?" inside a <label> must not also focus or tick the field.
+      evt.preventDefault();
+      evt.stopPropagation();
+      closeHelp(el);
+      el.classList.toggle("open");
+      return;
+    }
+    closeHelp(null);
+  }, true);
+  document.addEventListener("keydown", function (evt) {
+    var el = evt.target.closest && evt.target.closest(".help[data-tip]");
+    if (evt.key === "Escape") { closeHelp(null); return; }
+    if (el && (evt.key === "Enter" || evt.key === " ")) {
+      evt.preventDefault();
+      closeHelp(el);
+      el.classList.toggle("open");
+    }
+  });
+
   function init(root) {
     root = root || document;
+    initHelp(root.querySelectorAll ? root : document);
     var figs = root.matches && root.matches("figure.uchart") ? [root] : root.querySelectorAll("figure.uchart");
     Array.prototype.forEach.call(figs, function (fig) {
       if (fig._u && updateChart(fig)) return;

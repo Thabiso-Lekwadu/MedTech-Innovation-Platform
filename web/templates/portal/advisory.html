@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}Guidance{% endblock %}
+{% block content %}
+<h1>Guidance</h1>
+<p class="caption">What to do about an appliance, and what its numbers mean. The steps come from the engine's own verdicts and are the same for everyone. The plain-language briefing only explains; it never decides.</p>
+{% if service_error %}<div class="callout error">{{ service_error }}</div>{% elif not assets %}
+<div class="callout info">No appliances are registered yet. A Manager registers them on the Cold Chain Monitor.</div>
+{% else %}
+<form method="get" class="cols cols-3">
+  <div class="field"><label for="adv-asset">Appliance</label>
+  <select id="adv-asset" name="asset_id" data-autosubmit>{% for a in assets %}<option value="{{ a.asset_id }}"{% if a.asset_id == selected %} selected{% endif %}>{{ a.asset_id }} · {{ a.priority.tier_label|default:"" }}{% if a.product_label %} · {{ a.product_label }}{% endif %}</option>{% endfor %}</select></div>
+  <noscript><div class="field"><button type="submit">Show</button></div></noscript>
+</form>
+
+{% if guide %}
+<section class="guide-panel level-{{ guide.level }}">
+  <h2>What to do now: {{ selected }}</h2>
+  <p class="lead">{{ guide.summary }}</p>
+  <ol class="steps">{% for s in guide.now %}<li>{{ s }}</li>{% endfor %}</ol>
+  {% if guide.suggest %}
+  <h3>Record it or ask for a decision</h3>
+  <ul class="suggest">
+  {% for code, why, label, kind in guide.suggest %}
+    <li><span class="tag {% if kind == 'executive' %}warn{% else %}ok{% endif %}">{% if kind == 'executive' %}needs approval first{% else %}do now, review after{% endif %}</span>
+      <strong>{{ label }}</strong>. {{ why }}
+      {% if request_action %}<a class="button secondary small" href="{% url 'portal:action_new' %}?asset_id={{ selected|urlencode }}&amp;action={{ code }}">{% if kind == 'executive' %}Request approval{% else %}Record this action{% endif %}</a>{% endif %}</li>
+  {% endfor %}
+  </ul>
+  <p class="caption">Protective actions protect the stock and are done at once; a Manager reviews and signs them afterwards. Decisions that change what happens to the stock (discard, release, transfer, return, take an appliance out of service) wait for a Manager's signed approval.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<h2>Explain it in plain language</h2>
+<p class="caption">Written from a fixed template, using only figures the engine has already calculated.</p>
+<div id="advisory-box">{% include "portal/advisory_part.html" %}</div>
+{% endif %}
+{% endblock %}

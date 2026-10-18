@@ -1,0 +1,67 @@
+{% load cp %}
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% if load_error %}<div class="callout error"><strong>The service did not answer, so the appliance list could not be loaded.</strong> {{ load_error }} <button type="button" class="secondary" hx-get="{% url 'portal:stock' %}" hx-target="#stock-box">Try again</button></div>{% endif %}
+{% if load_error %}{% elif not stock_rows %}
+  <p class="caption">No appliances in service. Register one below first.</p>
+{% else %}
+<form hx-get="{% url 'portal:stock' %}" hx-target="#stock-box" class="cols cols-2">
+  <div class="field"><label for="stock-asset">Appliance <span class="help" title="The unit the stock is going into or coming out of.">?</span></label>
+    <select id="stock-asset" name="asset" data-autosubmit>{% for r in stock_rows %}<option value="{{ r.asset_id }}"{% if r.asset_id == asset_id %} selected{% endif %}>{{ r.asset_id }} · {{ r.facility_id|default:"n/a" }}</option>{% endfor %}</select></div>
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <div class="field"><span class="label-text">&nbsp;</span>
+    <div class="segmented" role="group" aria-label="Stock direction">
+      <a href="#" hx-get="{% url 'portal:stock' %}?asset={{ asset_id|urlencode }}&mode=in" hx-target="#stock-box" class="{% if mode == 'in' %}on{% endif %}">Put stock in</a>
+      <a href="#" hx-get="{% url 'portal:stock' %}?asset={{ asset_id|urlencode }}&mode=out" hx-target="#stock-box" class="{% if mode == 'out' %}on{% endif %}">Take stock out</a>
+    </div></div>
+</form>
+{% if pooled.doses %}<div class="callout info">This appliance's stock is tracked as one load ({{ pooled.doses|thousands }} doses) from before batches existed. Recording a delivery turns that stock into its own batch, which keeps the appliance's whole history, and tracks the new stock from the moment it goes in.</div>{% endif %}
+
+{% if mode == "in" %}
+<form hx-post="{% url 'portal:stock_in' asset_id %}" hx-target="#stock-box">
+  <div class="field"><label for="st-product">Product <span class="help" title="What is going in. The list starts with the products this appliance is commissioned to hold; any other product can still be recorded, and the appliance is then judged against the tightest window of what is actually inside it.">?</span></label>
+    <select id="st-product" name="product">{% for k, lbl in product_choices %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}</select></div>
+  <div class="cols cols-2">
+    <div class="field"><span class="label-text">Count in <span class="help" title="Count whichever you can actually see. Vials are converted with this product's typical presentation and the result is labelled as an estimate, because the vial in the fridge is whatever the depot sent.">?</span></span>
+      <div class="radio-row"><label><input type="radio" name="unit" value="vials" checked> Vials</label><label><input type="radio" name="unit" value="doses"> Doses</label></div></div>
+    <div class="field"><label for="st-qty">Quantity <span class="help" title="Whole number. Adding the same product and lot again later increases that batch instead of creating a second one.">?</span></label><input id="st-qty" type="number" name="qty" min="1" step="1" value="10" required></div>
+  </div>
+  <div class="cols cols-3">
+    <div class="field"><label for="st-lot">Lot number <span class="help" title="As printed on the vial or the carton. Optional, but it is what lets two deliveries of the same product be told apart, and what a recall is issued against. The same product and lot going in again adds to that batch.">?</span></label><input id="st-lot" type="text" name="lot" maxlength="64" placeholder="e.g. 3001A"></div>
+    <div class="field"><label for="st-exp">Expiry date <span class="help" title="As printed on the vial. Use YYYY-MM-DD, or YYYY-MM where only a month is printed (for example 2027-04). Stored as text exactly as you type it; it does not enter any calculation yet.">?</span></label><input id="st-exp" type="text" name="expiry" placeholder="YYYY-MM-DD or YYYY-MM" pattern="\d{4}-\d{2}(-\d{2})?"></div>
+    <div class="field"><label for="st-pack">Packaging <span class="help" title="How the vials sit in the fridge. This is the ONLY thing that sets the estimated vial temperature: vials in a closed box follow the air more slowly than loose vials. Pick 'Same as probe' if the probe sits in a buffered bottle or you do not know. The time constants are engineering estimates, and the verdict always takes the worse of the probe reading and the vial estimate, so this can never make stock look better than the probe says.">?</span></label>
+      <select id="st-pack" name="packaging">{% for o in packaging %}<option value="{{ o.key }}">{{ o.label }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="cols cols-2">
+    <div class="field"><label for="st-arr">Temperature on arrival (°C), optional <span class="help" title="If the cold box logger or a stem thermometer gave you a reading as the stock went in, put it here. Leave it to start the vials at whatever the fridge probe is reading now, which is the usual case.">?</span></label><input id="st-arr" type="number" name="arrival_temp" min="-40" max="60" step="0.5" value="0"></div>
+    <div class="field"><label class="check"><input type="checkbox" name="use_arrival" value="on"> Use that arrival temperature (tick only if you actually measured it)</label></div>
+  </div>
+  <div class="cols cols-2">
+    <div class="field"><label for="st-con">Arrived on consignment (optional) <span class="help" title="Type the consignment id of the delivery this stock came on, if it was raised in the Dispatch screen. The system then carries that consignment's recorded transport history into the batch, so a hot run on the road is not forgotten when the stock reaches the fridge. A consignment can only be received once.">?</span></label><input id="st-con" type="text" name="consignment" maxlength="64" placeholder="e.g. CON-2026-0471"></div>
+    <div class="field"><label for="st-prior">Heat budget already used on arrival, % <span class="help" title="Only if the stock came from outside this system AND you know what it went through, for example from a logger download that came with it. 0 means treat it as fresh, which is what the system assumes.">?</span></label><input id="st-prior" type="number" name="prior" min="0" max="200" step="1" value="0"></div>
+  </div>
+  <div class="field"><label for="st-note">Note <span class="help" title="Free text kept with the batch record: who brought it, what the cold box looked like, anything a person reading this record later would want to know. Optional.">?</span></label><input id="st-note" type="text" name="note" maxlength="500" placeholder="e.g. delivered by district van, seal intact"></div>
+  <div class="actions"><button type="submit">Record delivery</button><span class="spinner">Recording…</span></div>
+</form>
+{% else %}
+  {% if not active_batches %}<p class="caption">No stock is recorded in this appliance.</p>{% else %}
+  <form hx-get="{% url 'portal:stock' %}" hx-target="#stock-box" class="cols cols-2">
+    <input type="hidden" name="asset" value="{{ asset_id }}"><input type="hidden" name="mode" value="out">
+    <div class="field"><label for="rm-batch">Batch <span class="help" title="Which batch is leaving the fridge. Each line shows the lot's own status.">?</span></label>
+      <select id="rm-batch" name="batch" data-autosubmit>{% for b in active_batches %}<option value="{{ b.batch_id }}"{% if b.batch_id == selected_batch %} selected{% endif %}>{{ b.batch_id }} · {{ b.product_label }} · {{ b.doses|thousands }} doses · {{ b.disposition|upper }}</option>{% endfor %}</select></div>
+  </form>
+  {% for b in active_batches %}{% if b.batch_id == selected_batch or not selected_batch and forloop.first %}
+  <form hx-post="{% url 'portal:stock_out' asset_id b.batch_id %}" hx-target="#stock-box">
+    <div class="cols cols-3">
+      <div class="field"><label for="rm-reason">Why <span class="help" title="used: given to patients. discarded: thrown away, for example after an excursion. transferred: moved to another facility or fridge. returned: sent back to the depot. correction: fixing a count that was wrong (a Manager records these). The reason is kept with the batch's temperature history, which is what makes a discard defensible.">?</span></label>
+        <select id="rm-reason" name="reason">{% for r in reasons %}<option{% if b.disposition == "discard" and r == "discarded" %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="rm-qty">Doses taken out <span class="help" title="Leave at 0 to take the whole batch out ({{ b.doses|thousands }} doses). Any smaller number decreases the batch and leaves the rest in the fridge, still carrying its own history.">?</span></label><input id="rm-qty" type="number" name="doses" min="0" max="{{ b.doses }}" step="1" value="0"></div>
+      <div class="field"><label for="rm-note">Note</label><input id="rm-note" type="text" name="note" maxlength="500" placeholder="e.g. quarantined after the Tuesday outage"></div>
+      <div class="field"><label for="rm-ref">Approved request number <span class="help" title="Needed to record stock as discarded, transferred or returned: these are decisions a Manager must approve first. Leave empty for used. The approval covers the batch and number of doses on the request.">?</span></label><input id="rm-ref" type="text" name="approval_ref" maxlength="20" placeholder="e.g. AR-2026-0001"></div>
+    </div>
+    {% if b.disposition == "discard" %}<div class="callout warning">This batch's verdict is DISCARD. If it is being thrown away, record it as discarded so the record says what happened to it.</div>{% endif %}
+    <div class="actions"><button type="submit">Record removal</button><span class="spinner">Recording…</span></div>
+  </form>
+  {% endif %}{% endfor %}
+  {% endif %}
+{% endif %}
+{% endif %}

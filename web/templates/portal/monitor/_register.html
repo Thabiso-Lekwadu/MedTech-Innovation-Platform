@@ -1,0 +1,44 @@
+{% load cp %}
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% for f in compat.findings %}<div class="callout {% if compat.status == 'incompatible' %}error{% elif compat.status == 'wider_than_label' %}warning{% else %}info{% endif %}">{{ f }}</div>{% endfor %}
+<p class="caption">This screen describes the <strong>unit</strong>: where it is, what it may hold, what it alarms at, how it behaves when the power goes. Stock is recorded separately under <strong>Stock in and out</strong>. Registering an appliance that already exists updates it and keeps its whole reading history.</p>
+<form id="register-form" hx-post="{% url 'portal:register_submit' %}" hx-target="#register-box">
+  <div class="cols cols-2">
+    {% if not fixed_facility %}    <div class="field"><label for="reg-q">Search facility <span class="help" title="Searches the real registered facility list. Type part of a name or a district. A free-text id that resolves to nothing would create an appliance nobody can find, so it is refused.">?</span></label>
+      <input id="reg-q" type="search" name="q" value="{{ facility_q }}" placeholder="clinic, hospital or depot name"
+        hx-get="{% url 'portal:facility_options' %}" hx-trigger="input changed delay:350ms" hx-target="#reg-facility" hx-include="this"></div>
+    {% endif %}
+    <div class="field"><label for="reg-facility">Facility</label>
+      <select id="reg-facility" name="facility_id" required>{% for f in facilities %}<option value="{{ f.facility_id }}"{% if f.facility_id == v.facility_id %} selected{% endif %}>{{ f.name }} · {{ f.facility_id }}{% if f.province %} · {{ f.province }}{% endif %}</option>{% empty %}<option value="">No registered facility matches that</option>{% endfor %}</select></div>
+  </div>
+  <div class="cols cols-2">
+    <div class="field"><label for="reg-id">Asset ID <span class="help" title="Your own label for the physical unit, as it is written on the unit or in the asset register. Letters, numbers and dashes. It is what the probe will report under, so keep it stable.">?</span></label><input id="reg-id" type="text" name="asset_id" value="{{ v.asset_id }}" maxlength="64" pattern="[A-Za-z0-9_.\-]{1,64}" required></div>
+    <div class="field"><label for="reg-model">Appliance description <span class="help" title="Free text for whoever reads this later: make, model, PQS code, where in the building it stands. Not used in any calculation.">?</span></label><input id="reg-model" type="text" name="appliance_model" value="{{ v.appliance_model }}" maxlength="200" placeholder="e.g. WHO PQS E003 ice-lined refrigerator, ward 3"></div>
+  </div>
+  <div class="cols cols-2">
+    <div class="field"><label for="reg-kind">Type <span class="help" title="What kind of unit this is. It sets sensible defaults for the thermal model below and is shown on the appliance card.">?</span></label>
+      <select id="reg-kind" name="kind">{% for k in kinds %}<option value="{{ k }}"{% if k == v.kind %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></div>
+    <div class="field"><span class="label-text">Products this unit may hold <span class="help" title="Everything this fridge is commissioned to store. The first one ticked is treated as the usual product and is used for planning while the unit is empty. What is ACTUALLY inside comes from Stock in and out, and the tightest storage window among the stock actually inside is what governs the unit.">?</span></span>
+      {% if not catalogue %}<div class="callout error">The product catalogue could not be loaded from the service. <button type="button" class="secondary" hx-get="{% url 'portal:register' %}" hx-target="#register-box">Try again</button></div>{% endif %}
+      <div class="chips" hx-get="{% url 'portal:register' %}" hx-trigger="change" hx-target="#register-box" hx-include="#register-form">
+        {% for k, p in catalogue.items %}<label class="chip"><input type="checkbox" name="products" value="{{ k }}"{% if k in chosen %} checked{% endif %}><span>{{ p.label|default:k }}</span></label>{% endfor %}
+      </div></div>
+  </div>
+  {% if catalogue and not chosen %}<div class="callout warning">Choose at least one product this unit may hold.</div>{% endif %}
+  {% include "portal/monitor/_product_facts.html" %}
+  <h4>Temperature thresholds: this appliance's own alarm band</h4>
+  <p class="caption">What this unit is commissioned to alarm at, which is not the same thing as what the product tolerates. The <strong>tighter</strong> of the two governs the verdict: you can warn yourself earlier than the label requires, and you cannot loosen a clinical limit by setting a thermostat wide. Leave these at the product window if the unit has not been commissioned.</p>
+  <div class="cols cols-3">
+    <div class="field"><label for="reg-lo">Low alarm (°C)</label><input id="reg-lo" type="number" name="alarm_min" min="-60" max="60" step="0.5" value="{{ v.alarm_min }}" required></div>
+    <div class="field"><label for="reg-hi">High alarm (°C)</label><input id="reg-hi" type="number" name="alarm_max" min="-60" max="60" step="0.5" value="{{ v.alarm_max }}" required></div>
+    <div class="field"><label for="reg-sp">Setpoint (°C) <span class="help" title="What the thermostat is set to hold. Used as the starting temperature for predictions when no probe has reported yet.">?</span></label><input id="reg-sp" type="number" name="setpoint" min="-40" max="20" step="0.5" value="{{ v.setpoint }}" required></div>
+  </div>
+  <h4>Thermal model</h4>
+  <div class="cols cols-3">
+    <div class="field"><label for="reg-k">Decay constant k (/h) <span class="help" title="How fast this unit warms once it stops cooling, per hour. Indicative ranges: ice-lined 0.10 to 0.25, a full domestic fridge 0.40 to 0.90, a near-empty or badly sealed one 1.20 to 2.50, a cooler box with the ice gone 3.0 and up. Leave it and the system learns this unit's own value from every outage it lives through.">?</span></label><input id="reg-k" type="number" name="k_per_hour" min="0.05" max="10" step="0.05" value="{{ v.k_per_hour }}" required></div>
+    <div class="field"><label for="reg-res">Latent reserve (h) <span class="help" title="Phase-change holdover: how long the load stays put while ice melts. A WHO PQS ice-lined refrigerator is 18 to 24 h at 43 °C ambient; a domestic fridge with nothing frozen in it is 0; water bottles in the empty space are 2 to 4.">?</span></label><input id="reg-res" type="number" name="reserve" min="0" max="40" step="0.5" value="{{ v.reserve }}" required></div>
+    <div class="field"><label for="reg-sensor">Probe fitted <span class="help" title="What you intend to fit. A node that reports a different model overrides this and the mismatch is logged. The probe decides what a verdict may claim: one that cannot read below zero can never certify that stock did not freeze.">?</span></label>
+      <select id="reg-sensor" name="sensor">{% for s in sensors %}<option value="{{ s }}"{% if s == v.sensor %} selected{% endif %}>{{ s|default:"(not fitted yet)" }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="actions"><button type="submit">Register / update</button><span class="spinner">Saving…</span></div>
+</form>

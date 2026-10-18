@@ -1,0 +1,10 @@
+<form class="cols cols-3" hx-post="{% url 'portal:advisory' %}" hx-target="#advisory-box">{% csrf_token %}
+  <input type="hidden" name="asset_id" value="{{ selected }}">
+  <div class="field"><button type="submit">Explain {{ selected }}</button></div>
+</form>
+{% if error %}<div class="callout error">{{ error }}</div>{% endif %}
+{% if briefing %}
+<p class="caption"><em>Written from the template, from figures the engine had already calculated.</em></p>
+<div class="briefing">{{ briefing.html }}</div>
+<p class="actions"><a class="button secondary" href="{% url 'portal:briefing_download' %}">Download explanation (.md)</a></p>
+{% endif %}

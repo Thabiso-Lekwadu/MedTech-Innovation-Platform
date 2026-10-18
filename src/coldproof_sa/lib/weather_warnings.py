@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterable, Sequence
 
 # ---------------------------------------------------------------------------
@@ -214,6 +214,101 @@ def overlap_hours(warning: dict, start: datetime, end: datetime) -> float:
     lo = max(start, w_start) if w_start else start
     hi = min(end, w_end) if w_end else end
     return max(0.0, (hi - lo).total_seconds() / 3600.0)
+
+
+# ---------------------------------------------------------------------------
+# Warnings for one calendar day (the forecast selector)
+# ---------------------------------------------------------------------------
+# SAWS does not publish a separate "forecast warnings" product. A warning for a
+# future day is an issued warning whose active window (startTime..expires)
+# reaches into that day. Beyond the latest window SAWS has issued, the honest
+# answer is "nothing issued yet", which is NOT the same as "no warnings".
+try:                                                              # Python 3.9+
+    from zoneinfo import ZoneInfo
+    LOCAL_TZ = ZoneInfo("Africa/Johannesburg")
+except Exception:                                                 # pragma: no cover
+    LOCAL_TZ = timezone(timedelta(hours=2), "SAST")
+
+
+def parse_day(value) -> date | None:
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    try:
+        return date.fromisoformat(str(value or "").strip()[:10])
+    except ValueError:
+        return None
+
+
+def day_window(day: date, tz=LOCAL_TZ) -> tuple[datetime, datetime]:
+    """[00:00, 24:00) of a local calendar day, as UTC instants."""
+    start = datetime(day.year, day.month, day.day, tzinfo=tz)
+    end = start + timedelta(days=1)
+    return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+
+
+def active_on_day(warning: dict, day: date, tz=LOCAL_TZ) -> bool:
+    """True when the warning's active window reaches into that local day.
+
+    Strict about the edges: a warning that expires exactly at midnight does
+    not apply to the next day, and one that starts exactly at midnight does
+    not apply to the day before. A warning with no readable window at all is
+    kept (the cautious reading, as in `overlaps`).
+    """
+    start, end = day_window(day, tz)
+    w_start, w_end = window_of(warning)
+    if w_start is not None and w_start >= end:
+        return False
+    if w_end is not None and w_end <= start:
+        return False
+    return True
+
+
+def warnings_for_day(rows: Iterable[dict], day: date, tz=LOCAL_TZ) -> list[dict]:
+    return [r for r in rows or [] if active_on_day(r, day, tz)]
+
+
+def issued_horizon(rows: Iterable[dict]) -> datetime | None:
+    """The latest moment any held warning reaches. None if none can be read."""
+    ends = [window_of(r)[1] for r in rows or []]
+    ends = [e for e in ends if e is not None]
+    return max(ends) if ends else None
+
+
+def day_status(all_rows: Iterable[dict], day_rows: Sequence[dict], day: date,
+               now: datetime | None = None, tz=LOCAL_TZ) -> dict:
+    """What a list of warnings for `day` means, in words a planner can act on."""
+    now = now or datetime.now(timezone.utc)
+    today = now.astimezone(tz).date()
+    horizon = issued_horizon(all_rows)
+    start, _end = day_window(day, tz)
+    if day_rows:
+        state = "issued"
+        note = "%d warning(s) issued by SAWS apply on %s." % (len(day_rows), day.isoformat())
+    elif day < today:
+        state = "none_recorded"
+        note = "No SAWS warning was recorded for %s." % day.isoformat()
+    elif day == today or (horizon is not None and start < horizon):
+        state = "none_in_force"
+        note = "No SAWS warning applies on %s." % day.isoformat()
+    else:
+        state = "none_issued_yet"
+        note = ("SAWS has not issued warnings that far ahead yet. That is not "
+                "the same as no warnings for %s: check again closer to the "
+                "day." % day.isoformat())
+    return {"date": day.isoformat(), "state": state, "note": note,
+            "issued_until": horizon.isoformat() if horizon else None}
+
+
+def match_any(warning: dict, places: Sequence[Place]) -> dict | None:
+    """The strongest match of a warning against any of several places."""
+    best = None
+    for place in places:
+        found = match_place(warning, place)
+        if found and found["basis"] == "area":
+            return {**found, "place": place.label}
+        if found and best is None:
+            best = {**found, "place": place.label}
+    return best
 
 
 # ---------------------------------------------------------------------------

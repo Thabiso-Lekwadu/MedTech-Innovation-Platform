@@ -1,0 +1,1 @@
+{% for f in matches %}<option value="{{ f.facility_id }}"{% if f.facility_id == selected %} selected{% endif %}>{{ f.name }} · {{ f.facility_id }}{% if f.province %} · {{ f.province }}{% endif %}</option>{% empty %}<option value="">No registered facility matches that</option>{% endfor %}

@@ -1,0 +1,42 @@
+{% load cp %}
+{% if error %}<div class="callout info">The forecast record is not available, the service did not answer ({{ error }}). It is created automatically once telemetry is flowing; nothing needs to be run by hand.</div>{% else %}
+{% if integrity.future_dated_readings.count %}
+<div class="callout error"><strong>These figures are not trustworthy: {{ integrity.future_dated_readings.count|thousands }} reading(s) in this database are dated in the future</strong>, the furthest at {{ integrity.future_dated_readings.furthest|slice:":19" }}, and {{ integrity.scores_from_future_readings|default:0|thousands }} forecast score(s) were computed against one. A prediction is scored against the reading nearest its target time; a reading stamped at a moment it did not happen satisfies that match. This is a clock problem, not a model problem. Clear it with <code>uv run coldproof-build --purge-future-readings</code></div>
+{% endif %}
+<div class="metrics">
+  <div class="metric"><div class="label">Forecasts scored <span class="help" title="Predictions matched to a real reading near their target time. The delta counts those whose horizon has not arrived yet, and is separate from any that expired unmatched.">?</span></div><div class="value">{{ n }}</div>{% if f.pending %}<span class="delta off">{{ f.pending }} awaiting their horizon</span>{% endif %}</div>
+  <div class="metric"><div class="label">Mean absolute error <span class="help" title="How far the point prediction lands from reality, on average, in degrees.">?</span></div><div class="value">{% if m.mae_c is not None %}{{ m.mae_c|num:2 }} °C{% else %}n/a{% endif %}</div></div>
+  <div class="metric"><div class="label">Bias <span class="help" title="Whether predictions run systematically warm or cold. A biased predictor is more dangerous than a noisy one: the errors do not cancel, and the direction tells you which way you will be wrong.">?</span></div><div class="value">{% if m.bias_c is not None %}{{ m.bias_c|signed:2 }} °C{% else %}n/a{% endif %}</div><span class="delta {% if bias_word == 'balanced' %}off{% else %}bad{% endif %}">{{ bias_word }}</span></div>
+  <div class="metric"><div class="label">95% interval coverage <span class="help" title="The share of outcomes that landed inside the stated 95% band. This validates the UNCERTAINTY rather than the estimate. Well below 95% means the bands are dishonest; 100% means they are too wide to act on.">?</span></div><div class="value">{% if m.interval_coverage is not None %}{{ m.interval_coverage|pct:1 }}{% else %}n/a{% endif %}</div>{% if m.interval_coverage is not None %}<span class="delta off">target ≈ 95%</span>{% endif %}</div>
+</div>
+{% if m.note %}<div class="callout {% if n == 0 %}info{% elif n < 30 %}warning{% else %}success{% endif %}">{{ m.note }}</div>{% endif %}
+{% if by_regime.excursion and by_regime.steady %}
+<div class="table-scroll"><table class="data"><thead><tr><th>Regime</th><th>What it is</th><th class="num">Scored</th><th class="num">MAE (°C)</th><th class="num">Bias (°C)</th><th class="num">Coverage</th></tr></thead>
+<tbody>{% for name, p in by_regime.items %}<tr><td>{{ name }}</td><td>{% if name == "excursion" %}the model committing to a change{% else %}a working fridge staying put{% endif %}</td><td class="num">{{ p.n|default:0 }}</td><td class="num">{{ p.mae_c|default_if_none:"" }}</td><td class="num">{{ p.bias_c|default_if_none:"" }}</td><td class="num">{% if p.interval_coverage is not None %}{{ p.interval_coverage|pct:1 }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<p class="caption">Shown side by side on purpose. If the two columns are far apart, quoting the pooled figure would be measuring how often fridges work rather than how well warming is predicted.</p>
+{% endif %}
+{% if expired.count %}
+<details class="expander" id="fc-expired"><summary>{{ expired.count }} prediction(s) expired unscored</summary><div class="body">
+<p class="caption">{{ expired.note }}</p>
+{% if expired.by_asset %}<div class="table-scroll"><table class="data"><thead><tr><th>Appliance</th><th class="num">Horizon (h)</th><th class="num">Expired</th><th>Oldest target</th><th>Newest target</th></tr></thead><tbody>{% for r in expired.by_asset %}<tr><td>{{ r.asset_id }}</td><td class="num">{{ r.horizon_hours }}</td><td class="num">{{ r.n }}</td><td>{{ r.oldest|stamp:19 }}</td><td>{{ r.newest|stamp:19 }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<p class="caption">An appliance appearing here repeatedly was not reporting when its predictions came due. That is worth chasing as a probe or connectivity fault, separately from anything the model is doing.</p>
+</div></details>
+{% endif %}
+{% if by_horizon %}
+<div class="table-scroll"><table class="data"><thead><tr><th class="num">Horizon (h)</th><th class="num">Scored</th><th class="num">MAE (°C)</th><th class="num">Bias (°C)</th><th class="num">Coverage</th></tr></thead>
+<tbody>{% for h, p in by_horizon %}<tr><td class="num">{{ h }}</td><td class="num">{{ p.n|default:0 }}</td><td class="num">{{ p.mae_c|default_if_none:"" }}</td><td class="num">{{ p.bias_c|default_if_none:"" }}</td><td class="num">{% if p.interval_coverage is not None %}{{ p.interval_coverage|pct:1 }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<p class="caption">A thirty-minute claim and a two-hour claim are not equally hard, so they are not averaged together.</p>
+{% endif %}
+{% if recent %}
+<details class="expander" id="fc-all"><summary>Every scored forecast ({{ recent|length }})</summary><div class="body">
+<div class="table-scroll tall"><table class="data"><thead><tr><th>Appliance</th><th>Made at</th><th class="num">Horizon (h)</th><th class="num">Predicted (°C)</th><th>Band (°C)</th><th class="num">Observed (°C)</th><th class="num">Error (°C)</th><th>In band</th><th>Observed by</th><th>Calibrated twin</th></tr></thead>
+<tbody>{% for r in recent %}<tr><td>{{ r.asset_id }}</td><td>{{ r.made_at|stamp:19 }}</td><td class="num">{{ r.horizon_hours }}</td><td class="num">{{ r.predicted_c }}</td><td>{% if r.lower_c is not None %}{{ r.lower_c|num:1 }} – {{ r.upper_c|num:1 }}{% endif %}</td><td class="num">{{ r.observed_c|default_if_none:"" }}</td><td class="num">{% if r.error_c is not None %}{{ r.error_c|num:2 }}{% endif %}</td><td>{% if r.inside_interval is None %}n/a{% elif r.inside_interval %}yes{% else %}no{% endif %}</td><td>{{ r.observed_origin }}</td><td>{{ r.field_calibrated|yesno:"yes,no" }}</td></tr>{% endfor %}</tbody></table></div>
+<p><a class="button secondary" href="{% url 'portal:forecasts_csv' %}?asset={{ params.asset_id|default:''|urlencode }}&regime={{ params.regime }}&hardware={% if params.hardware_only %}on{% else %}off{% endif %}">Download the forecast record (.csv)</a></p>
+</div></details>
+{% if scatter %}{{ scatter }}<p class="caption">Predicted against observed. A model with no bias scatters evenly about the diagonal; a cloud that sits consistently to one side of it is a systematic error, which is the failure worth finding.</p>{% endif %}
+{% elif n == 0 %}
+<p><strong>Nothing has been scored yet, and that is the honest state.</strong> To produce this evidence, run a feed long enough for a forecast horizon to elapse, thirty minutes of readings is enough for the short horizon:</p>
+<pre class="code">python -m app.local_probe_feed --asset JOZ-FRIDGE-03 --scenario outage --cycles 2</pre>
+<p class="caption">Readings from <code>local_probe_feed</code> are tagged <code>local_sim</code>, so they will appear only with <strong>Real probes only</strong> switched off. For evidence that counts, the feed has to be a physical probe.</p>
+{% endif %}
+{% endif %}

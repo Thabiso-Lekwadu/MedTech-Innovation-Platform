@@ -20,7 +20,7 @@
       "value": 0.1092,
       "threshold": "<= 0.6",
       "status": "OK",
-      "detail": "OSM health tagging is sparsest in rural districts \u2014 exactly where the target clinics are. Unnamed nodes are kept with a generated label, not dropped, so the gap is visible."
+      "detail": "OSM health tagging is sparsest in rural districts, exactly where the target clinics are. Unnamed nodes are kept with a generated label, not dropped, so the gap is visible."
     },
     {
       "check": "province_approximate_fraction",

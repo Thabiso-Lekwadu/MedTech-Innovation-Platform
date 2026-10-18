@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}Data{% endblock %}
+{% block content %}
+<h1>Data</h1>
+<p class="caption">The data models and every stored record, read-only. The service store is opened in read-only mode, so nothing here can change it. Password hashes, authenticator secrets and session contents are never shown. Pick a table on the left.</p>
+
+<div class="data-layout">
+  <nav class="data-tables" aria-label="Tables">
+  {% for s in sources %}
+    <h2 class="small-h">{{ s.label }}</h2>
+    <p class="caption mono path" title="{{ s.where_full }}">{{ s.where }}</p>
+    {% if s.error %}<div class="callout warning small">Could not open it: {{ s.error }}</div>
+    {% elif not s.available %}<div class="callout info small">Not created yet. Start the service once.</div>{% endif %}
+    <ul>
+    {% for name, count in s.tables %}
+      <li><a href="?db={{ s.key }}&amp;table={{ name|urlencode }}" title="{{ name }}"{% if db == s.key and table == name %} aria-current="true"{% endif %}><span>{{ name }}</span><span class="count">{{ count|thousands }}</span></a></li>
+    {% endfor %}
+    </ul>
+  {% endfor %}
+  </nav>
+
+  <section class="data-detail">
+  {% if not table %}
+    <div class="callout info"><strong>How the data is organised.</strong> The <em>service store</em> holds the cold chain itself: appliances, their readings, the stock in them, forecasts, and the custody records behind each certificate. The <em>platform database</em> holds who may sign in, their roles, and the audit trail of what they did. The two are separate on purpose: losing or restoring one never changes the other.</div>
+    <p>The tables that matter most in a demonstration:</p>
+    <ul>
+      <li><a href="?db=service&amp;table=appliance">appliance</a>, the registered fridges and their thermal models</li>
+      <li><a href="?db=service&amp;table=reading">reading</a>, every temperature reading with its provenance</li>
+      <li><a href="?db=service&amp;table=stock_batch">stock_batch</a>, the stock in each appliance, batch by batch</li>
+      <li><a href="?db=service&amp;table=custody_entry">custody_entry</a> and <a href="?db=service&amp;table=certificate">certificate</a>, the proof-of-cold records</li>
+      <li><a href="?db=platform&amp;table=audit_auditevent">audit_auditevent</a>, the audit trail as stored</li>
+    </ul>
+  {% else %}
+    <h2>{{ table }} <span class="tag muted">{{ total|thousands }} row{{ total|pluralize }}</span></h2>
+    {% if description %}<p>{{ description }}</p>{% endif %}
+
+    <details class="expander" open><summary>Data model: {{ columns|length }} columns</summary><div class="body">
+    <div class="table-scroll"><table class="data"><thead><tr><th>Column</th><th>Type</th><th>Rules</th><th>Links to</th></tr></thead><tbody>
+    {% for c in columns %}<tr><td class="mono">{{ c.name }}</td><td class="mono">{{ c.type|default:"" }}</td>
+      <td>{% if c.pk %}<span class="tag ok">primary key</span> {% endif %}{% if c.not_null %}<span class="tag muted">required</span>{% endif %}</td>
+      <td class="mono">{{ c.fk|default:"" }}</td></tr>{% endfor %}
+    </tbody></table></div></div></details>
+
+    <form class="filters" method="get">
+      <input type="hidden" name="db" value="{{ db }}"><input type="hidden" name="table" value="{{ table }}">
+      <label>Column<select name="col"><option value="">choose</option>{% for c in columns %}<option value="{{ c.name }}"{% if c.name == col %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Contains<input type="search" name="q" value="{{ q }}" placeholder="e.g. JOZ-FRIDGE"></label>
+      <div class="actions"><button type="submit" class="secondary">Filter</button>
+      {% if q %}<a class="button secondary" href="?db={{ db }}&amp;table={{ table|urlencode }}">Clear</a>{% endif %}
+      <a class="button secondary" href="{% url 'portal:data_csv' %}?db={{ db }}&amp;table={{ table|urlencode }}{% if col and q %}&amp;col={{ col|urlencode }}&amp;q={{ q|urlencode }}{% endif %}">Download (CSV)</a></div>
+    </form>
+
+    <p class="caption">{% if total %}Rows {{ first|thousands }} to {{ last|thousands }} of {{ total|thousands }}, newest first.{% else %}No rows{% if q %} match{% endif %}.{% endif %}</p>
+    {% if rows %}
+    <div class="table-scroll data-rows"><table class="data"><thead><tr>{% for c in columns %}<th>{{ c.name }}</th>{% endfor %}</tr></thead><tbody>
+    {% for r in rows %}<tr>{% for v, masked in r %}<td{% if masked %} class="muted-cell"{% endif %} title="{{ v|default_if_none:'' }}">{% if v is None %}<span class="null">null</span>{% else %}{{ v|stringformat:"s"|truncatechars:80 }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    {% if pages > 1 %}<p class="actions">
+      {% if page > 1 %}<a class="button secondary" href="?db={{ db }}&amp;table={{ table|urlencode }}&amp;page={{ page|add:'-1' }}{% if q %}&amp;col={{ col|urlencode }}&amp;q={{ q|urlencode }}{% endif %}">Newer</a>{% endif %}
+      <span class="caption">Page {{ page }} of {{ pages }}</span>
+      {% if page < pages %}<a class="button secondary" href="?db={{ db }}&amp;table={{ table|urlencode }}&amp;page={{ page|add:'1' }}{% if q %}&amp;col={{ col|urlencode }}&amp;q={{ q|urlencode }}{% endif %}">Older</a>{% endif %}
+    </p>{% endif %}
+  {% endif %}
+  </section>
+</div>
+{% endblock %}

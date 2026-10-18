@@ -52,6 +52,11 @@ PHRASES = {
     "consignment_confirmed": "confirmed delivery of consignment",
     "consignment_verified": "verified consignment",
     "validation_run": "ran the validation suite",
+    "reference_place_set": "set the deployment's reference place to",
+    "home_facility_set": "set the home facility of",
+    "password_reset": "issued a new temporary password for the account",
+    "consignment_vehicle_assigned": "assigned a tracker to consignment",
+    "consignment_risk_recorded": "recorded the simulated journey risk on consignment",
     "privacy_acknowledged": "confirmed they read privacy notice version",
     "consent_given": "gave consent for their",
     "consent_withdrawn": "withdrew consent for their",
@@ -69,7 +74,7 @@ PHRASES = {
 
 AREAS = {"monitor": "the Cold Chain Monitor", "simulation": "the Interruption Simulator",
          "twin": "Digital Twins", "dispatch": "Dispatch & Routing", "weather": "Weather & Ambient",
-         "advisory": "AI Advisory", "validation": "Validation", "audit": "the Audit Trail",
+         "advisory": "Guidance", "validation": "Validation", "audit": "the Audit Trail",
          "users": "Users", "system": "System", "data": "the Data browser"}
 
 
@@ -122,6 +127,15 @@ def describe(event) -> str:
         return f"{who} added a '{_d(event, 'event_type')}' entry to consignment {t}"
     if a in ("consignment_sealed", "consignment_confirmed"):
         return f"{who} {verb} {t} at {_d(event, 'facility')}"
+    if a == "reference_place_set":
+        return (f"{who} {verb} {_d(event, 'facility')} ({_d(event, 'name')}), "
+                f"replacing {_d(event, 'previous') or 'nothing'}")
+    if a == "home_facility_set":
+        return f"{who} {verb} {_d(event, 'username')} to {_d(event, 'facility')}"
+    if a == "consignment_vehicle_assigned":
+        return f"{who} {verb} {t}: {_d(event, 'vehicle')}"
+    if a == "consignment_risk_recorded":
+        return f"{who} {verb} {t}: {_d(event, 'disposition')}"
     if a == "role_changed":
         return f"{who} changed the role of {_d(event, 'username') or 'user ' + t}: {_d(event, 'change')} {', '.join(_d(event, 'roles', []) or [])}"
     if a in ("user_created", "user_updated"):

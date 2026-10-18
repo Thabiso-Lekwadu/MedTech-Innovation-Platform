@@ -66,7 +66,7 @@ def test_with_a_token_every_route_but_health_refuses_an_anonymous_call(api):
     api.mp.setenv("COLDPROOF_SERVICE_TOKEN", SERVICE)
     assert api.get("/health").status_code == 200
     assert api.get("/health").json()["service_auth"] == "token"
-    for path in ("/", "/v1/assets", "/v1/consignments", "/v1/ai/status",
+    for path in ("/", "/v1/assets", "/v1/consignments", "/v1/ml/model",
                  "/v1/system/credentials", "/docs", "/openapi.json"):
         r = api.get(path)
         assert r.status_code == 401, path

@@ -493,3 +493,27 @@ routing:
 reporting:
   currency: ZAR
   timezone: Africa/Johannesburg
+
+# ---------------------------------------------------------------------------
+# Breakdown model (src/coldproof_sa/lib/breakdown, docs/ML_BREAKDOWN_MODEL.md)
+# ---------------------------------------------------------------------------
+breakdown_model:
+  # The installation's durable store, read for readings, appliances and the
+  # breakdown log. COLDPROOF_DB overrides it, as it does for the service.
+  store_path: data/coldproof.sqlite3
+  # The versioned model registry. COLDPROOF_ML_REGISTRY overrides it.
+  registry_path: data/06_models/breakdown
+  # Overrides of BreakdownConfig (lib/breakdown/config.py). Anything not set
+  # here keeps its documented default; an unknown key is an error.
+  config:
+    horizons_days: [7, 30, 90]
+    bin_edges_days: [0, 7, 14, 30, 60, 90]
+    grid_minutes: 30
+    validation_fraction: 0.25
+    min_c_index: 0.60
+    min_brier_improvement: 0.02
+    min_field_breakdowns: 5
+    field_only_after_breakdowns: 30
+    retrain_after_new_readings: 5000
+    retrain_after_new_breakdowns: 1
+    retrain_every_hours: 24.0

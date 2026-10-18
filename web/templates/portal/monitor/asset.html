@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ c.a.asset_id|default:"Appliance" }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'portal:monitor' %}">Back to the monitor</a></p>
+{% if c %}
+<h1>{{ c.a.asset_id }}</h1>
+<div id="asset-card" hx-get="{{ request.path }}" hx-trigger="every 5s" hx-select="#asset-card" hx-swap="morph" hx-sync="this:drop">
+{% include "portal/monitor/_card.html" %}
+</div>
+{% endif %}
+{% endblock %}

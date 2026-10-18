@@ -1,0 +1,55 @@
+{% load cp %}<details class="expander" id="feed-exp"{% if estate_empty or feed_running %} open{% endif %}
+  hx-get="{% url 'portal:feed' %}" hx-trigger="{% if feed_running %}every 5s, {% endif %}cp-feed from:body" hx-swap="morph" hx-sync="this:drop">
+<summary>Live feed · {% if feed_running %}<span class="tag ok">RUNNING</span>{% else %}stopped{% endif %}</summary>
+<div class="body">
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% if estate_empty %}
+  <div class="callout info">No appliances are registered yet. Register one below, or load the demonstration estate to have something to watch.</div>
+  {% if control_simulator %}
+  <form hx-post="{% url 'portal:feed_action' %}" hx-target="#feed-exp" hx-swap="outerHTML">
+    <input type="hidden" name="op" value="demo">
+    <button type="submit" title="Registers seven example appliances across five real facilities: three in one room with three different thermal models, an ice-lined unit in another province, and a cooler box at a depot. They hold no stock until you record a delivery.">Load demonstration estate</button>
+    <span class="spinner">Working…</span>
+  </form>
+  {% endif %}
+{% else %}
+  <p class="caption">Each appliance runs its <strong>own</strong> registered thermal model: its decay constant, its ice reserve, its compressor cycle, its own luck with the grid, in real time. Every reading is tagged <code>local_sim</code> and can never count as evidence about a physical appliance.</p>
+  {% if control_simulator %}
+  <form class="cols cols-3" hx-post="{% url 'portal:feed_action' %}" hx-target="#feed-exp" hx-swap="outerHTML">
+    {% if feed_running %}
+      <input type="hidden" name="op" value="stop">
+      <div class="field"><span class="label-text">Reading every</span><strong>{{ feed.settings.interval_s|floatformat:0 }} s</strong></div>
+      <div class="field"><span class="label-text">Power cuts, about every</span><strong>{{ feed.settings.outage_mean_hours|floatformat:0 }} h</strong></div>
+      <div class="field"><button type="submit">Stop feed</button></div>
+    {% else %}
+      <input type="hidden" name="op" value="start">
+      <div class="field"><label for="feed-interval">Reading every <span class="help" title="Seconds between readings. A real probe reports every few minutes; five seconds keeps a demonstration moving.">?</span></label>
+        <select id="feed-interval" name="interval_s">{% for v in feed_intervals %}<option value="{{ v }}">{{ v }} s</option>{% endfor %}</select></div>
+      <div class="field"><label for="feed-outage">Power cuts, about every <span class="help" title="Mean hours between power interruptions per appliance, before each unit's own luck is applied. 36 hours is an ordinary district. The feed runs in real time, so a short setting is what makes an outage likely while somebody is watching.">?</span></label>
+        <select id="feed-outage" name="outage_mean_hours">{% for v in feed_outages %}<option value="{{ v }}"{% if v == 36 %} selected{% endif %}>{{ v }} h</option>{% endfor %}</select></div>
+      <div class="field"><button type="submit">Start live feed</button></div>
+    {% endif %}
+  </form>
+  {% else %}
+  <p class="caption">Starting and stopping the simulated feed is an Administrator action.</p>
+  {% endif %}
+  {% if feed_running %}
+  <div class="table-scroll"><table class="data">
+    <thead><tr><th>Appliance</th><th class="num">Probe reads (°C)</th><th>Power</th><th class="num">Outage left (h)</th><th class="num">Next cut in (h)</th><th class="num">Readings sent</th></tr></thead>
+    <tbody>{% for r in feed.appliances %}<tr><td>{{ r.asset_id }}</td><td class="num">{{ r.temp_c }}</td>
+      <td>{% if r.powered %}<span class="tag ok">ON</span>{% else %}<span class="tag bad">CUT ({{ r.outage_cause|default:"?" }})</span>{% endif %}</td>
+      <td class="num">{{ r.outage_hours_left|default_if_none:"" }}</td><td class="num">{{ r.hours_to_next_outage|default_if_none:"" }}</td><td class="num">{{ r.readings }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="caption">Published {{ feed.readings_published|thousands }} reading(s) since start, in real time. To watch a fridge warm, cut its power below: a unit with a perished seal bends its trace within a minute.</p>
+  {% if control_simulator %}
+  <form class="cols cols-4" hx-post="{% url 'portal:feed_action' %}" hx-target="#feed-exp" hx-swap="outerHTML">
+    <div class="field"><label for="feed-asset">Appliance</label><select id="feed-asset" name="asset_id">{% for r in feed.appliances %}<option>{{ r.asset_id }}</option>{% endfor %}</select></div>
+    <div class="field"><button type="submit" name="op" value="outage" class="secondary" title="Starts an outage now on this appliance, with a duration drawn from the same cause model the risk engine uses.">Cut power</button></div>
+    <div class="field"><button type="submit" name="op" value="restore" class="secondary">Restore power</button></div>
+    <div class="field"><button type="submit" name="op" value="door" class="secondary" title="One door opening: a step of warm air that then decays away.">Open door</button></div>
+  </form>
+  {% endif %}
+  {% elif feed.readings_published %}<p class="caption">Stopped after {{ feed.readings_published|thousands }} reading(s).</p>{% endif %}
+{% endif %}
+</div>
+</details>

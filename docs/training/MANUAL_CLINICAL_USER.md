@@ -38,8 +38,8 @@ minutes; ask your facility manager if you need it unlocked sooner.
 
 ## What you can see
 
-As a Clinical User you have three tabs: the **Cold Chain Monitor**, **AI
-Advisory** and **Action Requests**. The left side
+As a Clinical User you have three tabs: the **Cold Chain Monitor**,
+**Guidance** and **Action Requests**. The left side
 of the screen says **Service online** when everything is working. If it ever
 says **Service offline**, tell your facility manager.
 
@@ -125,14 +125,13 @@ on. It does not inherit heat damage the fridge's older stock went through.
    doses on your request, so enter that batch and no more than that number.
 6. Press **Record removal**.
 
-## "What should I do?": the AI Advisory tab
+## "What should I do?": the Guidance tab
 
-Every appliance card has a **What should I do?** button. It opens the AI
-Advisory tab for that appliance, which shows:
+Every appliance card has a **What should I do?** button. It opens the
+Guidance tab (it used to be called AI Advisory) for that appliance, which shows:
 
 - **What to do now**: numbered steps, worked out from the engine's own verdict
-  on the appliance. They are the same whether or not a language model is
-  installed.
+  on the appliance.
 - **Record it or ask for a decision**: the actions that fit the situation, each
   marked either **do now, review after** or **needs approval first**, with a
   button to record or request it.

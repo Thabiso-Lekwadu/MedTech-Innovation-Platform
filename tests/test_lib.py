@@ -456,11 +456,11 @@ def test_departure_timing_changes_peak_cargo_temperature():
 
 
 # ===========================================================================
-# Weather and AI
+# Weather and the deterministic briefing
 # ===========================================================================
 from coldproof_sa.lib import weather_engine as we  # noqa: E402
-from coldproof_sa.lib.ai_advisor import (  # noqa: E402
-    ai_status, context_from_storage_result, generate_advisory,
+from coldproof_sa.lib.briefing import (  # noqa: E402
+    context_from_storage_result, generate_briefing,
 )
 
 
@@ -515,32 +515,29 @@ def test_the_credentials_file_is_the_fallback(monkeypatch):
 def test_advisory_always_returns_a_briefing():
     ctx = {"subject": "Appliance T-1", "disposition": "discard",
            "reason": "freeze_excursion", "freeze_event": True, "min_temp_c": -2.4}
-    out = generate_advisory(ctx, force_deterministic=True)
+    out = generate_briefing(ctx)
     assert out["markdown"] and out["mode"] == "deterministic"
-    assert out["ai_available"] is False
 
 
-def test_disposition_appears_outside_the_generated_text():
-    """The model must not be able to alter the decision."""
+def test_disposition_is_stated_in_the_header():
+    """The decision is restated exactly as the potency model made it."""
     for status in ("usable", "review", "discard"):
-        out = generate_advisory({"subject": "X", "disposition": status, "reason": "r"},
-                                force_deterministic=True)
+        out = generate_briefing({"subject": "X", "disposition": status, "reason": "r"})
         assert status.upper() in out["markdown"].split("## ")[0]
 
 
 def test_freeze_briefing_states_irreversibility_and_vvm_blindness():
-    out = generate_advisory(
+    out = generate_briefing(
         {"subject": "A", "disposition": "discard", "reason": "freeze_excursion",
-         "freeze_event": True, "min_temp_c": -3.0}, force_deterministic=True)
+         "freeze_event": True, "min_temp_c": -3.0})
     low = out["markdown"].lower()
     assert "irreversible" in low and "vial monitor" in low
 
 
 def test_short_margin_promotes_evacuation_to_the_first_action():
-    out = generate_advisory(
+    out = generate_briefing(
         {"subject": "A", "disposition": "review", "reason": "interruption_risk",
-         "safe_margin_minutes": 12, "ambient_c": 31.0, "k_per_hour": 1.4},
-        force_deterministic=True)
+         "safe_margin_minutes": 12, "ambient_c": 31.0, "k_per_hour": 1.4})
     actions = out["markdown"].split("## What to do")[1]
     first = next(line for line in actions.splitlines() if line.strip().startswith("1."))
     assert "cooler box" in first
@@ -558,26 +555,20 @@ MANAGERIAL = ("training", "inspection", "inventory", "order", "schedule", "notif
 def test_briefing_steps_are_general_not_managerial(ctx):
     """The same steps for a nurse and a manager: protect, record, tell the manager.
     Decisions stay with the manager, through a signed action request."""
-    md = generate_advisory(ctx, force_deterministic=True)["markdown"].lower()
+    md = generate_briefing(ctx)["markdown"].lower()
     steps = md.split("## what to do")[1]
     assert not any(word in steps for word in MANAGERIAL), steps
     assert "recommended actions" not in md
 
 
-def test_model_action_lists_are_removed_and_replaced(monkeypatch):
-    """A model that writes its own 'Recommended actions' anyway does not get them shown."""
-    from coldproof_sa.lib import ai_advisor
+def test_no_language_model_remains():
+    """The transformer was removed: nothing may import it or load weights."""
+    import importlib.util
 
-    model_text = ("## Situation\nThe OPV is warm.\n\n## What the numbers mean\nMKT is high.\n\n"
-                  "## Recommended Actions\n1. **Review Next Batch**: Schedule an inspection of the "
-                  "entire inventory.\n2. **Training and Awareness**: Conduct training.\n")
-    monkeypatch.setattr(ai_advisor, "_load_pipeline",
-                        lambda: (lambda *a, **k: [{"generated_text": model_text}]))
-    out = ai_advisor.generate_advisory({"subject": "A", "disposition": "review", "reason": "r"})
-    md = out["markdown"]
-    assert out["ai_available"] and "MKT is high." in md
-    assert "Recommended Actions" not in md and "Training and Awareness" not in md
-    assert "## What to do" in md and "facility manager" in md
+    from coldproof_sa.lib import briefing
+    assert importlib.util.find_spec("coldproof_sa.lib.ai_advisor") is None
+    src = open(briefing.__file__, encoding="utf-8").read()
+    assert "transformers" not in src and "pipeline(" not in src
 
 
 def test_context_from_storage_result_carries_the_verdict():
@@ -595,10 +586,6 @@ def test_context_from_storage_result_carries_the_verdict():
     ctx = context_from_storage_result(res, st.as_dict(), facility="Test Clinic")
     assert ctx["disposition"] == "discard" and ctx["freeze_event"] is True
     assert ctx["facility"] == "Test Clinic"
-
-
-def test_ai_status_reports_a_mode():
-    assert ai_status()["mode"] in ("local_llm", "deterministic")
 
 
 # ===========================================================================

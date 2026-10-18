@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Cold Chain Monitor{% endblock %}
+{% block content %}
+<h1>Cold Chain Monitor</h1>
+<p class="caption">Appliance and consignment state, as it is right now. Every reading carries its provenance, a simulated feed can never be mistaken for hardware.</p>
+
+{% include "portal/monitor/_feed.html" %}
+
+<div id="monitor-panel" hx-get="{% url 'portal:monitor_panel' %}" hx-trigger="every {{ refresh_s }}s, cp-refresh from:body" hx-swap="morph:innerHTML" hx-sync="this:drop">
+  {% include "portal/monitor/_panel.html" %}
+</div>
+
+{% if record_stock %}
+<details class="expander" id="stock-exp">
+  <summary>Stock in and out</summary>
+  <div class="body" id="stock-box" hx-get="{% url 'portal:stock' %}" hx-trigger="revealed, cp-estate-reg from:body, cp-estate-decom from:body" hx-swap="morph:innerHTML"><p class="spinner">Loading…</p></div>
+</details>
+{% endif %}
+{% if manage_appliances %}
+<details class="expander" id="register-exp">
+  <summary>Register or update an appliance</summary>
+  <div class="body" id="register-box" hx-get="{% url 'portal:register' %}" hx-trigger="revealed" hx-swap="innerHTML"><p class="spinner">Loading…</p></div>
+</details>
+<details class="expander" id="decom-exp">
+  <summary>Decommission or delete an appliance</summary>
+  <div class="body" id="decom-box" hx-get="{% url 'portal:decommission' %}" hx-trigger="revealed, cp-estate-reg from:body" hx-swap="innerHTML"><p class="spinner">Loading…</p></div>
+</details>
+{% endif %}
+{% endblock %}

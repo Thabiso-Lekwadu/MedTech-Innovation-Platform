@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Second factor{% endblock %}
+{% block content %}
+<div class="signin">
+<h1>Enter your code</h1>
+<p>Open your authenticator app and enter the six-digit code shown for ColdProof SA.</p>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+  <label for="id_code">Code</label>{{ form.code }}{{ form.code.errors }}
+  <div class="actions"><button type="submit">Continue</button></div>
+</form>
+<form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="link">Cancel and sign out</button></form>
+</div>
+{% endblock %}

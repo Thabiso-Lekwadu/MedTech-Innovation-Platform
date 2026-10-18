@@ -1,5 +1,13 @@
 # System check, 24 September 2026
 
+> **Update, 18 October 2026.** The transformer language model was removed
+> (`lib/ai_advisor.py`, `/v1/ai/*`, the `ai` extra) and the AI Advisory tab
+> renamed **Guidance**; its steps and briefing are deterministic. A breakdown
+> prediction model with automated pipelines, validation, drift monitoring and an
+> API was added (`docs/ML_BREAKDOWN_MODEL.md`). The full test suite was re-run;
+> see the README for the current count. Entries below are the record as of
+> 24 September.
+
 What was checked on this build, what it found, what was fixed, and what is still
 a risk. Written for the person who has to decide whether to rely on it.
 

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Your information{% endblock %}
+{% block content %}
+<article class="guide">
+<h1>Before you continue: your information</h1>
+{% if renewal %}<div class="callout info">The privacy notice has changed since you last confirmed it. Please read it again.</div>{% endif %}
+{% include "accounts/_privacy_body.html" %}
+
+<form method="post" class="stack privacy-form">{% csrf_token %}
+  <h2>1. Required</h2>
+  <label class="check"><input type="checkbox" name="acknowledged" value="on"> <span>I have read this notice. I understand that the platform needs the information marked <em>Required</em> to work, and that it is kept for the reasons given.</span></label>{{ form.acknowledged.errors }}
+  <p class="caption">This is a confirmation that you were told, not consent. The platform cannot be used without it.</p>
+
+  <h2>2. Optional: only if you agree</h2>
+  <p class="caption">Leave these unticked and nothing is kept. You can change your mind at any time on <em>My information</em>.</p>
+  <label class="check"><input type="checkbox" name="consent_email" value="on"{% if form.consent_email.value %} checked{% endif %}> <span>I agree to my email address being kept, to contact me about my account.</span></label>
+  <div class="field"><label for="p-email">Email address</label><input id="p-email" type="email" name="email" value="{{ form.email.value|default:'' }}">{{ form.email.errors }}</div>
+  {% if existing_email %}<p class="caption">Your account already holds an email address, entered by an Administrator. Leave the box unticked and it will be deleted.</p>{% endif %}
+  <label class="check"><input type="checkbox" name="consent_staff_number" value="on"{% if form.consent_staff_number.value %} checked{% endif %}> <span>I agree to my staff number being kept, scrambled, to match my account to my employer's records.</span></label>
+  <div class="field"><label for="p-staff">Staff number</label><input id="p-staff" type="text" name="staff_number" autocomplete="off">{{ form.staff_number.errors }}</div>
+  {% if existing_staff %}<p class="caption">Your account already holds a scrambled staff number. Tick the box to keep it (no need to type it again); leave it unticked and it will be deleted.</p>{% endif %}
+  <div class="actions"><button type="submit">Confirm and continue</button></div>
+</form>
+</article>
+{% endblock %}

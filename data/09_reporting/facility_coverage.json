@@ -28,5 +28,5 @@
   "unnamed_fraction": 0.1092,
   "province_approximate_count": 1796,
   "province_approximate_fraction": 0.9809,
-  "note": "Provinces marked approximate were assigned by nearest centroid, which is demonstrably wrong near borders \u2014 Kimberley is in the Northern Cape but sits closer to the Free State centroid. Supply facilities.province_boundaries_path for an exact spatial join."
+  "note": "Provinces marked approximate were assigned by nearest centroid, which is demonstrably wrong near borders, Kimberley is in the Northern Cape but sits closer to the Free State centroid. Supply facilities.province_boundaries_path for an exact spatial join."
 }

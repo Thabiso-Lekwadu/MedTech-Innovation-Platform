@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Digital Twins{% endblock %}
+{% block content %}
+<h1>Digital Twins</h1>
+<p class="caption">Each appliance carries a persistent model of itself that improves the longer it is installed. It recalibrates from ordinary operation, no holdover test, no scheduled downtime, and it reports how well it knows what it claims to know.</p>
+<div id="twin-list">{% include "portal/twins/_list.html" %}</div>
+{% endblock %}

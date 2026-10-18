@@ -342,7 +342,7 @@ def _needs_approval(request, asset_id: str, batch_id: str, reason: str, doses: i
     approval = approved_request_for(ref, asset_id, wanted)
     if approval is None:
         return ("error", f"Recording stock as {reason} needs an approved action request for "
-                         f"{asset_id}. Ask for one on the AI Advisory or Action Requests tab, and type "
+                         f"{asset_id}. Ask for one on the Guidance or Action Requests tab, and type "
                          "its number (for example AR-2026-0001) here once a Manager has approved it.")
     problem = approval_covers(approval, request.user, batch_id, doses)
     if problem:
@@ -486,11 +486,19 @@ def _register_context(request, data=None, result=None, compat=None) -> dict:
         return v if v not in (None, "") else default
 
     q = val("q", "Jozini")
+    facilities = None
+    fixed = None
+    from .. import scope
+    ref = scope.reference().get("reference") or {}
+    if ref.get("facility_id"):
+        # This installation monitors one facility: appliances are registered there.
+        fixed = {"facility_id": ref["facility_id"], "name": ref.get("name", ref["facility_id"])}
+        facilities = [fixed]
     return {
         "catalogue": catalogue, "chosen": chosen, "first_product": first or {},
-        "kinds": KINDS, "sensors": SENSORS,
-        "facility_q": q, "facilities": facility_matches(q),
-        "v": {"facility_id": val("facility_id", ""), "asset_id": val("asset_id", "NEW-FRIDGE-01"),
+        "kinds": KINDS, "sensors": SENSORS, "fixed_facility": fixed,
+        "facility_q": q, "facilities": facilities if facilities is not None else facility_matches(q),
+        "v": {"facility_id": (fixed or {}).get("facility_id") or val("facility_id", ""), "asset_id": val("asset_id", "NEW-FRIDGE-01"),
               "appliance_model": val("appliance_model", ""), "kind": val("kind", KINDS[0]),
               "alarm_min": val("alarm_min", window[0]), "alarm_max": val("alarm_max", window[1]),
               "setpoint": val("setpoint", (window[0] + window[1]) / 2.0),

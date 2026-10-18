@@ -1,0 +1,45 @@
+{% load cp %}
+{% if error %}<div class="callout warning">{{ error }}</div>{% elif trip %}
+{% if leg.estimated %}<div class="callout warning"><strong>Straight-line estimate, not a road route.</strong> {{ leg.note }}</div>{% endif %}
+{% if leg.distance_is_impossible %}<div class="callout error">{{ leg.distance_km|floatformat:0 }} km is below the {{ leg.straight_line_km|default:0|floatformat:0 }} km straight line, so this graph understates distance. Read the figures below as floors. Rebuild once with <code>uv run coldproof-build --roads --graph</code> and this goes away.</div>{% endif %}
+<div class="metrics">
+  <div class="metric"><div class="label">Distance <span class="help" title="Summed from the graph's own edge lengths, plus the unmapped hop from each facility to its nearest road node.">?</span></div><div class="value">{{ leg.distance_km|thousands }} km</div></div>
+  <div class="metric"><div class="label">Drive time</div><div class="value">{{ leg.drive_hours|num:1 }} h</div></div>
+  <div class="metric"><div class="label">Arrival temp</div><div class="value">{{ trip.arrival_temp_c|num:2 }} °C</div></div>
+  <div class="metric"><div class="label">Peak temp</div><div class="value">{{ trip.peak_temp_c|num:2 }} °C</div></div>
+  <div class="metric"><div class="label">Disposition</div><div class="value"><span class="tag {{ trip.disposition|disp_class }}">{{ trip.disposition|upper }}</span></div></div>
+</div>
+<p class="caption">{{ trip.detail }}</p>
+{% if trip.journey %}<p class="caption"><strong>Simulated for {{ trip.journey.date }}</strong>{% if trip.journey.not_advised %}, <strong>travel not advised by a SAWS road warning</strong>{% endif %}: forecast ambient {{ trip.journey.forecast_ambient_c }} °C, simulated {{ trip.journey.simulated_ambient_c }} °C; planned stops {{ trip.journey.planned_stop_hours }} h, simulated {{ trip.journey.simulated_stop_hours }} h.</p>{% endif %}
+{% if trip.road_quality %}<div class="callout info"><strong>{{ trip.road_quality.label }}: {{ trip.road_quality.score }}/100 ({{ trip.road_quality.band }})</strong>, confidence {{ trip.road_quality.confidence }}, {{ trip.road_quality.unknown_share|pct }} of the route of unknown surface. {{ trip.road_quality.disclaimer }} <span class="small">{{ trip.road_quality.note }}</span></div>{% endif %}
+{% if trip.warnings_applied %}<div class="callout warning"><strong>SAWS warnings on this route that day:</strong> {% for w in trip.warnings_applied %}{{ w.event }} ({{ w.alert_type }}, {{ w.area }}){% if w.simulated %} [SIMULATED]{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% elif trip.warnings_day %}<p class="caption">{{ trip.warnings_day.note }}</p>{% elif trip.warnings_note %}<p class="caption">{{ trip.warnings_note }}</p>{% endif %}
+<details class="expander"><summary>Why each product got its result</summary><div class="body"><ul>{% for ln in trip.lines %}<li><strong>{{ ln.product_label }}: {{ ln.disposition|upper }}</strong>{% if not ln.within_range %} (left its storage window){% endif %}<ul class="small">{% for r in ln.reasons %}<li>{{ r }}</li>{% endfor %}</ul></li>{% endfor %}</ul></div></details>
+{% if trip.lines|length > 1 %}
+<p><strong>Each product in this load, at the same temperatures</strong></p>
+<div class="table-scroll"><table class="data"><thead><tr><th>Product</th><th class="num">Doses</th><th>Window (°C)</th><th>Freeze-sensitive</th><th>VVM</th><th class="num">Peak (°C)</th><th class="num">Arrival (°C)</th><th class="num">Heat budget</th><th>Froze</th><th>Disposition</th></tr></thead>
+<tbody>{% for ln in trip.lines %}<tr><td>{{ ln.product_label }}</td><td class="num">{{ ln.doses|thousands }}</td><td>{{ ln.storage_window_c.0 }} – {{ ln.storage_window_c.1 }}</td><td>{{ ln.freeze_sensitive|yesno:"yes,no" }}</td><td>{{ ln.vvm_class }}</td><td class="num">{{ ln.peak_temp_c }}</td><td class="num">{{ ln.arrival_temp_c }}</td><td class="num">{{ ln.vvm_budget_used_pct|pctv:4 }}</td><td>{% if ln.freeze_event %}yes{% endif %}</td><td><span class="tag {{ ln.disposition|disp_class }}">{{ ln.disposition }}</span></td></tr>{% endfor %}</tbody></table></div>
+{% if trip.limiting_product_label %}<p class="caption"><strong>Limited by the {{ trip.limiting_product_label }}.</strong> {{ trip.summary }}</p>{% endif %}
+{% elif trip.lines %}<p class="caption">{{ trip.summary }}</p>{% endif %}
+{% if surface %}<p class="caption"><strong>Road classes on this route (km, highway class, not surface):</strong> {% for k, v in surface %}{{ k }} {{ v|thousands }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% if geom.coordinates %}
+<iframe class="mapframe" src="{% url 'portal:trip_map' %}?n={{ map_nonce }}" title="Route map, coloured by predicted cargo temperature" loading="lazy"></iframe>
+<p class="caption">The line is the road the optimiser chose, coloured by the cargo temperature the risk engine predicts <strong>at that point on the route</strong>, the same integration that produced the disposition above, so the picture and the verdict cannot disagree. Press <strong>Run the trip</strong> on the map to move the vehicle along it.{% if geom.source_nodes %} Drawn from {{ geom.source_nodes|thousands }} road-graph nodes.{% endif %}{% if geom.point_roads %} <strong>Hover the line</strong> for the road you are on, the predicted cargo temperature there and which side of the {{ window.target_min_c|default:2 }}–{{ window.target_max_c|default:8 }} °C window it falls on.{% endif %}</p>
+{% if trace_chart %}{{ trace_chart }}{% endif %}
+{% endif %}
+{% if cost_model %}
+<details class="expander" id="cost-exp"><summary>Why this road, the cost this route was minimised for</summary><div class="body">
+<p class="caption">{{ cost_model.explanation }}</p>
+{% if cost_model.weighting == "thermal" %}
+<div class="metrics">
+  <div class="metric"><div class="label">Optimised for <span class="help" title="The least heat-tolerant product in the load. Choosing the road for one product and reporting the verdict of another is how a van ends up on a road picked for the hexavalent while the OPV beside it pays for it.">?</span></div><div class="value">{{ cost_model.vvm_class|default:"n/a" }}</div></div>
+  <div class="metric"><div class="label">Heat budget <span class="help" title="Equivalent hours at 37 °C before this product reaches its vial-monitor endpoint.">?</span></div><div class="value">{{ cost_model.heat_budget_hours_at_37c|default:0|floatformat:0 }} h</div></div>
+  <div class="metric"><div class="label">Accrues above</div><div class="value">{{ cost_model.heat_accrual_threshold_c|default:8 }} °C</div></div>
+  <div class="metric"><div class="label">Detour rate <span class="help" title="Hours of extra driving accepted to save 1% of the heat budget. A policy, not a measurement, argue with it.">?</span></div><div class="value">{{ cost_model.detour_hours_per_pct_budget|default:1.0 }} h / 1%</div></div>
+</div>
+{% if cost_model.ambient_field %}<p class="caption"><strong>Ambient along the corridor:</strong> {{ cost_model.ambient_field.min_c|num:1 }}–{{ cost_model.ambient_field.max_c|num:1 }} °C from {{ cost_model.ambient_field.samples }} sample(s) ({{ cost_model.ambient_field.source|default:"unknown" }}). {{ cost_model.ambient_field.note }}</p>{% endif %}
+{% endif %}
+<p class="caption">The route is chosen on time and temperature only. Road roughness is not a cost: a rough road does not reduce a vaccine's potency, and penalising it would steer every route away from the rural access roads that clinics depend on.</p>
+</div></details>
+{% endif %}
+<div id="custody-box">{% include "portal/dispatch/_custody.html" %}</div>
+{% endif %}

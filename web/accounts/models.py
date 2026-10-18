@@ -20,6 +20,11 @@ class Profile(models.Model):
     #: Last accepted time step, so one code cannot be used twice.
     totp_last_step = models.BigIntegerField(default=0)
     must_change_password = models.BooleanField(default=True)
+    #: The facility this person manages, set by an Administrator. A Manager
+    #: whose home facility is a consignment's destination is "the receiving
+    #: facility manager" and is the only person who can sign its delivery.
+    #: Blank for everyone else. Must be inside the configured city.
+    home_facility_id = models.CharField(max_length=64, blank=True, default="")
 
     def is_locked(self) -> bool:
         return bool(self.locked_until and self.locked_until > timezone.now())

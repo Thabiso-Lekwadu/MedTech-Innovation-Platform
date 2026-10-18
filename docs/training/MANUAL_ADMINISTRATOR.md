@@ -34,6 +34,35 @@ After every update: `uv sync`, then `migrate`, then restart both terminals.
 Every key and setting lives in `.env` (see `docs/CONFIGURATION.md`). Change a
 setting, restart both terminals, then check the **System** tab.
 
+## Setting the reference place (System tab)
+
+Each installation monitors **one** hospital, clinic or depot: the one whose
+stock it looks after. Before Managers and Clinical Users can open the Cold
+Chain Monitor, Dispatch & Routing, Weather and the other stock tabs, you set
+it:
+
+1. Open **System**, then **Set the reference place**.
+2. Search for the hospital, clinic or depot and choose it.
+3. Optionally, a **Name shown** and the **SAWS warning areas**: the
+   municipality and town it is in, as the South African Weather Service
+   writes them, for example `Sol Plaatje, Kimberley`. Names already known for
+   the facility are added for you.
+4. Press **Save reference place**.
+
+From then on everyone, you included, sees only that facility's fridges,
+stock, digital twins and consignments (those leaving from it or arriving at
+it), and the vehicles carrying them. Appliances can be registered only at
+that facility. Every facility in the country can still be chosen as a
+destination, so stock can be sent anywhere.
+
+Changing it takes effect at once: the simulated feed stops, every screen
+forgets the previous facility, and none of its stock is shown again. Nothing
+is deleted. Every change is in the audit trail, and the earlier choices are
+listed under the form.
+
+The Validation, Audit Trail and Data tabs are administrator tools and are
+**not** limited to the monitored facility.
+
 ## Managing users (Users tab)
 
 **Add a user**: username, role, first and last name. Press **Create account**.
@@ -49,6 +78,16 @@ For each existing user you can:
 
 - **Set role**: Clinical User, Manager or Administrator. Give the lowest role
   that lets the person do their job.
+- **Set home facility**: the facility a Manager runs, any registered
+  facility (type its id or pick it from the list). Only the Manager whose
+  home facility is a consignment's destination can sign for its delivery. A
+  Manager of another hospital who receives your stock needs an account here,
+  with their hospital as home facility.
+- **New temporary password**: when someone never received their first
+  password, or has forgotten theirs. A new one-time password is shown to you
+  once; give it to the person privately. They must choose their own at their
+  next sign-in, so you never know the password they go on to use. (It also
+  unlocks the account. Use **Change password** for your own account.)
 - **Unlock**: after five failed sign-ins the account locks for 15 minutes.
 - **Reset authenticator**: when a Manager or Administrator loses their phone.
 - **Deactivate** / **Reactivate**: when someone leaves or returns. Deactivate

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+<p class="caption">Who can sign in, and what their role lets them do. Every change here is written to the audit trail.</p>
+{% if issued %}
+<div class="callout success" role="status"><p><strong>{% if issued.reset %}New temporary password for {{ issued.username }}.{% else %}Account {{ issued.username }} created.{% endif %}</strong> Temporary password, shown once: <span class="mono big">{{ issued.password }}</span></p>
+<p class="small">Give it to the person directly, not by email. They must change it at first sign-in. Managers and Administrators also set up an authenticator app then.</p></div>
+{% endif %}
+<datalist id="all-facilities">{% for f in all_facilities %}<option value="{{ f.facility_id }}">{{ f.name }}</option>{% endfor %}</datalist>
+<div class="table-scroll"><table class="data">
+<thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Home facility</th><th>Status</th><th>Authenticator</th><th>Privacy notice</th><th>Last sign-in</th><th>Change</th></tr></thead>
+<tbody>{% for p in people %}<tr>
+<td><strong>{{ p.u.username }}</strong>{% if p.u.pk == user.pk %} <span class="tag muted">you</span>{% endif %}</td>
+<td>{{ p.u.get_full_name }}</td>
+<td>{{ p.role }}{% if p.superuser %}<br><span class="tag bad">superuser: refused</span>{% endif %}</td>
+<td>{{ p.home|default:"—" }}</td>
+<td>{% if not p.u.is_active %}<span class="tag muted">deactivated</span>{% elif p.locked %}<span class="tag bad">locked</span>{% else %}<span class="tag ok">active</span>{% endif %}</td>
+<td>{% if p.mfa %}<span class="tag ok">set up</span>{% else %}<span class="tag muted">not set up</span>{% endif %}</td>
+<td>{% if p.privacy and p.privacy.acknowledged %}<span class="tag ok">read {{ p.privacy.notice_version }}</span>{% if p.privacy.consent_email or p.privacy.consent_staff_number %}<div class="caption">consented: {% if p.privacy.consent_email %}email{% endif %}{% if p.privacy.consent_email and p.privacy.consent_staff_number %}, {% endif %}{% if p.privacy.consent_staff_number %}staff no.{% endif %}</div>{% endif %}{% else %}<span class="tag muted">not yet</span>{% endif %}</td>
+<td>{{ p.u.last_login|date:"j M Y, H:i"|default:"never" }}</td>
+<td><div class="row-actions">
+  {% if p.u.pk != user.pk %}
+  <form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="role"><label class="visually-hidden" for="role-{{ p.u.pk }}">Role for {{ p.u.username }}</label><select id="role-{{ p.u.pk }}" name="role">{% for r in roles %}<option{% if r == p.role %} selected{% endif %}>{{ r }}</option>{% endfor %}</select><button type="submit" class="secondary">Set role</button></form>
+  {% if p.u.is_active %}<form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="deactivate"><button type="submit" class="secondary">Deactivate</button></form>{% else %}<form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="reactivate"><button type="submit" class="secondary">Reactivate</button></form>{% endif %}
+  {% endif %}
+  <form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="home_facility"><label class="visually-hidden" for="home-{{ p.u.pk }}">Home facility for {{ p.u.username }}</label><input id="home-{{ p.u.pk }}" type="text" name="home_facility_id" list="all-facilities" value="{{ p.home }}" maxlength="64" placeholder="facility id"><button type="submit" class="secondary">Set home facility</button></form>
+  {% if p.u.pk != user.pk %}<form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="new_password"><button type="submit" class="secondary" title="Makes a new one-time password, shown to you once. The person must change it when they next sign in.">New temporary password</button></form>{% endif %}
+  {% if p.locked %}<form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="unlock"><button type="submit" class="secondary">Unlock</button></form>{% endif %}
+  {% if p.mfa %}<form method="post" action="{% url 'portal:user_action' p.u.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="op" value="reset_mfa"><button type="submit" class="secondary">Reset authenticator</button></form>{% endif %}
+</div></td></tr>{% endfor %}</tbody></table></div>
+
+<h2>Add a user</h2>
+<form method="post" novalidate class="panel-form">{% csrf_token %}
+  <div class="cols cols-2">
+    <div class="field"><label for="id_username">Username</label>{{ form.username }}<span class="hint">{{ form.username.help_text }}</span>{{ form.username.errors }}</div>
+    <div class="field"><label for="id_role">Role</label>{{ form.role }}<span class="hint">Clinical User: monitor, stock, briefings. Manager: adds simulation, weather, dispatch, registering appliances. Administrator: everything.</span></div>
+  </div>
+  <div class="cols cols-2">
+    <div class="field"><label for="id_first_name">First name</label>{{ form.first_name }}</div>
+    <div class="field"><label for="id_last_name">Last name</label>{{ form.last_name }}</div>
+  </div>
+  <p class="hint">Email and staff number are not entered here. They are optional, kept only with the person's own consent, and the person adds them on <strong>My information</strong> after signing in (POPIA section 12). At first sign-in everyone reads the privacy notice.</p>
+  <div class="actions"><button type="submit">Create account</button></div>
+</form>
+{% endblock %}

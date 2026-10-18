@@ -1,6 +1,6 @@
 # ColdProof SA training: Interruption Simulator
 
-Training statement version 2026-09-24. For Managers, before first use of the
+Training statement version 2026-10-06. For Managers, before first use of the
 Interruption Simulator tab. About 30 minutes, including the practice runs.
 
 When you finish this guide you tick the box on the training screen. The
@@ -203,6 +203,6 @@ Open the Interruption Simulator. The platform shows the training statement.
 Tick the box to confirm you have completed this training and understand that
 the simulator supports your judgement and does not replace provincial policy
 or a pharmacist's decision. The confirmation is written to the audit trail
-with your name, the time and statement version 2026-09-24.
+with your name, the time and statement version 2026-10-06.
 
 If the statement version changes, you will be asked to confirm again.

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}Audit Trail{% endblock %}
+{% block content %}
+<h1>Audit Trail</h1>
+<p class="caption">Every sign-in, sign-out, page opened, change made, briefing asked for and file downloaded, in order, in plain English. Entries cannot be edited or deleted: each is chained to the one before it and signed with a key that is not stored in the database. The stored fields behind each sentence are one click away, and in the export.</p>
+<div class="metrics">
+  <div class="metric"><div class="label">Entries recorded</div><div class="value">{{ entries|thousands }}</div></div>
+  <div class="metric"><div class="label">In the last 24 hours</div><div class="value">{{ last_24h|thousands }}</div></div>
+  <div class="metric"><div class="label">Refused or failed, last 24 h <span class="help" title="Failed sign-ins, refused pages and actions, wrong authenticator codes. A sudden rise is worth a look.">?</span></div><div class="value">{{ refused_24h|thousands }}</div>{% if refused_24h %}<span class="delta bad">review</span>{% endif %}</div>
+</div>
+<div class="actions">
+  <a class="button" href="?verify=1">Check the chain</a>
+  <a class="button secondary" href="{% url 'portal:audit_export' %}?action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}">Export these entries (CSV)</a>
+</div>
+{% if verification %}
+<div class="callout {% if verification.ok %}success{% else %}error{% endif %}" role="status">
+{% if verification.ok %}<p><strong>Chain intact.</strong> All {{ verification.entries|thousands }} entries checked: none edited, removed, reordered or re-signed since they were written.</p>
+{% else %}<p><strong>Chain broken at entry {{ verification.first_bad_seq }}:</strong> {{ verification.reason }}. The {{ verification.entries }} entries before it are intact. Keep this page and the export; this is evidence.</p>{% endif %}
+<p class="mono small">Fingerprint of the latest entry: {{ verification.head_hash }}</p></div>
+{% endif %}
+<form method="get" class="filters">
+  <div class="field"><label for="f-user">Person</label><select id="f-user" name="user"><option value="">Everyone</option>{% for u in users %}<option{% if u == f.user %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="f-action">Kind of event</label><select id="f-action" name="action"><option value="">All events</option>{% for a in actions %}<option value="{{ a }}"{% if a == f.action %} selected{% endif %}>{{ a|label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="f-outcome">Outcome</label><select id="f-outcome" name="outcome"><option value="">Any</option><option value="success"{% if f.outcome == "success" %} selected{% endif %}>succeeded</option><option value="failure"{% if f.outcome == "failure" %} selected{% endif %}>failed</option><option value="denied"{% if f.outcome == "denied" %} selected{% endif %}>refused</option></select></div>
+  <div class="field"><label for="f-since">From</label><input id="f-since" type="date" name="since" value="{{ f.since }}"></div>
+  <div class="field"><label for="f-until">To</label><input id="f-until" type="date" name="until" value="{{ f.until }}"></div>
+  <div class="field"><label for="f-q">Appliance, consignment or user</label><input id="f-q" type="search" name="q" value="{{ f.q }}" placeholder="e.g. JOZ-FRIDGE-03"></div>
+  <div class="field"><button type="submit" class="secondary">Show</button></div>
+</form>
+<p class="caption">{{ total|thousands }} matching entr{{ total|pluralize:"y,ies" }}, newest first. Times are South African Standard Time.</p>
+<ol class="audit-list">
+{% for r in rows %}{% with e=r.e %}
+<li class="audit-item {{ e.outcome }}">
+  <div class="audit-when"><strong>{{ e.ts|date:"j M Y" }}</strong><br>{{ e.ts|date:"H:i:s" }}</div>
+  <div class="audit-what">
+    <p class="sentence">{{ r.sentence }}</p>
+    <p class="meta">
+      {% if e.outcome == "success" %}<span class="tag ok">succeeded</span>{% elif e.outcome == "denied" %}<span class="tag bad">refused</span>{% else %}<span class="tag warn">failed</span>{% endif %}
+      {% if e.actor_role %}<span class="tag muted">{{ e.actor_role }}</span>{% endif %}
+      <span>from {{ e.ip|default:"an unknown address" }}</span>
+      <span>· entry #{{ e.seq }}</span>
+    </p>
+    <details class="raw"><summary>Stored record</summary>
+      <dl class="facts small">
+        <dt>Event</dt><dd class="mono">{{ e.action }}</dd>
+        <dt>Target</dt><dd class="mono">{{ e.target_type|default:"(none)" }}{% if e.target_id %}: {{ e.target_id }}{% endif %}</dd>
+        <dt>Detail</dt><dd class="mono">{% for k, v in e.detail.items %}{{ k }} = {{ v }}{% if not forloop.last %}<br>{% endif %}{% empty %}(none){% endfor %}</dd>
+        <dt>Browser</dt><dd class="small">{{ e.user_agent|default:"(not recorded)" }}</dd>
+        <dt>Links to entry</dt><dd class="mono">{{ e.prev_hash|hash_short }}</dd>
+        <dt>This entry's hash</dt><dd class="mono">{{ e.entry_hash }}</dd>
+        <dt>Signature</dt><dd class="mono">{{ e.entry_mac }}</dd>
+      </dl>
+    </details>
+  </div>
+</li>
+{% endwith %}{% empty %}<li class="audit-item"><div></div><div>No entries match.</div></li>{% endfor %}
+</ol>
+<div class="actions">
+  {% if has_prev %}<a class="button secondary" href="?page={{ page|add:-1 }}&action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}">Newer</a>{% endif %}
+  {% if has_next %}<a class="button secondary" href="?page={{ page|add:1 }}&action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}">Older</a>{% endif %}
+</div>
+{% endblock %}

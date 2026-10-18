@@ -1,0 +1,5 @@
+{% load cp %}{% if rows %}
+<div class="table-scroll"><table class="data"><thead><tr><th>Condition</th><th>Best departure</th><th class="num">Peak cargo (°C)</th><th>Disposition</th><th>Limited by</th><th class="num">Doses lost at best slot</th><th>Safe slots</th></tr></thead>
+<tbody>{% for r in rows %}<tr><td>{{ r.condition }}</td><td>{{ r.best }}</td><td class="num">{{ r.peak }}</td><td><span class="tag {{ r.disposition|disp_class }}">{{ r.disposition }}</span></td><td>{{ r.limited_by }}</td><td class="num">{{ r.lost }}</td><td>{{ r.safe }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="caption">If the recommended departure changes between conditions, the plan is fragile and the contingency needs stating before dispatch, not after.</p>
+{% else %}<div class="callout warning">No condition produced a ranked slot. Check the working window and the route.</div>{% endif %}

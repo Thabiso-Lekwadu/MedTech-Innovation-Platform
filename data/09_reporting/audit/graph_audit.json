@@ -27,7 +27,7 @@
       "value": 0.0,
       "threshold": "<= 0.1",
       "status": "OK",
-      "detail": "0 facilities sit further than 25.0 km from any mapped road \u2014 almost certainly an OSM coverage gap rather than a real location."
+      "detail": "0 facilities sit further than 25.0 km from any mapped road, almost certainly an OSM coverage gap rather than a real location."
     }
   ],
   "tally": {

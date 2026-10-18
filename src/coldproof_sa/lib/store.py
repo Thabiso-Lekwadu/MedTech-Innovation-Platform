@@ -101,7 +101,7 @@ from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger("coldproof.store")
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 7
 
 # How close a real reading has to be to a forecast's target time to count as the
 # observation of that forecast. A five-minute logger will rarely land exactly on
@@ -381,6 +381,69 @@ _DDL.append("""
 _DDL.append("CREATE INDEX IF NOT EXISTS stock_batch_asset "
             "ON stock_batch (asset_id, removed_at)")
 
+# The deployment's reference place, as set by the System Administrator. Kept
+# as an append-only history: the latest row is the one in force, and every
+# earlier choice stays on record so "what was this installation scoped to on
+# that day?" has an answer. See lib/deployment.py.
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS deployment_reference (
+        version         INTEGER PRIMARY KEY,
+        facility_id     TEXT NOT NULL,
+        radius_km       REAL NOT NULL,
+        city_label      TEXT NOT NULL,
+        saws_areas      TEXT NOT NULL,
+        set_by          TEXT,
+        set_at          TEXT NOT NULL
+    )
+""")
+
+# Appliance breakdowns (schema v7): the labels the breakdown model learns
+# from. One row per breakdown: when cooling was lost, when the appliance was
+# back in service (NULL while it is still down), the failure mode a technician
+# reported, and whether the record is from the field or a simulation. A
+# breakdown that is not recorded here teaches the model that a failing
+# appliance was healthy, so this is evidence, kept like the rest.
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS breakdown (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        asset_id      TEXT NOT NULL,
+        occurred_at   TEXT NOT NULL,
+        restored_at   TEXT,
+        failure_mode  TEXT NOT NULL,
+        source        TEXT NOT NULL,
+        reported_by   TEXT,
+        note          TEXT,
+        recorded_at   TEXT NOT NULL,
+        UNIQUE (asset_id, occurred_at)
+    )
+""")
+_DDL.append("CREATE INDEX IF NOT EXISTS breakdown_asset ON breakdown (asset_id, occurred_at)")
+
+# Machine-learning pipeline runs and drift checks (schema v7). The model
+# artefacts themselves live in the file registry (lib/breakdown/registry.py);
+# what happened, when, why and with what result is recorded here.
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS ml_run (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        started_at    TEXT NOT NULL,
+        finished_at   TEXT,
+        trigger       TEXT NOT NULL,
+        status        TEXT NOT NULL,
+        model_version TEXT,
+        summary       TEXT
+    )
+""")
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS ml_drift (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        checked_at    TEXT NOT NULL,
+        model_version TEXT,
+        retrain       INTEGER NOT NULL,
+        reasons       TEXT,
+        report        TEXT NOT NULL
+    )
+""")
+
 # Additive migrations for databases created under an earlier schema version.
 # Each is applied on every open and ignored when the column is already there,
 # so upgrading is a matter of starting the service against the existing file.
@@ -398,6 +461,9 @@ _COLUMN_MIGRATIONS = [
     # actually inside it is what governs it. NULL, on a row written before this
     # column existed, reads as "the primary product alone".
     "ALTER TABLE appliance ADD COLUMN products_allowed TEXT",
+    # The tracker (vehicle asset id) carrying a consignment, so tracker fixes
+    # can be read as "this consignment, en route". NULL until assigned.
+    "ALTER TABLE consignment ADD COLUMN vehicle_id TEXT",
 ]
 
 
@@ -929,6 +995,107 @@ class ColdProofStore:
              detail if isinstance(detail, str) or detail is None
              else json.dumps(detail, default=str)))
 
+    # -- breakdowns (labels for the breakdown model) ------------------------
+    def record_breakdown(self, asset_id: str, occurred_at: str, failure_mode: str,
+                         source: str = "field", restored_at: str | None = None,
+                         reported_by: str | None = None, note: str | None = None) -> dict:
+        """Record one breakdown. Idempotent on (asset_id, occurred_at)."""
+        cursor = self.conn.execute(
+            "INSERT OR IGNORE INTO breakdown (asset_id, occurred_at, restored_at,"
+            " failure_mode, source, reported_by, note, recorded_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (asset_id, occurred_at, restored_at, failure_mode, source, reported_by,
+             note, _now_iso()))
+        row = self.conn.execute(
+            "SELECT * FROM breakdown WHERE asset_id = ? AND occurred_at = ?",
+            (asset_id, occurred_at)).fetchone()
+        return dict(row) | {"created": cursor.rowcount > 0}
+
+    def mark_restored(self, breakdown_id: int, restored_at: str) -> dict | None:
+        self.conn.execute("UPDATE breakdown SET restored_at = ? WHERE id = ?",
+                          (restored_at, int(breakdown_id)))
+        return self.breakdown(breakdown_id)
+
+    def breakdown(self, breakdown_id: int) -> dict | None:
+        row = self.conn.execute("SELECT * FROM breakdown WHERE id = ?",
+                                (int(breakdown_id),)).fetchone()
+        return dict(row) if row else None
+
+    def breakdowns(self, asset_id: str | None = None, limit: int = 10000) -> list[dict]:
+        if asset_id:
+            rows = self.conn.execute(
+                "SELECT * FROM breakdown WHERE asset_id = ? ORDER BY occurred_at", (asset_id,))
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM breakdown ORDER BY occurred_at LIMIT ?", (int(limit),))
+        return [dict(r) for r in rows]
+
+    def open_breakdown(self, asset_id: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM breakdown WHERE asset_id = ? AND restored_at IS NULL"
+            " ORDER BY occurred_at DESC LIMIT 1", (asset_id,)).fetchone()
+        return dict(row) if row else None
+
+    def all_readings(self, asset_ids: Iterable[str] | None = None,
+                     since: str | None = None) -> list[dict]:
+        """Every reading (optionally for some appliances, since a moment)."""
+        clauses, params = [], []
+        if asset_ids is not None:
+            ids = list(asset_ids)
+            if not ids:
+                return []
+            clauses.append("asset_id IN (%s)" % ",".join("?" * len(ids)))
+            params += ids
+        if since:
+            clauses.append("measured_at >= ?")
+            params.append(since)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        rows = self.conn.execute(
+            "SELECT asset_id, measured_at, temp_c, humidity_pct, probe_origin FROM reading"
+            + where + " ORDER BY asset_id, measured_at", params)
+        return [dict(r) for r in rows]
+
+    def reading_total(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) AS n FROM reading").fetchone()
+        return int(row["n"]) if row else 0
+
+    # -- machine-learning runs and drift ------------------------------------
+    def start_ml_run(self, trigger: str) -> int:
+        cursor = self.conn.execute(
+            "INSERT INTO ml_run (started_at, trigger, status) VALUES (?, ?, 'running')",
+            (_now_iso(), trigger))
+        return int(cursor.lastrowid)
+
+    def finish_ml_run(self, run_id: int, status: str, model_version: str | None,
+                      summary: Any) -> None:
+        self.conn.execute(
+            "UPDATE ml_run SET finished_at = ?, status = ?, model_version = ?, summary = ?"
+            " WHERE id = ?", (_now_iso(), status, model_version,
+                              json.dumps(summary, default=str), int(run_id)))
+
+    def ml_runs(self, limit: int = 50) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM ml_run ORDER BY id DESC LIMIT ?", (int(limit),))
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["summary"] = json.loads(d["summary"]) if d.get("summary") else None
+            out.append(d)
+        return out
+
+    def record_drift(self, report: dict) -> int:
+        cursor = self.conn.execute(
+            "INSERT INTO ml_drift (checked_at, model_version, retrain, reasons, report)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (report.get("checked_at") or _now_iso(), report.get("model_version"),
+             1 if report.get("retrain") else 0, json.dumps(report.get("reasons") or []),
+             json.dumps(report, default=str)))
+        return int(cursor.lastrowid)
+
+    def drift_reports(self, limit: int = 20) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM ml_drift ORDER BY id DESC LIMIT ?",
+                                 (int(limit),))
+        return [json.loads(r["report"]) | {"id": r["id"]} for r in rows]
+
     # -- custody record -------------------------------------------------
     # -- weather warnings --------------------------------------------------
     def record_warnings(self, rows: Iterable[dict]) -> int:
@@ -1050,6 +1217,55 @@ class ColdProofStore:
             return json.loads(row["document"])
         except (TypeError, ValueError):                          # pragma: no cover
             return None
+
+    def set_consignment_vehicle(self, consignment_id: str,
+                                vehicle_id: str | None) -> bool:
+        cur = self.conn.execute(
+            "UPDATE consignment SET vehicle_id = ?, updated_at = ? "
+            "WHERE consignment_id = ?", (vehicle_id, _now_iso(), consignment_id))
+        return cur.rowcount > 0
+
+    # -- deployment reference place ------------------------------------
+    def record_reference(self, facility_id: str, radius_km: float,
+                         city_label: str, saws_areas: list[str],
+                         set_by: str | None = None) -> dict:
+        row = self.conn.execute(
+            "SELECT MAX(version) AS v FROM deployment_reference").fetchone()
+        version = int((row["v"] if row and row["v"] is not None else 0)) + 1
+        record = {"version": version, "facility_id": facility_id,
+                  "radius_km": float(radius_km), "city_label": city_label,
+                  "saws_areas": list(saws_areas), "set_by": set_by,
+                  "set_at": _now_iso()}
+        self.conn.execute(
+            "INSERT INTO deployment_reference (version, facility_id, radius_km,"
+            " city_label, saws_areas, set_by, set_at) VALUES (?,?,?,?,?,?,?)",
+            (version, facility_id, float(radius_km), city_label,
+             json.dumps(list(saws_areas)), set_by, record["set_at"]))
+        return record
+
+    def reference(self) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM deployment_reference ORDER BY version DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return None
+        record = dict(row)
+        try:
+            record["saws_areas"] = json.loads(record["saws_areas"] or "[]")
+        except (TypeError, ValueError):
+            record["saws_areas"] = []
+        return record
+
+    def reference_history(self, limit: int = 50) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM deployment_reference ORDER BY version DESC LIMIT ?",
+            (limit,))
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["saws_areas"] = json.loads(d.get("saws_areas") or "[]")
+            out.append(d)
+        return out
 
     def consignments(self, limit: int = 500) -> list[dict]:
         rows = self.conn.execute(
@@ -1476,7 +1692,8 @@ class ColdProofStore:
         counts = {}
         for table in ("appliance", "reading", "position", "calibration",
                       "forecast", "event", "consignment", "custody_entry",
-                      "certificate", "stock_batch"):
+                      "certificate", "stock_batch", "breakdown", "ml_run",
+                      "ml_drift"):
             row = self.conn.execute(
                 "SELECT COUNT(*) AS n FROM %s" % table).fetchone()
             counts[table] = int(row["n"]) if row else 0

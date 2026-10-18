@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}Dispatch & Routing{% endblock %}
+{% block content %}
+<h1>Dispatch &amp; Routing</h1>
+<p class="caption">National coverage: any facility in the registry to any other, over the OpenStreetMap road network.</p>
+
+{% if pending %}
+<div class="callout error"><strong>{{ pending|length }} appliance(s) hold stock that should be moved.</strong> In priority order, from the Cold Chain Monitor.</div>
+{% for c in pending %}
+<div class="card tier-act">
+  <div class="card-head">
+    <div><div class="card-title">{{ c.asset_id }} · {% firstof c.facility_name c.facility_id %}</div><div class="small muted">{{ c.why|truncatechars:150 }}</div></div>
+    <div class="row-actions">
+      <span class="tag muted">{{ c.doses|thousands }} doses</span>
+      <span class="tag {% if c.minutes_to_limit is not None and c.minutes_to_limit < 60 %}bad{% else %}muted{% endif %}">margin {% if c.minutes_to_limit is None %}n/a{% else %}{{ c.minutes_to_limit|minutes_text }}{% endif %}</span>
+      <form hx-post="{% url 'portal:plan_move' %}"><input type="hidden" name="asset_id" value="{{ c.asset_id }}"><button type="submit">Plan a move</button></form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% elif candidates %}
+<div class="callout success">Nothing is at risk. This panel fills from the priority ranking, so empty means nothing is wrong. Any appliance below can still be moved.</div>
+{% endif %}
+{% if candidates %}
+<details class="expander" id="any-move"><summary>Move stock from any appliance, {{ candidates|length }} registered, {{ routine_count }} not currently at risk</summary><div class="body">
+  <p class="caption">The same ranking, all the way down. Most moves are routine: distribution, campaign supply, emptying a unit before a service visit. Picking one fills in the trip the same way the red panel does.</p>
+  <form class="cols cols-2" hx-post="{% url 'portal:plan_move' %}">
+    <div class="field"><label for="any-asset">Appliance <span class="help" title="Ordered worst-first, the same order the monitor uses. The URGENT ones are also in the red panel above.">?</span></label>
+      <select id="any-asset" name="asset_id">{% for c in candidates %}<option value="{{ c.asset_id }}">{% if c.urgent %}URGENT · {% endif %}{{ c.asset_id }} · {% firstof c.facility_name c.facility_id %} · {{ c.doses|thousands }} doses · {{ c.tier_label }}</option>{% endfor %}</select></div>
+    <div class="field"><button type="submit">Plan this move</button></div>
+  </form>
+</div></details>
+{% endif %}
+<hr>
+
+<div id="setup">
+{% if note %}<div class="callout info row-actions"><span>{{ note }}</span><form hx-post="{% url 'portal:clear_prefill' %}"><button type="submit" class="secondary" title="Drop the pre-fill and start from a blank consignment.">Clear</button></form></div>{% endif %}
+<form id="trip-form" hx-post="{% url 'portal:evaluate' %}" hx-target="#trip-result">
+  <div class="cols cols-2">
+    <div>
+      <div class="field"><label for="o-q">Origin <span class="help" title="Where the consignment starts. Any facility in the registry, a provincial depot pushing stock out, or the clinic whose fridge has just failed. Depots and hospitals are listed first; search to find any other facility.">?</span></label>
+        <input id="o-q" type="search" name="q" placeholder="search any facility" hx-get="{% url 'portal:facility_search' %}" hx-trigger="input changed delay:350ms" hx-target="#o-sel" hx-include="this" hx-vals='{"selected": "{{ t.origin }}"}'></div>
+      <select id="o-sel" name="origin_id" hx-get="{% url 'portal:conditions' %}" hx-trigger="change" hx-target="#conditions-box" hx-include="this">{% for f in origin_list %}<option value="{{ f.facility_id }}"{% if f.facility_id == t.origin %} selected{% endif %}>{{ f.name }} · {{ f.facility_id }}</option>{% endfor %}</select>
+    </div>
+    <div>
+      <div class="field"><label for="d-q">Destination (drop point)</label>
+        <input id="d-q" type="search" name="q" placeholder="search any facility" hx-get="{% url 'portal:facility_search' %}" hx-trigger="input changed delay:350ms" hx-target="#d-sel" hx-include="this" hx-vals='{"selected": "{{ t.destination }}"}'></div>
+      <select id="d-sel" name="destination_id">{% for f in dest_list %}<option value="{{ f.facility_id }}"{% if f.facility_id == t.destination %} selected{% endif %}>{{ f.name }} · {{ f.facility_id }}</option>{% endfor %}</select>
+    </div>
+  </div>
+  <h2>Consignment</h2>
+  <div id="consignment">{% include "portal/dispatch/_consignment.html" %}</div>
+  <h2>Trip evaluation</h2>
+  <div class="cols cols-3">
+    <div class="field"><label for="trip-date">Day of travel <span class="help" title="The SAWS warnings issued for this day on this route are applied to the simulation. Leave it on today to plan a departure now.">?</span></label><input id="trip-date" type="date" name="trip_date" value="{{ t.trip_date|default:today }}" min="{{ today }}"></div>
+    <div class="field"><label for="trip-hour">Departure hour (for a later day)</label><input id="trip-hour" type="number" name="depart_hour" min="0" max="23" value="{{ t.depart_hour|default:8 }}"></div>
+    <div class="field"><label for="idle">Expected stop time (hours)</label><input id="idle" type="number" name="idle_hours" min="0" max="12" step="0.25" value="{{ t.idle }}"></div>
+    <div class="field"><label for="cargo">Cargo</label><select id="cargo" name="cargo"><option value="active"{% if t.cargo == "active" %} selected{% endif %}>Active refrigerated van</option><option value="passive"{% if t.cargo == "passive" %} selected{% endif %}>Passive cooler box</option></select></div>
+    <div class="field"><button type="submit">Evaluate this trip</button><span class="spinner">Routing over the national graph…</span></div>
+  </div>
+</form>
+</div>
+<div id="trip-result">{% if trip %}{% include "portal/dispatch/_trip.html" %}{% endif %}</div>
+
+<hr>
+<h2>Plan a future trip</h2>
+<p class="caption">Route choice moves peak cargo temperature by a fraction of a degree. <strong>Departure timing moves it by several.</strong></p>
+<form id="plan-form" hx-post="{% url 'portal:plan' %}" hx-target="#plan-result" hx-include="#trip-form">
+  <div id="conditions-box">{% include "portal/dispatch/_conditions.html" %}</div>
+  <div class="cols cols-4">
+    <div class="field"><label for="p-date">Plan one specific day (optional) <span class="help" title="Rank the slots of that day only, against the forecast and the SAWS warnings issued for that day.">?</span></label><input id="p-date" type="date" name="plan_date" min="{{ today }}"></div>
+    <div class="field"><label for="p-days">Days ahead to consider <span class="help" title="Open-Meteo publishes 16 days of hourly data. Beyond about seven the forecast is weak enough that the ranking is indicative.">?</span></label><input id="p-days" type="number" name="days" min="1" max="16" value="5"></div>
+    <div class="field"><label for="p-slot">Slot size (hours)</label><select id="p-slot" name="slot">{% for s in "1,2,3,4,6"|make_list %}{% if s != "," %}<option value="{{ s }}"{% if s == "3" %} selected{% endif %}>{{ s }}</option>{% endif %}{% endfor %}</select></div>
+    <div class="field"><label for="p-early">Earliest departure hour <span class="help" title="A 02:00 slot may be thermally ideal and operationally impossible. A planner that keeps recommending one stops being used.">?</span></label><input id="p-early" type="number" name="earliest" min="0" max="23" value="5"></div>
+    <div class="field"><label for="p-late">Latest departure hour</label><input id="p-late" type="number" name="latest" min="0" max="23" value="18"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="use_warnings" checked> Score each slot against SAWS warnings on this route <span class="help" title="Warnings that name a stop on the route, or a road it uses, are applied to the slots whose hours they overlap: heat and cold shift the ambient for those hours, road warnings add a delay and, at orange or red level or for flooding or snow, make the slot not advised.">?</span></label>
+  <label class="check"><input type="checkbox" name="province_level"> Also apply province-only matches <span class="help" title="Off by default. A warning for one municipality says little about a clinic hundreds of kilometres away in the same province.">?</span></label>
+  <div class="actions"><button type="submit">Rank departure slots</button><span class="spinner">Scoring every slot…</span></div>
+</form>
+<div id="plan-result"><div class="callout info">Choose the load and the conditions above, then press <strong>Rank departure slots</strong> to see which day and hour to send it.</div></div>
+
+<details class="expander" id="nearest-exp"><summary>Nearest reachable drop points</summary><div class="body">
+  <form hx-get="{% url 'portal:nearest' %}" hx-target="#nearest-box" hx-include="#o-sel"><button type="submit" class="secondary">Find nearest clinics</button> <span class="spinner">Searching…</span></form>
+  <div id="nearest-box"></div>
+</div></details>
+
+{% endblock %}

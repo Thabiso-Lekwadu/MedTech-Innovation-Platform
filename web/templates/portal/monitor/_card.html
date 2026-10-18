@@ -1,0 +1,84 @@
+{% load cp %}{% with a=c.a e=c.exposure %}
+<article class="card {{ c.tier_class }}" id="card-{{ a.asset_id }}">
+  <div class="card-head">
+    <div>
+      {% if c.tier_label %}<span class="tier {{ c.tier_class }}">{{ c.tier_label }} · #{{ c.priority.rank|default:"?" }}</span> {% endif %}<span class="small muted">{{ c.priority.headline }}</span>
+      <div class="card-title"><a href="{% url 'portal:asset' a.asset_id %}">{{ a.asset_id }}</a> · {% firstof c.product.label a.product %}</div>
+      <div class="small muted">{% firstof a.appliance_model a.kind %} · {{ c.doses_note }} · {{ a.facility_id }}</div>
+    </div>
+    <div>
+      <span class="tag {{ a.disposition|disp_class }}">{{ a.disposition|default:"n/a"|upper }}</span>
+      <span class="tag {{ a.data_feed_source|provenance_class }}">{{ a.data_feed_source }}</span>
+      {% if use_advisory %}<div class="card-help"><a class="button {% if c.priority.tier_key == 'act_now' or c.priority.tier_key == 'at_risk' %}{% else %}secondary {% endif %}small" href="{% url 'portal:advisory' %}?asset_id={{ a.asset_id|urlencode }}">What should I do?</a></div>{% endif %}
+    </div>
+  </div>
+  <div class="metrics">
+    <div class="metric"><div class="label">Temperature <span class="help" title="Judged against {{ c.lo }} to {{ c.hi }} °C, the tighter of this product's label window and this appliance's own alarm band. Upper bound from: {{ c.upper_source }}.">?</span></div>
+      <div class="value">{% if c.temp is not None %}{{ c.temp|num:2 }} °C{% else %}n/a{% endif %}</div>
+      {% if c.temp is not None %}{% if c.in_range %}<span class="delta good">in range</span>{% else %}<span class="delta bad">OUT OF RANGE</span>{% endif %}{% endif %}</div>
+    <div class="metric"><div class="label">MKT <span class="help" title="Mean Kinetic Temperature, the single steady temperature that would do the same cumulative damage as the whole recorded history. Exceeds the arithmetic mean whenever there have been excursions.{% if e.time_allowance_used_fraction is not None %} For blood it is shown for reference only: the verdict comes from time above the storage window, the 10 °C ceiling and freezing.{% endif %}">?</span></div>
+      <div class="value">{% if e.mkt_c is not None %}{{ e.mkt_c|num:2 }} °C{% else %}n/a{% endif %}</div></div>
+    {% if e.vvm_budget_used_fraction is None and e.time_allowance_used_fraction is not None %}
+    <div class="metric"><div class="label">Time allowance used <span class="help" title="Blood has no vial monitor. What it can tolerate is a limited time above its storage window: {{ c.product.max_hours_above_window|mul:60|floatformat:0 }} minutes in total above {{ c.product.heat_accrual_threshold_c }} °C, and never above {{ c.product.absolute_max_c|default:'its maximum' }} °C. Any time above sends it to REVIEW; 100% sends it to DISCARD.">?</span></div>
+      <div class="value">{{ e.time_allowance_used_fraction|pct:0 }}</div>
+      <span class="delta off">{{ e.hours_above_threshold|mul:60|floatformat:0 }} of {{ c.product.max_hours_above_window|mul:60|floatformat:0 }} min above {{ c.product.heat_accrual_threshold_c }} °C</span></div>
+    {% else %}
+    <div class="metric"><div class="label">Heat budget used <span class="help" title="Share of this product's WHO vial-monitor heat budget consumed ({{ c.product.vvm_class|default:'no VVM' }}). 100% is the discard endpoint. Heat damage is cumulative, so this only ever rises.">?</span></div>
+      <div class="value">{% if e.vvm_budget_used_fraction is not None %}{{ e.vvm_budget_used_fraction|pct:2 }}{% else %}n/a{% endif %}</div></div>
+    {% endif %}
+    <div class="metric"><div class="label">Margin if cooling stops</div>
+      <div class="value">{% if a.minutes_to_limit is None %}holds{% else %}{{ a.minutes_to_limit|minutes_text }}{% endif %}</div>
+      <span class="delta off">{% if a.minutes_to_limit is None %}the room is inside its limits{% elif a.minutes_to_limit_side == "cold" %}to the lower limit, cold room{% else %}to a limit{% endif %}</span></div>
+  </div>
+  <div class="facts-row">
+    <div>{{ c.k_note }}</div>
+    <div>latent reserve <b>{{ a.latent_reserve_hours|num:1 }} h</b> · limits <b>{{ c.lo }}–{{ c.hi }} °C</b></div>
+    <div>min <b>{{ e.min_temp_c|default_if_none:"n/a" }}</b> °C · max <b>{{ e.max_temp_c|default_if_none:"n/a" }}</b> °C</div>
+    <div><b>{{ e.total_hours|default:0|num:1 }} h</b> recorded · {{ a.reading_count }} readings</div>
+  </div>
+  {% if a.device_alarm %}<div class="callout warning"><strong>{{ a.asset_id }} is {{ a.device_alarm }}.</strong> The stock may still be inside its product window, this is a finding about the appliance, and it is how a degrading unit announces itself before it spoils anything.</div>{% endif %}
+  {% if c.assessment.freeze_detection == "blind" %}
+  <div class="callout error"><strong>{{ c.spec.name|default:"This probe" }} cannot detect freezing.</strong> Its range starts at {{ c.spec_range.0|floatformat:0 }} °C, so a sub-zero excursion would not appear in this record at all. "No freeze event" from this instrument means "no freeze event measurable", and for a freeze-sensitive product those are not the same claim, which is why this asset reads REVIEW rather than USABLE. Fit a DHT22 (−40 to +80 °C), a TMP117 (±0.1 °C) or an SHT4x.</div>
+  {% elif c.assessment.freeze_detection == "simulated" %}
+  <div class="callout info">Simulated feed ({{ c.spec.name|default:"no instrument" }}), demonstrates the pipeline, proves nothing about a physical appliance.</div>
+  {% elif c.spec and c.spec.meets_pqs_accuracy is False %}
+  <div class="callout warning"><strong>{{ c.spec.name }}</strong> accuracy ±{{ c.spec.accuracy_c }} °C. WHO PQS E006 asks for ±0.5 °C.</div>
+  {% elif c.spec.can_detect_freezing and not c.spec.calibration_verified_here %}
+  <p class="caption">Probe: <strong>{{ c.spec.name }}</strong> (±{{ c.spec.accuracy_c }} °C, {{ c.spec_range.0|floatformat:0 }} to {{ c.spec_range.1|floatformat:0 }} °C), covers both sides of the window. Not yet verified against a reference in this installation.</p>
+  {% endif %}
+  {% if e.freeze_event %}<div class="callout error"><strong>Freeze excursion recorded</strong>, {{ e.minutes_below_freeze_point|floatformat:0 }} minutes below the freeze point. For a freeze-sensitive product this is irreversible, and a vaccine vial monitor would show nothing.</div>{% endif %}
+
+  {% if a.stock_tracking != "batches" %}
+  <p class="caption">Stock is judged as <strong>one load</strong> with this appliance's whole history. Record a delivery under <em>Stock in and out</em> below to track batches separately, so fresh stock does not inherit an old heat dose.</p>
+  {% else %}
+  <details class="expander" id="stock-{{ a.asset_id }}"{% if c.stock_open %} open{% endif %}>
+    <summary>Stock: {{ c.batches|length }} batch{{ c.batches|length|pluralize:"es" }} · {{ c.stock.doses|default:0|thousands }} doses</summary>
+    <div class="body">
+    {% if not c.batches %}<p class="caption">No stock is recorded in this appliance.</p>{% else %}
+      <div class="table-scroll"><table class="data"><thead><tr><th>Batch</th><th>Product</th><th class="num">Doses</th><th>Lot</th><th class="num">Days in</th><th class="num">Air °C</th><th class="num">Vials °C (est.)</th><th class="num">Ageing vs 5 °C</th><th class="num">Budget used</th><th>Freeze</th><th>Status</th></tr></thead>
+      <tbody>{% for b in c.batches %}<tr><td class="mono">{{ b.batch_id }}</td><td>{% firstof b.product_label b.product_key %}</td><td class="num">{{ b.doses|thousands }}</td><td>{{ b.lot|default:"" }}</td><td class="num">{{ b.days_in_fridge|default_if_none:"" }}</td><td class="num">{{ b.air_temp_c|default_if_none:"" }}</td><td class="num">{{ b.vial_temp_c|default_if_none:"" }}</td><td class="num">{% if b.ageing_now.rate_vs_5c is not None %}{{ b.ageing_now.rate_vs_5c|num:1 }}x{% endif %}</td><td class="num">{% if b.vvm_budget_used_fraction is not None %}{{ b.vvm_budget_used_fraction|pct:1 }}{% elif b.time_allowance_used_fraction is not None %}{{ b.time_allowance_used_fraction|pct:0 }} of time{% else %}n/a{% endif %}</td><td>{% if b.freeze_event %}YES{% endif %}</td><td><span class="tag {{ b.disposition|disp_class }}">{{ b.disposition|upper }}</span></td></tr>{% endfor %}</tbody></table></div>
+      <p class="caption"><strong>Where these numbers come from.</strong> You give the product, the quantity, the lot and the packaging when the stock goes in. Everything else is computed: <em>Air °C</em> is this appliance's own probe reading, <em>Vials °C</em> is that reading followed through the packaging you chose, <em>Ageing</em> is how much faster the product degrades at that temperature than at 5 °C, and <em>Budget used</em> is the share of its vial-monitor heat budget spent since it went in (plus anything it arrived with). Blood has no vial monitor, so for blood it is the share of its permitted time above the storage window. A new batch starts at 0%.</p>
+      {% if c.worst %}<div class="callout warning"><strong>{{ c.worst.batch_id }}</strong>: {{ c.worst.detail }}</div>{% endif %}
+      {% if c.outlook.batches %}
+      <p><strong>If cooling stops now</strong> (room {{ a.ambient_c|default:0|num:1 }} °C): the air crosses its limit in <strong>{{ c.outlook.fridge_minutes_to_limit|minutes_text }}</strong>. Each batch is then aged along that same curve from where it stands:</p>
+      <div class="table-scroll"><table class="data"><thead><tr><th>Batch</th><th>Now</th><th>Reaches REVIEW in</th><th>Reaches DISCARD in</th><th class="num">Budget used after {{ c.outlook.horizon_hours|floatformat:0 }}h</th></tr></thead>
+      <tbody>{% for o in c.outlook.batches %}<tr><td class="mono">{{ o.batch_id }}</td><td>{{ o.status_now|upper }}</td><td>{{ o.minutes_to_review|minutes_text }}</td><td>{{ o.minutes_to_discard|minutes_text }}</td><td class="num">{{ o.budget_used_at_horizon|pct:1 }}</td></tr>{% endfor %}</tbody></table></div>
+      <p class="caption">Crossing the limit is not the same as losing the stock. Heat damage is a budget, so a fresh batch can ride out an outage that sends a half-spent one to review. Move the top row first.</p>
+      {% endif %}
+    {% endif %}
+    </div>
+  </details>
+  {% endif %}
+
+  {% if c.chart %}
+    {{ c.chart }}
+    <p class="caption">The <strong>appliance's own probe trace</strong>: the air (or buffered probe) temperature inside this unit, against the limits that govern it. It is one line per appliance, not per batch. Each batch's estimated vial temperature, which lags this line by its packaging, is in the stock panel above.</p>
+  {% else %}
+    <div class="callout info"><strong>No readings yet for {{ a.asset_id }}.</strong> This appliance is registered, and its thermal model is in use for the risk numbers above, but no probe has reported against it, so there is nothing to chart and the live figures read "n/a". That is the honest state, not a fault.</div>
+    <details class="expander" id="startfeed-{{ a.asset_id }}"><summary>Start a feed for {{ a.asset_id }}</summary><div class="body">
+      <p><strong>A physical probe</strong>: flash <code>hardware/esp32_coldproof</code> with <code>ASSET_ID "{{ a.asset_id }}"</code> and point it at the MQTT bridge. Readings arrive tagged <code>hardware</code> and count as field evidence.</p>
+      <p><strong>A simulated feed</strong>, for a demonstration: press <strong>Start live feed</strong> in the Live feed panel at the top of this screen. Every appliance then runs its own registered thermal model and publishes what its probe would read, tagged <code>local_sim</code>, so it can never become evidence about a physical appliance.</p>
+    </div></details>
+  {% endif %}
+</article>
+{% endwith %}

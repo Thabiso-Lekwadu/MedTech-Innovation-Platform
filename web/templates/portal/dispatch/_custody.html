@@ -1,0 +1,96 @@
+{% load cp %}
+<hr>
+<h2>Proof of cold, the custody record</h2>
+{% if custody_result %}<div class="callout {{ custody_result.0 }}">{{ custody_result.1 }}</div>{% endif %}
+{% if key_status.warning %}<div class="callout warning"><strong>{{ key_status.level|default:"demonstration"|upper }}</strong> {{ key_status.warning }}</div>{% endif %}
+<p class="caption">An append-only hash chain per consignment: each entry carries the digest of the one before it, so altering or removing any historical entry invalidates every entry after it. Sealing signs the chain head under a facility key, which is what makes the record <em>attributable</em> as well as tamper-evident. Chains and certificates are stored in the durable record and survive a restart.</p>
+{% if not chain %}
+  {% if manage_consignments and consignments %}
+  <form class="cols cols-3" hx-post="{% url 'portal:custody_open' %}" hx-target="#custody-box">
+    <div class="field"><label for="cu-open">Open an existing consignment</label><select id="cu-open" name="consignment_id">{% for c in consignments %}<option value="{{ c.consignment_id }}">{{ c.consignment_id }} · {{ c.origin_id }} → {{ c.destination_id }}{% if c.sealed %} · sealed{% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><button type="submit" class="secondary">Open</button></div>
+  </form>
+  {% endif %}
+  {% if manage_consignments %}
+  <form class="cols cols-3" hx-post="{% url 'portal:custody_create' %}" hx-target="#custody-box" hx-include="#trip-form">
+    <div class="field"><label for="cu-id">Consignment ID <span class="help" title="Your own reference for this shipment. It is the key the chain and the certificate are stored under.">?</span></label><input id="cu-id" type="text" name="consignment_id" value="{{ default_id }}" maxlength="64"></div>
+    <div class="field"><label for="cu-h">Handler reference <span class="help" title="Stored as a salted one-way hash, never as a name, POPIA data minimisation. A leaked record cannot be re-identified without this facility's own salt.">?</span></label><input id="cu-h" type="text" name="handler_ref" maxlength="64" placeholder="staff number or initials"></div>
+    <div class="field"><button type="submit">Raise a consignment</button></div>
+  </form>
+  <p class="caption">Raises a chain for <strong>{{ total_doses|thousands }} doses of {{ first_label }}</strong>, {{ t.origin }} → {{ t.destination }}, opening it with a dispatch entry.</p>
+  {% else %}<p class="caption">Raising and sealing consignments needs the Manager or Administrator role.</p>{% endif %}
+{% else %}
+<div class="metrics">
+  <div class="metric"><div class="label">Consignment</div><div class="value sm">{{ chain.consignment_id }}</div><span class="delta off">{% firstof product_label chain.product %}</span></div>
+  <div class="metric"><div class="label">Entries</div><div class="value">{{ entry_count }}</div></div>
+  <div class="metric"><div class="label">Chain</div><div class="value">{% if verification.valid %}valid{% else %}BROKEN{% endif %}</div></div>
+  <div class="metric"><div class="label">Durable <span class="help" title="Whether these entries have reached the database. A chain held only in this process is not a custody record.">?</span></div><div class="value">{% if chain.durable %}yes{% else %}in memory only{% endif %}</div></div>
+</div>
+{% if not verification.valid %}<div class="callout error"><strong>This chain does not verify.</strong> Broken at entry {{ verification.broken_at_seq }} ({{ verification.reason }}). It is shown rather than hidden: a record that fails verification is itself evidence.</div>{% endif %}
+{% if chain.entries %}<div class="table-scroll"><table class="data"><thead><tr><th class="num">#</th><th>When</th><th>Event</th><th>Entry hash</th><th>Links to</th></tr></thead>
+<tbody>{% for e in chain.entries %}<tr><td class="num">{{ e.seq }}</td><td>{{ e.timestamp_iso|stamp:19 }}</td><td>{{ e.event_type }}</td><td class="mono">{{ e.entry_hash|hash_short }}</td><td class="mono">{{ e.prev_hash|hash_short }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if not cert %}
+  {% if manage_consignments %}
+  <form class="cols cols-3" hx-post="{% url 'portal:custody_event' %}" hx-target="#custody-box">
+    <div class="field"><label for="ev-type">Add an event</label><select id="ev-type" name="event_type">{% for e in event_types %}<option>{{ e }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="ev-note">Note</label><input id="ev-note" type="text" name="note" maxlength="500" placeholder="what happened"></div>
+    <div class="field"><button type="submit" class="secondary">Append</button></div>
+  </form>
+  <h3>Simulated risk before dispatch</h3>
+  {% if risk %}
+  <div class="callout {% if risk.disposition == 'usable' %}success{% elif risk.disposition == 'review' %}warning{% else %}error{% endif %}">
+    <strong>{{ risk.disposition|upper }}</strong>, set by {{ risk.limiting_product }}. Arrival {{ risk.arrival_temp_c }} °C, peak {{ risk.peak_temp_c }} °C{% if risk.journey.date %}, travelling {{ risk.journey.date }}{% endif %}.
+  </div>
+  <div class="table-scroll"><table class="data"><thead><tr><th>Product</th><th>Result</th><th>In range</th><th>Why</th></tr></thead><tbody>
+  {% for ln in risk.lines %}<tr><td>{{ ln.product }}</td><td>{{ ln.disposition|upper }}</td><td>{% if ln.within_range %}yes{% else %}<strong>NO</strong>{% endif %}</td><td class="small"><ul>{% for r in ln.reasons %}<li>{{ r }}</li>{% endfor %}</ul></td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="caption"><strong>{{ risk.road_quality.label }}:</strong> {{ risk.road_quality.score }}/100 ({{ risk.road_quality.band }}), confidence {{ risk.road_quality.confidence }}, {{ risk.road_quality.unknown_share|pct }} of the route of unknown surface. Map data is static: no closures, potholes, accidents or traffic.{% if risk.warnings %} SAWS warnings applied: {% for w in risk.warnings %}{{ w.event }} ({{ w.alert_type }}){% if w.simulated %} [SIMULATED]{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.{% elif risk.warnings_note %} {{ risk.warnings_note }}{% endif %}</p>
+  {% else %}
+  <div class="callout warning"><strong>Not evaluated yet.</strong> Evaluate this trip above (same origin and destination, and the day it will travel) before sealing. The simulated risk is written into the record when you seal.</div>
+  {% endif %}
+  <form class="cols cols-3" hx-post="{% url 'portal:custody_seal' %}" hx-target="#custody-box">
+    <div class="field"><label for="seal-f">Consigned to <span class="help" title="The facility this consignment is addressed to, recorded on the certificate. The depot's signing key seals the chain head; this facility's Manager countersigns later, on delivery.">?</span></label><input id="seal-f" type="text" name="facility_id" value="{% firstof destination t.destination %}" maxlength="64" readonly></div>
+    {% if risk.disposition == 'review' %}<div class="field"><label><input type="checkbox" name="risk_ack"> The pharmacist has been consulted about the REVIEW result</label></div>{% endif %}
+    <div class="field"><button type="submit"{% if not risk or risk.disposition == 'discard' %} disabled{% endif %}>Seal at dispatch</button></div>
+  </form>
+  <p class="caption">Sealing closes the chain: no further entries can be appended, the head is signed, and an EPI stock-disposition event is emitted alongside the certificate.</p>
+  {% endif %}
+{% else %}
+  {% if is_final %}
+  <div class="callout success"><strong>Delivered and confirmed</strong> at {{ receipt.receiver_facility_id|default:"the facility" }} on {{ receipt.confirmed_at|stamp:19 }}. Two signatures: the depot sealed it, {{ receipt.receiver_facility_id|default:"the receiver" }} countersigned it.</div>
+  {% else %}
+  <div class="callout info"><strong>Sealed by the depot, awaiting confirmation at delivery.</strong> {{ cert.entry_count }} entries, signed {{ cert.algorithm }}. The verdict on the certificate is withheld until the receiving facility confirms.</div>
+  {% if manage_consignments %}
+  <h3>Sign for the delivery (receiving facility Manager)</h3>
+  {% if sign_problem %}<div class="callout info">{{ sign_problem }}</div>{% else %}
+  <form class="cols cols-4" hx-post="{% url 'portal:custody_confirm' %}" hx-target="#custody-box">
+    <div class="field"><label>Receiving facility</label><div class="mono">{{ destination }}</div></div>
+    <div class="field"><label for="cf-k">Receiving facility key <span class="help" title="The facility's own key (COLDPROOF_RECEIVER_KEY_&lt;FACILITY&gt;). Leave blank only on a demonstration installation where none is set.">?</span></label><input id="cf-k" type="password" name="key" autocomplete="off"></div>
+    <div class="field"><label for="cf-code">Your authenticator code <span class="help" title="The six-digit code from your authenticator app is your signature, as on action requests.">?</span></label><input id="cf-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+    <div class="field"><button type="submit">Sign and confirm delivery</button></div>
+  </form>
+  <p class="caption">You sign as {{ user.get_username }}. Your username is stored scrambled in the record, never as a name.</p>
+  {% endif %}
+  {% endif %}
+  {% endif %}
+  <pre class="code">head hash          {{ cert.head_hash }}
+depot signature    {{ cert.signature }}{% if is_final %}
+receiver signature {{ receipt.countersignature }}{% endif %}</pre>
+  <div class="actions">
+    <form hx-post="{% url 'portal:custody_verify' %}" hx-target="#custody-box"><button type="submit" class="secondary">Verify</button></form>
+    <a class="button secondary" href="{% url 'portal:certificate' 'json' %}" title="The verifiable artefact. This is what a verifier checks.">Download the certificate (JSON)</a>
+    <a class="button secondary" href="{% url 'portal:certificate' 'pdf' %}" title="The readable copy, for a stock file, an email to a provincial office, or an auditor.">Download the certificate (PDF)</a>
+  </div>
+  {% if proof %}
+  <p>Chain in memory <strong>{% if proof.chain.valid %}valid{% else %}BROKEN{% endif %}</strong> · depot seal <strong>{% if proof.seal_valid %}valid{% else %}INVALID{% endif %}</strong> · delivery countersignature <strong>{% if proof.receipt_valid is None %}not confirmed yet{% elif proof.receipt_valid %}valid{% else %}INVALID{% endif %}</strong> · on disk: {{ proof.from_durable_record.entries_on_disk|default:"n/a" }} entries, chain <strong>{% if proof.from_durable_record.chain.valid %}valid{% else %}BROKEN{% endif %}</strong>, seal <strong>{% if proof.from_durable_record.seal_valid %}valid{% else %}INVALID{% endif %}</strong>, matches memory <strong>{% if proof.from_durable_record.matches_memory %}yes{% else %}NO{% endif %}</strong></p>
+  <p class="caption">Verification recomputes every digest from the rows <strong>on disk</strong>, not from the copy this process is holding. A record that verifies only in memory demonstrates that the process did not corrupt it, which is not the question anyone is asking.</p>
+  {% endif %}
+{% endif %}
+{% if manage_consignments and not is_final %}
+<form class="cols cols-3" hx-post="{% url 'portal:custody_vehicle' %}" hx-target="#custody-box">
+  <div class="field"><label for="cu-veh">Tracker carrying it <span class="help" title="The vehicle or phone tracker id. Its positions then show on the Weather tab as this consignment en route.">?</span></label><input id="cu-veh" type="text" name="vehicle_id" maxlength="64" value="{{ vehicle_id|default:'' }}" placeholder="e.g. VAN-01"></div>
+  <div class="field"><button type="submit" class="secondary">Assign tracker</button></div>
+</form>
+{% endif %}
+<form hx-post="{% url 'portal:custody_clear' %}" hx-target="#custody-box" class="actions"><button type="submit" class="secondary">Start a different consignment</button></form>
+{% endif %}

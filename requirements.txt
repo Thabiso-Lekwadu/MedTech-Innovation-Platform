@@ -3,6 +3,11 @@ numpy>=1.24
 pandas>=2.0
 networkx>=3.0
 
+# --- Breakdown model (lib/breakdown) ---
+scikit-learn>=1.4,<2
+scipy>=1.11
+joblib>=1.3
+
 # --- Service layer ---
 fastapi>=0.110
 uvicorn[standard]>=0.27
@@ -18,11 +23,6 @@ pyogrio>=0.7
 shapely>=2.0
 pyproj>=3.6
 hdx-python-api>=6.1      # HDX health-facility export
-
-# --- Optional: local model behind the service's /v1/ai endpoints. The
-# --- platform no longer has an AI tab; nothing needs these.
-# transformers>=4.40
-# torch>=2.2
 
 # --- Tests ---
 pytest>=7.0

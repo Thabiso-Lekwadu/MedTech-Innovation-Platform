@@ -1,0 +1,30 @@
+{% load cp %}{% if not health %}
+<div class="status-pill bad">Service offline</div>
+<p class="caption">Start it with <code>uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000</code></p>
+{% else %}
+<div class="status-pill ok">Service online</div>
+{% if health.reference_place %}<p class="caption"><strong>Monitoring:</strong> {{ health.reference_place.name }} ({{ health.reference_place.facility_id }})</p>{% else %}<div class="callout warning small"><strong>No reference place set.</strong> An Administrator sets it on the System tab.</div>{% endif %}
+{% if user_role == "Clinical User" %}
+<p class="caption">Readings refresh on their own. If this ever says <strong>Service offline</strong>, tell your facility manager.</p>
+{% else %}
+<div class="metric"><div class="label">Facilities registered</div><div class="value">{{ health.facilities|thousands }}</div></div>
+<div class="metric"><div class="label">Assets monitored</div><div class="value">{{ health.assets_monitored }}</div></div>
+{% if health.graph_loaded %}
+<div class="metric"><div class="label">Road graph edges</div><div class="value">{{ health.graph_meta.edges_main|thousands }}</div></div>
+{% if health.graph_meta.stranded_fraction and health.graph_meta.stranded_fraction > 0.05 %}<div class="callout warning small">{{ health.graph_meta.stranded_fraction|pct }} of nodes stranded on islands</div>{% endif %}
+{% else %}
+<div class="callout warning small"><strong>No national road graph.</strong> Routing returns flagged straight-line estimates.{% if health.graph_meta.reason %} Reason: {{ health.graph_meta.reason }}{% endif %}</div>
+{% endif %}
+{% if health.twins.count %}
+<div class="metric"><div class="label">Digital twins</div><div class="value">{{ health.twins.count }}</div>
+<span class="delta {% if health.twins.field_calibrated %}good{% else %}off{% endif %}">{{ health.twins.field_calibrated }} field-calibrated</span></div>
+{% if not health.twins.field_calibrated %}<p class="caption">No twin has field evidence yet. Every calibration so far came from simulated telemetry and is labelled as such.</p>{% endif %}
+{% else %}<p class="caption"><strong>Digital twins:</strong> none yet, <code>kedro run --pipeline digital_twin</code></p>{% endif %}
+<p class="caption"><strong>Weather:</strong> {{ health.weather_provider|default:"?" }}</p>
+{% if user_role == "Administrator" %}
+{% if health.facility_sources %}<p class="caption"><strong>Facility sources:</strong> {% for k, v in health.facility_sources.items %}{{ k }} {{ v }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if health.degraded %}<details class="expander tight"><summary>{{ health.degraded|length }} degraded mode{{ health.degraded|length|pluralize }}</summary><div class="body"><ul class="small">{% for d in health.degraded %}<li>{{ d }}</li>{% endfor %}</ul></div></details>{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}
+<hr><p class="caption">TRL 4 prototype. Not a registered medical device. Simulated data is labelled as such throughout.</p>

@@ -47,3 +47,11 @@ reports/build/out/
 # Platform (web/)
 data/platform.sqlite3*
 web/staticfiles/
+
+# --- breakdown model (lib/breakdown) -----------------------------------------
+# Model artefacts are built, versioned and integrity-checked by the registry,
+# not committed: a fresh installation trains its own on first start.
+data/06_models/breakdown/
+data/05_model_input/breakdown_model_input.pkl
+data/07_model_output/breakdown_predictions.csv
+data/09_reporting/breakdown_*.json

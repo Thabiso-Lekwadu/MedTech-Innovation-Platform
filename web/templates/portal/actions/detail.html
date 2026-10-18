@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load cp %}
+{% block title %}{{ req.ref }}{% endblock %}
+{% block content %}
+<h1>{{ req.ref }}: {{ label }}</h1>
+<p><span class="tag {% if req.kind == 'executive' %}warn{% else %}ok{% endif %}">{{ req.kind }}</span>
+<span class="tag {% if req.status == 'rejected' %}bad{% elif req.status in 'submitted done_pending_review approved' %}warn{% else %}ok{% endif %}">{{ statuses|get:req.status }}</span>
+{% if req.urgency == "urgent" %}<span class="tag bad">urgent</span>{% endif %}
+<a class="button secondary small" href="{% url 'portal:action_print' req.ref %}" target="_blank" rel="noopener">Printable form</a></p>
+
+{% if req.status == "submitted" %}<div class="callout warning"><strong>Not approved yet.</strong> Do not carry out this action until a Manager approves it. If the stock is in danger meanwhile, protect it (a cooler box) and record that as a separate protective action.</div>
+{% elif req.status == "approved" %}<div class="callout success"><strong>Approved.</strong> It may now be carried out.{% if req.action == "discard_stock" or req.action == "transfer_stock" or req.action == "return_to_depot" %} When you record the stock removal on the Cold Chain Monitor, type <strong>{{ req.ref }}</strong> in "Approved request number"; that marks this request as carried out.{% endif %}</div>
+{% elif req.status == "rejected" %}<div class="callout error"><strong>Rejected.</strong> Do not carry it out. The Manager's reason is below.</div>{% endif %}
+{% if unchanged is False %}<div class="callout error"><strong>This request no longer matches what was submitted.</strong> The stored record has been changed outside the platform.</div>{% endif %}
+
+<dl class="facts">
+  <dt>Appliance</dt><dd class="mono">{{ req.asset_id }}{% if req.facility_id %} · {{ req.facility_id }}{% endif %}</dd>
+  {% if req.batch_id %}<dt>Batch</dt><dd class="mono">{{ req.batch_id }}</dd>{% endif %}
+  {% if req.doses is not None %}<dt>Doses affected</dt><dd>{{ req.doses|thousands }}</dd>{% endif %}
+  {% if req.destination %}<dt>Destination</dt><dd>{{ req.destination }}</dd>{% endif %}
+  <dt>Requested by</dt><dd>{{ req.requested_by.get_username }}, {{ req.created_at|date:"j F Y, H:i" }}</dd>
+  <dt>What the engine said</dt><dd>{{ req.engine_recommendation }}</dd>
+  <dt>What they saw and why</dt><dd>{{ req.observations|linebreaksbr }}</dd>
+</dl>
+
+<details class="expander"><summary>The monitor at the moment of the request</summary><div class="body">
+<dl class="facts">
+  <dt>Temperature</dt><dd>{{ req.snapshot.temperature_c|default_if_none:"n/a" }} °C (limits {{ req.snapshot.limits.lower_c|default:"2" }} to {{ req.snapshot.limits.upper_c|default:"8" }} °C)</dd>
+  <dt>Verdict</dt><dd>{{ req.snapshot.disposition|upper }}{% if req.snapshot.reason %}, {{ req.snapshot.reason }}{% endif %}</dd>
+  <dt>Priority</dt><dd>{{ req.snapshot.priority|default:"n/a" }}{% if req.snapshot.headline %}: {{ req.snapshot.headline }}{% endif %}</dd>
+  <dt>Margin if cooling stops</dt><dd>{% if req.snapshot.minutes_to_limit is None %}holds{% else %}{{ req.snapshot.minutes_to_limit|minutes_text }}{% endif %}</dd>
+  <dt>MKT and heat budget</dt><dd>{{ req.snapshot.mkt_c|default_if_none:"n/a" }} °C · {{ req.snapshot.heat_budget_used|pct:1 }}</dd>
+  <dt>Freeze excursion</dt><dd>{% if req.snapshot.freeze_event %}yes{% else %}no{% endif %}</dd>
+  <dt>Reading source</dt><dd>{{ req.snapshot.probe_origin|default:"n/a" }}</dd>
+  <dt>Content fingerprint</dt><dd class="mono">{{ req.content_hash }}</dd>
+</dl></div></details>
+
+{% if req.decided_by %}
+<h2>Signed decision</h2>
+<dl class="facts">
+  <dt>{% if req.status == "reviewed" %}Reviewed{% elif req.status == "rejected" %}Rejected{% else %}Approved{% endif %} by</dt><dd>{{ req.decided_by.get_username }}, {{ req.decided_at|date:"j F Y, H:i" }}, signed with their authenticator code</dd>
+  {% if req.decision_note %}<dt>Note</dt><dd>{{ req.decision_note|linebreaksbr }}</dd>{% endif %}
+  <dt>Signature</dt><dd class="mono">{{ req.decision_signature|slice:":32" }}… {% if signature_ok %}<span class="tag ok">valid</span>{% else %}<span class="tag bad">does not verify</span>{% endif %}</dd>
+</dl>
+{% endif %}
+{% if req.completed_by %}
+<h2>Carried out</h2>
+<dl class="facts"><dt>Recorded by</dt><dd>{{ req.completed_by.get_username }}, {{ req.completed_at|date:"j F Y, H:i" }}</dd><dt>Outcome</dt><dd>{{ req.outcome_note|linebreaksbr }}</dd></dl>
+{% endif %}
+
+{% if can_decide %}
+<h2>{% if req.status == "submitted" %}Approve or reject{% else %}Review and sign{% endif %}</h2>
+<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="step" value="decide">
+  <div class="cols cols-3">
+  {% if req.status == "submitted" %}
+    <div class="field"><label>Decision</label><select name="decision"><option value="approved">Approve</option><option value="rejected">Reject</option></select>{{ decide_form.decision.errors }}</div>
+  {% else %}<input type="hidden" name="decision" value="reviewed">{% endif %}
+    <div class="field"><label for="d-code">Your authenticator code (this is your signature)</label><input id="d-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>{{ decide_form.code.errors }}</div>
+  </div>
+  <div class="field"><label for="d-note">Note (required to reject; no patient names or ID numbers)</label><textarea id="d-note" name="note" rows="3"></textarea>{{ decide_form.note.errors }}</div>
+  <div class="actions"><button type="submit" id="sign-decision">Sign this decision</button></div>
+</form>
+{% elif approver and own and req.status in "submitted done_pending_review" %}
+<div class="callout info">This is your own request. Another Manager or an Administrator must sign it.</div>
+{% endif %}
+
+{% if can_complete %}
+<h2>Record that it was carried out</h2>
+<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="step" value="complete">
+  <div class="field"><label for="c-out">What was done</label><textarea id="c-out" name="outcome" rows="3" required></textarea>{{ complete_form.outcome.errors }}</div>
+  <div class="actions"><button type="submit">Record as carried out</button></div>
+</form>
+{% endif %}
+{% if own and req.status == "submitted" %}
+<form method="post">{% csrf_token %}<input type="hidden" name="step" value="cancel"><button type="submit" class="secondary">Cancel this request</button></form>
+{% endif %}
+<p><a href="{% url 'portal:actions' %}">All action requests</a></p>
+{% endblock %}

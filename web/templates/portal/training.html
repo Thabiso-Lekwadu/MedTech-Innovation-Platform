@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Before you continue{% endblock %}
+{% block content %}
+<h1>Before you use {{ area.label }}</h1>
+<p>{{ area.label }} can change what happens to stock and vehicles. Managers must be trained on it before first use.</p>
+{% if guide_slug %}<div class="callout info"><strong>Training material:</strong> <a href="{% url 'portal:help_doc' guide_slug %}" target="_blank" rel="noopener">ColdProof SA training for {{ area.label }}</a> (opens in a new tab). Read it, do the practice runs, then come back and confirm.</div>{% endif %}
+<form method="post" class="stack">{% csrf_token %}
+<label class="check"><input type="checkbox" name="confirm" value="yes"> <span>I confirm I have completed ColdProof SA training for {{ area.label }}, and I understand that its outputs support my judgement and do not replace the provincial cold chain policy or a pharmacist's decision.</span></label>
+<div class="actions"><button type="submit">Confirm and continue</button><a href="{% url 'portal:home' %}">Go back</a></div>
+<p class="small muted">Your confirmation is recorded with the time and statement version ({{ version }}). The platform cannot check that training took place; it records that you stated it.</p>
+</form>
+{% endblock %}

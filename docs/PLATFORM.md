@@ -32,6 +32,11 @@ charts keep their canvas, zoom and hover, expanders stay as the user left them,
 and a field someone is typing in is never overwritten. Forms answer in place,
 without reloading the page.
 
+**October 2026:** the transformer language model was removed. The tab formerly
+called AI Advisory is now **Guidance**; its steps and briefing are written by the
+deterministic engine only (section 8). Breakdown prediction is a service API,
+`/v1/ml/*` (`docs/ML_BREAKDOWN_MODEL.md`).
+
 **Removed on request (24 September):** the live vehicle panel. The AI Advisory
 tab was removed and then **brought back the same day in a new form** (section 8):
 it now says what to do, and decisions go through signed action requests. **Added:** the Data tab (the data models and every stored record,
@@ -92,7 +97,7 @@ further permission. Both are checked on the server for every request.
 | Tab | Clinical User | Manager | Administrator | Service endpoints behind it |
 |---|:-:|:-:|:-:|---|
 | Cold Chain Monitor | yes | yes | yes | `/v1/assets…`, `/v1/simulator…`, `/v1/demo/estate`, `/v1/facilities`, `/v1/products` |
-| AI Advisory | yes | yes | yes | `GET /v1/assets`, `GET /v1/ai/status`, `POST /v1/ai/advisory` |
+| Guidance | yes | yes | yes | `GET /v1/assets`, `POST /v1/briefing` |
 | Action Requests | yes (own requests) | yes (all, signs) | yes (all, signs) | none (platform database) |
 | Interruption Simulator | no | yes (training gate) | yes | `GET /v1/storage/causes`, `POST /v1/storage/simulate` |
 | Digital Twins | no | no | yes | `GET /v1/twins`, `GET /v1/twins/{id}`, `GET /v1/twins/{id}/forecast`, `POST /v1/twins/calibrate` |
@@ -286,7 +291,7 @@ run them as formulas.
 | | What is in place | What is not |
 |---|---|---|
 | **Authentication** | Section 4 | No single sign-on with a departmental directory (roadmap). |
-| **Authorisation** | Section 3, on the server for every route | Per-facility scoping is missing: a Clinical User currently sees every facility on the installation. On a single-facility installation (section 9) that is the facility's own estate. It needs to be closed before any multi-facility installation. |
+| **Authorisation** | Section 3, on the server for every route. **Per-facility scope (6 October 2026):** the installation shows only the stock of the facility it monitors (its reference place), enforced in the service on every route (section 14) | The Validation, Audit Trail and Data tabs are not scoped. A receiving Manager at another hospital needs an account on the sending installation until a central layer exists. |
 | **Accounting** | Section 5 | No external anchoring of the head hash yet. |
 | **Confidentiality** | Service token between platform and service. No cross-origin access to the service. Second-factor secrets encrypted at rest. Staff numbers kept only as the salted hash the custody record already uses. The platform holds no patient data. | **No TLS on this computer.** Both processes listen only on 127.0.0.1, so traffic never leaves the machine. The platform refuses to start for any other host name unless `COLDPROOF_WEB_HTTPS=1`, which also turns on HSTS, secure cookies and the HTTPS redirect. The TLS proxy itself is not set up (section 10). Keys live in `.env` on the same disk as the database, which is right for a laptop and wrong for a deployment. |
 | **Integrity** | Hash-chained, MAC-signed, trigger-protected audit trail. All database access through the Django ORM (the service uses parameterised SQLite). Every form and path parameter is validated; appliance ids must match `^[A-Za-z0-9_.-]{1,64}$` before they reach the service. CSRF on every POST. Briefing text is escaped before it is marked up. | |
@@ -323,7 +328,7 @@ can be rotated without restarting code paths that cached it.
 
 ---
 
-## 8. AI Advisory and action requests
+## 8. Guidance (formerly AI Advisory) and action requests
 
 **Why it came back.** A Clinical User facing a sudden alarm needs to know what
 to do, not only what the numbers are. The tab now has two parts, kept apart:
@@ -331,15 +336,12 @@ to do, not only what the numbers are. The tab now has two parts, kept apart:
 * **What to do now** (`web/portal/actions_policy.py`). Numbered steps built
   from the engine's own verdicts on the appliance: a freeze excursion, a
   DISCARD verdict, an Act-now or At-risk tier, a REVIEW verdict, a cold room.
-  Deterministic, the same with or without a language model, and covered by
-  tests.
-* **Explain it in plain language.** The local model when installed, otherwise
-  the template. The platform sends only the appliance id. The model writes only
-  two sections, "Situation" and "What the numbers mean". It is told not to
-  recommend anything, and because a small model does not always listen, that is
-  enforced in code (`_strip_model_actions` in `src/coldproof_sa/lib/ai_advisor.py`):
-  anything it writes after those sections, such as its own "Recommended actions",
-  is removed. The briefing then ends with **What to do**, written by the system
+  Deterministic and covered by tests.
+* **Explain it in plain language.** A fixed template
+  (`src/coldproof_sa/lib/briefing.py`, `POST /v1/briefing`) over figures the
+  engine has already calculated. The platform sends only the appliance id.
+  (Until October 2026 a local transformer model could write this part; it was
+  removed as a poor fit.) The briefing ends with **What to do**, written by the system
   from the engine's verdict and the same for every role: protect the stock,
   record it, tell the facility manager. Decisions such as discarding, inventory
   reviews or staff training are never phrased as instructions to a nurse; they
@@ -348,7 +350,7 @@ to do, not only what the numbers are. The tab now has two parts, kept apart:
 Every appliance card on the monitor has a **What should I do?** button that
 opens the tab for that appliance.
 
-**Action requests: less dependence on the AI, and executive decisions signed.**
+**Action requests: executive decisions signed.**
 Each suggested action is one of two kinds:
 
 | Kind | Actions | Rule |
@@ -586,3 +588,52 @@ so run it once while online.
   could not be installed there, so the Scrypt fallback ran), PostgreSQL (the
   triggers and settings are written but untested), Windows, and the map tiles.
   Run `uv run pytest` on the Windows machine before the demonstration.
+
+
+---
+
+## 14. Deployment reference place, per-facility scope and sign-off (6 October 2026)
+
+**Reference place.** ColdProof is configured per hospital (or clinic, or
+depot). An Administrator picks, on the System tab, the facility this
+installation monitors (`POST /v1/deployment/reference`, permission
+`configure_deployment`; `src/coldproof_sa/lib/deployment.py`). It is stored,
+with its history, in the service table `deployment_reference`.
+
+**What it limits, enforced in the service** (`app/backend.py`), not only the
+platform: appliances, their stock, twins and simulations (only the monitored
+facility's; registering an appliance elsewhere is refused); consignments
+(only those leaving from it or arriving at it; raising one between two other
+facilities is refused); vehicles (only those assigned to such a
+consignment). An id outside the scope answers 404 with the same words as an
+unknown one, in a path or a query parameter. The default warning view is the
+monitored facility's.
+
+**What it does not limit:** the facility registry, routes and weather. Stock
+can be sent to any facility in the country, a route's warnings come from
+every place on it, and a consignment's tracker is shown wherever it goes.
+
+Without a reference place the service behaves as before and `/health` lists
+it as a degraded mode; Managers and Clinical Users cannot open the stock tabs
+until it is set. Changing it stops the simulated feed, drops its appliances,
+clears the ambient, corridor and route caches, and makes every platform
+session forget its trip, plan and open consignment (`web/portal/scope.py`).
+Nothing is deleted.
+
+**Road quality estimate (from map data)** (`lib/road_quality.py`), with the
+SAWS warnings for the day of travel, feeds the journey simulation
+(`/v1/trip/evaluate`, `/v1/trip/plan`). Per-product results carry reasons. A
+load that leaves its storage window is REVIEW, never USABLE.
+
+**Sign-off.** Sealing requires the evaluated trip for the consignment's own
+origin and destination, refuses DISCARD, needs an acknowledgement for REVIEW,
+and writes the risk into the chain (`risk_assessment`). The delivery is signed
+by the **receiving facility's Manager**: a Manager whose home facility (set on
+the Users tab, any registered facility) is the destination, who did not seal
+it, with their authenticator code and the facility's receiving key. The
+record lives on the sending installation, so a receiver at another hospital
+signs there.
+
+New audit actions: `reference_place_set`, `home_facility_set`,
+`consignment_vehicle_assigned`, `consignment_risk_recorded`. The Manager
+training statement is now version 2026-10-06.

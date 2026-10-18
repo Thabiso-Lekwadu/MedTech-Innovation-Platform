@@ -1,0 +1,54 @@
+{% load static %}<!doctype html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"selfRequestsOnly":true,"defaultSwapStyle":"innerHTML"}'>
+<title>{% block title %}ColdProof SA{% endblock %} | ColdProof SA</title>
+<link rel="icon" href="{% static 'portal/favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'vendor/uplot/uPlot.min.css' %}">
+<link rel="stylesheet" href="{% static 'portal/coldproof.css' %}">
+<script src="{% static 'portal/htmx.min.js' %}" defer></script>
+<script src="{% static 'vendor/idiomorph/idiomorph-ext.min.js' %}" defer></script>
+<script src="{% static 'vendor/uplot/uPlot.iife.min.js' %}" defer></script>
+<script src="{% static 'portal/app.js' %}" defer></script>
+</head>
+<body hx-ext="morph" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<a class="skip" href="#main">Skip to content</a>
+<div class="flagline" aria-hidden="true"></div>
+<div class="shell{% if not nav_areas %} bare{% endif %}">
+{% if nav_areas %}
+<aside class="sidebar" aria-label="System status">
+  <a class="brand" href="{% url 'portal:home' %}"><img src="{% static 'portal/logo.svg' %}" alt=""><b><span>Cold</span>Proof SA</b></a>
+  <p class="brand-sub">Vaccine and medicine cold-chain integrity</p>
+  <div id="sidebar-status" hx-get="{% url 'portal:status' %}" hx-trigger="every 30s" hx-swap="morph:innerHTML" hx-sync="this:drop">
+    {% include "portal/_sidebar.html" %}
+  </div>
+</aside>
+{% endif %}
+<div class="main">
+  {% if user.is_authenticated %}
+  <div class="topbar">
+    <a class="brand brand-mobile" href="{% url 'portal:home' %}"><img src="{% static 'portal/logo.svg' %}" alt=""><b><span>Cold</span>Proof SA</b></a>
+    <span>Signed in as <strong>{{ user.get_username }}</strong>{% if user_role %}, {{ user_role }}{% endif %}</span>
+    <a href="{% url 'portal:help' %}">Help &amp; training</a>
+    <a href="{% url 'accounts:my_information' %}">My information</a>
+    <a href="{% url 'accounts:password_change' %}">Change password</a>
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="link">Sign out</button></form>
+  </div>
+  {% endif %}
+  {% if nav_areas %}
+  <nav class="tabs" aria-label="Sections"><ul>
+    {% for a in nav_areas %}<li><a href="{% url a.url_name %}"{% if current_area == a.key %} aria-current="page"{% endif %}>{{ a.label }}{% if a.key == "actions" and pending_actions %} <span class="nav-badge" title="Requests waiting for a Manager's signature">{{ pending_actions }}</span>{% endif %}</a></li>{% endfor %}
+  </ul></nav>
+  {% endif %}
+  <main id="main">
+    {% if messages %}<ul class="messages">{% for m in messages %}<li class="callout {% if m.tags == 'error' %}error{% elif m.tags == 'success' %}success{% elif m.tags == 'warning' %}warning{% else %}info{% endif %}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+    {% if service_error %}<div class="callout error" role="alert"><p><strong>The ColdProof service is not available.</strong> {{ service_error }}</p><p class="small">Nothing has been changed. The service runs as a separate process: <code>uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000</code></p></div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="foot">ColdProof SA prototype, technology readiness level 4. Not a registered medical device. Not an official Department of Health system. Readings marked SIMULATED come from the built-in simulator, not a physical probe.</footer>
+</div>
+</div>
+</body>
+</html>
