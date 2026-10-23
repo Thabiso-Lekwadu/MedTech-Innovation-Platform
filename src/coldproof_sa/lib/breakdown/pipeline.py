@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 
 from . import drift as drift_mod
+from . import explain as explain_mod
 from .config import DEFAULT_CONFIG, BreakdownConfig
 from .dataset import build_landmarks, expand_to_bins, observation_end, temporal_split
 from .evaluation import distinct_breakdowns, evaluate
@@ -241,6 +242,7 @@ def train_and_register(prepared: dict, breakdowns, provenance: dict, registry: M
     edges, hz = cfg.bin_edges_days, cfg.horizons_days
     m_cand = evaluate(val_lm, candidate.survival(val_lm), edges, hz)
     m_base = evaluate(val_lm, baseline.survival(val_lm), edges, hz)
+    importance = explain_mod.global_importance(candidate, val_lm, cfg)
 
     prod = registry.production()
     champ_model, champ_card = (prod[0], prod[1]) if prod else (None, None)
@@ -282,6 +284,25 @@ def train_and_register(prepared: dict, breakdowns, provenance: dict, registry: M
                       "trained_through": str(feats["landmark_at"].max()),
                       "boosting_iterations": final.n_iter_},
         "software": _versions(),
+        "explainability": {
+            "global_method": explain_mod.METHOD_GLOBAL,
+            "global_method_text": (
+                "How much the model's ranking of appliances (30-day concordance) gets worse on "
+                "held-out data when one input is shuffled between appliances. Higher means the "
+                "model relies on it more; near zero means it barely uses it."),
+            "global_importance": importance,
+            "local_method": explain_mod.METHOD_LOCAL,
+            "local_method_text": (
+                "Each prediction is split into exact contributions from each input, measured "
+                "against a typical appliance from the training data (baseline Shapley values). "
+                "The contributions add up to the whole difference in risk."),
+            "inputs_personal_information": False,
+            "inputs_note": (
+                "The model's inputs are appliance temperature and humidity readings, the kind of "
+                "appliance, and its breakdown and repair dates. No information about any person "
+                "is used: the name in a breakdown's 'reported by' field and its note are kept "
+                "with the record but are never an input to the model."),
+        },
     }
     reference = build_reference(feats[~feats["down"]], val_p30, cfg)
     version = registry.register(final, card, reference)
@@ -315,12 +336,19 @@ def tier(p30: float, cfg: BreakdownConfig = DEFAULT_CONFIG) -> str:
 
 def score_latest(model, card: dict, features: pd.DataFrame, appliances,
                  cfg: BreakdownConfig = DEFAULT_CONFIG,
-                 now: pd.Timestamp | None = None, stale_days: float = 2.0) -> pd.DataFrame:
-    """One prediction per eligible appliance, from its latest day of data."""
+                 now: pd.Timestamp | None = None, stale_days: float = 2.0,
+                 reference: dict | None = None) -> pd.DataFrame:
+    """One prediction per eligible appliance, from its latest day of data.
+
+    With `reference` (the production model's training distributions), each
+    prediction also carries its explanation: a one-sentence summary and the
+    inputs that moved it most (see explain.py).
+    """
     now = _now() if now is None else now
     apps = normalise_appliances(appliances, cfg).set_index("asset_id")
     cols = ["asset_id", "kind", "status", "p_7d", "p_30d", "p_90d", "median_days",
-            "rmst_days", "tier", "as_of", "days_of_history", "coverage_7d", "note"]
+            "rmst_days", "tier", "as_of", "days_of_history", "coverage_7d", "note",
+            "why", "top_factors"]
     rows = []
     latest = (features.sort_values("landmark_at").groupby("asset_id").tail(1)
               if len(features) else features)
@@ -349,7 +377,16 @@ def score_latest(model, card: dict, features: pd.DataFrame, appliances,
         X = pd.DataFrame([r._asdict()])
         pred = model.predict_frame(X).iloc[0]
         age = (now - pd.Timestamp(r.landmark_at)).total_seconds() / 86400.0
-        rows.append(base | {
+        why, factors = None, None
+        if reference is not None:
+            ex = explain_mod.explain_prediction(model, r._asdict(), reference, cfg,
+                                                asset_id=str(asset_id),
+                                                version=(card or {}).get("version"))
+            why = ex["summary"]
+            factors = [{"label": d["label"], "value": d["value_text"],
+                        "points": round(d["contribution"] * 100, 2)}
+                       for d in ex["all"] if abs(d["contribution"]) >= 0.005][:4]
+        rows.append(base | {"why": why, "top_factors": factors,
             "status": "stale" if age > stale_days else "ok",
             "p_7d": float(pred["p_7d"]), "p_30d": float(pred["p_30d"]),
             "p_90d": float(pred["p_90d"]),

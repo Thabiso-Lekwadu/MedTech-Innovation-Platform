@@ -93,7 +93,8 @@ def score_and_monitor(training_result: dict, params: dict):
     model, card, reference = prod
     readings, appliances, breakdowns = load_installation_data(params)
     prepared = P.prepare(readings, appliances, breakdowns, cfg)
-    preds = P.score_latest(model, card, prepared["features"], appliances, cfg)
+    preds = P.score_latest(model, card, prepared["features"], appliances, cfg,
+                           reference=reference)
     preds["model_version"] = card.get("version")
     report = P.check_drift(model, card, reference, prepared["features"], breakdowns,
                            prepared["obs_end"], cfg)

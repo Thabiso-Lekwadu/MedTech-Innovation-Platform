@@ -495,3 +495,59 @@ def test_scoring_explains_every_appliance_it_cannot_score(trained, prepared, fle
     assert len(scored) and scored["p_30d"].is_monotonic_decreasing
     assert set(scored["tier"]) <= {"high", "elevated", "low"}
     assert not any(math.isnan(v) for v in scored["p_30d"])
+
+
+# ===========================================================================
+# 8. Explanations
+# ===========================================================================
+def _reference(prepared):
+    return P.build_reference(prepared["features"][~prepared["features"]["down"]],
+                             np.zeros(50), CFG)
+
+
+def test_property_explanations_add_up_exactly(trained, prepared):
+    """Completeness on 200 real appliance-days: contributions sum to the whole difference."""
+    from coldproof_sa.lib.breakdown.explain import explain_prediction
+
+    ref = _reference(prepared)
+    rows = trained["val"].sample(200, random_state=4)
+    for _, row in rows.iterrows():
+        ex = explain_prediction(trained["model"], row.to_dict(), ref, CFG,
+                                asset_id=row["asset_id"], version="v1")
+        assert ex["sum_of_contributions"] == pytest.approx(ex["difference"], abs=1e-9)
+        p30 = trained["model"].predict_frame(pd.DataFrame([row]))["p_30d"].iloc[0]
+        assert ex["risk"] == pytest.approx(p30, abs=1e-9)
+        assert len(ex["all"]) == len(FEATURES)
+        assert all(d["text"] and d["label"] for d in ex["all"])
+
+
+def test_explanations_are_reproducible_and_a_feature_at_its_typical_value_gets_nothing(
+        trained, prepared):
+    from coldproof_sa.lib.breakdown.explain import baseline_from_reference, explain_prediction
+
+    ref = _reference(prepared)
+    row = trained["val"].iloc[10].to_dict()
+    a = explain_prediction(trained["model"], row, ref, CFG, asset_id="A", version="v1")
+    b = explain_prediction(trained["model"], row, ref, CFG, asset_id="A", version="v1")
+    assert a == b                                            # an audit can reproduce it
+    typical = baseline_from_reference(ref)
+    row2 = dict(row, temp_mean_7d=typical["temp_mean_7d"])
+    c = explain_prediction(trained["model"], row2, ref, CFG, asset_id="A", version="v1")
+    got = next(d for d in c["all"] if d["feature"] == "temp_mean_7d")
+    assert got["contribution"] == 0.0                       # null player
+
+
+def test_global_importance_is_in_the_card_and_scores_carry_their_reasons(
+        tmp_path, prepared, fleet):
+    reg = ModelRegistry(tmp_path)
+    P.train_and_register(prepared, fleet.breakdowns, {"label": "simulated"}, reg, CFG, now=NOW)
+    model, card, ref = reg.production()
+    ex = card["explainability"]
+    assert ex["inputs_personal_information"] is False
+    assert len(ex["global_importance"]) == len(FEATURES)
+    assert ex["global_importance"][0]["importance"] >= ex["global_importance"][-1]["importance"]
+    out = P.score_latest(model, card, prepared["features"], fleet.appliances, CFG, now=NOW,
+                         reference=ref)
+    scored = out[out["status"].isin(["ok", "stale"])]
+    assert scored["why"].str.startswith("The model puts this appliance").all()
+    assert all(isinstance(f, list) for f in scored["top_factors"])

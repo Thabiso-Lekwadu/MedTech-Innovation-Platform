@@ -7,6 +7,17 @@
   <div class="metric"><div class="label">Probability error (IBS) <span class="help" title="Integrated Brier score: how far the predicted probabilities were from what happened, lower is better. The baseline gives every appliance the same average risk.">?</span></div><div class="value">{{ m.integrated_brier|num:3 }}</div><span class="delta off">baseline {{ b.integrated_brier|num:3 }}</span></div>
   <div class="metric"><div class="label">Validated on</div><div class="value">{{ m.breakdowns }}</div><span class="delta off">breakdowns, {{ m.appliances }} appliances</span></div>
 </div>
+{% if importance %}
+<h4>What the model relies on</h4>
+<p class="caption">{{ expl.global_method_text }}</p>
+<div class="why one-sided">
+{% for r in importance %}
+  <div class="lab">{{ r.label }}</div>
+  <div class="track" aria-hidden="true"><div class="bar up" style="width: {{ r.width }}%"></div></div>
+  <div class="pts">{{ r.importance|num:3 }}</div>
+{% endfor %}
+</div>
+{% endif %}
 <h4>Promotion gate</h4>
 <ul>{% for c in card.gate.checks %}<li><span class="tag {% if c.passed %}ok{% else %}bad{% endif %}">{% if c.passed %}passed{% else %}failed{% endif %}</span> {{ c.check|label }}: {{ c.detail }}</li>{% endfor %}</ul>
 {% else %}<div class="callout info">No model in production yet.</div>{% endif %}

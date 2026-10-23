@@ -95,6 +95,7 @@ class _State:
     running: str | None = None
     predictions: pd.DataFrame | None = None
     features: pd.DataFrame | None = None
+    reference: dict | None = None
     obs_end: pd.Series | None = None
     quality: dict = field(default_factory=dict)
     last_drift: dict | None = None
@@ -245,11 +246,19 @@ class BreakdownService:
             return None
         model, card, reference = prod
         prepared, appliances, breakdowns = self._installation_features()
-        preds = P.score_latest(model, card, prepared["features"], appliances, self.cfg)
+        preds = P.score_latest(model, card, prepared["features"], appliances, self.cfg,
+                               reference=reference)
         preds["model_version"] = card.get("version")
+        store = self.source.store
+        if store is not None and hasattr(store, "record_predictions"):
+            try:
+                store.record_predictions(preds.to_dict(orient="records"), card.get("version"))
+            except Exception:                                   # pragma: no cover
+                logger.exception("[ML] Could not record the prediction history")
         with self._lock:
             self.state.predictions = preds
             self.state.features = prepared["features"]
+            self.state.reference = reference
             self.state.obs_end = prepared["obs_end"]
             self.state.quality = prepared["quality"]
             self.state.last_score_at = time.time()

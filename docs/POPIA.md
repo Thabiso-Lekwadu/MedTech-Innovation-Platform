@@ -33,6 +33,7 @@ training.
 | Handler and receiver staff numbers on certificates | Service store, custody records, **scrambled** | Tie a delivery to a person without a name | Required: s11(1)(f); pseudonymised | With the certificate |
 | Email address | `auth_user.email` | Contact about the account | **Optional: consent**, s11(1)(a) | Until withdrawn or account closed |
 | Staff number on the account | `accounts_profile.staff_ref_hash`, **scrambled** | Match the account to employer records | **Optional: consent**, s11(1)(a) | Until withdrawn or account closed |
+| Breakdown log: who reported a breakdown, and a note | Service store, `breakdown.reported_by`, `breakdown.note` | Who reported an appliance fault, for follow-up and accountability | Required: s11(1)(f) | With the appliance's records. **Never an input to the breakdown model** |
 | Paper forms: names and signatures | Facility training file | Evidence of training and approvals | Required: s11(1)(f) | The organisation's retention period |
 
 **Why most of this is not consent.** Consent must be voluntary and can be
@@ -94,6 +95,29 @@ secret and password, deactivates the account, and records the erasure. The
 username stays, because the audit trail and signed decisions refer to it; after
 erasure it is a pseudonym. Choose usernames that are not names (for example
 initials plus a number) if the pseudonym should reveal nothing.
+
+### The breakdown prediction model
+
+The machine-learning model on the Breakdown Risk tab predicts appliance
+breakdowns from appliance readings only. Its inputs are temperature and
+humidity, the kind of appliance, and breakdown and repair dates. It uses **no
+personal information**. The breakdown log's *reported by* and *note* fields
+are stored with the record, but are never an input, and the note refuses ID
+numbers like every other free-text field.
+
+It makes **no decision about a person**, so section 71 (automated
+decision-making) is not engaged. People decide what to repair or replace, and
+stock decisions stay with the deterministic potency model.
+
+Every prediction is explained to the user, and is recorded with its
+explanation and model version (`ml_prediction`), which supports the
+accountability and openness conditions.
+
+Because some inputs partly reflect how staff use a fridge (door openings),
+**the model must not be used to assess staff**. That would be further
+processing incompatible with its purpose (s13, s15).
+
+Full detail: `docs/ML_BREAKDOWN_MODEL.md`, sections 1.9 and 1.10.
 
 ## 3. What the organisation must do
 

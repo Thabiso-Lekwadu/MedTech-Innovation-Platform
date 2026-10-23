@@ -14,14 +14,16 @@
 
 {% if scored %}
 <div class="table-scroll"><table class="data"><thead><tr>
-  <th>Appliance</th><th>Kind</th><th>Risk</th><th>7 days</th><th>30 days</th><th>90 days</th><th>Expected breakdown</th><th>Readings</th>
+  <th>Appliance</th><th>Kind</th><th>Risk</th><th>7 days</th><th>30 days</th><th>90 days</th><th>Expected breakdown</th><th>Main reason</th><th>Readings</th>
 </tr></thead><tbody>
 {% for r in scored %}
 <tr><td><a href="#bd-{{ r.asset_id }}">{{ r.asset_id }}</a>{% if r.status == "stale" %} <span class="tag muted" title="{{ r.note }}">old data</span>{% endif %}</td>
   <td class="small">{{ r.kind|label }}</td>
   <td><span class="tag {{ r.tier_tag }}">{{ r.tier_label }}</span></td>
   <td>{{ r.p_7d|pct:0 }}</td><td><strong>{{ r.p_30d|pct:0 }}</strong></td><td>{{ r.p_90d|pct:0 }}</td>
-  <td>{{ r.when }}</td><td class="small">{{ r.coverage_7d|pct:0 }} of the last 7 days</td></tr>
+  <td>{{ r.when }}</td>
+  <td class="small">{% with f=r.top_factors.0 %}{% if f %}{{ f.label }}: {{ f.value }} <span class="muted">({% if f.points > 0 %}+{% endif %}{{ f.points|num:1 }} pts)</span>{% endif %}{% endwith %}</td>
+  <td class="small">{{ r.coverage_7d|pct:0 }} of the last 7 days</td></tr>
 {% endfor %}
 </tbody></table></div>
 {% for r in scored %}
@@ -36,6 +38,19 @@
 <p class="caption">Not scored: {% for r in unscored %}<strong>{{ r.asset_id }}</strong> ({{ r.status_label|lower }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>
 {% endif %}
 <p class="caption">{{ body.provenance_note }}</p>
+{% if card %}
+<details class="expander" id="about-model"><summary>About this model: what it uses, how it was checked, and its limits</summary><div class="body">
+  <p><strong>What it is for.</strong> {{ card.intended_use }}</p>
+  <p><strong>What it uses.</strong> {{ card.explainability.inputs_note }}</p>
+  <p><strong>How each prediction is explained.</strong> {{ card.explainability.local_method_text }}</p>
+  <p><strong>How it was checked.</strong> Before it was put into use, it was tested on {{ card.metrics.candidate.breakdowns }} breakdowns across {{ card.metrics.candidate.appliances }} appliances that happened <em>after</em> the data it learned from. It ranked the appliance that broke down first above the others {{ card.metrics.candidate.c_index|pct:0 }} of the time (a coin toss would manage 50%), and {% if card.gate.passed %}passed every check of the promotion gate{% else %}<strong>did not pass every check of the promotion gate ({{ card.gate.failed|join:", "|label }}); an administrator put it into production by hand</strong>{% endif %}.</p>
+  <p><strong>Where its data came from.</strong> {{ card.provenance.label|default:"" }} data. {{ card.provenance.rule }}</p>
+  <p><strong>Its limits.</strong></p>
+  <ul>{% for l in card.limitations %}<li>{{ l }}</li>{% endfor %}</ul>
+  <p><strong>Who decides.</strong> The model only ranks and explains. People decide what to repair, replace or move, and decisions about stock stay with the potency model and the Guidance tab.</p>
+  <p class="caption">Model {{ card.version }}, registered {{ card.registered_at|stamp }}. The full model card is in <code>docs/ML_BREAKDOWN_MODEL.md</code>.</p>
+</div></details>
+{% endif %}
 {% endif %}
 
 {% if record_breakdown and not ml_error %}

@@ -28,6 +28,7 @@ from django import forms
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.privacy import ID_MESSAGE, contains_id_number
 from audit.service import record
 
 from .. import backend
@@ -50,22 +51,6 @@ TIER = {"high": ("bad", "High"), "elevated": ("warn", "Elevated"), "low": ("ok",
 STATUS = {"ok": "", "stale": "Readings are old", "insufficient_history": "Too little history",
           "no_data": "No readings yet", "under_repair": "Under repair",
           "not_applicable": "Not covered"}
-#: The features shown on an appliance, in plain words, with their unit.
-EXPLAIN = [
-    ("temp_mean_7d", "Average temperature, last 7 days", "°C"),
-    ("setpoint_dev_7d", "Holding above (+) or below (−) its setpoint", "°C"),
-    ("frac_above_7d", "Time above its upper limit, last 7 days", "%"),
-    ("frac_below_7d", "Time below its lower limit, last 7 days", "%"),
-    ("excursions_30d", "Excursions out of range, last 30 days", ""),
-    ("longest_excursion_h_30d", "Longest excursion, last 30 days", "h"),
-    ("trend_mean_14d", "Temperature trend, last 14 days", "°C/day"),
-    ("cycling_ratio", "Compressor cycling now vs. its 30-day normal", "×"),
-    ("coverage_7d", "Readings received, last 7 days", "%"),
-    ("days_since_repair", "Days since installed or last repaired", "d"),
-    ("prior_breakdowns", "Breakdowns recorded before", ""),
-]
-
-
 class BreakdownForm(forms.Form):
     asset_id = forms.RegexField(regex=r"^[A-Za-z0-9_.\-]{1,64}$", max_length=64)
     occurred_at = forms.DateTimeField(input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"])
@@ -74,6 +59,14 @@ class BreakdownForm(forms.Form):
                                       input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"])
     reported_by = forms.CharField(required=False, max_length=120)
     note = forms.CharField(required=False, max_length=2000)
+
+    def clean(self):
+        d = super().clean()
+        # The same rule as every free-text field on the platform: no ID numbers.
+        for f in ("reported_by", "note"):
+            if contains_id_number(d.get(f) or ""):
+                self.add_error(f, ID_MESSAGE)
+        return d
 
 
 class RestoreForm(forms.Form):
@@ -145,6 +138,7 @@ def _list_context(request, result=None) -> dict:
         ctx["log"] = (backend.get("/v1/maintenance/breakdowns") or {}).get("breakdowns", [])[-20:][::-1]
     except SERVICE_ERRORS:
         ctx["log"] = []
+    ctx["card"] = backend.try_get("/v1/ml/model", default=None)
     return ctx
 
 
@@ -167,17 +161,12 @@ def breakdown_detail(request, asset_id: str):
         {"name": "Chance it has broken down by then", "style": "s3",
          "points": [(pt["day"], 100.0 * pt["p_breakdown"]) for pt in curve]},
     ], x_kind="number", y_unit="%", x_label="days from now", height=200) if curve else None
-    feats = d.get("features") or {}
-    explain = []
-    for key, label, unit in EXPLAIN:
-        v = feats.get(key)
-        if v is None:
-            continue
-        if unit == "%":
-            v = 100.0 * v
-        explain.append({"label": label, "value": v, "unit": unit})
-    ctx = {"d": _decorate(d), "chart": chart, "explain": explain,
-           "log": d.get("breakdowns") or [], "failure_modes": FAILURE_MODES,
+    ex = d.get("explanation") or None
+    why_rows = _why_rows(ex) if ex else []
+    history = (backend.try_get(f"/v1/ml/predictions/{asset_id}/history", default={}, limit=20)
+               or {}).get("history", [])
+    ctx = {"d": _decorate(d), "chart": chart, "ex": ex, "why_rows": why_rows,
+           "history": history, "log": d.get("breakdowns") or [], "failure_modes": FAILURE_MODES,
            "now_local": _now_local(), "asset_id": asset_id}
     ctx.update(perms(request, "record_breakdown"))
     return render(request, "portal/breakdown/_detail.html", ctx)
@@ -230,6 +219,20 @@ def breakdown_restore(request, breakdown_id: int):
     return render(request, "portal/breakdown/_list.html", _list_context(request, result))
 
 
+def _bars(items: list[dict], key: str, n: int) -> list[dict]:
+    """Rows for a diverging bar chart drawn in HTML (no script needed, prints)."""
+    items = [d for d in items if abs(d.get(key) or 0) > 0][:n]
+    top = max((abs(d[key]) for d in items), default=0) or 1.0
+    return [{**d, "width": round(100.0 * abs(d[key]) / top, 1),
+             "half": round(50.0 * abs(d[key]) / top, 1),
+             "side": "up" if d[key] > 0 else "down"} for d in items]
+
+
+def _why_rows(ex: dict, n: int = 8) -> list[dict]:
+    rows = [d for d in (ex.get("all") or []) if abs(d.get("contribution") or 0) >= 0.0005]
+    return [{**d, "points": round(100.0 * d["contribution"], 1)} for d in _bars(rows, "contribution", n)]
+
+
 def _parse_csv(raw: bytes) -> list[dict]:
     """measured_at,temp_c[,humidity_pct], with or without a header row."""
     text = raw.decode("utf-8-sig", errors="replace")
@@ -271,6 +274,8 @@ def breakdown_predict(request):
                                                     "status": out.get("status")})
         curve = out.get("survival_curve") or []
         ctx.update({"p": _decorate(out), "q": out.get("data_quality") or {},
+                    "ex": out.get("explanation"),
+                    "why_rows": _why_rows(out["explanation"]) if out.get("explanation") else [],
                     "chart": line_chart([
                         {"name": "Chance it has broken down by then", "style": "s3",
                          "points": [(pt["day"], 100.0 * pt["p_breakdown"]) for pt in curve]},
@@ -296,6 +301,10 @@ def _model_context(request, result=None) -> dict:
     metrics = card.get("metrics") or {}
     ctx["m"] = metrics.get("candidate") or {}
     ctx["b"] = metrics.get("baseline") or {}
+    expl = card.get("explainability") or {}
+    ctx["expl"] = expl
+    ctx["importance"] = _bars([d for d in (expl.get("global_importance") or [])
+                               if d.get("importance", 0) > 0], "importance", 12)
     return ctx
 
 

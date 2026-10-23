@@ -433,6 +433,27 @@ _DDL.append("""
         summary       TEXT
     )
 """)
+# Every prediction the breakdown model made, with the inputs that moved it
+# most, so "what did the model say about this appliance on that day, and
+# why?" has an answer later (accountability: the explanation shown is the one
+# that was recorded, not one recomputed from a newer model).
+_DDL.append("""
+    CREATE TABLE IF NOT EXISTS ml_prediction (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        scored_at     TEXT NOT NULL,
+        model_version TEXT,
+        asset_id      TEXT NOT NULL,
+        status        TEXT NOT NULL,
+        p_7d          REAL,
+        p_30d         REAL,
+        p_90d         REAL,
+        median_days   REAL,
+        tier          TEXT,
+        why           TEXT,
+        top_factors   TEXT
+    )
+""")
+_DDL.append("CREATE INDEX IF NOT EXISTS ml_prediction_asset ON ml_prediction (asset_id, scored_at)")
 _DDL.append("""
     CREATE TABLE IF NOT EXISTS ml_drift (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1082,6 +1103,38 @@ class ColdProofStore:
             out.append(d)
         return out
 
+    def record_predictions(self, rows: Iterable[dict], model_version: str | None) -> int:
+        now = _now_iso()
+        payload = []
+        for r in rows:
+            def f(k):
+                v = r.get(k)
+                try:
+                    return None if v is None or v != v else float(v)
+                except (TypeError, ValueError):
+                    return None
+            payload.append((now, model_version, r["asset_id"], r.get("status") or "",
+                            f("p_7d"), f("p_30d"), f("p_90d"), f("median_days"), r.get("tier"),
+                            r.get("why"), json.dumps(r.get("top_factors"), default=str)
+                            if r.get("top_factors") else None))
+        if not payload:
+            return 0
+        self.conn.executemany(
+            "INSERT INTO ml_prediction (scored_at, model_version, asset_id, status, p_7d, p_30d,"
+            " p_90d, median_days, tier, why, top_factors) VALUES (?,?,?,?,?,?,?,?,?,?,?)", payload)
+        return len(payload)
+
+    def prediction_history(self, asset_id: str, limit: int = 200) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM ml_prediction WHERE asset_id = ? ORDER BY id DESC LIMIT ?",
+            (asset_id, int(limit)))
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["top_factors"] = json.loads(d["top_factors"]) if d.get("top_factors") else []
+            out.append(d)
+        return out
+
     def record_drift(self, report: dict) -> int:
         cursor = self.conn.execute(
             "INSERT INTO ml_drift (checked_at, model_version, retrain, reasons, report)"
@@ -1693,7 +1746,7 @@ class ColdProofStore:
         for table in ("appliance", "reading", "position", "calibration",
                       "forecast", "event", "consignment", "custody_entry",
                       "certificate", "stock_batch", "breakdown", "ml_run",
-                      "ml_drift"):
+                      "ml_drift", "ml_prediction"):
             row = self.conn.execute(
                 "SELECT COUNT(*) AS n FROM %s" % table).fetchone()
             counts[table] = int(row["n"]) if row else 0

@@ -111,7 +111,13 @@ def simulate_fleet(n_appliances: int | None = None, days: int | None = None,
     outage_mean_h = rng.uniform(24, 120, n)
     duty_period_h = rng.uniform(0.3, 0.9, n)
     site_offset = rng.uniform(-3.0, 4.0, n)
-    humidity_base = rng.uniform(35, 60, n)
+    # Humidity is mostly the room's, shared by every unit in the region and
+    # moving with the season and the time of day, plus a small offset per
+    # site. An earlier version gave each unit its own fixed level (35-60 %),
+    # which the explanations showed the model using as a fingerprint for
+    # "which unit is this" rather than as a symptom. Only door-seal damage
+    # now moves one unit's humidity away from its neighbours'.
+    humidity_site = rng.uniform(-3.0, 3.0, n)
     # Each unit has its own robustness: expected life of a spell, in days.
     life_days = rng.uniform(90, 420, n) * np.where(is_ilr, 1.25, 1.0)
 
@@ -218,7 +224,9 @@ def simulate_fleet(n_appliances: int | None = None, days: int | None = None,
         door_left -= taken
 
         temps[s] = temp + rng.normal(0, 0.08, n)
-        hums[s] = humidity_base + 25.0 * d_seal + rng.normal(0, 2.0, n)
+        room_rh = 50.0 - 12.0 * np.cos(2 * np.pi * (doy - 15) / 365.25) \
+            - 6.0 * np.sin(2 * np.pi * (local_hour - 9) / 24.0)
+        hums[s] = room_rh + humidity_site + 25.0 * d_seal + rng.normal(0, 2.0, n)
 
         # --- repair -------------------------------------------------------
         down_left_h = np.where(broken, down_left_h - dt_h, down_left_h)

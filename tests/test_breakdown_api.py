@@ -129,6 +129,15 @@ def test_predictions_rank_this_facility_only_and_explain_what_they_cannot_score(
     one = api.get("/v1/ml/predictions/F-1").json()
     assert [pt["day"] for pt in one["survival_curve"]] == [0, 7, 14, 30, 60, 90]
     assert set(one["features"]) == set(api.get("/v1/ml/model").json()["features"])
+    ex = one["explanation"]
+    assert ex["sum_of_contributions"] == pytest.approx(ex["difference"], abs=1e-6)
+    assert ex["summary"].startswith("The model puts this appliance")
+    assert by["F-1"]["why"] and isinstance(by["F-1"]["top_factors"], list)
+    hist = api.get("/v1/ml/predictions/F-1/history").json()["history"]
+    assert hist and hist[0]["model_version"] and "top_factors" in hist[0]
+    assert api.get("/v1/ml/predictions/OTHER-1/history").status_code == 404
+    card = api.get("/v1/ml/model").json()
+    assert card["explainability"]["inputs_personal_information"] is False
     assert api.get("/v1/ml/predictions", params={"tier": "nonsense"}).status_code == 422
 
 
@@ -197,6 +206,7 @@ def test_predict_from_supplied_readings(api):
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["status"] == "ok" and 0 <= out["p_30d"] <= 1 and out["survival_curve"]
+    assert out["explanation"]["summary"]
     assert out["data_quality"]["quarantined"] == {"unparseable_time": 1, "out_of_range": 1}
     short = api.post("/v1/ml/predict", json={"readings": readings[:48]}).json()
     assert short["status"] == "insufficient_history"

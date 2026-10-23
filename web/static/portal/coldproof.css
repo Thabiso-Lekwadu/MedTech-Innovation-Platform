@@ -426,3 +426,19 @@ td.nowrap { white-space: nowrap; }
 .nav-badge { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: #e03c31;
              color: #fff; font-size: .72rem; line-height: 1.3rem; text-align: center; margin-left: .2rem; }
 .card-help { margin-top: .35rem; text-align: right; }
+
+/* --- explanations: diverging bars drawn in HTML (Breakdown Risk) ------------------ */
+.why { display: grid; grid-template-columns: minmax(12rem, 22rem) 1fr 4.5rem; gap: .25rem .6rem;
+       align-items: center; font-size: .86rem; margin: .4rem 0 .8rem; }
+.why .lab { color: var(--ink); }
+.why .lab small { display: block; color: var(--muted); }
+.why .track { position: relative; height: .9rem; background: var(--surface); border-radius: 3px; }
+.why .bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.why .bar.up { left: 50%; background: var(--red); }
+.why .bar.down { right: 50%; background: var(--green); }
+.why .track::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px;
+                     background: var(--line-strong); }
+.why .pts { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+.why.one-sided .bar.up { left: 0; background: var(--blue-mid); }
+.why.one-sided .track::after { display: none; }
+@media (max-width: 720px) { .why { grid-template-columns: 1fr 3.5rem; } .why .track { grid-column: 1 / -1; } }

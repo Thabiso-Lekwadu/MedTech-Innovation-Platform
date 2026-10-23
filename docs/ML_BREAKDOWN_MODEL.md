@@ -162,12 +162,33 @@ each with the reason:
 | Under repair | A breakdown is logged and the repair isn't recorded yet |
 | Not covered | A cooler box or cargo box. These have no compressor to break; how long their ice lasts is covered on the Interruption Simulator |
 
+**The *Main reason* column** names the input that moved each fridge's 30-day
+risk most, with its value and how many percentage points it added (+) or
+took away (−).
+
+**About this model** (just below the list, for everyone who can see the tab)
+explains:
+- what the model is for, and what it uses (no personal information)
+- how each prediction is explained
+- how it was checked, in plain numbers
+- where its data came from, and its limits
+- that people, not the model, make the decisions
+
 **Opening a fridge** (the line under the list) shows:
 * **The four probabilities** again, with the expected time.
 * **How the risk builds over the next 90 days.** The curve rises steeply when
   a failure looks close.
-* **What the model is reading:** the figures behind the prediction, in plain
-  words. These are the average temperature, how far it is holding above or
+* **Why this prediction:** a one-sentence summary ("41% against 2% for a
+  typical appliance; the main reasons it is higher: …"), then bars for the
+  inputs that moved the risk most. Red bars raise it and green bars lower it,
+  in percentage points. Each bar shows this fridge's value next to a typical
+  one. The bars always add up to the whole difference from a typical
+  appliance, and the totals are printed underneath so you can check. *Every
+  input, in plain words* opens a table of all of them, including where each
+  value sits among the fridges the model learned from (section 1.9).
+* **Prediction history:** what the model said about this fridge each time it
+  was scored, with the model version and the main reason at the time.
+* **The figures behind the prediction,** in plain words. These are the average temperature, how far it is holding above or
   below its setpoint, time above or below its limits, how many times and how
   long it left its range, whether its temperature is trending up, whether the
   compressor is cycling differently from its normal, how much data arrived,
@@ -216,6 +237,7 @@ and drift*):
 | Part | Meaning |
 |---|---|
 | In production | The version in use, and whether it was trained on simulated, mixed or field data |
+| What the model relies on | Bars for the inputs the model depends on most overall, measured on held-out data (section 1.9) |
 | Ranking (C-index) | On later data the model never saw, how often it put the fridge that broke down first above the others. 0.5 is a coin toss and 1.0 is perfect; the baseline is shown beside it |
 | Probability error (IBS) | How far its percentages were from what actually happened. Lower is better |
 | Validated on | How many breakdowns, and how many appliances, the model was judged on |
@@ -456,28 +478,39 @@ validation from 10 February 2026 on: 6,162 landmarks, 48 appliances,
 
 | | Model | Life-table baseline |
 |---|---|---|
-| C-index, 7 days | 0.934 | 0.5 |
-| C-index, 30 days | 0.911 | 0.5 |
-| C-index, 90 days | 0.834 | 0.5 |
-| AUC, 30 days | 0.936 | 0.5 |
-| Brier, 30 days | 0.060 | 0.134 |
-| Integrated Brier score | 0.084 | 0.173 |
-| ECE, 30 days | 0.035 | |
+| C-index, 7 days | 0.912 | 0.5 |
+| C-index, 30 days | 0.891 | 0.5 |
+| C-index, 90 days | 0.833 | 0.5 |
+| AUC, 30 days | 0.914 | 0.5 |
+| Brier, 30 days | 0.069 | 0.134 |
+| Integrated Brier score | 0.090 | 0.173 |
+| ECE, 30 days | 0.044 | |
 
 Concordance at 30 days by failure mode, from the same validation run:
 
 | Failure mode | C-index |
 |---|---|
 | compressor | 0.98 |
-| door_seal | 0.92 |
-| thermostat | 0.89 |
-| electrical | **0.51** |
+| door_seal | 0.89 |
+| thermostat | 0.92 |
+| electrical | **0.28** |
 
 **How to read these numbers.** They describe how well the model learns the
 *simulation*, not how it will perform in a clinic, where the signals will be
-weaker and noisier. The electrical result is the honest anchor: a failure
+weaker and noisier. The electrical result is the honest anchor. A failure
 with no thermal precursor can't be predicted from a temperature probe, and
-the model doesn't pretend otherwise. Landmarks from the same appliance
+the model doesn't pretend otherwise. Its score there is below 0.5 because an
+electrical fault strikes an appliance that otherwise looks healthy, so a model
+that is good at spotting wear ranks it low.
+
+**An earlier version scored higher, and that was wrong.** That version
+reported 0.911 at 30 days. The explanations (section 1.9) showed why: humidity
+was the input the model relied on most, because the simulator gave every unit
+its own fixed humidity level. The model was partly recognising *which unit*
+it was looking at, rather than learning what comes before a breakdown. Room
+humidity is now shared across the region, and only door-seal damage moves one
+unit's humidity away from its neighbours'. The figures above are from after
+that fix. Landmarks from the same appliance
 overlap in time, so the effective sample size is closer to the breakdown
 count than to the landmark count, and every report states both.
 
@@ -524,6 +557,89 @@ final fit used (`final_fit.trained_through`).
 * The risk tiers (`high` at 30% or more over 30 days, `elevated` at 10% or
   more) are labels for reading the list. The ranking itself is by
   probability. Both thresholds are settings.
+
+### 1.9 Explainability (also see section 0.4)
+
+Every prediction comes with an explanation computed from the model itself,
+and the model as a whole comes with a ranking of the inputs it relies on.
+
+**Why this appliance, now: baseline Shapley values** (`explain.py`).
+- **How it works.** The appliance's 30-day risk is compared with the risk the
+  model gives a *typical* appliance, meaning every input at its median in the
+  training data. The difference is split among the inputs using the Shapley
+  value. Inputs are switched from typical to this appliance's value in random
+  orders, and each input is credited with the change in risk at the moment it
+  is switched.
+- **The properties that make it auditable:**
+  - *Complete:* the contributions add up exactly to the whole difference.
+    The platform shows both totals, and a property test checks this on 200
+    real appliance-days.
+  - *Null-respecting:* an input at its typical value gets exactly zero.
+  - *Reproducible:* the random orders are seeded from the appliance and the
+    model version, so the same prediction always gets the same explanation.
+- **How it's shown.**
+  - Each input is given in plain words, with its unit.
+  - It's placed against the training data ("higher than 95% of appliances").
+  - It's shown as percentage points of 30-day risk, with red bars where it
+    raises the risk and green where it lowers it.
+  - A one-sentence summary names the main reasons.
+- **Where it's shown.** In the appliance detail, beside a CSV prediction, and
+  as the *Main reason* column of the ranked list.
+
+**What the model relies on: permutation importance.** Measured at training
+time on the held-out validation data. It is how much the 30-day ranking
+(concordance) worsens when one input is shuffled between appliances. It is
+written into the model card (`explainability.global_importance`) and shown in
+the model panel. It is also how the humidity flaw described in section 1.6
+was found.
+
+**A record of what was said.** Every scoring writes each appliance's
+prediction, model version, summary and main factors to the store
+(`ml_prediction`), so "what did the model say about this fridge on that day,
+and why?" can be answered later. That answer is the explanation recorded at
+the time, not one recomputed from a newer model. It is shown as *Prediction
+history* in the appliance detail, and at `GET /v1/ml/predictions/{id}/history`.
+
+**What is explained to every user.** The *About this model* panel on the tab
+is visible to every user of the tab, not only administrators. It covers:
+- what the model is for
+- what it uses (and that it uses no personal information)
+- how each prediction is explained
+- how it was checked, in plain numbers
+- where its data came from
+- its limits
+- who decides
+
+### 1.10 POPIA
+
+*This is the design position, not legal advice; the Information Officer should
+confirm it (as for `docs/POPIA.md`).*
+
+* **No personal information goes into the model.** Its inputs are:
+  - temperature and humidity readings
+  - the kind of appliance
+  - breakdown and repair dates
+
+  The breakdown log's *reported by* and *note* fields are personal
+  information. They are stored with the record but are never an input, and
+  the model card says so (`inputs_personal_information: false`). The note and
+  reported-by fields refuse South African ID numbers, like every other free
+  text field on the platform.
+* **No automated decision about a person (s71).** Section 71 protects people
+  from decisions with legal or substantial effect that are based solely on
+  automated processing profiling *them*. This model profiles appliances, and
+  it makes no decision at all. People decide what to repair, replace or move.
+  Decisions about stock stay with the deterministic potency model and the
+  Guidance tab.
+* **Purpose limitation (s13, s15).** Some inputs, such as door-opening
+  excursions, partly reflect how staff use a fridge. The model's purpose is
+  maintenance planning. **It must not be used to judge staff performance**,
+  which would be further processing incompatible with that purpose. The
+  platform shows no per-person view of it.
+* **Openness and accountability (s8, s17, s18).** The model card, the
+  per-prediction explanations, the prediction history, and the audit trail of
+  every breakdown logged, upload, retrain and rollback together let the
+  organisation show what the model did and why.
 
 ---
 
@@ -700,7 +816,8 @@ Training uses everything in the installation's own store.
 | `GET /v1/ml/models/{version}` | One version's registry entry and card |
 | `POST /v1/ml/models/{version}/promote` | Put a version into production; body `{"reason": "…"}` is required |
 | `GET /v1/ml/predictions?tier=high&limit=100` | The facility's appliances ranked by 30-day risk |
-| `GET /v1/ml/predictions/{asset_id}` | One appliance: probabilities, survival curve, the feature values used, its breakdown log |
+| `GET /v1/ml/predictions/{asset_id}` | One appliance: probabilities, survival curve, the feature values used, **its full explanation** (section 1.9), its breakdown log |
+| `GET /v1/ml/predictions/{asset_id}/history` | Every prediction recorded for the appliance, newest first, with model version, summary and main factors |
 | `POST /v1/ml/predict` | Predict from readings supplied in the request, for an appliance this installation does not monitor |
 | `POST /v1/ml/retrain?wait=false` | Run the pipeline now (202 and run in the background, or wait for the result) |
 | `GET /v1/ml/runs` | Pipeline run history |
@@ -794,10 +911,10 @@ ignored.
     renamed from "AI Advisory" to **Guidance**.
 * **Added:**
   - `lib/breakdown/` (config, preprocess, simulate, features, dataset, model,
-    evaluation, drift, registry, pipeline, service)
+    evaluation, drift, explain, registry, pipeline, service)
   - `pipelines/breakdown_model/` and the `coldproof-ml` command
   - the `/v1/ml/*` and `/v1/maintenance/*` routes
-  - store schema v7 with the `breakdown`, `ml_run` and `ml_drift` tables
+  - store schema v7 with the `breakdown`, `ml_run`, `ml_drift` and `ml_prediction` tables
   - `scikit-learn`, `scipy` and `joblib` as dependencies
 
 ## References
@@ -805,11 +922,19 @@ ignored.
 * Graf, E., Schmoor, C., Sauerbrei, W., Schumacher, M. (1999). Assessment and
   comparison of prognostic classification schemes for survival data.
   *Statistics in Medicine* 18, 2529–2545.
+* Breiman, L. (2001). Random forests. *Machine Learning* 45, 5–32 (permutation
+  importance).
+* Fisher, A., Rudin, C., Dominici, F. (2019). All models are wrong, but many are
+  useful: learning a variable's importance by studying an entire class of
+  prediction models simultaneously. *Journal of Machine Learning Research* 20, 1–81.
 * Harrell, F. E., Califf, R. M., Pryor, D. B., Lee, K. L., Rosati, R. A. (1982).
   Evaluating the yield of medical tests. *JAMA* 247, 2543–2546.
 * Saxena, A., Goebel, K., Simon, D., Eklund, N. (2008). Damage propagation
   modeling for aircraft engine run-to-failure simulation (C-MAPSS).
   *International Conference on Prognostics and Health Management.*
+* Sundararajan, M., Najmi, A. (2020). The many Shapley values for model
+  explanation. *Proceedings of the 37th International Conference on Machine
+  Learning*, PMLR 119, 9269–9278.
 * Tutz, G., Schmid, M. (2016). *Modeling Discrete Time-to-Event Data.* Springer.
 * van Houwelingen, H. C. (2007). Dynamic prediction by landmarking in event
   history analysis. *Scandinavian Journal of Statistics* 34, 70–85.

@@ -31,7 +31,23 @@ ASSET = {
 ML_PREDICTION = {"asset_id": "TEST-FRIDGE-01", "kind": "domestic_refrigerator", "status": "ok",
                  "p_7d": 0.05, "p_30d": 0.41, "p_90d": 0.85, "median_days": 37.0,
                  "rmst_days": 51.0, "tier": "high", "coverage_7d": 0.98,
-                 "as_of": "2026-10-18T10:00:00+00:00", "model_version": "v0002"}
+                 "as_of": "2026-10-18T10:00:00+00:00", "model_version": "v0002",
+                 "why": "The model puts this appliance's chance of a breakdown in the next 30 days "
+                        "at 41.0%, against 2.0% for a typical appliance.",
+                 "top_factors": [{"label": "Time above its upper limit, last 7 days",
+                                  "value": "12%", "points": 21.5}]}
+ML_EXPLANATION = {
+    "method": "baseline_shapley_permutation", "method_text": "Compared with a typical appliance.",
+    "typical_risk": 0.02, "risk": 0.41, "difference": 0.39, "sum_of_contributions": 0.39,
+    "summary": "The model puts this appliance's chance of a breakdown in the next 30 days at "
+               "41.0%, against 2.0% for a typical appliance. The main reasons it is higher: "
+               "time above its upper limit, last 7 days.",
+    "all": [{"feature": "frac_above_7d", "label": "Time above its upper limit, last 7 days",
+             "value_text": "12%", "typical_text": "2.0%", "where_text": "higher than 95% of appliances",
+             "percentile": 95.0, "contribution": 0.30},
+            {"feature": "days_since_repair", "label": "Days since installed or last repaired",
+             "value_text": "40 days", "typical_text": "81 days", "where_text": "lower than 70% of appliances",
+             "percentile": 30.0, "contribution": -0.04}]}
 
 
 class FakeService:
@@ -98,7 +114,12 @@ class FakeService:
                 {"day": d, "survival": 1 - p, "p_breakdown": p}
                 for d, p in ((0, 0), (7, .05), (14, .12), (30, .41), (60, .7), (90, .85))],
                 features={"temp_mean_7d": 7.2, "frac_above_7d": 0.12, "excursions_30d": 9.0},
-                breakdowns=[])
+                explanation=ML_EXPLANATION, breakdowns=[])
+        if path == "/v1/ml/predictions/TEST-FRIDGE-01/history":
+            return {"asset_id": "TEST-FRIDGE-01", "history": [
+                {"scored_at": "2026-10-18T10:00:00+00:00", "model_version": "v0002",
+                 "status": "ok", "p_30d": 0.41, "tier": "high",
+                 "top_factors": ML_PREDICTION["top_factors"]}]}
         if path == "/v1/maintenance/breakdowns" and method == "GET":
             return {"count": 1, "breakdowns": [{"id": 1, "asset_id": "TEST-FRIDGE-01",
                                                 "occurred_at": "2026-10-01T06:00:00+00:00",
@@ -111,10 +132,20 @@ class FakeService:
         if path == "/v1/ml/predict":
             return dict(ML_PREDICTION, survival_curve=[{"day": 0, "p_breakdown": 0},
                                                        {"day": 30, "p_breakdown": .4}],
+                        explanation=ML_EXPLANATION,
                         data_quality={"received": 3, "kept": 2,
                                       "quarantined": {"out_of_range": 1}})
         if path == "/v1/ml/model":
-            return {"version": "v0002", "provenance": {"label": "simulated"},
+            return {"version": "v0002", "provenance": {"label": "simulated", "rule": "Rule."},
+                    "intended_use": "Ranks appliances by breakdown risk.",
+                    "limitations": ["It sees only what the probe sees."],
+                    "explainability": {
+                        "inputs_note": "No information about any person is used.",
+                        "local_method_text": "Baseline Shapley values.",
+                        "global_method_text": "Permutation importance.",
+                        "global_importance": [{"feature": "frac_above_7d",
+                                               "label": "Time above its upper limit, last 7 days",
+                                               "importance": 0.08}]},
                     "metrics": {"candidate": {"c_index": 0.91, "integrated_brier": 0.084,
                                               "breakdowns": 32, "appliances": 48},
                                 "baseline": {"c_index": 0.5, "integrated_brier": 0.173}},

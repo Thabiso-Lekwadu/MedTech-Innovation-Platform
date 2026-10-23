@@ -132,6 +132,7 @@ from coldproof_sa.lib.storage_risk import (
     triage_assets,
 )
 from coldproof_sa.lib.validation import run_suite, to_markdown
+from coldproof_sa.lib.breakdown import explain as ml_explain
 from coldproof_sa.lib.breakdown import pipeline as ml_pipeline
 from coldproof_sa.lib.breakdown.config import (
     ELIGIBLE_KINDS as ML_ELIGIBLE_KINDS,
@@ -6726,7 +6727,7 @@ def ml_predictions(tier: str | None = Query(None, pattern="^(high|elevated|low)$
 def ml_prediction(asset_id: str):
     """One appliance: probabilities, survival curve, the features behind them."""
     _visible_state(asset_id)
-    model, card, _ = _ml_production_or_503()
+    model, card, reference = _ml_production_or_503()
     preds = _ml_predictions_or_503()
     match = preds[preds["asset_id"] == asset_id]
     if match.empty:
@@ -6737,16 +6738,40 @@ def ml_prediction(asset_id: str):
         raise HTTPException(404, f"No prediction for '{asset_id}'.")
     out = _clean_record(match.iloc[0].to_dict())
     feats = ml_service().state.features
-    curve, used = None, None
+    curve, used, explanation = None, None, None
     if out.get("status") in ("ok", "stale") and feats is not None:
         latest = feats[feats["asset_id"] == asset_id].sort_values("landmark_at").tail(1)
         if len(latest):
             curve = ml_pipeline.survival_curve(model, latest, ML_CONFIG)
             used = _clean_record({f: latest.iloc[0][f] for f in card.get("features", [])})
-    return {**out, "survival_curve": curve, "features": used,
+            explanation = _json_safe(ml_explain.explain_prediction(
+                model, latest.iloc[0].to_dict(), reference, ML_CONFIG, asset_id=asset_id,
+                version=card.get("version")))
+    return {**out, "survival_curve": curve, "features": used, "explanation": explanation,
             "model_version": card.get("version"),
             "provenance_note": _provenance_note(card),
             "breakdowns": _db().breakdowns(asset_id=asset_id)}
+
+
+def _json_safe(obj):
+    """Nested explanation dicts with numpy scalars and NaN made JSON-safe."""
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    if hasattr(obj, "item") and not isinstance(obj, (str, bytes)):
+        obj = obj.item()
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
+    return obj
+
+
+@app.get("/v1/ml/predictions/{asset_id}/history")
+def ml_prediction_history(asset_id: str, limit: int = Query(200, ge=1, le=5000)):
+    """Every prediction the model made for this appliance, newest first, with
+    the model version and the inputs that moved it most at the time."""
+    _visible_state(asset_id)
+    return {"asset_id": asset_id, "history": _db().prediction_history(asset_id, limit=limit)}
 
 
 class ReadingPoint(BaseModel):
@@ -6772,7 +6797,7 @@ def ml_predict(body: PredictIn):
     The readings go through the same cleaning and features as the monitored
     estate, so the answer is the one the model would give if it were.
     """
-    model, card, _ = _ml_production_or_503()
+    model, card, reference = _ml_production_or_503()
     if body.kind not in ML_ELIGIBLE_KINDS:
         raise HTTPException(422, f"'{body.kind}' has no mechanism to break down. Covered: "
                                  f"{', '.join(ML_ELIGIBLE_KINDS)}.")
@@ -6786,14 +6811,18 @@ def ml_predict(body: PredictIn):
     bds = [dict(b, asset_id=aid) for b in body.breakdowns]
     feats = build_features(cleaned.grid, [appliance], bds, ML_CONFIG)
     preds = ml_pipeline.score_latest(model, card, feats, [appliance], ML_CONFIG,
-                                     stale_days=float("inf"))
+                                     stale_days=float("inf"), reference=reference)
     out = _clean_record(preds.iloc[0].to_dict())
     out.pop("asset_id", None)
-    curve = None
+    curve, explanation = None, None
     if out.get("status") == "ok":
-        curve = ml_pipeline.survival_curve(
-            model, feats.sort_values("landmark_at").tail(1), ML_CONFIG)
-    return {**out, "survival_curve": curve, "model_version": card.get("version"),
+        latest = feats.sort_values("landmark_at").tail(1)
+        curve = ml_pipeline.survival_curve(model, latest, ML_CONFIG)
+        explanation = _json_safe(ml_explain.explain_prediction(
+            model, latest.iloc[0].to_dict(), reference, ML_CONFIG, asset_id="REQUEST",
+            version=card.get("version")))
+    return {**out, "survival_curve": curve, "explanation": explanation,
+            "model_version": card.get("version"),
             "provenance_note": _provenance_note(card),
             "data_quality": {k: cleaned.report.get(k) for k in (
                 "received", "kept", "quarantined", "repaired", "blanked", "flags",

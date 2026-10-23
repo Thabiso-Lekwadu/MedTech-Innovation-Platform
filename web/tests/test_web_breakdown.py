@@ -32,7 +32,10 @@ def test_managers_see_the_ranked_list_and_the_simulation_warning(as_role, servic
 def test_detail_explains_the_prediction(as_role, service):
     client, _ = as_role(MANAGER)
     html = client.get(reverse("portal:breakdown_detail", args=["TEST-FRIDGE-01"])).content.decode()
-    assert "Average temperature, last 7 days" in html and "12.00 %" in html
+    assert "Why this prediction" in html and "The main reasons it is higher" in html
+    assert "+30.0" in html and "-4.0" in html                  # contributions, in points
+    assert "higher than 95% of appliances" in html
+    assert "Prediction history" in html and "v0002" in html
     assert "uchart" in html or "<figure" in html                # the survival curve
     assert client.get(reverse("portal:breakdown_detail", args=["bad id!"])).status_code == 404
 
@@ -108,3 +111,39 @@ def test_before_the_first_model_the_page_says_it_is_training(as_role, service):
     client, _ = as_role(MANAGER)
     html = client.get(reverse("portal:breakdown")).content.decode()
     assert "The first model is being trained" in html
+
+
+@pytest.mark.django_db
+def test_every_viewer_can_read_what_the_model_uses_and_its_limits(as_role, service):
+    client, _ = as_role(MANAGER)
+    html = client.get(reverse("portal:breakdown")).content.decode()
+    assert "About this model" in html and "No information about any person is used" in html
+    assert "It sees only what the probe sees." in html and "Who decides" in html
+    assert "Main reason" in html and "+21.5 pts" in html
+
+
+@pytest.mark.django_db
+def test_uploaded_predictions_are_explained_too(as_role, service):
+    client, _ = as_role(MANAGER)
+    csv = b"measured_at,temp_c\n2026-10-01T00:00:00+02:00,5.1\n"
+    r = client.post(reverse("portal:breakdown_predict"), {
+        "kind": "domestic_refrigerator",
+        "readings": SimpleUploadedFile("fridge.csv", csv, content_type="text/csv")})
+    assert b"Why this prediction" in r.content
+
+
+@pytest.mark.django_db
+def test_administrators_see_what_the_model_relies_on(as_role, service):
+    client, _ = as_role(ADMINISTRATOR)
+    panel = client.get(reverse("portal:ml_model")).content.decode()
+    assert "What the model relies on" in panel and "0.080" in panel
+
+
+@pytest.mark.django_db
+def test_an_id_number_in_a_breakdown_note_is_refused(as_role, service):
+    client, _ = as_role(MANAGER)
+    r = client.post(reverse("portal:breakdown_record"), {
+        "asset_id": "TEST-FRIDGE-01", "occurred_at": "2026-10-17T08:00",
+        "failure_mode": "compressor", "note": "reported by 8001015009087"})
+    assert b"Not recorded" in r.content
+    assert not [c for c in service.calls if c[1] == "/v1/maintenance/breakdowns" and c[0] == "POST"]

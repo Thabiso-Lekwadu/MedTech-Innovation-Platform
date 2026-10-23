@@ -1,0 +1,23 @@
+{% load cp %}
+{% if ex %}
+<h4>Why this prediction</h4>
+<p class="lead">{{ ex.summary }}</p>
+{% if why_rows %}
+<div class="why" role="table" aria-label="What moved the 30-day risk, in percentage points">
+{% for r in why_rows %}
+  <div class="lab" role="cell">{{ r.label }}<small>{{ r.value_text }} · typical {{ r.typical_text }}</small></div>
+  <div class="track" role="cell" aria-hidden="true"><div class="bar {{ r.side }}" style="width: {{ r.half }}%"></div></div>
+  <div class="pts" role="cell">{% if r.points > 0 %}+{% endif %}{{ r.points|num:1 }}</div>
+{% endfor %}
+</div>
+<p class="caption"><span class="tag bad">red</span> raises the risk, <span class="tag ok">green</span> lowers it, in percentage points of 30-day risk. {{ ex.method_text }} Typical appliance: {{ ex.typical_risk|pct:1 }} · this appliance: {{ ex.risk|pct:1 }} · difference explained: {{ ex.sum_of_contributions|mul:100|num:1 }} of {{ ex.difference|mul:100|num:1 }} points.</p>
+{% endif %}
+<details class="expander tight"><summary>Every input, in plain words</summary><div class="body">
+<div class="table-scroll"><table class="data"><thead><tr><th>Input</th><th>This appliance</th><th>Typical</th><th>Where it sits</th><th>Effect on 30-day risk</th></tr></thead><tbody>
+{% for d in ex.all %}<tr><td>{{ d.label }}</td><td>{{ d.value_text }}</td><td>{{ d.typical_text }}</td>
+<td class="small">{{ d.where_text }}</td>
+<td>{% if d.contribution > 0 %}+{% endif %}{{ d.contribution|mul:100|num:1 }} points</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="caption">"Where it sits" compares this appliance with the appliances the model learned from. The inputs are appliance readings only; no information about any person is used.</p>
+</div></details>
+{% endif %}
