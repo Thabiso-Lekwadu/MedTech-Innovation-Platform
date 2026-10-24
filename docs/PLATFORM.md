@@ -155,13 +155,24 @@ password change). Sign-in is the only page open without an account.
   be edited around the matrix, and a second management surface is one more
   thing to secure.
 
-**Live panels and the audit trail.** Opening a tab, or one appliance's page,
-writes a `view` entry. The five-second refresh of a panel that is already open
-does not. Otherwise every open monitor would write 17,000 entries a day and bury
-the entries that matter. Every change a person makes is recorded as its own
-action (`stock_in`, `stock_out`, `appliance_registered`, `appliance_purged`,
-`simulator_started`, `simulation_run`, `trip_evaluated`, `consignment_sealed`
-and so on), and every download is recorded as `export`.
+**What the audit trail records, and what it does not.** It records what an
+auditor needs: sign-ins, sign-outs and failures; refused access
+(`access_denied`); every change to accounts, roles, permissions and settings;
+every action on the cold chain (`stock_in`, `stock_out`, `appliance_registered`,
+`appliance_purged`, `simulator_started`, `simulation_run`, `trip_evaluated`,
+`consignment_sealed` and so on); every signed decision; every download
+(`export`); and every time someone opens **other people's personal
+information** (`personal_data_accessed`): the Users page, the Audit Trail
+itself, and the accounts, privacy, training, action-request and audit tables in
+the Data browser (POPIA sections 14 and 19). One look counts once: a reload or a
+page turn within 30 minutes is not a new access, a new search of the trail is.
+
+Moving between ordinary pages is **not** recorded. Opening the Cold Chain
+Monitor or a fridge's page shows no one's personal information and proves
+nothing, and until October 2026 those `view` entries were over half of the
+trail, burying the entries that matter. Entries written before that change stay
+in the chain (it is append-only; removing them would break it). The Audit Trail
+hides them unless *Include old page-opening entries* is ticked.
 
 **Manager training gate.** The first time a Manager opens Interruption
 Simulation or Dispatch, they must confirm they have been trained on it. The
@@ -228,7 +239,7 @@ Every panel of the retired Streamlit console (`app/dashboard.py`, removed on
 | `seq` | bigint, unique | Position in the chain, 1, 2, 3 and so on with no gaps |
 | `ts` | timestamp (UTC) | When it happened |
 | `actor_id`, `actor_username`, `actor_role` | | Who. Empty for anonymous events such as a failed sign-in with an unknown name |
-| `action` | text, fixed list | `login`, `login_failed`, `logout`, `account_locked`, `session_expired`, `mfa_enrolled`, `mfa_verified`, `mfa_failed`, `mfa_reset`, `password_changed`, `view`, `access_denied`, `training_acknowledged`, `advisory_requested`, `export`, `user_created`, `user_updated`, `role_changed`, `user_unlocked`, `user_deactivated`, `user_reactivated`, `config_changed`, `chain_verified` |
+| `action` | text, fixed list | `login`, `login_failed`, `logout`, `account_locked`, `session_expired`, `mfa_enrolled`, `mfa_verified`, `mfa_failed`, `mfa_reset`, `password_changed`, `access_denied`, `personal_data_accessed`, `training_acknowledged`, `advisory_requested`, `export`, `user_created`, `user_updated`, `role_changed`, `user_unlocked`, `user_deactivated`, `user_reactivated`, `config_changed`, `chain_verified`, and one per cold-chain, decision and privacy action (the full list is `ACTIONS` in `web/audit/service.py`). `view` (a page opened) appears only in entries written before October 2026 |
 | `outcome` | `success`, `failure`, `denied` | |
 | `target_type`, `target_id` | | What was acted on, for example `monitor` and `JOZ-FRIDGE-03` |
 | `ip`, `user_agent` | | From where. The client address is taken from the connection, not from `X-Forwarded-For`, unless `COLDPROOF_WEB_TRUST_PROXY=1` is set behind a proxy that writes it |

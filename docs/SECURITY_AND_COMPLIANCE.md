@@ -159,8 +159,11 @@ deployment is scoped work we have not done.
 ## People and accountability (the platform)
 
 Who did what is now recorded, not assumed. Every sign-in, failed sign-in,
-sign-out, page view, explanation request, export, role change and account change
-goes into an append-only audit trail. Each entry is hash-chained to the one
+sign-out, refused access, change to accounts, roles and settings, action on the
+cold chain, signed decision, export, and every opening of other people's
+personal information goes into an append-only audit trail. Ordinary page
+navigation is not recorded: it proves nothing and buried what does
+(`docs/PLATFORM.md`, section 3). Each entry is hash-chained to the one
 before it with the same construction as the custody record, and signed with a
 key that is not stored in the database. Database triggers refuse edits and
 deletions. A one-click check reports the first entry that does not verify.
