@@ -101,7 +101,7 @@ from typing import Any, Iterable, Sequence
 
 logger = logging.getLogger("coldproof.store")
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 # How close a real reading has to be to a forecast's target time to count as the
 # observation of that forecast. A five-minute logger will rarely land exactly on
@@ -465,6 +465,42 @@ _DDL.append("""
     )
 """)
 
+# Schema v8: what surrounds each appliance.
+#
+# The digital twin's physics is driven by the gap between the load and the air
+# AROUND the appliance. Until v8 that air temperature was the outdoor weather
+# at the clinic's coordinates, which can be 5-10 degC from the room a fridge
+# actually stands in. A room sensor measures it; its node can also report
+# whether mains power is present, which is the only way to know when cooling
+# stopped, and so the only way to measure an ice-lined fridge's latent reserve
+# (its temperature is flat while the ice melts, exactly as when it is running).
+_DDL += [
+    """
+    CREATE TABLE IF NOT EXISTS room_sensor (
+        room_id      TEXT PRIMARY KEY,
+        facility_id  TEXT NOT NULL,
+        name         TEXT,
+        sensor       TEXT,
+        created_at   TEXT NOT NULL,
+        updated_at   TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS room_reading (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id       TEXT NOT NULL,
+        measured_at   TEXT NOT NULL,
+        received_at   TEXT NOT NULL,
+        ambient_c     REAL,
+        mains_power   INTEGER,
+        probe_origin  TEXT NOT NULL,
+        sensor        TEXT,
+        UNIQUE (room_id, measured_at)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS room_reading_time ON room_reading (room_id, measured_at)",
+]
+
 # Additive migrations for databases created under an earlier schema version.
 # Each is applied on every open and ignored when the column is already there,
 # so upgrading is a matter of starting the service against the existing file.
@@ -491,6 +527,14 @@ _COLUMN_MIGRATIONS = [
     # column existed): "if cooling stopped now", a counterfactual that is not
     # accuracy evidence when cooling did not stop.
     "ALTER TABLE forecast ADD COLUMN kind TEXT",
+    # v8. The room sensor this appliance stands beside (NULL: the facility's
+    # only room sensor if it has exactly one, otherwise none).
+    "ALTER TABLE appliance ADD COLUMN room_id TEXT",
+    # v8. A probe node with a second, external probe reports the air around
+    # the appliance with each reading, and a node with a mains-sense input
+    # reports whether power is present (1/0). NULL: not measured.
+    "ALTER TABLE reading ADD COLUMN ambient_c REAL",
+    "ALTER TABLE reading ADD COLUMN mains_power INTEGER",
 ]
 
 
@@ -607,12 +651,12 @@ class ColdProofStore:
             INSERT INTO appliance (asset_id, facility_id, kind, product_key,
                 k_per_hour, latent_reserve_hours, setpoint_c, alarm_min_c,
                 alarm_max_c, appliance_model, sensor_key, doses, vials,
-                doses_are_estimated, registered_by, products_allowed,
+                doses_are_estimated, registered_by, products_allowed, room_id,
                 created_at, updated_at)
             VALUES (:asset_id, :facility_id, :kind, :product_key, :k_per_hour,
                 :latent_reserve_hours, :setpoint_c, :alarm_min_c, :alarm_max_c,
                 :appliance_model, :sensor_key, :doses, :vials,
-                :doses_are_estimated, :registered_by, :products_allowed,
+                :doses_are_estimated, :registered_by, :products_allowed, :room_id,
                 :created_at, :updated_at)
             ON CONFLICT (asset_id) DO UPDATE SET
                 -- COALESCE, not plain assignment. A caller that passes a
@@ -640,6 +684,7 @@ class ColdProofStore:
                 products_allowed = COALESCE(excluded.products_allowed,
                                             appliance.products_allowed),
                 vials = COALESCE(excluded.vials, appliance.vials),
+                room_id = COALESCE(excluded.room_id, appliance.room_id),
                 doses_are_estimated = excluded.doses_are_estimated,
                 -- An operator's edit is never demoted back to configuration by
                 -- the start-up mirror.
@@ -667,6 +712,7 @@ class ColdProofStore:
                 "registered_by": record.get("registered_by"),
                 "products_allowed": (json.dumps(record["products_allowed"])
                                      if record.get("products_allowed") else None),
+                "room_id": record.get("room_id") or None,
                 "created_at": now, "updated_at": now,
             })
 
@@ -860,14 +906,18 @@ class ColdProofStore:
     def record_reading(self, asset_id: str, measured_at: str, temp_c: float,
                        probe_origin: str, humidity_pct: float | None = None,
                        sensor: str | None = None,
-                       received_at: str | None = None) -> bool:
+                       received_at: str | None = None,
+                       ambient_c: float | None = None,
+                       mains_power: bool | None = None) -> bool:
         """Append one reading. Returns False if it was a duplicate replay."""
         cursor = self.conn.execute(
             "INSERT OR IGNORE INTO reading (asset_id, measured_at, received_at,"
-            " temp_c, humidity_pct, probe_origin, sensor)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            " temp_c, humidity_pct, probe_origin, sensor, ambient_c, mains_power)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (asset_id, measured_at, received_at or _now_iso(), float(temp_c),
-             humidity_pct, probe_origin or "unknown", sensor))
+             humidity_pct, probe_origin or "unknown", sensor,
+             None if ambient_c is None else float(ambient_c),
+             None if mains_power is None else int(bool(mains_power))))
         return cursor.rowcount > 0
 
     def record_readings(self, rows: Iterable[dict]) -> int:
@@ -875,7 +925,9 @@ class ColdProofStore:
         payload = [(r["asset_id"], r["measured_at"],
                     r.get("received_at") or _now_iso(), float(r["temp_c"]),
                     r.get("humidity_pct"), r.get("probe_origin") or "unknown",
-                    r.get("sensor")) for r in rows]
+                    r.get("sensor"), r.get("ambient_c"),
+                    None if r.get("mains_power") is None else int(bool(r["mains_power"])))
+                   for r in rows]
         if not payload:
             return 0
         conn = self.conn
@@ -883,8 +935,9 @@ class ColdProofStore:
         try:
             cursor = conn.executemany(
                 "INSERT OR IGNORE INTO reading (asset_id, measured_at,"
-                " received_at, temp_c, humidity_pct, probe_origin, sensor)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)", payload)
+                " received_at, temp_c, humidity_pct, probe_origin, sensor,"
+                " ambient_c, mains_power)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", payload)
             inserted = cursor.rowcount
             conn.execute("COMMIT")
         except Exception:
@@ -917,6 +970,90 @@ class ColdProofStore:
             "SELECT * FROM reading WHERE asset_id = ? AND measured_at < ?"
             " ORDER BY measured_at DESC LIMIT 1", (asset_id, before_iso)).fetchone()
         return dict(row) if row else None
+
+    # -- rooms: the air around the appliances, and mains power ---------
+    def upsert_room(self, room_id: str, facility_id: str, name: str = "",
+                    sensor: str | None = None) -> None:
+        now = _now_iso()
+        self.conn.execute(
+            "INSERT INTO room_sensor (room_id, facility_id, name, sensor, created_at,"
+            " updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (room_id) DO UPDATE SET"
+            " facility_id = excluded.facility_id, name = COALESCE(NULLIF(excluded.name, ''),"
+            " room_sensor.name), sensor = COALESCE(excluded.sensor, room_sensor.sensor),"
+            " updated_at = excluded.updated_at",
+            (room_id, facility_id, name or "", sensor, now, now))
+
+    def rooms(self, facility_id: str | None = None) -> list[dict]:
+        if facility_id:
+            rows = self.conn.execute("SELECT * FROM room_sensor WHERE facility_id = ?"
+                                     " ORDER BY room_id", (facility_id,))
+        else:
+            rows = self.conn.execute("SELECT * FROM room_sensor ORDER BY facility_id, room_id")
+        return [dict(r) for r in rows]
+
+    def room(self, room_id: str) -> dict | None:
+        row = self.conn.execute("SELECT * FROM room_sensor WHERE room_id = ?",
+                                (room_id,)).fetchone()
+        return dict(row) if row else None
+
+    def record_room_reading(self, room_id: str, measured_at: str,
+                            ambient_c: float | None, mains_power: bool | None,
+                            probe_origin: str, sensor: str | None = None) -> bool:
+        cursor = self.conn.execute(
+            "INSERT OR IGNORE INTO room_reading (room_id, measured_at, received_at,"
+            " ambient_c, mains_power, probe_origin, sensor) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (room_id, measured_at, _now_iso(),
+             None if ambient_c is None else float(ambient_c),
+             None if mains_power is None else int(bool(mains_power)),
+             probe_origin or "unknown", sensor))
+        return cursor.rowcount > 0
+
+    def room_readings(self, room_id: str, since: str | None = None,
+                      until: str | None = None, limit: int = 20000) -> list[dict]:
+        """Oldest first, by measurement time."""
+        clause, params = "", [room_id]
+        if since:
+            clause += " AND measured_at >= ?"
+            params.append(since)
+        if until:
+            clause += " AND measured_at <= ?"
+            params.append(until)
+        params.append(limit)
+        return [dict(r) for r in self.conn.execute(
+            "SELECT * FROM (SELECT * FROM room_reading WHERE room_id = ?" + clause +
+            " ORDER BY measured_at DESC LIMIT ?) ORDER BY measured_at ASC", params)]
+
+    def surroundings(self, asset_id: str, room_id: str | None,
+                     since: str | None = None, until: str | None = None,
+                     limit: int = 20000) -> list[dict]:
+        """Everything measured about an appliance's surroundings, oldest first:
+        `measured_at`, `ambient_c` (or None), `mains_power` (True/False/None),
+        `probe_origin` and `via` ('appliance_node' or 'room_sensor')."""
+        out = []
+        clause, params = "", [asset_id]
+        if since:
+            clause += " AND measured_at >= ?"
+            params.append(since)
+        if until:
+            clause += " AND measured_at <= ?"
+            params.append(until)
+        params.append(limit)
+        for r in self.conn.execute(
+                "SELECT measured_at, ambient_c, mains_power, probe_origin FROM reading"
+                " WHERE asset_id = ? AND (ambient_c IS NOT NULL OR mains_power IS NOT NULL)"
+                + clause + " ORDER BY measured_at DESC LIMIT ?", params):
+            out.append({**dict(r), "via": "appliance_node"})
+        if room_id:
+            for r in self.room_readings(room_id, since, until, limit):
+                out.append({"measured_at": r["measured_at"], "ambient_c": r["ambient_c"],
+                            "mains_power": r["mains_power"], "probe_origin": r["probe_origin"],
+                            "via": "room_sensor"})
+        for r in out:
+            if r["mains_power"] is not None:
+                r["mains_power"] = bool(r["mains_power"])
+        out.sort(key=lambda r: (_parse_iso(r["measured_at"]) or datetime.min.replace(
+            tzinfo=timezone.utc)))
+        return out
 
     def reading_counts(self) -> dict[str, int]:
         return {r["asset_id"]: r["n"] for r in self.conn.execute(

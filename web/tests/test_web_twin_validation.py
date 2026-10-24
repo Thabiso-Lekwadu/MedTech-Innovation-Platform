@@ -37,3 +37,16 @@ def test_a_twin_whose_model_does_not_fit_says_so(as_role, service):
     client, _ = as_role(ADMINISTRATOR)
     html = client.get(reverse("portal:twin")).content.decode()
     assert "does not fit this appliance well" in html and "Not yet validated" in html
+
+
+@pytest.mark.django_db
+def test_each_twin_shows_whether_its_latent_reserve_is_measured(as_role, service):
+    learned = dict(TWIN, latent_reserve={
+        "value_hours": 22.4, "ci95_low_hours": 18.1, "ci95_high_hours": 27.0,
+        "status": "measured", "reference_ambient_c": 43.0,
+        "note": "Learned: measured in 3 power cuts."})
+    service.twins = {"count": 1, "field_calibrated": 1, "degrading": [], "twins": [learned]}
+    client, _ = as_role(ADMINISTRATOR)
+    html = client.get(reverse("portal:twin")).content.decode()
+    assert "Latent reserve" in html and "22.4 h at 43 °C" in html
+    assert "18.1 to 27.0 h" in html and "measured in 3 power cuts" in html

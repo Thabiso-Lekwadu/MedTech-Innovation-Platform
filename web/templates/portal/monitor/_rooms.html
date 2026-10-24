@@ -1,0 +1,23 @@
+{% load cp %}
+<h4>Room sensors</h4>
+<p class="caption">A room sensor measures the air in a room where appliances stand, and can report whether mains power is present. The air temperature drives every margin; the power signal is how each fridge's latent reserve is measured. Without one, the outdoor weather is used and labelled as such. Build and wiring: <code>docs/HOSPITAL_DEPLOYMENT_GUIDE.md</code>.</p>
+{% if result %}<div class="callout {{ result.0 }}">{{ result.1 }}</div>{% endif %}
+{% if load_error %}<div class="callout error">{{ load_error }}</div>{% endif %}
+{% if not facility %}<div class="callout info">Set this installation's reference place on the System tab first.</div>
+{% else %}
+{% if rooms %}
+<table class="data"><thead><tr><th>Room sensor</th><th>Name</th><th>Latest reading</th><th>Appliances using it</th></tr></thead><tbody>
+{% for r in rooms %}<tr><td><code>{{ r.room_id }}</code></td><td>{{ r.name|default:"" }}</td>
+<td>{% if r.latest %}{% if r.latest.ambient_c is not None %}{{ r.latest.ambient_c|num:1 }} °C{% endif %}{% if r.latest.mains_power is not None %} · mains {% if r.latest.mains_power %}on{% else %}<strong>off</strong>{% endif %}{% endif %} <span class="muted">({{ r.latest.measured_at }})</span>{% else %}<span class="muted">no reading yet</span>{% endif %}</td>
+<td>{{ r.appliances|join:", "|default:"none" }}</td></tr>{% endfor %}
+</tbody></table>
+{% else %}<p class="muted">No room sensor registered at {{ facility.name|default:facility.facility_id }} yet.</p>{% endif %}
+<form hx-post="{% url 'portal:room_sensor_submit' %}" hx-target="#rooms-box">
+  <div class="cols cols-3">
+    <div class="field"><label for="room-id">Room sensor ID</label><input id="room-id" type="text" name="room_id" maxlength="64" pattern="[A-Za-z0-9_.\-]{1,64}" placeholder="e.g. PHARM-VACC-ROOM" required></div>
+    <div class="field"><label for="room-name">Room</label><input id="room-name" type="text" name="name" maxlength="120" placeholder="e.g. Pharmacy vaccine store"></div>
+    <div class="field"><label for="room-sensor">Probe fitted</label><select id="room-sensor" name="sensor">{% for s in sensors %}<option value="{{ s }}">{{ s|default:"(not fitted yet)" }}</option>{% endfor %}</select></div>
+  </div>
+  <button type="submit">Register room sensor</button>
+</form>
+{% endif %}

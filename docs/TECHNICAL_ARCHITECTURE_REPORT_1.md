@@ -741,7 +741,8 @@ fingerprints only), `--keygen --facility <id>`, `--db`, `--table`, `--limit`,
 | Appliances | `GET /v1/assets`, `GET /v1/assets/priority`, `POST /v1/assets`, `GET /v1/assets/decommissioned`, `GET /v1/assets/{id}`, `GET /v1/assets/{id}/history`, `DELETE /v1/assets/{id}` (decommission or `?mode=purge&confirm=<id>`), `POST /v1/assets/{id}/restore` |
 | Estate and live feed | `POST /v1/demo/estate` (register the demonstration estate), `GET /v1/simulator`, `POST /v1/simulator/start`, `POST /v1/simulator/stop`, `POST /v1/simulator/event` (cut power, restore power, open a door on one appliance) |
 | Stock batches | `GET /v1/assets/{id}/stock` (batches, summary, outage outlook; `hours`, `ambient_c`, `include_removed`), `POST /v1/assets/{id}/stock` (stock in; adopts existing pooled stock on first use), `POST /v1/assets/{id}/stock/{batch_id}/remove` (all or part; reason used, discarded, transferred, returned, correction), `GET /v1/stock/options`, `GET /v1/stock/ageing` |
-| Telemetry | `POST /v1/telemetry/incoming` |
+| Telemetry | `POST /v1/telemetry/incoming` (optional `ambient_temperature`, `mains_power`) |
+| Room sensors | `POST /v1/rooms`, `GET /v1/rooms`, `POST /v1/telemetry/room`: the air around the appliances and mains power (see `hardware/README.md`) |
 | Digital twins | `POST /v1/assets/fit`, `GET /v1/twins`, `GET /v1/twins/{id}`, `GET /v1/twins/{id}/forecast`, `POST /v1/twins/calibrate`, `GET /v1/twins/{id}/episodes`, `GET /v1/twins/{id}/autocalibration` |
 | Storage risk | `POST /v1/storage/simulate`, `GET /v1/storage/causes`, `GET /v1/storage/triage` |
 | Trips and dispatch | `POST /v1/trip/evaluate`, `GET /v1/trip/conditions`, `POST /v1/trip/plan`, `GET /v1/dispatch/candidates`, `GET /v1/trip/compare-weightings`, `POST /v1/trip/departure-windows` |

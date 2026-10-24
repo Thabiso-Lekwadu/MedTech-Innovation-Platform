@@ -85,7 +85,7 @@ def advisory(request):
     return render(request, "portal/advisory_part.html" if partial else "portal/advisory.html", ctx)
 
 
-@area("advisory", audit_view=False)
+@area("advisory")
 @require_GET
 def briefing_download(request):
     data = cache.get(_key(request))

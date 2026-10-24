@@ -121,7 +121,7 @@ Only Administrators see the facility sources and the list of degraded modes.
 | Record stock in and out (`record_stock`) | yes | yes | yes |
 | Submit an action request or record a protective action (`request_action`) | yes | yes | yes |
 | Approve, reject or review action requests, signed with the authenticator (`approve_action`) | no | yes | yes |
-| Register, update, decommission, restore an appliance (`manage_appliances`) | no | yes | yes |
+| Register, update, decommission, restore an appliance; register a room sensor (`manage_appliances`) | no | yes | yes |
 | Purge an appliance's record permanently (`purge_appliances`) | no | no | yes |
 | Start or stop the simulated feed, cut power, open a door (`control_simulator`) | no | no | yes |
 | Raise, append to, seal and confirm a consignment (`manage_consignments`) | no | yes | yes |
@@ -325,7 +325,7 @@ is on. The pages use no JavaScript at all, so the CSP costs nothing.
 | Setting | Effect |
 |---|---|
 | `COLDPROOF_SERVICE_TOKEN` | Once set, every route except `/health` needs `Authorization: Bearer <token>`. Written by `web/init_platform.py`. The platform, the MQTT bridge and the local probe feed all read it from `.env`. |
-| `COLDPROOF_INGEST_TOKEN` | Accepted on `/v1/telemetry/incoming`, `/v1/fleet/position`, `/v1/fleet/progress` and `/v1/telematics/incoming` only. A probe or phone never holds the token that reads the whole estate. A phone tracker using the OsmAnd protocol cannot send a header, so on `/v1/telematics/incoming` alone the ingest token may be given as `?token=` in the server URL set in the phone app. A query string can end up in proxy logs, which is why only the narrow ingest token is accepted there. |
+| `COLDPROOF_INGEST_TOKEN` | Accepted on `/v1/telemetry/incoming`, `/v1/telemetry/room`, `/v1/fleet/position`, `/v1/fleet/progress` and `/v1/telematics/incoming` only. A probe or phone never holds the token that reads the whole estate. A phone tracker using the OsmAnd protocol cannot send a header, so on `/v1/telematics/incoming` alone the ingest token may be given as `?token=` in the server URL set in the phone app. A query string can end up in proxy logs, which is why only the narrow ingest token is accepted there. |
 | `COLDPROOF_CORS_ORIGINS` | Comma-separated allow-list. Empty by default, meaning no cross-origin access. It was `*`. |
 | Unset token | The service refuses every request except `/health` with HTTP 503 and says how to fix it. Open mode needs `COLDPROOF_ALLOW_OPEN_SERVICE=1` as well, set on purpose, and `/health` then reports it under `degraded`. |
 | Listening address | `127.0.0.1` by default, also when started as `python app/backend.py`. The Docker compose file publishes the port on 127.0.0.1 only, and `.dockerignore` keeps `.env`, `conf/local/`, `data/` and `logs/` out of the image. |

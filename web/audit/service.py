@@ -51,6 +51,7 @@ ACTIONS = frozenset({
     # Actions on the cold chain itself, one per thing a person can change.
     "appliance_registered", "appliance_decommissioned", "appliance_purged",
     "appliance_restored", "demo_estate_loaded", "stock_in", "stock_out",
+    "room_sensor_registered",
     "simulator_started", "simulator_stopped", "simulator_event",
     "simulation_run", "twin_calibrated", "trip_evaluated", "departure_plan_ranked",
     "consignment_created", "consignment_event", "consignment_sealed",

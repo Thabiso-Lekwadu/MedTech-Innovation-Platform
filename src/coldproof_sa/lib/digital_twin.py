@@ -137,6 +137,32 @@ MAX_PLAUSIBLE_INTERVAL_HOURS = 3.0               # 3-hourly logging
 HOLDOUT_HORIZONS_H = (0.5, 1.0, 2.0)
 HOLDOUT_SENSOR_TOLERANCE_C = 0.3
 
+# --- Latent reserve ------------------------------------------------------------
+# The latent reserve is how long an appliance holds its load flat after cooling
+# stops, while ice (an ice-lined refrigerator's lining, a domestic fridge's
+# freezer plate) absorbs the heat leaking in. It is quoted at a reference
+# ambient (WHO PQS: hours at 43 degC) and scales with the gradient driving heat
+# in (`storage_risk.scaled_reserve_hours`).
+#
+# It is LEARNED, like k, when the power-off time is known (a mains-sense input
+# on a probe node or room sensor): each power cut followed by warming measures
+# it directly, as the time from power-off to the onset of warming; each cut that
+# ends before warming begins proves it is at least that long.
+#
+# Estimated in log(R + RESERVE_OFFSET_HOURS): positive with proportional errors
+# like k, while still able to represent a fridge with no reserve at all (a
+# domestic unit's plateau is often shorter than one logging interval).
+RESERVE_OFFSET_HOURS = 0.5
+# A configured reserve is a datasheet or PQS figure for a unit in ideal
+# condition: lining fully frozen, seal good. A lining that has not refrozen
+# since the last load-shedding block holds far less. Same width as k's prior.
+RESERVE_PRIOR_LOG_SD = 0.35
+# Episode-to-episode variability of a measured reserve, as a log-variance
+# floor: how frozen the lining was, how full the cabinet, door openings during
+# the cut. 0.03 is about a 17% standard deviation. A reasoned assumption, to be
+# replaced by the spread of repeated measurements on real units.
+RESERVE_EPISODE_VARIABILITY_LOG_VARIANCE = 0.03
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -220,6 +246,114 @@ class ParameterEstimate:
                 "ci95_low": round(lo, 5), "ci95_high": round(hi, 5),
                 "relative_sd": round(self.relative_sd, 4),
                 "observations": self.observations,
+                "last_updated": self.last_updated}
+
+
+def _normal_pdf(x: float) -> float:
+    return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)
+
+
+def _normal_sf(x: float) -> float:
+    return 0.5 * math.erfc(x / math.sqrt(2.0))
+
+
+@dataclass
+class ReserveEstimate:
+    """The latent reserve (hours at the reference ambient) with uncertainty.
+
+    Kalman-filtered in z = log(R + RESERVE_OFFSET_HOURS). Two kinds of
+    observation:
+
+    * an exact one, when warming began during a power cut: the reserve was used
+      up, and the plateau measures it (`update`);
+    * a lower bound, when power came back before warming began: the reserve was
+      at least the length of the cut (`update_lower_bound`). Ignoring these
+      would bias the estimate low, because the longest-holding units are the
+      ones most often rescued by the power returning first.
+
+    The lower-bound update is the exact posterior mean and variance of a normal
+    prior given a censored normal observation (the Tobit model): with the
+    observation y = z + e and y >= c,
+
+        S = sqrt(P + R),  a = (c - m) / S,  l = phi(a) / (1 - Phi(a))
+        m' = m + (P / S) * l
+        P' = P - (P / S)^2 * l * (l - a)
+
+    A bound well below the current estimate moves nothing (l -> 0); a bound
+    above it pulls the estimate up and tightens it.
+    """
+
+    log_value: float
+    log_variance: float
+    observations: int = 0
+    lower_bounds: int = 0
+    last_updated: str | None = None
+
+    @classmethod
+    def from_prior(cls, hours: float, log_sd: float = RESERVE_PRIOR_LOG_SD) -> "ReserveEstimate":
+        return cls(log_value=math.log(max(float(hours), 0.0) + RESERVE_OFFSET_HOURS),
+                   log_variance=log_sd ** 2, last_updated=_now())
+
+    @staticmethod
+    def _z(hours: float) -> float:
+        return math.log(max(float(hours), 0.0) + RESERVE_OFFSET_HOURS)
+
+    @property
+    def value(self) -> float:
+        return max(0.0, math.exp(self.log_value) - RESERVE_OFFSET_HOURS)
+
+    @property
+    def log_sd(self) -> float:
+        return math.sqrt(max(self.log_variance, 0.0))
+
+    def interval(self, z: float = 1.96) -> tuple[float, float]:
+        return (max(0.0, math.exp(self.log_value - z * self.log_sd) - RESERVE_OFFSET_HOURS),
+                max(0.0, math.exp(self.log_value + z * self.log_sd) - RESERVE_OFFSET_HOURS))
+
+    @property
+    def status(self) -> str:
+        if self.observations:
+            return "measured"
+        if self.lower_bounds:
+            return "lower_bound_only"
+        return "configured"
+
+    def predict_forward(self, days: float, process_noise_per_day: float
+                        ) -> "ReserveEstimate":
+        if days <= 0:
+            return self
+        return ReserveEstimate(self.log_value,
+                               self.log_variance + process_noise_per_day * days,
+                               self.observations, self.lower_bounds, self.last_updated)
+
+    def update(self, hours: float, measurement_log_variance: float,
+               timestamp: str | None = None) -> "ReserveEstimate":
+        z = self._z(hours)
+        gain = self.log_variance / (self.log_variance + max(measurement_log_variance, 1e-9))
+        return ReserveEstimate(self.log_value + gain * (z - self.log_value),
+                               (1.0 - gain) * self.log_variance,
+                               self.observations + 1, self.lower_bounds, timestamp or _now())
+
+    def update_lower_bound(self, hours: float, measurement_log_variance: float,
+                           timestamp: str | None = None) -> "ReserveEstimate":
+        c = self._z(hours)
+        p = self.log_variance
+        s = math.sqrt(p + max(measurement_log_variance, 1e-9))
+        a = (c - self.log_value) / s
+        tail = _normal_sf(a)
+        # Far in the upper tail the ratio is computed from its asymptote, a + 1/a,
+        # to stay finite; such a bound is many SDs above the estimate.
+        lam = _normal_pdf(a) / tail if tail > 1e-12 else a + 1.0 / max(a, 1e-6)
+        mean = self.log_value + (p / s) * lam
+        var = max(p - (p / s) ** 2 * lam * (lam - a), p * 0.05)
+        return ReserveEstimate(mean, var, self.observations, self.lower_bounds + 1,
+                               timestamp or _now())
+
+    def as_dict(self) -> dict:
+        lo, hi = self.interval()
+        return {"value_hours": round(self.value, 3), "ci95_low_hours": round(lo, 3),
+                "ci95_high_hours": round(hi, 3), "status": self.status,
+                "observations": self.observations, "lower_bounds": self.lower_bounds,
                 "last_updated": self.last_updated}
 
 
@@ -312,6 +446,10 @@ class AssetTwin:
         default_factory=lambda: ParameterEstimate.from_prior(0.8))
     latent_reserve_hours: float = 0.0
     latent_reference_ambient_c: float = 43.0
+    # The reserve with its uncertainty. `latent_reserve_hours` always holds its
+    # point value, so every consumer of the plain number keeps working.
+    reserve: ReserveEstimate | None = None
+    reserve_history: list[dict] = field(default_factory=list)
 
     residuals: ResidualStats = field(default_factory=ResidualStats)
     calibration_history: list[CalibrationEvent] = field(default_factory=list)
@@ -319,6 +457,16 @@ class AssetTwin:
     created_at: str = field(default_factory=_now)
     updated_at: str = field(default_factory=_now)
     process_noise_per_day: float = DEFAULT_PROCESS_NOISE_PER_DAY
+
+    def __post_init__(self) -> None:
+        if self.reserve is None:
+            self.reserve = ReserveEstimate.from_prior(self.latent_reserve_hours)
+
+    def set_configured_reserve(self, hours: float) -> None:
+        """Configuration may change the reserve only while nothing is measured."""
+        self.latent_reserve_hours = float(hours)
+        if not (self.reserve.observations or self.reserve.lower_bounds):
+            self.reserve = ReserveEstimate.from_prior(self.latent_reserve_hours)
 
     # --- status ---------------------------------------------------------
     @property
@@ -354,52 +502,68 @@ class AssetTwin:
         }[self.calibration_status]
 
     # --- forward model --------------------------------------------------
-    def effective_reserve_hours(self, start_c: float, ambient_c: float) -> float:
+    def effective_reserve_hours(self, start_c: float, ambient_c: float,
+                                rated_hours: float | None = None) -> float:
         # One rule for every engine (see storage_risk.scaled_reserve_hours).
         from .storage_risk import scaled_reserve_hours
-        return scaled_reserve_hours(self.latent_reserve_hours,
-                                    self.latent_reference_ambient_c,
+        rated = self.latent_reserve_hours if rated_hours is None else rated_hours
+        return scaled_reserve_hours(rated, self.latent_reference_ambient_c,
                                     start_c, ambient_c)
 
     def predict_temperature(self, start_c: float, ambient_c: float,
-                            hours: float, k: float | None = None) -> float:
-        """Temperature after `hours` without cooling."""
+                            hours: float, k: float | None = None,
+                            reserve_hours: float | None = None) -> float:
+        """Temperature `hours` after cooling stopped: flat while the latent
+        reserve lasts, then Newtonian. `reserve_hours` is the RATED reserve
+        (at the reference ambient) to use instead of the point estimate."""
         k = self.k.value if k is None else k
-        reserve = self.effective_reserve_hours(start_c, ambient_c)
+        reserve = self.effective_reserve_hours(start_c, ambient_c, reserve_hours)
         if hours <= reserve:
             return start_c
         return ambient_c + (start_c - ambient_c) * math.exp(-k * (hours - reserve))
 
+    def _band(self, start_c: float, ambient_c: float, hours: float,
+              z: float = 1.96, with_reserve: bool = True) -> tuple[float, float]:
+        """Coolest and warmest prediction over the k and reserve intervals."""
+        lo_k, hi_k = self.k.interval(z)
+        reserves = self.reserve.interval(z) if with_reserve else (0.0, 0.0)
+        values = [self.predict_temperature(start_c, ambient_c, hours, kk, rr)
+                  for kk in (lo_k, hi_k) for rr in reserves]
+        return min(values), max(values)
+
     def predict_with_uncertainty(self, start_c: float, ambient_c: float,
                                  hours: float, z: float = 1.96) -> dict:
-        """Prediction plus the band implied by the parameter's own uncertainty.
+        """Prediction plus the band implied by the parameters' own uncertainty.
 
-        The band is what makes a twin honest: an uncalibrated appliance returns
-        a wide one, and the operator can see that the number is a guess.
+        The band covers both k and the latent reserve: a long-holding estimate
+        nobody has measured is as much a guess as an unmeasured k, and the
+        operator should see that the number is one.
         """
         lo_k, hi_k = self.k.interval(z)
-        # Higher k moves the load toward ambient faster: warmer when the room is
-        # warmer, cooler when it is cooler. Label by value, not by k.
-        a = self.predict_temperature(start_c, ambient_c, hours, hi_k)
-        b = self.predict_temperature(start_c, ambient_c, hours, lo_k)
+        cool, warm = self._band(start_c, ambient_c, hours, z)
         return {
             "expected_c": round(self.predict_temperature(start_c, ambient_c, hours), 3),
-            "warm_bound_c": round(max(a, b), 3),
-            "cool_bound_c": round(min(a, b), 3),
+            "warm_bound_c": round(warm, 3),
+            "cool_bound_c": round(cool, 3),
             "k_used": round(self.k.value, 4),
             "k_ci95": [round(lo_k, 4), round(hi_k, 4)],
+            "latent_reserve_hours": round(self.latent_reserve_hours, 3),
+            "latent_reserve_ci95": [round(v, 3) for v in self.reserve.interval(z)],
+            "latent_reserve_status": self.reserve.status,
             "calibration_status": self.calibration_status,
         }
 
     def minutes_to_threshold(self, start_c: float, ambient_c: float,
                              threshold_c: float, conservative: bool = True) -> float | None:
-        """Minutes of margin. Conservative uses the upper k bound, the fast case.
+        """Minutes of margin. Conservative uses the fast case: the upper k bound
+        and the LOWER latent-reserve bound.
 
         Defaulting to conservative is a deliberate safety asymmetry: being told
         you have less time than you do costs a precautionary cooler box; being
         told you have more costs a batch of vaccine.
         """
         k = self.k.interval()[1] if conservative else self.k.value
+        rated = self.reserve.interval()[0] if conservative else self.latent_reserve_hours
         if start_c >= threshold_c:
             return 0.0
         if ambient_c <= threshold_c:
@@ -407,13 +571,96 @@ class AssetTwin:
         ratio = (threshold_c - ambient_c) / (start_c - ambient_c)
         if ratio <= 0:
             return None
-        hours = self.effective_reserve_hours(start_c, ambient_c) - math.log(ratio) / k
+        hours = self.effective_reserve_hours(start_c, ambient_c, rated) - math.log(ratio) / k
         return round(hours * 60.0, 1)
+
+    # --- latent reserve learning ----------------------------------------
+    def _rated_from_plateau(self, plateau_hours: float, start_c: float,
+                            ambient_c: float) -> float:
+        """Invert `scaled_reserve_hours`: the rating at the reference ambient
+        that would produce this plateau at this ambient."""
+        from .storage_risk import LATENT_RESERVE_MAX_MULTIPLE
+        g = max(1.0, float(ambient_c) - float(start_c))
+        g_ref = max(1.0, float(self.latent_reference_ambient_c) - float(start_c))
+        return max(plateau_hours * g / g_ref, plateau_hours / LATENT_RESERVE_MAX_MULTIPLE)
+
+    def learn_reserve(self, plateau_hours: float, start_c: float, ambient_c: float,
+                      resolution_hours: float, source: str, power_off_at: str,
+                      censored: bool = False, ambient_source: str = "",
+                      timestamp: str | None = None) -> dict | None:
+        """Fold one power cut into the reserve estimate.
+
+        `plateau_hours` is the time from power-off to the onset of warming, or,
+        when `censored`, the length of a cut that ended before warming began
+        (the reserve is at least that). Each cut counts once (`power_off_at`).
+        Returns the recorded event, or None if this cut was already counted.
+        """
+        if any(e.get("power_off_at") == power_off_at for e in self.reserve_history):
+            return None
+        timestamp = timestamp or _now()
+        before = self.reserve.value
+        event = {"timestamp": timestamp, "power_off_at": power_off_at, "source": source,
+                 "kind": "lower_bound" if censored else "measured",
+                 "plateau_hours": round(float(plateau_hours), 3),
+                 "resolution_hours": round(float(resolution_hours), 3),
+                 "start_c": round(float(start_c), 2), "ambient_c": round(float(ambient_c), 2),
+                 "ambient_source": ambient_source, "reserve_before": round(before, 3),
+                 "accepted": False}
+        if ambient_c <= start_c + 0.5:
+            event["reason"] = ("the air around the appliance was not warmer than the load, "
+                               "so the cut says nothing about the reserve")
+            self.reserve_history.append(event)
+            return event
+        if resolution_hours > max(1.0, 0.5 * plateau_hours) and not censored:
+            event["reason"] = ("the power signal was too sparse to time the cut "
+                               f"(+/-{resolution_hours:.2f} h on a {plateau_hours:.2f} h plateau)")
+            self.reserve_history.append(event)
+            return event
+        rated = self._rated_from_plateau(plateau_hours, start_c, ambient_c)
+        timing = (float(resolution_hours) / (plateau_hours + RESERVE_OFFSET_HOURS)) ** 2
+        variance = RESERVE_EPISODE_VARIABILITY_LOG_VARIANCE + timing
+        elapsed = 0.0
+        prev, cur = _parse(self.reserve.last_updated), _parse(timestamp)
+        if prev and cur:
+            elapsed = max(0.0, (cur - prev).total_seconds() / 86400.0)
+        prior = self.reserve.predict_forward(elapsed, self.process_noise_per_day)
+        self.reserve = (prior.update_lower_bound(rated, variance, timestamp) if censored
+                        else prior.update(rated, variance, timestamp))
+        self.latent_reserve_hours = round(self.reserve.value, 4)
+        event.update({"rated_hours_measured": round(rated, 3), "accepted": True,
+                      "reserve_after": round(self.reserve.value, 3),
+                      "reason": f"accepted ({source})"})
+        self.reserve_history.append(event)
+        self.updated_at = timestamp
+        logger.info("[TWIN] %s: latent reserve %.2f -> %.2f h (%s %.2f h at %.1f degC)",
+                    self.asset_id, before, self.reserve.value,
+                    "at least" if censored else "measured", rated, ambient_c)
+        return event
+
+    @property
+    def reserve_field_measured(self) -> bool:
+        return any(e.get("accepted") and e.get("source") in FIELD_SOURCES
+                   for e in self.reserve_history)
+
+    def reserve_note(self) -> str:
+        st = self.reserve.status
+        field = self.reserve_field_measured
+        if st == "configured":
+            return ("Configured, not measured: the datasheet or WHO PQS figure. It is learned "
+                    "from power cuts once a mains-power signal is fitted (room sensor or the "
+                    "probe node's mains-sense input).")
+        n, b = self.reserve.observations, self.reserve.lower_bounds
+        what = (f"measured in {n} power cut{'s' if n != 1 else ''}" if n else "")
+        if b:
+            what += (" and " if what else "") + (
+                f"shown to be at least as long in {b} cut{'s' if b != 1 else ''} that ended first")
+        return ("Learned: " + what + "." + ("" if field else
+                " From SIMULATED data only: it may shorten a margin, never lengthen one."))
 
     # --- validation -----------------------------------------------------
     def holdout_check(self, temps_c: Sequence[float], interval_hours: float,
-                      ambient_c: float, horizons_h: Sequence[float] = HOLDOUT_HORIZONS_H
-                      ) -> dict | None:
+                      ambient_c: float, horizons_h: Sequence[float] = HOLDOUT_HORIZONS_H,
+                      plateau_hours: float | None = None) -> dict | None:
         """Predict a real warming episode BEFORE learning from it, and score it.
 
         This is the twin's validation against reality, in the one regime it
@@ -428,33 +675,46 @@ class AssetTwin:
         failed now, it would be at X in 2 h" is a counterfactual. Scoring it
         against a fridge whose power stayed on measures how often the power
         stayed on, not whether the model is right.
+
+        The episode's readings start at the ONSET of warming (the flat start is
+        trimmed off by the detector). With `plateau_hours` (power-off to onset,
+        known from a mains-power signal) the prediction runs from the moment
+        power went off, so the twin's latent reserve is tested too: a reserve
+        guessed too long predicts the warming late and shows up as error.
+        Without it, the reserve was evidently used up by the onset, and the
+        prediction starts there with none left.
         """
         temps = [float(t) for t in temps_c]
         if len(temps) < 2 or interval_hours <= 0:
             return None
         start = temps[0]
-        lo_k, hi_k = self.k.interval()
+        known = plateau_hours is not None
+        offset = float(plateau_hours) if known else 0.0
+
+        def expected_at(t):
+            return self.predict_temperature(start, ambient_c, offset + t,
+                                            reserve_hours=None if known else 0.0)
+
         errors, inside = [], 0
         for i, observed in enumerate(temps[1:], start=1):
             t = i * interval_hours
-            expected = self.predict_temperature(start, ambient_c, t)
-            a = self.predict_temperature(start, ambient_c, t, lo_k)
-            b = self.predict_temperature(start, ambient_c, t, hi_k)
-            errors.append(observed - expected)
-            inside += int(min(a, b) - HOLDOUT_SENSOR_TOLERANCE_C <= observed
-                          <= max(a, b) + HOLDOUT_SENSOR_TOLERANCE_C)
+            lo, hi = self._band(start, ambient_c, offset + t, with_reserve=known)
+            errors.append(observed - expected_at(t))
+            inside += int(lo - HOLDOUT_SENSOR_TOLERANCE_C <= observed
+                          <= hi + HOLDOUT_SENSOR_TOLERANCE_C)
         points = []
         for h in horizons_h:
             i = int(round(h / interval_hours))
             if 1 <= i < len(temps):
                 t = i * interval_hours
-                a = self.predict_temperature(start, ambient_c, t, lo_k)
-                b = self.predict_temperature(start, ambient_c, t, hi_k)
+                lo, hi = self._band(start, ambient_c, offset + t, with_reserve=known)
                 points.append({"horizon_hours": float(h), "observed_c": round(temps[i], 3),
-                               "predicted_c": round(self.predict_temperature(start, ambient_c, t), 3),
-                               "lower_c": round(min(a, b), 3), "upper_c": round(max(a, b), 3)})
+                               "predicted_c": round(expected_at(t), 3),
+                               "lower_c": round(lo, 3), "upper_c": round(hi, 3)})
         n = len(errors)
         return {"n": n, "start_c": round(start, 3), "k_used": round(self.k.value, 5),
+                "from_power_off": known,
+                "reserve_used_hours": round(self.latent_reserve_hours, 3) if known else None,
                 "mae_c": round(sum(abs(e) for e in errors) / n, 4),
                 "bias_c": round(sum(errors) / n, 4),
                 "coverage": round(inside / n, 4),
@@ -490,8 +750,14 @@ class AssetTwin:
     # --- calibration ----------------------------------------------------
     def calibrate_from_episode(self, temps_c: Sequence[float], interval_hours: float,
                                ambient_c: float, source: str = "field",
-                               timestamp: str | None = None) -> CalibrationEvent:
+                               timestamp: str | None = None,
+                               plateau_hours: float | None = None) -> CalibrationEvent:
         """Fold one warming episode into the twin.
+
+        `plateau_hours`, when the power-off time is known, is the time from
+        power-off to the onset of warming. It makes the out-of-sample check
+        test the latent reserve as well as k. Learning the reserve itself is
+        `learn_reserve`, called alongside by whoever knows the power-off time.
 
         Never raises. A rejected episode is recorded with its reason, which
         matters: "why has this fridge not calibrated in six weeks" is a question
@@ -554,7 +820,8 @@ class AssetTwin:
 
         # Validate first, learn second: the twin as it stood predicts this
         # episode, and the error is the twin's residual against reality.
-        holdout = self.holdout_check(temps_c, interval_hours, ambient_c)
+        holdout = self.holdout_check(temps_c, interval_hours, ambient_c,
+                                     plateau_hours=plateau_hours)
         # The bias monitor is for a CALIBRATED twin whose structure is wrong
         # (a misplaced probe, the wrong ambient, a model that does not fit the
         # appliance). A prediction made from the uncalibrated datasheet prior
@@ -702,6 +969,11 @@ class AssetTwin:
             "product": self.product, "kind": self.kind, "doses": self.doses,
             "k": self.k.as_dict(),
             "latent_reserve_hours": self.latent_reserve_hours,
+            "latent_reserve": {**self.reserve.as_dict(),
+                               "field_measured": self.reserve_field_measured,
+                               "note": self.reserve_note(),
+                               "reference_ambient_c": self.latent_reference_ambient_c,
+                               "history": self.reserve_history[-10:]},
             "calibration_status": self.calibration_status,
             "is_field_calibrated": self.is_field_calibrated,
             "confidence_note": self.confidence_note(),
@@ -722,6 +994,8 @@ class AssetTwin:
             "k": asdict(self.k),
             "latent_reserve_hours": self.latent_reserve_hours,
             "latent_reference_ambient_c": self.latent_reference_ambient_c,
+            "reserve": asdict(self.reserve),
+            "reserve_history": self.reserve_history[-200:],
             "residuals": asdict(self.residuals),
             "calibration_history": [e.as_dict() for e in self.calibration_history],
             "created_at": self.created_at, "updated_at": self.updated_at,
@@ -746,6 +1020,9 @@ class AssetTwin:
         )
         if "k" in data:
             twin.k = ParameterEstimate(**data["k"])
+        if data.get("reserve"):
+            twin.reserve = ReserveEstimate(**data["reserve"])
+        twin.reserve_history = list(data.get("reserve_history") or [])
         if "residuals" in data:
             twin.residuals = ResidualStats(**data["residuals"])
         twin.calibration_history = [CalibrationEvent(**e)
@@ -1012,8 +1289,9 @@ class TwinRegistry:
             # Still on the prior, so configuration may legitimately change it.
             existing.k = ParameterEstimate.from_prior(
                 float(record.get("k_per_hour", existing.k.value)))
-            existing.latent_reserve_hours = float(
-                record.get("latent_reserve_hours", existing.latent_reserve_hours))
+        if not (existing.reserve.observations or existing.reserve.lower_bounds):
+            existing.set_configured_reserve(float(
+                record.get("latent_reserve_hours", existing.latent_reserve_hours)))
         return existing
 
     def ingest(self, asset_id: str, readings: Sequence[dict], ambient_c: float,

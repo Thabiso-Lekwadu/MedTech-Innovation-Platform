@@ -104,6 +104,9 @@ PUBLIC_TEST_BROKERS = {
 }
 
 DEFAULT_TOPIC = os.environ.get("COLDPROOF_MQTT_TOPIC", "coldproof/+/telemetry")
+# Room sensors publish to coldproof/room/<room_id>/telemetry: the air in the
+# room the appliances stand in, and whether mains power is present.
+DEFAULT_ROOM_TOPIC = os.environ.get("COLDPROOF_MQTT_ROOM_TOPIC", "coldproof/room/+/telemetry")
 DEFAULT_BACKEND = os.environ.get("COLDPROOF_BACKEND_URL", "http://127.0.0.1:8000")
 
 # Per-asset partial readings, held until a temperature is available.
@@ -119,6 +122,42 @@ def _asset_from_topic(topic: str) -> str:
     if len(parts) >= 2:
         return parts[1]
     return "UNKNOWN-ASSET"
+
+
+def _room_from_topic(topic: str) -> str | None:
+    """`coldproof/room/<room_id>/telemetry` -> `<room_id>`; None otherwise."""
+    parts = [p for p in topic.split("/") if p]
+    if len(parts) >= 4 and parts[1].lower() == "room":
+        return parts[2]
+    return None
+
+
+def _forward_room(backend_url: str, room_id: str, payload: dict, origin: str,
+                  session: requests.Session) -> None:
+    """A room sensor's reading: air temperature, mains power, or both."""
+    body = {"room_id": room_id, "probe_origin": payload.get("probe_origin", origin)}
+    if payload.get("temperature") is not None:
+        body["temperature"] = float(payload["temperature"])
+    if payload.get("mains_power") is not None:
+        body["mains_power"] = bool(payload["mains_power"])
+    if "temperature" not in body and "mains_power" not in body:
+        logger.warning("Room %s sent neither a temperature nor mains_power, ignored.", room_id)
+        return
+    stamp = payload.get("timestamp", payload.get("ts"))
+    try:
+        body["timestamp"] = float(stamp) if stamp is not None else \
+            datetime.now(timezone.utc).timestamp()
+    except (TypeError, ValueError):
+        body["timestamp"] = datetime.now(timezone.utc).timestamp()
+    if payload.get("sensor"):
+        body["sensor"] = str(payload["sensor"])
+    try:
+        resp = session.post(f"{backend_url.rstrip('/')}/v1/telemetry/room", json=body, timeout=5)
+        if not resp.ok:
+            logger.warning("room %s  backend returned %s: %s", room_id, resp.status_code,
+                           resp.text[:120])
+    except requests.RequestException as exc:
+        logger.warning("room %s  backend unreachable (%s)", room_id, exc)
 
 
 def _parse_payload(topic: str, raw: bytes) -> dict | None:
@@ -193,6 +232,11 @@ def _forward(backend_url: str, asset_id: str, payload: dict, origin: str,
         body["sensor"] = str(payload["sensor"])
     if payload.get("seq") is not None:
         body["sequence"] = payload["seq"]
+    # A node with a second probe outside the cabinet, and/or a mains-sense input.
+    if payload.get("ambient_temperature") is not None:
+        body["ambient_temperature"] = float(payload["ambient_temperature"])
+    if payload.get("mains_power") is not None:
+        body["mains_power"] = bool(payload["mains_power"])
 
     try:
         resp = session.post(f"{backend_url.rstrip('/')}/v1/telemetry/incoming",
@@ -249,6 +293,11 @@ def build_client(args) -> "mqtt.Client":
         parsed = _parse_payload(msg.topic, msg.payload)
         if not parsed:
             return
+        room_id = _room_from_topic(msg.topic)
+        if room_id is not None:
+            if not _is_status(msg.topic):
+                _forward_room(args.backend, room_id, parsed, origin, session)
+            return
         asset_id = parsed.pop("asset_id", None) or _asset_from_topic(msg.topic)
 
         if _is_status(msg.topic):
@@ -298,7 +347,7 @@ def parse_args(argv=None):
     args = ap.parse_args(argv)
 
     if not args.topic:
-        args.topic = [DEFAULT_TOPIC]
+        args.topic = [DEFAULT_TOPIC, DEFAULT_ROOM_TOPIC]
     if not args.port:
         args.port = 8883 if args.tls else 1883
     return args

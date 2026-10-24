@@ -458,6 +458,7 @@ class RegisterForm(forms.Form):
     k_per_hour = forms.FloatField(min_value=0.05, max_value=10)
     reserve = forms.FloatField(min_value=0, max_value=40)
     sensor = forms.ChoiceField(choices=[(s, s or "(not fitted yet)") for s in SENSORS], required=False)
+    room_id = forms.RegexField(regex=ASSET_ID, max_length=64, required=False)
 
     def __init__(self, *a, catalogue=None, **kw):
         super().__init__(*a, **kw)
@@ -503,7 +504,7 @@ def _register_context(request, data=None, result=None, compat=None) -> dict:
               "alarm_min": val("alarm_min", window[0]), "alarm_max": val("alarm_max", window[1]),
               "setpoint": val("setpoint", (window[0] + window[1]) / 2.0),
               "k_per_hour": val("k_per_hour", 0.8), "reserve": val("reserve", 0.0),
-              "sensor": val("sensor", "")},
+              "sensor": val("sensor", ""), "room_id": val("room_id", "")},
         "result": result, "compat": compat,
     }
 
@@ -534,7 +535,7 @@ def register_submit(request):
                 "k_per_hour": d["k_per_hour"], "latent_reserve_hours": d["reserve"],
                 "setpoint_c": d["setpoint"], "alarm_min_c": d["alarm_min"],
                 "alarm_max_c": d["alarm_max"], "appliance_model": d["appliance_model"],
-                "sensor": d["sensor"] or None})
+                "sensor": d["sensor"] or None, "room_id": d.get("room_id") or None})
             record("appliance_registered", request=request, target_type="asset",
                    target_id=out.get("asset_id", d["asset_id"]),
                    detail={"created": bool(out.get("created")), "facility": d["facility_id"],
@@ -551,6 +552,61 @@ def register_submit(request):
     ctx = _register_context(request, request.POST, result, compat)
     return respond(request, "portal/monitor/_register.html", "portal/monitor/_register.html", ctx,
                    trigger="cp-refresh, cp-estate-reg")
+
+
+# ---------------------------------------------------------------------------
+# Room sensors: the air around the appliances, and mains power
+# ---------------------------------------------------------------------------
+class RoomForm(forms.Form):
+    room_id = forms.RegexField(regex=ASSET_ID, max_length=64)
+    name = forms.CharField(max_length=120, required=False)
+    sensor = forms.ChoiceField(choices=[(s, s or "(not fitted yet)") for s in SENSORS], required=False)
+
+
+def _rooms_context(request, result=None) -> dict:
+    from .. import scope
+    ref = scope.reference().get("reference") or {}
+    ctx = {"result": result, "facility": ref or None, "rooms": [], "load_error": None,
+           "sensors": SENSORS}
+    if ref.get("facility_id"):
+        try:
+            ctx["rooms"] = (backend.get("/v1/rooms", facility_id=ref["facility_id"]) or {}).get("rooms") or []
+        except SERVICE_ERRORS as exc:
+            ctx["load_error"] = error_text(exc)
+    return ctx
+
+
+@area("monitor", permission="manage_appliances")
+@require_GET
+def room_sensors(request):
+    return render(request, "portal/monitor/_rooms.html", _rooms_context(request))
+
+
+@area("monitor", permission="manage_appliances")
+@require_POST
+def room_sensor_submit(request):
+    from .. import scope
+    ref = scope.reference().get("reference") or {}
+    form = RoomForm(request.POST)
+    if not ref.get("facility_id"):
+        result = ("error", "Set this installation's reference place on the System tab first: "
+                           "a room sensor belongs to the facility being monitored.")
+    elif not form.is_valid():
+        result = ("error", "; ".join(f"{k}: {' '.join(v)}" for k, v in form.errors.items()))
+    else:
+        d = form.cleaned_data
+        try:
+            out = backend.post("/v1/rooms", {"room_id": d["room_id"], "facility_id": ref["facility_id"],
+                                             "name": d["name"], "sensor": d["sensor"] or None})
+            record("room_sensor_registered", request=request, target_type="room",
+                   target_id=d["room_id"], detail={"facility": ref["facility_id"], "name": d["name"]})
+            result = ("success", f"Room sensor {out.get('room_id', d['room_id'])} registered at "
+                                 f"{ref.get('name', ref['facility_id'])}. Set ROOM_ID to this id on the node, "
+                                 "and give each appliance in the room this room sensor (not needed if it is "
+                                 "the facility's only one).")
+        except SERVICE_ERRORS as exc:
+            result = ("error", error_text(exc))
+    return render(request, "portal/monitor/_rooms.html", _rooms_context(request, result))
 
 
 # ---------------------------------------------------------------------------

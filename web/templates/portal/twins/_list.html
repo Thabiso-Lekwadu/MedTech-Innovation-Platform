@@ -24,6 +24,9 @@
     <div class="metric"><div class="label">Episodes</div><div class="value">{{ r.calibrations_accepted }}</div>{% if r.calibrations_rejected %}<span class="delta off">-{{ r.calibrations_rejected }} rejected</span>{% endif %}</div>
   </div>
   <p class="caption">{{ r.confidence_note }}</p>
+  {% with lr=r.latent_reserve %}{% if lr %}
+  <p class="small"><strong>Latent reserve</strong> <span class="help" title="How long the load stays flat after cooling stops, while ice absorbs the heat. Quoted at {{ lr.reference_ambient_c|num:0 }} °C; a cooler room makes it last longer. The conservative margin uses the short end of the range.">?</span>: {{ lr.value_hours|num:1 }} h at {{ lr.reference_ambient_c|num:0 }} °C (95% range {{ lr.ci95_low_hours|num:1 }} to {{ lr.ci95_high_hours|num:1 }} h). {{ lr.note }}</p>
+  {% endif %}{% endwith %}
   {% with v=r.validation.field %}
   <p class="small"><strong>Checked against reality:</strong> {% if v.episodes %}each of {{ v.episodes }} real warming episode{{ v.episodes|pluralize }} was predicted before the twin learned from it: average error {{ v.mae_c|num:2 }} °C, bias {{ v.bias_c|signed:2 }} °C, {{ v.coverage|pct:0 }} of readings inside its band.{% else %}not yet. {{ r.validation.note }}{% endif %}{% if r.validation.simulated.episodes %} <span class="muted">({{ r.validation.simulated.episodes }} simulated episode{{ r.validation.simulated.episodes|pluralize }}: average error {{ r.validation.simulated.mae_c|num:2 }} °C, not evidence about this appliance.)</span>{% endif %}</p>
   {% endwith %}

@@ -15,8 +15,11 @@ Everything runs through [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra app --extra web   # the pipeline, the service and the platform
 uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
-uv run pytest                 # 910 tests
+uv run pytest                 # 930 tests
 ```
+
+Setting it up for a real hospital, with real sensors, is a separate walk-through:
+[`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`](docs/HOSPITAL_DEPLOYMENT_GUIDE.md).
 
 **The platform (24 September 2026).** People now use ColdProof SA through a
 signed-in, role-based web platform in `web/` (Django 5.2 LTS). It sits in front
@@ -99,6 +102,7 @@ transformer language model has been removed.
 | **[`docs/SYSTEM_REPORT.md`](docs/SYSTEM_REPORT.md)** | The comprehensive system report for the evaluation panel: everything about the system in one document. Also as `docs/ColdProof_SA_Comprehensive_System_Report.docx` and `.pdf`. The slide outline is in `docs/SLIDE_OUTLINE.md`. |
 | **[`docs/TECHNICAL_ARCHITECTURE_REPORT_1.md`](docs/TECHNICAL_ARCHITECTURE_REPORT_1.md)** | The architecture, module by module, and Part B: the deployment, compliance and growth specifications. |
 | **[`docs/ML_BREAKDOWN_MODEL.md`](docs/ML_BREAKDOWN_MODEL.md)** | The breakdown prediction model: model card, validation, pipelines and MLOps, drift monitoring, and the `/v1/ml/*` API. |
+| **[`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`](docs/HOSPITAL_DEPLOYMENT_GUIDE.md)** | Setting the system up at a hospital, start to finish: sensors and how to build and connect them, the server and MQTT broker, configuration, commissioning, maintenance and monitoring, and the route to verification and certification. |
 | **[`docs/DIGITAL_TWIN_AND_SIMULATION_VERIFICATION.md`](docs/DIGITAL_TWIN_AND_SIMULATION_VERIFICATION.md)** | Verification of the digital twin against the literature (VVUQ), and of the Interruption Simulator's random numbers: fresh per run, repeatable by seed, distributions tested. |
 | **[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md)** | Every number the system uses, where it came from, and whether anyone has checked it against reality. **Read §1 and §6.** |
 | [`hardware/README.md`](hardware/README.md) | Probe firmware, sensor choice, Traccar setup. |
@@ -131,7 +135,7 @@ tests/               28 test modules: domain library, stock batches, digital
                      physics and Monte Carlo references, service auth
 web/tests/           8 test modules for the platform: accounts, roles, audit
                      trail, action requests, privacy, hardening
-                     (910 tests across the 41 modules in total, including the
+                     (930 tests across the 49 modules in total, including the
                      breakdown model's tests/test_breakdown_*.py)
 ```
 
@@ -648,8 +652,9 @@ snapped marker reports smooth progress while the van drives somewhere else.
 uv run coldproof-build --check-keys        # one real call per provider
 ```
 
-Nothing in this repository contains a key, and `.env.example` is empty by
-design. A key is reported as `…6789 (32 chars)`, enough to tell two apart, not
+Nothing in this repository contains a key: `.env.template` is empty by design
+(copy it to `.env`), and the probe nodes' Wi-Fi and broker passwords live in a
+git-ignored `hardware/esp32_coldproof/secrets.h`. A key is reported as `…6789 (32 chars)`, enough to tell two apart, not
 enough to use one.
 
 | Credential | Required? | Without it |
@@ -779,7 +784,7 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing, 24 October 2026:** 910 tests across 41 modules, including
+**Tested and passing, 24 October 2026:** 930 tests across 49 modules, including
 the breakdown model (cleaning, features, survival model, metrics, drift,
 registry, promotion gate, continuous training and its API). They
 cover the domain library, SAWS weather warnings, the pipeline contracts, the

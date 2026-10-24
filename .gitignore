@@ -55,3 +55,7 @@ data/06_models/breakdown/
 data/05_model_input/breakdown_model_input.pkl
 data/07_model_output/breakdown_predictions.csv
 data/09_reporting/breakdown_*.json
+
+# Device credentials for probe nodes (template: secrets.example.h)
+hardware/**/secrets.h
+hardware/**/ca_cert.h

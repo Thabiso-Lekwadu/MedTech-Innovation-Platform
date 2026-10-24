@@ -175,6 +175,13 @@ class FakeService:
             return {"facilities": [
                 {"facility_id": "DEP-TEST-01", "name": "Test Depot", "province": "Test"},
                 {"facility_id": "CLIN-TEST-01", "name": "Test Clinic", "province": "Test"}]}
+        if path == "/v1/rooms" and method == "GET":
+            return {"rooms": [{"room_id": "PHARM-ROOM", "facility_id": "CLIN-TEST-01",
+                               "name": "Pharmacy", "appliances": ["TEST-FRIDGE-01"],
+                               "latest": {"ambient_c": 23.4, "mains_power": 1,
+                                          "measured_at": "2026-10-24T10:00:00+00:00"}}]}
+        if path == "/v1/rooms" and method == "POST":
+            return {"registered": True, **(json or {})}
         if path == "/v1/storage/causes":
             return {"causes": [{"key": "load_reduction", "label": "Load reduction", "guidance": "g"}]}
         if method == "GET":

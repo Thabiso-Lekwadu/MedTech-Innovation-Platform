@@ -230,11 +230,30 @@ same cool box that lasts most of a day in a 15 °C store is exhausted in a few
 hours at 40 °C, because ice melts faster when the temperature difference driving
 heat inwards is larger.
 
+**How long the ice lasts is learned, not assumed** (since October 2026). A
+fridge's temperature looks the same whether its compressor is running or its
+ice is quietly melting, so the reserve cannot be read from temperature alone.
+A probe node or room sensor with a **mains-power signal** says when cooling
+stopped. Every power cut then measures the reserve: the time from power-off to
+the moment the load starts to warm. A cut that ends before the warming begins
+still counts, as proof that the reserve is *at least* that long. The estimate
+carries its own uncertainty, and the conservative margin uses its short end.
+
 > **Why the transport side scales too.** Our transport model used to assume a
 > flat six-hour holdover at *every* outside temperature, which made a van whose
 > refrigeration failed on the hottest afternoon of the year look no worse off
 > than one that failed at dawn. It now scales by the temperature difference,
 > the way the fridge model always did.
+
+### Idea 2b: It is the room that matters, not the weather
+
+Everything above depends on the temperature of the air **around** the
+appliance. Until October 2026 that came from the outdoor weather at the clinic's
+coordinates, and indoors can be 5–10 °C away from outdoors. A **room sensor**
+(or a second probe outside the cabinet) now measures it, and every warming
+curve is fitted against the room temperature measured while it happened. The
+weather is the fallback, and every screen says when it is being used
+("outdoor weather, no room sensor").
 
 ### Idea 3: The appliance teaches us about itself
 
@@ -578,6 +597,9 @@ episodes found automatically in its own stream, and whether each was accepted or
 rejected (and why). "Why has this fridge not calibrated in six weeks?" is a
 question this record can answer.
 
+Each twin also shows its **latent reserve**, with its range, and whether it is
+still the configured figure or has been measured from real power cuts.
+
 **Calibrations from simulated data are marked permanently as such**, and can
 never lengthen a safety margin. Simulated data may tighten a margin, which is
 informative and safe; it may never loosen one.
@@ -743,6 +765,10 @@ Four things about it are worth knowing:
 
 **The question it answers:** what is the outside temperature doing, and does it
 matter here?
+
+For an appliance indoors, the **room sensor** is what counts (Idea 2b); this
+tab's outdoor figures are its fallback, and the temperature along a route for
+anything in transit.
 
 Outside temperature is the single biggest driver of how fast an unpowered
 appliance warms. A fridge that loses power at 35 °C has minutes; the same fridge
@@ -1168,6 +1194,10 @@ Stated plainly, because a tool whose limits are unclear gets trusted where it
 should not be.
 
 - **It is not a registered medical device.** It is a TRL 4 prototype.
+- **Its probe node is not WHO PQS prequalified.** Until it is, it runs alongside
+  the WHO-approved temperature recorder and the twice-daily chart the
+  Department of Health requires, never instead of them. The route to
+  certification is in `docs/HOSPITAL_DEPLOYMENT_GUIDE.md`, Part G.
 - **It does not decide whether to administer a vaccine.** It produces evidence
   and a recommendation. A qualified person decides.
 - **It cannot detect what its probe cannot measure.** A sensor that cannot read

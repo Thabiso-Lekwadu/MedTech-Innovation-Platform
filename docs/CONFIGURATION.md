@@ -13,8 +13,9 @@ See `docs/training/MANUAL_ADMINISTRATOR.md`, "Setting the reference place".
 | `.env` | Keys, passwords, tokens and switches for both the service and the platform | Yes |
 | `conf/local/credentials.yml` | The weather provider key, if you prefer it there instead of `.env` | Yes |
 
-`.env.example` is a copy of `.env` with every value blank. It is committed to
-git, so it must never hold a real value.
+`.env.template` is a copy of `.env` with every value blank. It is committed to
+git, so it must never hold a real value. (`.env.example`, the older name, is
+git-ignored: an earlier copy of it was committed with real keys in it.)
 
 ## The three rules
 
@@ -39,7 +40,7 @@ shows a value you did not expect, check you have not also set it with
 ## First-time setup
 
 ```powershell
-copy .env.example .env
+copy .env.template .env
 uv run python web/init_platform.py
 ```
 
@@ -87,6 +88,13 @@ Make keys with `uv run coldproof-build --keygen`. The full walk-through is in
 | Setting | What it does |
 |---|---|
 | `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | Only for `app/mqtt_bridge.py`. The broker your probes publish to |
+| `COLDPROOF_MQTT_TOPIC`, `COLDPROOF_MQTT_ROOM_TOPIC` | Topic filters the bridge subscribes to. Defaults `coldproof/+/telemetry` (fridge probes) and `coldproof/room/+/telemetry` (room sensors) |
+
+The probe nodes' own Wi-Fi and broker passwords never go in `.env` or in the
+sketch: they go in `hardware/esp32_coldproof/secrets.h` on the computer that
+flashes the node, which is git-ignored (template: `secrets.example.h`). Setting
+up probes, room sensors and the broker for a hospital is in
+`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`.
 | `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | Only for polling an existing Traccar server with `app/traccar_client.py`. The platform itself no longer shows live vehicles |
 
 ### Breakdown prediction model

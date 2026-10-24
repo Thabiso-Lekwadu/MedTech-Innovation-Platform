@@ -38,6 +38,7 @@ PHRASES = {
     "appliance_purged": "permanently deleted the record of appliance",
     "appliance_restored": "returned to service appliance",
     "demo_estate_loaded": "loaded the demonstration appliances",
+    "room_sensor_registered": "registered room sensor",
     "stock_in": "recorded stock going into",
     "breakdown_recorded": "logged a breakdown of",
     "breakdown_restored": "recorded the repair of",

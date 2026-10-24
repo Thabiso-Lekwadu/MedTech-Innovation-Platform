@@ -124,7 +124,7 @@ def test_a_cold_start_is_not_counted_as_a_breach():
     # A cool room, so the load cannot reach the upper limit within the hour:
     # any breach counted would be the starts sampled below 3 degC.
     r = simulate_storage_interruption(fridge, _window(1.0), HEPB, ambient_mean_c=10.0,
-                                      ambient_std_c=0.3, trials=400)
+                                      ambient_std_c=0.3, trials=400, seed=42)
     # Before the fix a start below 3 degC counted as a breach three minutes in.
     # Now every breach is a real crossing of the upper limit, which from 3.5 degC
     # in a 10 degC room takes over an hour.
@@ -134,7 +134,7 @@ def test_a_cold_start_is_not_counted_as_a_breach():
 def test_a_short_window_is_simulated_for_its_real_length():
     fridge = FridgeThermalProfile("F", k_per_hour=2.0, powered_swing_c=0.0)
     r = simulate_storage_interruption(fridge, _window(0.099), HEPB, ambient_mean_c=30.0,
-                                      ambient_std_c=0.0, trials=50)
+                                      ambient_std_c=0.0, trials=50, seed=42)
     exact = fridge.temp_after(5.0, 30.0, float(r["window"]["duration_hours_mean"]))
     assert r["mean_peak_temp_c"] == pytest.approx(exact, abs=0.3)
 

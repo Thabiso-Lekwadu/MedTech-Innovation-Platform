@@ -34,6 +34,7 @@ yet demonstrate, in the same terms the system uses to report on itself.
 
 | Document | What it covers |
 |---|---|
+| **[HOSPITAL_DEPLOYMENT_GUIDE.md](HOSPITAL_DEPLOYMENT_GUIDE.md)** | **Setting the system up at a hospital, start to finish:** which sensors to buy, building and connecting the probe nodes and room sensors, the server and MQTT broker, configuring it for one hospital, commissioning tests, maintenance and monitoring, and the route to verification and certification (SAHPRA, WHO PQS, ICASA, NRCS, SANAS) |
 | [PLATFORM.md](PLATFORM.md), section 12 | Setting up and running the platform |
 | [RUN_ORDER.md](RUN_ORDER.md) | Every command in order, with what each should show |
 | [CONFIGURATION.md](CONFIGURATION.md) | Where every key and setting goes, and how to check it was picked up |
@@ -45,6 +46,8 @@ yet demonstrate, in the same terms the system uses to report on itself.
 | `ColdProof_SA_Application_Form_Responses.docx`, `ColdProof_SA_Comprehensive_Application_Report.docx` | The application answers and the supporting report, updated to this build |
 | [SYSTEM_CHECK.md](SYSTEM_CHECK.md) | What was tested on this build, what was fixed, and the risks that remain |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The full technical walkthrough, tab by tab |
+| [DIGITAL_TWIN_AND_SIMULATION_VERIFICATION.md](DIGITAL_TWIN_AND_SIMULATION_VERIFICATION.md) | Verification of the digital twin (including the room temperature and the learned latent reserve) and of the Simulator's random numbers |
+| [ML_BREAKDOWN_MODEL.md](ML_BREAKDOWN_MODEL.md) | The breakdown prediction model: how it works, how to use the tab, its validation and explanations |
 
 ## If you are working on the code
 

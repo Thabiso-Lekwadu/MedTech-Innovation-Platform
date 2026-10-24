@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import statistics
 import logging
 import hmac
 import os
@@ -60,9 +61,19 @@ from coldproof_sa.lib.estate_sim import ApplianceSim
 from coldproof_sa.lib.digital_twin import (
     FIELD_SOURCES,
     HOLDOUT_HORIZONS_H,
+    MIN_EPISODE_RISE_C,
     AssetTwin,
     TwinRegistry,
     detect_warming_episodes,
+)
+from coldproof_sa.lib.surroundings import (
+    MAX_AMBIENT_AGE_HOURS,
+    MAX_POWER_LOOKBACK_HOURS,
+    SOURCE_LABELS as AMBIENT_SOURCE_LABELS,
+    ambient_over,
+    current_ambient,
+    cut_before,
+    power_cuts,
 )
 from coldproof_sa.lib.facilities import FacilityRegistry, nearest_province, province_of
 from coldproof_sa.lib.deployment import (
@@ -378,7 +389,8 @@ if _CORS_ORIGINS:
 #: Routes that answer without a token. /health reports status only.
 _OPEN_PATHS = frozenset({"/health"})
 #: Routes a field device may call with the narrower ingest token.
-_INGEST_PATHS = frozenset({"/v1/telemetry/incoming", "/v1/fleet/position",
+_INGEST_PATHS = frozenset({"/v1/telemetry/incoming", "/v1/telemetry/room",
+                           "/v1/fleet/position",
                            "/v1/fleet/progress", "/v1/telematics/incoming"})
 #: The OsmAnd protocol a phone tracker speaks cannot send a header, so on this
 #: one route the ingest token may also arrive as `?token=`. A query string can
@@ -940,7 +952,9 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
     if len(tail) < 4:
         return []
 
-    ambient = _ambient_cached(st.facility_id)
+    # Detection only needs to know the room is warmer than the load; each
+    # episode is then FITTED against the air temperature measured during it.
+    ambient = _ambient_value(st)
     try:
         episodes = detect_warming_episodes(tail, ambient)
     except Exception as exc:                                     # pragma: no cover
@@ -972,11 +986,22 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
         folded.add(key)
         source = _episode_source(tail, episode)
         was_field = twin.is_field_calibrated
+        env = _episode_surroundings(st, episode, ambient)
+        ep_ambient = env["ambient_c"]
         event = twin.calibrate_from_episode(
-            episode["temps_c"], episode["interval_hours"], ambient,
-            source=source, timestamp=episode.get("end_ts"))
-        _record_holdout(st.asset_id, episode.get("start_ts"), event, ambient, source,
+            episode["temps_c"], episode["interval_hours"], ep_ambient,
+            source=source, timestamp=episode.get("end_ts"),
+            plateau_hours=env["plateau_hours"])
+        _record_holdout(st.asset_id, episode.get("start_ts"), event, ep_ambient, source,
                         was_field)
+        reserve_event = None
+        if env["cut"] is not None and event.accepted:
+            reserve_event = twin.learn_reserve(
+                env["plateau_hours"], start_c=episode["temps_c"][0],
+                ambient_c=env["plateau_ambient_c"],
+                resolution_hours=env["resolution_hours"], source=source,
+                power_off_at=env["cut"].key, ambient_source=env["plateau_ambient_source"],
+                timestamp=episode.get("end_ts"))
         record = {
             "asset_id": st.asset_id,
             "trigger": "automatic",
@@ -993,6 +1018,11 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
             "k_measured": event.k_measured,
             "r_squared": event.r_squared,
             "holdout": event.holdout,
+            "ambient_c": ep_ambient,
+            "ambient_source": env["ambient_source"],
+            "power_off_at": env["cut"].key if env["cut"] else None,
+            "plateau_hours": env["plateau_hours"],
+            "latent_reserve": reserve_event,
         }
         produced.append(record)
         log = _autocal_log.setdefault(st.asset_id, [])
@@ -1002,7 +1032,7 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
             _db().record_calibration({
                 "asset_id": st.asset_id, "occurred_at": episode.get("end_ts"),
                 "trigger": "automatic", "source": source,
-                "samples": episode.get("samples"), "ambient_c": ambient,
+                "samples": episode.get("samples"), "ambient_c": ep_ambient,
                 "k_measured": event.k_measured, "r_squared": event.r_squared,
                 "k_before": event.k_before, "k_after": event.k_after,
                 "accepted": event.accepted, "reason": event.reason})
@@ -1021,6 +1051,200 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
         _persist_twins()
     _autocal_open[st.asset_id] = open_episodes
     return produced + open_episodes
+
+
+# ---------------------------------------------------------------------------
+# Surroundings: the air around each appliance, and mains power
+# ---------------------------------------------------------------------------
+_ROOM_CACHE: dict[str, tuple[str | None, float]] = {}
+_AMBIENT_NOW_CACHE: dict[str, tuple[dict, float]] = {}
+_SURROUNDINGS_TTL_S = 15.0
+_last_power_state: dict[tuple, bool] = {}
+
+
+def _forget_surroundings(asset_id: str | None = None) -> None:
+    """Drop cached room look-ups, after a registration or a new reading."""
+    if asset_id is None:
+        _ROOM_CACHE.clear()
+        _AMBIENT_NOW_CACHE.clear()
+    else:
+        _ROOM_CACHE.pop(asset_id, None)
+        _AMBIENT_NOW_CACHE.pop(asset_id, None)
+
+
+def _room_for(st: "AssetState") -> str | None:
+    """The room sensor this appliance stands beside: the one it was registered
+    with, else the facility's only room sensor, else none."""
+    hit = _ROOM_CACHE.get(st.asset_id)
+    if hit and time.time() - hit[1] < _SURROUNDINGS_TTL_S:
+        return hit[0]
+    room = None
+    try:
+        row = _db().appliance(st.asset_id) or {}
+        room = row.get("room_id")
+        if not room:
+            rooms = _db().rooms(st.facility_id)
+            room = rooms[0]["room_id"] if len(rooms) == 1 else None
+    except Exception:                                            # pragma: no cover
+        room = None
+    _ROOM_CACHE[st.asset_id] = (room, time.time())
+    return room
+
+
+def _surroundings(st: "AssetState", since: str | None = None,
+                  until: str | None = None) -> list[dict]:
+    try:
+        return _db().surroundings(st.asset_id, _room_for(st), since, until)
+    except Exception:                                            # pragma: no cover
+        return []
+
+
+def _ambient_now(st: "AssetState") -> dict:
+    """The air temperature around this appliance now, with its source.
+
+    A fresh room-sensor reading first, then a probe outside the appliance on
+    its own node, and only then the outdoor weather at the facility, labelled
+    as such. Indoors and outdoors can differ by 5-10 degC.
+    """
+    hit = _AMBIENT_NOW_CACHE.get(st.asset_id)
+    if hit and time.time() - hit[1] < _SURROUNDINGS_TTL_S:
+        info = dict(hit[0])
+    else:
+        since = (datetime.now(timezone.utc)
+                 - timedelta(hours=MAX_AMBIENT_AGE_HOURS + 0.25)).isoformat()
+        info = current_ambient(_surroundings(st, since=since), fallback_c=None)
+        info["room_id"] = _room_for(st)
+        _AMBIENT_NOW_CACHE[st.asset_id] = (dict(info), time.time())
+    if info["ambient_c"] is None:
+        # The weather has its own cache; it is not held here as well.
+        info["ambient_c"] = float(_ambient_cached(st.facility_id))
+    return info
+
+
+def _ambient_value(st: "AssetState") -> float:
+    return float(_ambient_now(st)["ambient_c"])
+
+
+def _episode_surroundings(st: "AssetState", episode: dict, fallback_c: float) -> dict:
+    """What surrounded an appliance during one warming episode.
+
+    The air temperature while it warmed (to fit k against), and, if a power
+    signal saw cooling stop, when it stopped: the plateau from power-off to the
+    onset of warming is the latent reserve, measured. Every field is labelled
+    with where it came from.
+    """
+    onset, end = episode.get("start_ts"), episode.get("end_ts")
+    out = {"ambient_c": fallback_c, "ambient_source": "outdoor_weather", "cut": None,
+           "plateau_hours": None, "resolution_hours": None,
+           "plateau_ambient_c": fallback_c, "plateau_ambient_source": "outdoor_weather"}
+    onset_dt = _parse_ts(onset)
+    if onset_dt is None:
+        return out
+    since = (onset_dt - timedelta(hours=MAX_POWER_LOOKBACK_HOURS + 1)).isoformat()
+    rows = _surroundings(st, since=since, until=end)
+    weather = float(_ambient_cached(st.facility_id))
+    warm = ambient_over(rows, onset, end, fallback_c=weather)
+    out["ambient_c"] = float(warm["ambient_c"])
+    out["ambient_source"] = warm["source"]
+    out["plateau_ambient_c"], out["plateau_ambient_source"] = out["ambient_c"], warm["source"]
+    cut = cut_before(rows, onset)
+    if cut is not None:
+        plateau = max(0.0, (onset_dt - cut.off_at).total_seconds() / 3600.0)
+        out["cut"] = cut
+        out["plateau_hours"] = round(plateau, 4)
+        out["resolution_hours"] = round(cut.off_resolution_hours
+                                        + float(episode.get("interval_hours") or 0) / 2.0, 4)
+        if plateau > 0.05:
+            flat = ambient_over(rows, cut.off_at, onset_dt, fallback_c=out["ambient_c"])
+            out["plateau_ambient_c"] = float(flat["ambient_c"])
+            out["plateau_ambient_source"] = (flat["source"] if flat["n"]
+                                             else out["ambient_source"])
+    return out
+
+
+def _parse_ts(value) -> datetime | None:
+    if value is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _power_restored(key: tuple, mains_power: bool) -> bool:
+    """True when this reading is the first with power after one without."""
+    previous = _last_power_state.get(key)
+    _last_power_state[key] = bool(mains_power)
+    return bool(mains_power) and previous is False
+
+
+#: A cut shorter than this says too little about a reserve of hours.
+MIN_CENSORING_CUT_HOURS = 0.25
+
+
+def _scan_reserve_cuts(st: "AssetState") -> list[dict]:
+    """Learn from power cuts that ended BEFORE the appliance began to warm.
+
+    Such a cut proves the latent reserve is at least as long as the cut. It is
+    counted only when the readings cover the whole cut and the load stayed
+    within its own cycling band throughout. A cut during which the load clearly
+    warmed is a measured episode, handled when that episode closes; one in
+    between (a small rise) is ambiguous and counted as neither.
+    """
+    twin = twins().get(st.asset_id)
+    if twin is None:
+        return []
+    since = (datetime.now(timezone.utc)
+             - timedelta(hours=MAX_POWER_LOOKBACK_HOURS * 2)).isoformat()
+    rows = _surroundings(st, since=since)
+    counted = {e.get("power_off_at") for e in twin.reserve_history}
+    produced = []
+    for cut in power_cuts(rows):
+        hours = cut.duration_hours()
+        if hours is None or hours < MIN_CENSORING_CUT_HOURS or cut.key in counted:
+            continue
+        try:
+            readings = _db().readings_for(
+                st.asset_id, limit=5000,
+                since=(cut.off_at - timedelta(hours=2)).isoformat())
+        except Exception:                                        # pragma: no cover
+            continue
+        before = [float(r["temp_c"]) for r in readings
+                  if (t := _parse_ts(r["measured_at"])) and t < cut.off_at]
+        during = [(t, float(r["temp_c"]), r["probe_origin"]) for r in readings
+                  if (t := _parse_ts(r["measured_at"])) and cut.off_at <= t <= cut.on_at]
+        if len(before) < 3 or len(during) < 3:
+            continue
+        span = (during[-1][0] - during[0][0]).total_seconds() / 3600.0
+        if span < 0.8 * hours:
+            continue                      # readings do not cover the cut
+        head = before[-12:]
+        baseline = statistics.median(head)
+        band = max(0.5, max(head) - min(head))
+        peak = max(v for _, v, _ in during)
+        if peak - baseline >= MIN_EPISODE_RISE_C:
+            continue                      # it warmed: a measured episode
+        if peak - baseline > band:
+            continue                      # ambiguous: neither flat nor an episode
+        env_ambient = ambient_over(rows, cut.off_at, cut.on_at,
+                                   fallback_c=float(_ambient_cached(st.facility_id)))
+        origins = {o for _, _, o in during}
+        source = ("local_sim" if origins & set(SIMULATED_ORIGINS) else
+                  "field" if origins & {"hardware", "field", "physical_probe"} else
+                  sorted(origins)[0] if origins else "unknown")
+        event = twin.learn_reserve(
+            hours, start_c=baseline, ambient_c=float(env_ambient["ambient_c"]),
+            resolution_hours=cut.off_resolution_hours + (cut.on_resolution_hours or 0.0),
+            source=source, power_off_at=cut.key, censored=True,
+            ambient_source=env_ambient["source"], timestamp=cut.on_at.isoformat())
+        if event is not None:
+            produced.append({"asset_id": st.asset_id, "trigger": "power_restored",
+                             "latent_reserve": event, "accepted": event["accepted"],
+                             "reason": event.get("reason")})
+    if any(p["accepted"] for p in produced):
+        _persist_twins()
+    return produced
 
 
 _forecast_since: dict[str, int] = {}
@@ -1056,7 +1280,7 @@ def _record_forecasts(st: "AssetState") -> list[dict]:
     if time.time() - anchor_epoch > FORECAST_MAX_LAG_H * 3600.0:
         return []
     made_at = datetime.fromtimestamp(anchor_epoch, tz=timezone.utc).isoformat()
-    ambient = _ambient_cached(st.facility_id)
+    ambient = _ambient_value(st)
     recorded = []
     for horizon in FORECAST_HORIZONS_H:
         try:
@@ -1150,11 +1374,24 @@ def _profile_for(state: "AssetState"):
        appliance back out to the product label the moment it became calibrated.
     """
     twin = twins().get(state.asset_id)
-    if twin is None or not twin.accepted_calibrations:
+    reserve_learned = twin is not None and bool(
+        twin.reserve.observations or twin.reserve.lower_bounds)
+    if twin is None or not (twin.accepted_calibrations or reserve_learned):
         return state.profile
 
     profile = twin.to_profile()
-    profile.latent_reserve_hours = twin.latent_reserve_hours
+    if not twin.accepted_calibrations:
+        profile.k_per_hour = float(state.profile.k_per_hour)
+
+    configured_reserve = float(state.profile.latent_reserve_hours)
+    if reserve_learned and twin.reserve_field_measured:
+        profile.latent_reserve_hours = twin.latent_reserve_hours
+    elif reserve_learned:
+        # Same rule as k: a reserve learned from simulated power cuts may
+        # shorten a margin, never lengthen one.
+        profile.latent_reserve_hours = min(configured_reserve, twin.latent_reserve_hours)
+    else:
+        profile.latent_reserve_hours = configured_reserve
 
     if not twin.is_field_calibrated:
         configured_k = float(state.profile.k_per_hour)
@@ -1905,6 +2142,34 @@ class TelemetryIn(BaseModel):
     sequence: int | None = None
     lat: float | None = None
     lon: float | None = None
+    # A node with a second probe OUTSIDE the cabinet reports the air around the
+    # appliance with every reading. Used when no room sensor reading is fresh.
+    ambient_temperature: float | None = Field(None, ge=-40.0, le=70.0)
+    # A node with a mains-sense input reports whether mains power is present.
+    # It is how the system knows when cooling stopped, and so the only way to
+    # measure an ice-lined fridge's latent reserve.
+    mains_power: bool | None = None
+
+
+ROOM_ID_PATTERN = ASSET_ID_PATTERN
+
+
+class RoomIn(BaseModel):
+    """A sensor measuring the air in a room where appliances stand."""
+    room_id: str = Field(..., pattern=ROOM_ID_PATTERN)
+    facility_id: str
+    name: str = Field("", max_length=120)
+    sensor: str | None = Field(None, max_length=40)
+
+
+class RoomTelemetryIn(BaseModel):
+    """One reading from a room sensor: the air temperature, mains power, or both."""
+    room_id: str = Field(..., pattern=ROOM_ID_PATTERN)
+    temperature: float | None = Field(None, ge=-40.0, le=70.0)
+    mains_power: bool | None = None
+    timestamp: float | None = None
+    probe_origin: str = Field("unspecified", max_length=40)
+    sensor: str | None = Field(None, max_length=40)
 
 
 class AssetIn(BaseModel):
@@ -1927,6 +2192,9 @@ class AssetIn(BaseModel):
     alarm_max_c: float | None = Field(None, ge=-60.0, le=60.0)
     appliance_model: str = ""
     sensor: str | None = None
+    # The room sensor this appliance stands beside. Optional: when a facility
+    # has exactly one room sensor, every appliance there uses it.
+    room_id: str | None = Field(None, pattern=ROOM_ID_PATTERN)
     # Stock is recorded through the stock endpoints, where every movement is
     # dated and attributable. These two are kept so an appliance that has never
     # had a batch recorded can still state what is in it, and they are ignored
@@ -2263,8 +2531,13 @@ def _augment(snap: dict, st: "AssetState") -> dict:
     # "How long does this appliance have if cooling stops NOW." The single most
     # decision-relevant number on the page, and the one the monitor previously
     # could not show because it had no ambient to compute against.
-    ambient = _ambient_cached(st.facility_id)
+    surround = _ambient_now(st)
+    ambient = surround["ambient_c"]
     snap["ambient_c"] = round(float(ambient), 2)
+    snap["ambient_source"] = surround["source"]
+    snap["ambient_label"] = surround["label"]
+    snap["ambient_measured_at"] = surround["measured_at"]
+    snap["room_id"] = surround.get("room_id")
     limits = snap.get("limits") or {}
     upper = limits.get("upper_c", EPI_PRODUCTS[st.product_key].target_max_c)
     start = st.last_temp_c if st.last_temp_c is not None else profile.setpoint_c
@@ -2448,6 +2721,12 @@ def upsert_asset(body: AssetIn):
                  f"only. Appliances at {body.facility_id} are registered on that "
                  "facility's own installation.")
 
+    if body.room_id:
+        room = _db().room(body.room_id)
+        if room is None or room["facility_id"] != body.facility_id:
+            raise HTTPException(
+                422, f"Room sensor '{body.room_id}' is not registered at "
+                     f"{body.facility_id}. Register it first with POST /v1/rooms.")
     product = EPI_PRODUCTS[primary]
     profile = FridgeThermalProfile(
         asset_id=body.asset_id, k_per_hour=body.k_per_hour,
@@ -2538,7 +2817,9 @@ def upsert_asset(body: AssetIn):
             "appliance_model": body.appliance_model,
             "sensor_key": body.sensor, "doses": st.doses, "vials": st.vials,
             "doses_are_estimated": st.doses_are_estimated,
+            "room_id": body.room_id,
             "registered_by": "operator"})
+        _forget_surroundings(body.asset_id)
     except Exception as exc:                                     # pragma: no cover
         logger.error("[STORE] Could not persist the registration of %s (%s).",
                      body.asset_id, exc)
@@ -2741,7 +3022,7 @@ def asset_stock(asset_id: str, include_removed: bool = False,
     st = _stock_state(asset_id)
     snap = st.snapshot()
     profile = _profile_for(st)
-    ambient = float(ambient_c) if ambient_c is not None else _ambient_cached(st.facility_id)
+    ambient = float(ambient_c) if ambient_c is not None else _ambient_value(st)
     start = st.last_temp_c if st.last_temp_c is not None else profile.setpoint_c
     upper = snap["limits"]["upper_c"]
     active = st.active_batches()
@@ -3395,6 +3676,78 @@ def _attach_batches(state: "AssetState", db=None) -> int:
     return len(state.batches)
 
 
+@app.post("/v1/rooms")
+def register_room(body: RoomIn):
+    """Register a sensor measuring the air in a room where appliances stand.
+
+    Link appliances to it with `room_id` on POST /v1/assets. A facility with
+    exactly one room sensor needs no links: every appliance there uses it.
+    """
+    facility = full_registry().get(body.facility_id)
+    if facility is None:
+        raise HTTPException(404, f"Unknown facility '{body.facility_id}'.")
+    place = reference_place()
+    if place is not None and not place.monitors(body.facility_id):
+        raise HTTPException(422, f"This installation monitors {place.name} "
+                                 f"({place.facility_id}) only.")
+    if body.room_id in STATE:
+        raise HTTPException(422, f"'{body.room_id}' is already an appliance id. "
+                                 "Give the room sensor its own id.")
+    _db().upsert_room(body.room_id, body.facility_id, body.name, body.sensor)
+    _forget_surroundings()
+    return {"registered": True, **(_db().room(body.room_id) or {})}
+
+
+@app.get("/v1/rooms")
+def list_rooms(facility_id: str | None = None):
+    """Room sensors, their latest reading and the appliances that use them."""
+    place = reference_place()
+    out = []
+    for room in _db().rooms(facility_id):
+        if place is not None and not place.monitors(room["facility_id"]):
+            continue
+        latest = _db().room_readings(room["room_id"], limit=1)
+        appliances = sorted(st.asset_id for st in _visible_states()
+                            if _room_for(st) == room["room_id"])
+        out.append({**room, "latest": latest[-1] if latest else None,
+                    "appliances": appliances})
+    return {"rooms": out}
+
+
+@app.post("/v1/telemetry/room")
+def telemetry_room(body: RoomTelemetryIn):
+    """One reading from a room sensor: air temperature, mains power, or both.
+
+    The air temperature replaces the outdoor weather as the ambient for every
+    appliance in the room. A change in mains power lets the twins time power
+    cuts: when power comes back before an appliance began to warm, its latent
+    reserve is shown to be at least that long.
+    """
+    if body.temperature is None and body.mains_power is None:
+        raise HTTPException(422, "A room reading needs a temperature, mains_power, or both.")
+    if body.timestamp is not None and float(body.timestamp) - time.time() > MAX_CLOCK_SKEW_AHEAD_S:
+        raise HTTPException(422, "This reading is dated in the future beyond the allowed "
+                                 "clock drift. Check the sending device's clock.")
+    room = _db().room(body.room_id)
+    if room is None:
+        raise HTTPException(404, f"Room sensor '{body.room_id}' is not registered. "
+                                 "Register it with POST /v1/rooms.")
+    measured = (datetime.fromtimestamp(body.timestamp, tz=timezone.utc)
+                if body.timestamp is not None else datetime.now(timezone.utc)).isoformat()
+    stored = _db().record_room_reading(body.room_id, measured, body.temperature,
+                                       body.mains_power, body.probe_origin, body.sensor)
+    _AMBIENT_NOW_CACHE.clear()
+    learned = []
+    if body.mains_power is not None and _power_restored(("room", body.room_id),
+                                                        body.mains_power):
+        with _lock:
+            for st in _visible_states():
+                if _room_for(st) == body.room_id:
+                    learned += _scan_reserve_cuts(st)
+    return {"accepted": True, "stored": stored, "room_id": body.room_id,
+            "measured_at": measured, "latent_reserve_updates": learned}
+
+
 @app.post("/v1/telemetry/incoming")
 def telemetry_incoming(body: TelemetryIn):
     """Ingest one probe reading. The MQTT bridge posts here.
@@ -3460,7 +3813,8 @@ def telemetry_incoming(body: TelemetryIn):
                 asset_id=body.asset_id, measured_at=measured_iso,
                 temp_c=body.temperature, probe_origin=body.probe_origin,
                 humidity_pct=body.humidity, sensor=body.sensor,
-                received_at=datetime.now(timezone.utc).isoformat())
+                received_at=datetime.now(timezone.utc).isoformat(),
+                ambient_c=body.ambient_temperature, mains_power=body.mains_power)
             stored = True
         except Exception as exc:                                 # pragma: no cover
             logger.error("[STORE] Could not keep a reading for unregistered "
@@ -3511,7 +3865,10 @@ def telemetry_incoming(body: TelemetryIn):
                 measured_at=st.history[-1]["ts"],
                 temp_c=body.temperature, probe_origin=body.probe_origin,
                 humidity_pct=body.humidity, sensor=st.sensor_key,
-                received_at=st.history[-1]["received_at"])
+                received_at=st.history[-1]["received_at"],
+                ambient_c=body.ambient_temperature, mains_power=body.mains_power)
+            if body.ambient_temperature is not None or body.mains_power is not None:
+                _forget_surroundings(body.asset_id)
         except Exception as exc:                                 # pragma: no cover
             logger.error("[STORE] Could not persist a reading for %s (%s). It "
                          "is still in memory for this process only.",
@@ -3520,6 +3877,9 @@ def telemetry_incoming(body: TelemetryIn):
         # Learn from the appliance's own stream. Runs inside the lock, on a
         # counter, so it costs nothing per reading.
         auto_calibration = _auto_calibrate(st)
+        if body.mains_power is not None and _power_restored(("asset", body.asset_id),
+                                                            body.mains_power):
+            auto_calibration = auto_calibration + _scan_reserve_cuts(st)
         # Predict, then score whatever has come due. The two together are the
         # self-validation loop.
         forecasts = _record_forecasts(st)
@@ -3687,7 +4047,7 @@ def twin_forecast(asset_id: str,
     if start_c is None:
         start_c = st.last_temp_c if (st and st.sensor_is_fresh) else twin.setpoint_c
     if ambient_c is None:
-        ambient_c = _ambient_cached(st.facility_id if st else twin.facility_id)
+        ambient_c = (_ambient_value(st) if st else _ambient_cached(twin.facility_id))
 
     band = twin.predict_with_uncertainty(start_c, ambient_c, hours)
     return {
@@ -3727,7 +4087,7 @@ def calibrate_twin(body: CalibrateIn):
 
     ambient = body.ambient_c
     if ambient is None:
-        ambient = _ambient_cached(st.facility_id)
+        ambient = _ambient_value(st)
 
     with _lock:
         registry_ = twins()
@@ -3771,7 +4131,7 @@ def twin_episodes(asset_id: str, ambient_c: float | None = None):
     folding any of them in. Useful when deciding whether a feed is worth
     trusting before it is allowed to move a parameter."""
     st = _visible_state(asset_id)
-    ambient = ambient_c if ambient_c is not None else _ambient_cached(st.facility_id)
+    ambient = ambient_c if ambient_c is not None else _ambient_value(st)
     episodes = detect_warming_episodes(st.history, ambient)
     return {"asset_id": asset_id, "readings": len(st.history),
             "ambient_c": round(float(ambient), 2),
@@ -3856,8 +4216,10 @@ def storage_simulate(body: InterruptionIn):
         if st is None:
             continue
         ambient = body.ambient_c
+        ambient_source = "supplied" if ambient is not None else None
         if ambient is None:
-            ambient = _ambient_for_facility(st.facility_id)
+            surround = _ambient_now(st)
+            ambient, ambient_source = surround["ambient_c"], surround["source"]
         warning_effect = None
         if feed is not None:
             facility = registry().get(st.facility_id)
@@ -3881,6 +4243,8 @@ def storage_simulate(body: InterruptionIn):
         result["doses"] = st.doses
         result["stock_empty"] = bool(st.batches) and not st.active_batches()
         result["ambient_c_used"] = round(float(ambient), 2)
+        result["ambient_source"] = ambient_source
+        result["ambient_label"] = AMBIENT_SOURCE_LABELS.get(ambient_source, ambient_source)
         if warning_effect is not None:
             result["warnings"] = warning_effect
         if st.active_batches():

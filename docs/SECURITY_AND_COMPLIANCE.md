@@ -215,6 +215,15 @@ detail is in [PLATFORM.md](PLATFORM.md), sections 5 and 6.
   Both are emptied. Both values have to be treated as disclosed: rotate the
   weather key, and generate a fresh signing key with
   `uv run coldproof-build --keygen` for any `.env` that used the old one.
+- **Found 24 October 2026 and fixed:** the probe-node sketch held the Wi-Fi
+  password and the MQTT broker's address, username and password, and an
+  earlier `.env.example` had been committed with a real OpenWeatherMap key and
+  a signing key. The sketch now reads its credentials from a git-ignored
+  `secrets.h`; `.env.template` (blank) replaces `.env.example`; and the values
+  were scrubbed from the repository's history. Scrubbing history does not
+  un-disclose a secret, so each must also be rotated: new Wi-Fi and broker
+  passwords, a new weather key and a new signing key. Per-node broker accounts and topic ACLs are
+  set out in `docs/HOSPITAL_DEPLOYMENT_GUIDE.md`, part C3.
 - A failed weather request used to write the OpenWeatherMap key to the service
   log, because the exception text carries the full URL and the key travels in
   it as `appid`. Every message from the weather and SAWS loggers, and every

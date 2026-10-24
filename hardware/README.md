@@ -96,6 +96,77 @@ installation — not an inability to see freezing.
 > appliance, which is why it sets `SIMULATED_NODE 1`, tags every reading
 > `wokwi`, and can never become field evidence no matter what it reports.
 
+### Credentials, the probe driver and the broker's certificate (firmware 1.2)
+
+**No password is ever written in the sketch.** The node's Wi-Fi network and
+password and its MQTT broker, username and password go in `secrets.h`, next to
+the sketch. It is git-ignored; copy `secrets.example.h` to start it. Anything
+committed to git stays in the repository's history even after it is deleted,
+so a credential in the sketch is a disclosed credential. Without `secrets.h`
+the sketch still builds, from placeholders, and simply fails to connect, so the
+Wokwi simulator needs nothing. (To use a real broker from Wokwi, add a
+`secrets.h` tab in the Wokwi project; never commit it.)
+
+**The broker's identity is checked when `ca_cert.h` is present.** Copy
+`ca_cert.example.h` to `ca_cert.h` and paste in the certificate of the authority
+that signed your broker's certificate. Without it the node still encrypts its
+traffic but cannot tell your broker from an impostor, which is acceptable on the
+bench only.
+
+**The probe driver follows the part fitted.** `PROBE_TMP117 1` reads a TMP117
+over I²C (SDA GPIO 21, SCL GPIO 22, address 0x48 with ADD0 to GND, ±0.1 °C);
+`0` reads a DHT22 on `DHT_PIN`. `SENSOR_MODEL` must name the same part. Earlier
+firmware read a DHT22 whatever `SENSOR_MODEL` said.
+
+Building, wiring and connecting nodes for a whole hospital, step by step, is in
+[`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`](../docs/HOSPITAL_DEPLOYMENT_GUIDE.md).
+
+### What surrounds the appliance: room temperature and mains power (firmware 1.2)
+
+The digital twin's physics runs on the gap between the load and the **air
+around the appliance**: an unpowered fridge warms in proportion to it, and an
+ice lining melts in proportion to it. Without a measurement of that air the
+service falls back to the **outdoor** temperature from the weather service at
+the clinic's coordinates, labelled as such on every screen. Indoors can differ
+by 5–10 °C (thick walls, air-conditioning, a sun-facing store room, the heat
+the fridges themselves reject), and in the twin verification that was the
+largest source of error.
+
+Three ways to measure it, from best to simplest:
+
+| Option | Hardware | Firmware setting | What the service does with it |
+|---|---|---|---|
+| **Room sensor** (recommended) | A second ESP32 + probe hanging in the room's air, ~1.2 m up, away from windows, doors and the fridges' warm exhaust | `NODE_ROLE_ROOM 1`, `ROOM_ID "…"`; publishes to `coldproof/room/<ROOM_ID>/telemetry` | Register once on **Cold Chain Monitor → Register → Room sensors** (or `POST /v1/rooms`). Every appliance at a facility with one room sensor uses it; with several, give each appliance its `room_id` when registering (also on the Register form) |
+| **Probe outside the cabinet** | A second probe on the fridge's own node, outside the cabinet at mid-height | `AMBIENT_PROBE 1`, `AMBIENT_DHT_PIN` | Sent as `ambient_temperature` with every reading. Used when no fresh room-sensor reading exists (it sits nearer the condenser's exhaust, so it ranks second) |
+| **None** | — | — | Outdoor weather, shown as *outdoor weather, no room sensor* |
+
+**Mains power.** Either node can also report whether mains power is present
+(`MAINS_SENSE_PIN`): a GPIO reading HIGH while the socket is live, for example
+the 5 V of a USB adapter plugged into the fridge's socket, through a 10 kΩ/20 kΩ
+divider to 3.3 V, or an optocoupler. The node itself must run from a battery or
+power bank so it keeps sampling through the cut. A change of state is sampled at
+once, so a cut is timed to the second.
+
+This is what lets the twin **learn the latent reserve** instead of assuming it.
+An ice-lined refrigerator's temperature stays flat while its lining melts,
+exactly as it does when running normally, so temperature alone cannot say when
+cooling stopped. With the power signal:
+
+* a cut followed by warming **measures** the reserve: the time from power-off
+  to the onset of warming;
+* a cut that ends before warming begins proves the reserve is **at least** that
+  long, and is used as a lower bound;
+* the out-of-sample check of each warming episode predicts from the moment the
+  power went off, so a reserve guessed too long shows up as error.
+
+One room sensor with a mains-sense input covers every fridge on that room's
+supply. Fridges on a different circuit or a UPS need their own signal.
+
+```json
+{"temperature": 23.4, "mains_power": true, "timestamp": 1773657600,
+ "sensor": "tmp117", "probe_origin": "hardware"}
+```
+
 ### The broker
 
 `test.mosquitto.org` is a public test broker: no authentication, no transport
@@ -186,7 +257,7 @@ python -m app.mqtt_bridge --origin hardware
 missing `--host` — two unrelated-looking errors from one cause.
 
 Either way the variables last only for that shell session. The supported
-alternative is a `.env` in the project root (git-ignored; `.env.example` lists
+alternative is a `.env` in the project root (git-ignored; `.env.template` lists
 every key), which the bridge and the Traccar client now load at startup. Do not
 `setx` a broker password: that writes it into the user environment of every
 process you launch afterwards.
@@ -304,7 +375,7 @@ $env:TRACCAR_PASSWORD = "<password>"
 python -m app.traccar_client --interval 20
 ```
 
-Or put all four in `.env` (see `.env.example`), which this client loads at
+Or put all four in `.env` (see `.env.template`), which this client loads at
 startup.
 
 ### What the positions are for
@@ -340,5 +411,6 @@ No secret is printed; a key is shown as `…6789 (32 chars)`.
 
 **Rotate the OpenWeatherMap key in
 `MICTSETA-Hackathon/files/.env.example`.** It is a live key committed to a
-repository, which means disclosed. Nothing in this project ships a key, and
-`.env.example` here is empty by design.
+repository, which means disclosed. Nothing in this project ships a key:
+`.env.template` is empty by design, and the probe nodes' credentials live in a
+git-ignored `secrets.h` (below).

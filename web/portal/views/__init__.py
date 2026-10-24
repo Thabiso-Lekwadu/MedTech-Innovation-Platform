@@ -6,7 +6,8 @@ from .dispatch import (  # noqa: F401
     custody_event, custody_open, custody_seal, custody_vehicle, custody_verify, dispatch, evaluate, facility_search, nearest, plan, plan_all, plan_csv, plan_move, setup, trip_map)
 from .monitor import (  # noqa: F401
     asset_page, decommission, decommission_submit, facility_options, feed, feed_action, monitor,
-    monitor_panel, purge_submit, register, register_submit, restore_submit, stock, stock_in,
+    monitor_panel, purge_submit, register, register_submit, restore_submit, room_sensor_submit,
+    room_sensors, stock, stock_in,
     stock_out)
 from .simulation import cause_note, simulation, simulation_run  # noqa: F401
 from .system import reference_candidates, reference_set, system  # noqa: F401

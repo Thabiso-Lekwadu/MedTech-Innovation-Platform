@@ -58,6 +58,8 @@ DESCRIPTIONS = {
     "certificate": "Sealed certificates: provisional (depot signed) or final (receiving facility countersigned).",
     "position": "Vehicle position fixes received by the service's fleet routes.",
     "weather_warning": "South African Weather Service warnings as received, with their provenance.",
+    "room_sensor": "Sensors measuring the air in a room where appliances stand. Appliances link to one with room_id; a facility with exactly one uses it for every appliance.",
+    "room_reading": "Each room-sensor reading: the air temperature, and whether mains power was present (1/0). The air drives every margin; the power signal times power cuts, which is how the latent reserve is measured.",
     "schema_version": "Which version of this database layout is in use.",
     "auth_user": "Platform accounts. Passwords are stored only as salted hashes and are hidden here.",
     "auth_group": "The three roles: Clinical User, Manager, Administrator.",

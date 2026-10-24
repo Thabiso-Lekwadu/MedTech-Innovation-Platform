@@ -88,7 +88,8 @@ application.
 | Field | Default | Units | Basis | Verified against a real appliance? |
 |---|---|---|---|---|
 | `k_per_hour` | 0.35 / 0.55 / 1.35 | h⁻¹ | Order-of-magnitude for an ILR / packed domestic / perished-seal domestic fridge | **No** |
-| `latent_reserve_hours` | 20.0 / 1.5 / 0.0 | h | WHO PQS holdover requirement for an ice-lined refrigerator is ≥20 h at 43 °C | Requirement is real; **this appliance's reserve is not measured** |
+| `latent_reserve_hours` | 20.0 / 1.5 / 0.0 | h | WHO PQS holdover requirement for an ice-lined refrigerator is ≥20 h at 43 °C | The configured figure is a **prior**. Once a mains-power signal is fitted (room sensor or the probe node's mains-sense input) the twin **learns** it from power cuts, with a 95% range; until then the range is wide and the conservative margin uses its short end (`digital_twin.ReserveEstimate`) |
+| Ambient (air around the appliance) | room sensor → probe outside the cabinet → outdoor weather | °C | Measured by a room sensor or an outside probe when fitted (`lib/surroundings.py`) | **The outdoor-weather fallback is not the room.** Every screen and API response says which source was used (`ambient_source`) |
 | `latent_reference_ambient_c` | 43.0 | °C | WHO PQS test condition | Real (the test condition), applied to an unmeasured reserve |
 | `powered_swing_c` | 0.8 | °C | Compressor duty-cycle half-amplitude | **Assumed** |
 | `door_open_step_c` | 0.8 | °C | Instantaneous step per opening | **Assumed** |

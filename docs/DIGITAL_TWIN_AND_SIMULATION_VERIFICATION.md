@@ -43,10 +43,10 @@ they agree on the essentials:
 |---|---|---|---|
 | One physical asset, persistently | One twin per appliance, saved to `data/06_models/asset_twins.json`. It survives restarts with its parameters, uncertainty, full calibration history and validation record | `test_the_twin_and_its_validation_survive_a_restart` | ✓ |
 | Updated automatically from that asset's data | Every reading from the probe passes through ingest. Warming episodes (power cuts, long door openings) are detected in the stream and folded in with no one pressing anything | `test_a_real_outage_in_the_stream_calibrates_and_validates_the_twin` | ✓ |
-| Estimates its parameters with honest uncertainty (UQ) | The decay constant *k* is estimated by a scalar Kalman filter in log space. Uncertainty grows while the appliance goes unmeasured and shrinks with evidence. Curves that can't be measurements are rejected | §1.3 below | ✓ |
+| Estimates its parameters with honest uncertainty (UQ) | The decay constant *k* is estimated by a scalar Kalman filter in log space; since 24 October so is the latent reserve, from power cuts (§1.5). Uncertainty grows while the appliance goes unmeasured and shrinks with evidence. Curves that can't be measurements are rejected | §1.3 below | ✓ |
 | Predicts | Warming forecasts with 95% bands, and minutes of margin before the limit, computed from the conservative bound | `predict_with_uncertainty`, `minutes_to_threshold` | ✓ |
 | Validated against reality (V) | **Fixed in this review** (§1.4). Every real warming episode is predicted *before* the twin learns from it, then scored | `test_each_episode_is_predicted_before_the_twin_learns_from_it` | ✓ (after fix) |
-| Detects change in the asset | Drift test on *k* (a perishing seal or a failing compressor shows as faster warming), plus a structural check that the model still fits | §1.3, §1.5 | ✓ |
+| Detects change in the asset | Drift test on *k* (a perishing seal or a failing compressor shows as faster warming), plus a structural check that the model still fits | §1.3, §1.4 | ✓ |
 | Informs decisions | The twin's learned *k* drives the Interruption Simulator, the triage ranking and the minutes of margin. Simulated-only calibration may tighten a margin but never loosen it | `_profile_for` in `app/backend.py`; end-to-end test | ✓ |
 | Feedback to the physical asset | Through people, not actuators. The twin's margins drive the *What to do now* steps, action requests and stock decisions. It does not switch a fridge on or off | — | **Partial**, see below |
 
@@ -134,18 +134,76 @@ number of real episodes it predicted before learning from them, its average
 error, its bias, and the share of readings inside its band. Simulated
 episodes are shown separately and marked as not evidence.
 
-### 1.5 What the twin does not yet do
+### 1.5 Room temperature and the latent reserve (added 24 October 2026)
+
+**Finding.** The twin had no measurement of the air around an appliance. It
+used the **outdoor** temperature from the weather service at the clinic's
+coordinates, which can be 5–10 °C from the room. It also had no way to know
+when cooling stopped, so the latent reserve of an ice-lined fridge (hours of
+flat temperature while the lining melts) was configured, never measured: from
+temperature alone a melting lining looks exactly like a fridge that is running.
+
+**Fixed.**
+
+* **Room sensors** (`POST /v1/rooms`, `POST /v1/telemetry/room`, MQTT
+  `coldproof/room/<room_id>/telemetry`) and an optional **probe outside the
+  cabinet** on the fridge's own node (`ambient_temperature`). The air
+  temperature is taken from a fresh room-sensor reading, else the outside
+  probe, else the outdoor weather. The source is shown on every screen and in
+  every API response (`ambient_source`). Each warming episode is fitted
+  against the air temperature measured **during** it, not whatever the room
+  is when the fit runs (`lib/surroundings.py`).
+* **A mains-power signal** (`mains_power`, from a room sensor or the probe
+  node's mains-sense input) times every power cut.
+* **The latent reserve is learned** (`digital_twin.ReserveEstimate`), filtered
+  like k, in log(R + 0.5 h) so that a fridge with no reserve can be
+  represented:
+  - a cut followed by warming **measures** it, as the time from power-off to
+    the onset of warming, converted to the reference ambient;
+  - a cut that ends before warming begins is a **lower bound**, folded in
+    with the exact censored-normal (Tobit) update, which was checked against
+    Monte Carlo to three decimals;
+  - the out-of-sample episode check now predicts from the moment the power
+    went off, so a reserve guessed too long shows up as error.
+* **Conservative throughout.** The conservative margin uses the short end of
+  the reserve's 95% range, as it uses the fast end of k's. A reserve learned
+  only from simulated cuts may shorten a margin, never lengthen one.
+
+**Verification** (300 simulated fridges with known rated reserves of 1–30 h,
+configured figures wrong by up to a factor of two, 8 power cuts each of
+realistic long-tailed length, rooms at 18–34 °C;
+`tests/test_room_sensor_and_reserve.py`):
+
+| Check | Result |
+|---|---|
+| 95% range contains the true reserve, after 1 to 8 cuts | 97.7–99.7% |
+| Short end of the range at or below the truth, the property the conservative margin relies on | 98.3–99.7% |
+| Average error (log scale), after 1 → 8 cuts | 0.205 → 0.128 |
+| Using lower bounds vs ignoring them (average error after 8 cuts) | 0.139 vs 0.152 |
+| End to end: a 10 h cut in a 22 °C room, with outdoor weather at 35 °C | k recovered within 15% (fitted against the room, not the weather); plateau measured within 0.2 h; reserve recovered within 10% |
+
+**What the lower bounds cannot do, stated so it is not mistaken for more.** A
+lower bound can only push the estimate up. It corrects a configured reserve
+that is too short, but not one that is too long: only a cut that outlasts the
+reserve can pull it down. For long reserves that cuts rarely exhaust
+(10–30 h at 43 °C), the point estimate therefore reads about 9% high on
+average. Learning from exhausted cuts alone is no better: it reads low (−2 to
+−4%), because only the shorter-holding occasions produce a measurement, and it
+learns nothing at all about a unit that never runs out. That is why the
+**conservative margin uses the short end of the range**, which covered the
+truth in at least 98% of cases, and not the point estimate.
+
+### 1.6 What the twin does not yet do
 
 * **It has never seen a real outage.** Every reading in your store is
   simulated, so the *Checked against reality* line says "not yet" for every
   appliance. Field validation happens the first time a real probe records a
   fridge warming.
-* **The ice-lined reserve (latent hold time) is configured, not learned.**
-  Only *k* is estimated from data. Learning the reserve from the flat start of
-  each episode would be the next parameter to add.
-* **Ambient comes from the weather service, not a sensor in the room.** A
-  second probe measuring the room would remove the largest source of
-  structural error.
+* **The room sensor and mains signal are new hardware.** Until one is fitted
+  the twin falls back to the outdoor weather (labelled) and the configured
+  reserve (with a wide range, the short end of which sets conservative margins).
+* **Episode-to-episode variability of the reserve** (17%) is an assumption, to
+  be replaced by the spread of repeated measurements on real units.
 * **It models a fridge without cooling.** The powered duty cycle is described
   but not estimated. That's sufficient for its purpose, which is margins
   during interruptions.
@@ -224,7 +282,8 @@ that: one profile per cause, in one place.
 | `lib/storage_risk.py` | `seed=None` gives a fresh seed; `fresh_seed()`; `sample_trial_inputs()` (all random inputs drawn together and testable); Monte Carlo standard error on each result |
 | `lib/validation.py` | The accuracy check uses out-of-sample episode checks only |
 | Platform | Digital Twins tab: *Checked against reality* and model-fit warnings. Interruption Simulator: shows the seed and the Monte Carlo margin, and adds *Repeat an earlier run exactly* |
-| Tests | `test_digital_twin_verification.py` (8 tests, including one end to end through the API) and `test_simulation_randomness.py` (11 tests) |
+| Room temperature and latent reserve | `lib/surroundings.py` (which air temperature, power-cut timing); store schema v8 (`room_sensor`, `room_reading`, `reading.ambient_c`, `reading.mains_power`, `appliance.room_id`); `ReserveEstimate` and `AssetTwin.learn_reserve`; room endpoints; MQTT room topic; firmware 1.2 (outside probe, mains sense, room mode); Digital Twins tab shows the reserve and whether it is measured; the fridge card says where its room temperature came from |
+| Tests | `test_digital_twin_verification.py` (8 tests, including one end to end through the API), `test_simulation_randomness.py` (11 tests) and `test_room_sensor_and_reserve.py` (15 tests, including four end to end through the API) |
 
 ## References
 
