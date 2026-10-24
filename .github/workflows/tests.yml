@@ -1,0 +1,25 @@
+# Runs the whole test suite (service, pipelines, models and platform) on every
+# push and pull request, from a clean install, the way a new clone would get it.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.11"
+      - name: Install
+        run: uv sync --extra app --extra web
+      - name: Test
+        run: uv run pytest -q
