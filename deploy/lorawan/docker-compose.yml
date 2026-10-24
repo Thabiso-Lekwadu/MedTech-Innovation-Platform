@@ -1,0 +1,90 @@
+# The LoRaWAN network server for one hospital: ChirpStack v4 and what it needs.
+# Adapted from github.com/chirpstack/chirpstack-docker (MIT, see
+# LICENSE.chirpstack-docker). Set-up and every step around it:
+# docs/LORAWAN_SETUP.md.
+#
+#   cd deploy/lorawan
+#   cp lorawan.env.template lorawan.env      # then fill it in
+#   docker compose --env-file lorawan.env up -d
+#
+# What listens where:
+#   1700/udp   gateway (Semtech UDP packet forwarder)   hospital LAN
+#   3001/tcp   gateway (LoRa Basics Station), optional  hospital LAN
+#   8081/tcp   ChirpStack console and API               this server only (127.0.0.1)
+#   1883/tcp   MQTT, read by the ColdProof bridge       this server only (127.0.0.1)
+# The ColdProof platform keeps 8080 and the service 8000.
+
+services:
+  chirpstack:
+    image: chirpstack/chirpstack:4
+    command: -c /etc/chirpstack
+    restart: unless-stopped
+    volumes:
+      - ./configuration/chirpstack:/etc/chirpstack
+    depends_on: [postgres, mosquitto, redis]
+    environment:
+      - MQTT_BROKER_HOST=mosquitto
+      - REDIS_HOST=redis
+      - POSTGRESQL_HOST=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in lorawan.env}
+      - CHIRPSTACK_API_SECRET=${CHIRPSTACK_API_SECRET:?set CHIRPSTACK_API_SECRET in lorawan.env}
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  chirpstack-gateway-bridge:
+    image: chirpstack/chirpstack-gateway-bridge:4
+    restart: unless-stopped
+    ports:
+      - "1700:1700/udp"
+    volumes:
+      - ./configuration/chirpstack-gateway-bridge:/etc/chirpstack-gateway-bridge
+    environment:
+      - INTEGRATION__MQTT__EVENT_TOPIC_TEMPLATE=eu868/gateway/{{ .GatewayID }}/event/{{ .EventType }}
+      - INTEGRATION__MQTT__STATE_TOPIC_TEMPLATE=eu868/gateway/{{ .GatewayID }}/state/{{ .StateType }}
+      - INTEGRATION__MQTT__COMMAND_TOPIC_TEMPLATE=eu868/gateway/{{ .GatewayID }}/command/#
+    depends_on: [mosquitto]
+
+  # Only for a gateway that speaks LoRa Basics Station instead of the UDP
+  # packet forwarder:  docker compose --env-file lorawan.env --profile basicstation up -d
+  chirpstack-gateway-bridge-basicstation:
+    image: chirpstack/chirpstack-gateway-bridge:4
+    profiles: [basicstation]
+    restart: unless-stopped
+    command: -c /etc/chirpstack-gateway-bridge/chirpstack-gateway-bridge-basicstation-eu868.toml
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./configuration/chirpstack-gateway-bridge:/etc/chirpstack-gateway-bridge
+    depends_on: [mosquitto]
+
+  postgres:
+    image: postgres:14-alpine
+    restart: unless-stopped
+    volumes:
+      - ./configuration/postgresql/initdb:/docker-entrypoint-initdb.d
+      - postgresqldata:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=chirpstack
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in lorawan.env}
+      - POSTGRES_DB=chirpstack
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save 300 1 --save 60 100 --appendonly no
+    volumes:
+      - redisdata:/data
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./configuration/mosquitto/:/mosquitto/config/
+      - mosquittodata:/mosquitto/data
+
+volumes:
+  postgresqldata:
+  redisdata:
+  mosquittodata:

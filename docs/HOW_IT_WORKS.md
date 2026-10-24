@@ -1075,11 +1075,12 @@ tab in front of an audience.
 ## Part 7, How the parts fit together
 
 ```
-   A probe in a fridge  ─┐
-   (ESP32 + sensor)      │
-                         ├──► MQTT bridge ──┐
-   A phone with GPS     ─┘                  │
-   (Traccar)                                ▼
+   A probe in a fridge  ─┐  LoRa radio
+   and a room sensor     ├──► gateway ──► ChirpStack ──► LoRaWAN bridge ─┐
+   (ESP32-S3 + TMP117)  ─┘                                               │
+   A phone with GPS (Traccar) ─────────────────────────────────┐         │
+                                            ┌──────────────────┴─────────┘
+                                            ▼
                                     ┌───────────────┐
                                     │  FastAPI      │
                                     │  backend      │

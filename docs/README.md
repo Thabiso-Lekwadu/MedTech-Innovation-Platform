@@ -34,7 +34,8 @@ yet demonstrate, in the same terms the system uses to report on itself.
 
 | Document | What it covers |
 |---|---|
-| **[HOSPITAL_DEPLOYMENT_GUIDE.md](HOSPITAL_DEPLOYMENT_GUIDE.md)** | **Setting the system up at a hospital, start to finish:** which sensors to buy, building and connecting the probe nodes and room sensors, the server and MQTT broker, configuring it for one hospital, commissioning tests, maintenance and monitoring, and the route to verification and certification (SAHPRA, WHO PQS, ICASA, NRCS, SANAS) |
+| **[HOSPITAL_DEPLOYMENT_GUIDE.md](HOSPITAL_DEPLOYMENT_GUIDE.md)** | **Setting the system up at a hospital, start to finish:** which sensors to buy, building and connecting the probe nodes and room sensors, the server and the LoRaWAN network server, configuring it for one hospital, commissioning tests, maintenance and monitoring, and the route to verification and certification (SAHPRA, WHO PQS, ICASA, NRCS, SANAS) |
+| **[LORAWAN_SETUP.md](LORAWAN_SETUP.md)** | **The sensor network:** parts, wiring the Heltec V3 node, installing ChirpStack, connecting the gateway, registering and flashing nodes, the LoRaWAN bridge, the nine-step end-to-end test, radio regulations (ICASA, EU868) and troubleshooting |
 | [PLATFORM.md](PLATFORM.md), section 12 | Setting up and running the platform |
 | [RUN_ORDER.md](RUN_ORDER.md) | Every command in order, with what each should show |
 | [CONFIGURATION.md](CONFIGURATION.md) | Where every key and setting goes, and how to check it was picked up |

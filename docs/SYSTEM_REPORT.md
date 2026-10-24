@@ -179,7 +179,7 @@ support, because that is where the risk and the wastage are highest.
 
 | Part | What it is | Where it runs |
 |---|---|---|
-| Device | A probe node per fridge or cooler box: ESP32 microcontroller with a temperature sensor, sending readings over MQTT with TLS and buffering through outages | In the appliance |
+| Device | A probe node per fridge or cooler box and a room sensor per room: ESP32-S3 with a LoRa radio and a TMP117 sensor, sending readings over LoRaWAN to one gateway, buffering 24 hours through outages, and sounding a local alarm | At the appliance |
 | Service | The prediction and records engine: a FastAPI service with 71 endpoints over a domain library of 24 modules, and a durable store | The district or depot computer, 127.0.0.1:8000 |
 | Platform | The web application people use: Django, served by Waitress, with sign-in, roles, 12 tabs and its own database for accounts, approvals and the audit trail | The same computer, 127.0.0.1:8080 |
 
@@ -213,7 +213,9 @@ district office with unreliable power and connectivity.
 | Service | `uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000` | 8000 |
 | Web platform | `uv run python web/serve.py` (Waitress) | 8080 |
 | Probe feed (demonstration) | Start live feed button, or `uv run python -m app.local_probe_feed --all` | none |
-| MQTT bridge (field) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
+| ChirpStack LoRaWAN network server (hospitals) | `docker compose --env-file lorawan.env up -d` in `deploy/lorawan/` | gateway UDP 1700; console 127.0.0.1:8081 |
+| LoRaWAN bridge (hospitals) | `uv run python -m app.lorawan_bridge` | ChirpStack's broker on 127.0.0.1:1883 |
+| MQTT bridge (Wi-Fi development nodes) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
 
 Both processes listen only on the local machine. A container build
 (`Dockerfile`, `docker-compose.yml`) exists for the service and pipeline, with
@@ -680,17 +682,25 @@ it needs a provincial test instance.
 
 | Item | Prototype (today) | Field unit (planned) |
 |---|---|---|
-| Microcontroller | ESP32 (Wi-Fi) | ESP32 (Wi-Fi) |
+| Microcontroller | ESP32 (Wi-Fi), for development | Heltec WiFi LoRa 32 (V3): ESP32-S3 with SX1262 LoRa radio and LiPo charger |
 | Sensor | DHT22 | TMP117 (±0.1 °C class) or SHT4x |
-| Transport | MQTT, TLS switch in firmware | MQTT over TLS, per-device credentials |
-| Offline behaviour | Buffers and replays readings with their original timestamps and sequence numbers | Same, with battery backup |
-| Power | USB supply | USB supply plus Li-ion cell and charge module |
-| Enclosure | Bench | Sealed enclosure, probe lead through the door seal |
+| Transport | MQTT, TLS switch in firmware | LoRaWAN 1.1 (OTAA, EU868) to the hospital's own ChirpStack through one gateway; firmware built (`hardware/lorawan_node/`) |
+| Offline behaviour | Buffers and replays readings with their original timestamps and sequence numbers | Confirmed uplinks; 24 hours kept and resent |
+| Local alarm | None | Buzzer and light at the appliance, with or without the network |
+| Power | USB supply | USB supply plus LiPo cell (charger on the board) |
+| Enclosure | Bench | Sealed plastic enclosure outside the cabinet, probe lead through the door seal |
 
 Components cost **R400 to R800** per node at September 2026 supplier list prices
 (ESP32 board, sensor board, sealed enclosure, probe lead, battery and charger,
-power supply). The firmware (`hardware/esp32_coldproof/`) is the same on every
-node; only the appliance identity and credentials change. A Wokwi circuit
+power supply), for the Wi-Fi design. The LoRaWAN design swaps the board for a
+Heltec V3 and adds a buzzer, an estimated R670 to R1,200 per node plus one
+gateway per site (about R4,000 to R6,000), to be confirmed with supplier quotes
+(see the technical architecture report, 21.2). The firmware
+(`hardware/lorawan_node/`) is the same on every node; the appliance identity is
+a device tag in ChirpStack and each node has its own keys. Why LoRaWAN rather
+than Wi-Fi: the node needs no hospital network, one gateway covers a building,
+and with the server and gateway on one UPS, readings keep flowing through a
+power cut (`docs/LORAWAN_SETUP.md`). A Wokwi circuit
 simulation is available, and its readings are tagged so they can never become
 evidence. Facilities that already own loggers can feed the system through HTTP
 or a CSV export instead.
@@ -754,7 +764,8 @@ with no SQL. Every export from the platform is written to the audit trail.
 | Interface | Status | Detail |
 |---|---|---|
 | REST API (JSON) | Built | 71 endpoints for every function, token-protected |
-| MQTT sensor ingest | Built | Per-device topics, TLS, public brokers refused |
+| LoRaWAN sensor ingest | Built | ChirpStack v4 on the server, per-node keys, EU868; bridge to the same ingest endpoints |
+| MQTT sensor ingest | Built | Wi-Fi development nodes: per-device topics, TLS, public brokers refused |
 | HTTP sensor ingest and logger CSV import | Built | Lets existing loggers feed the system |
 | Vehicle positions (Traccar / OsmAnd) | Built | For an integration; the platform leaves live tracking to the fleet's own tracker |
 | SAWS warnings (AfriGIS API) | Built, live verification pending | OAuth2; feed and 31-day history |
@@ -1173,8 +1184,8 @@ guide) and is checked on the System tab.
 | Depot staff | A few minutes per consignment | Custody record |
 | Administrator | A few hours a month | Accounts, backups, keys, audit review |
 
-Infrastructure: a probe per appliance with power; Wi-Fi or a small router at the
-facility; one district computer (modern processor, 8 GB memory, 10 GB disk,
+Infrastructure: a probe per appliance with power; one LoRaWAN gateway at the
+facility, beside the computer on its UPS; one district computer (modern processor, 8 GB memory, 10 GB disk,
 Windows or Linux); internet optional (forecasts, warnings, maps, remote
 support); a second disk for backups.
 

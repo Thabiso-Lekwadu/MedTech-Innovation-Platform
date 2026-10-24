@@ -54,7 +54,7 @@ the predictions get *better* (section 0.5).
 ### 0.2 How a reading becomes a prediction
 
 ```
- fridge probe ──► MQTT bridge or POST /v1/telemetry/incoming
+ fridge probe ──► LoRaWAN (or MQTT) bridge or POST /v1/telemetry/incoming
                          │
                          ▼
                durable store (reading table)           every reading kept, tagged
@@ -691,7 +691,7 @@ hour from Windows Task Scheduler or cron. The result is identical.
 ### 2.3 How new sensor data reaches the model
 
 ```
-probe ─► MQTT bridge / POST /v1/telemetry/incoming ─► store (reading table)
+probe ─► LoRaWAN or MQTT bridge / POST /v1/telemetry/incoming ─► store (reading table)
                                                           │
                 ┌──────────── worker, every 60 s ◄────────┘
                 ▼

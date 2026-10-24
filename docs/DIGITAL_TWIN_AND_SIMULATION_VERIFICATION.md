@@ -145,8 +145,9 @@ temperature alone a melting lining looks exactly like a fridge that is running.
 
 **Fixed.**
 
-* **Room sensors** (`POST /v1/rooms`, `POST /v1/telemetry/room`, MQTT
-  `coldproof/room/<room_id>/telemetry`) and an optional **probe outside the
+* **Room sensors** (`POST /v1/rooms`, `POST /v1/telemetry/room`, fed by the
+  LoRaWAN bridge from fPort 2 uplinks, or by MQTT
+  `coldproof/room/<room_id>/telemetry` for Wi-Fi development nodes) and an optional **probe outside the
   cabinet** on the fridge's own node (`ambient_temperature`). The air
   temperature is taken from a fresh room-sensor reading, else the outside
   probe, else the outdoor weather. The source is shown on every screen and in

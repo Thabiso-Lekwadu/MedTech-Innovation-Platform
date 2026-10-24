@@ -53,7 +53,7 @@ values. `create_platform_user` prints a one-time password. You change it at
 first sign-in, straight after setting up your authenticator app.
 
 **Once `.env` holds `COLDPROOF_SERVICE_TOKEN`, the service refuses every call
-without it.** The platform, the MQTT bridge and the local probe
+without it.** The platform, the LoRaWAN and MQTT bridges and the local probe
 feed all read the token from `.env`. A tool started with a different
 environment gets `401`.
 

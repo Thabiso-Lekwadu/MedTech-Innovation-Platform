@@ -5,17 +5,56 @@ of observation that must not be merged into one:
 
 | Stream | What it says | How it arrives |
 |---|---|---|
-| **Cargo temperature / humidity** | How cold the vaccine actually is | ESP32 → MQTT → `app/mqtt_bridge.py` → `POST /v1/telemetry/incoming` |
+| **Appliance and room temperature, mains power** | How cold the vaccine actually is, and the air and power around it | **Hospitals:** LoRaWAN node → gateway → ChirpStack → `app/lorawan_bridge.py` → `POST /v1/telemetry/incoming` and `/v1/telemetry/room`. **Development:** Wi-Fi ESP32 → MQTT → `app/mqtt_bridge.py` → the same endpoints |
 | **Vehicle position** | Where the van is, against the plan | Traccar Client (phone) → `GET/POST /v1/telematics/incoming`, or a Traccar server → `app/traccar_client.py` |
 
-Once the service has a token set (`COLDPROOF_SERVICE_TOKEN`, see `docs/PLATFORM.md`), both streams need the ingest token. The MQTT bridge and the Traccar poller read `COLDPROOF_INGEST_TOKEN` from `.env`. A phone running Traccar Client cannot send a header, so its server URL becomes `http://<host>:8000/v1/telematics/incoming?token=<COLDPROOF_INGEST_TOKEN>`.
+Once the service has a token set (`COLDPROOF_SERVICE_TOKEN`, see `docs/PLATFORM.md`), both streams need the ingest token. The LoRaWAN and MQTT bridges and the Traccar poller read `COLDPROOF_INGEST_TOKEN` from `.env`. A phone running Traccar Client cannot send a header, so its server URL becomes `http://<host>:8000/v1/telematics/incoming?token=<COLDPROOF_INGEST_TOKEN>`.
 
 A GPS timestamp must never end up vouching for a temperature, so each is stored
 with its own provenance even when one ping carries both.
 
 ---
 
-## 1. The probe node
+## 0. Two firmwares: which one to use
+
+| | `lorawan_node/` (2.0) | `esp32_coldproof/` (1.x) |
+|---|---|---|
+| **Use it for** | **Every hospital installation** | Development, demonstrations, the Wokwi simulator |
+| Board | Heltec WiFi LoRa 32 (V3): ESP32-S3 + SX1262 radio, LiPo charger | Any ESP32 |
+| Network | LoRaWAN 1.1 (OTAA, Class A, EU868) to the hospital's own ChirpStack | Wi-Fi + MQTT over TLS to a broker |
+| Survives a power cut | Yes: only the server and one gateway need the UPS | Only if every Wi-Fi access point is on a UPS |
+| Local alarm | Buzzer and light at the fridge, no network needed | No |
+| Buffer | 24 hours, acknowledged and resent | About 4 hours |
+| Identity | Set in ChirpStack (device tag `asset_id` / `room_id`) | `ASSET_ID` / `ROOM_ID` in the sketch |
+| Credentials | Per-node DevEUI and keys in `secrets.h` (git-ignored; `make_secrets.py` writes it) | Wi-Fi and broker passwords in `secrets.h` (git-ignored) |
+| Set-up | [`docs/LORAWAN_SETUP.md`](../docs/LORAWAN_SETUP.md) | Section 1 below |
+
+Both send the same observations (temperature with its own measurement time,
+the declared sensor, `probe_origin`, mains power, optional outside air) to the
+same service endpoints, so the service, the twin and the platform do not care
+which one a reading came from. Everything in sections 1–3 about the sensor,
+timestamps, provenance and what a reading may certify applies to both.
+
+### The LoRaWAN node in brief
+
+* `lorawan_node.ino`: samples every minute; sends a batch of up to 5 readings
+  every 5 minutes, or at once when mains power is lost or restored or the
+  local alarm changes; every uplink is confirmed, and unacknowledged batches
+  are kept (288 = 24 hours) and resent, newest first, within the 1% duty
+  cycle. Wi-Fi off, CPU at 80 MHz.
+* `config.h`: role (fridge or room), mains-sense pin, outside probe, alarm
+  band, antenna gain. One build fits every node with the same band.
+* `payload.h`: the compact payload (at most 44 bytes; format in
+  `docs/LORAWAN_SETUP.md` §16). The test suite checks it byte for byte against
+  the Python reference `src/coldproof_sa/lib/lorawan_payload.py` and the
+  ChirpStack codec `deploy/lorawan/codec/coldproof_codec.js`.
+* `secrets.example.h` / `make_secrets.py`: the node's keys, from ChirpStack.
+* Built and checked with esp32 3.1.3 and RadioLib 7.8.1 for *Heltec WiFi LoRa
+  32(V3)*: about 0.96 MB of flash (28%) and 60 KB of RAM (18%), no warnings.
+
+---
+
+## 1. The Wi-Fi development node
 
 `esp32_coldproof/esp32_coldproof.ino` — ESP32 + digital temperature sensor,
 publishing one JSON message per reading to `coldproof/<asset_id>/telemetry`.

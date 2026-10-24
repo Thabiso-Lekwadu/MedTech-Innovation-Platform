@@ -289,10 +289,11 @@ def test_room_sensor_drives_the_twin_and_a_power_cut_measures_the_reserve(api):
     assert api.post("/v1/assets", json={"asset_id": "X", "facility_id": "CLIN-KZN-02",
                                         "room_id": "VACC-ROOM"}).status_code in (404, 422)
     _register(api, "F-1", reserve=1.5)          # the facility's only room: used without a link
-    k_true, rated_true = 0.9, 3.0
+    k_true, rated_true = 1.3, 3.0          # registered guess: 0.8
     plateau = _feed(api, "F-1", "VACC-ROOM", k_true, rated_true, cut_hours=10.0,
                     start_hours_ago=13.2)
     twin = api.get("/v1/twins/F-1").json()
+    assert twin["calibrations_accepted"] >= 1
     # k was fitted against the ROOM (22 degC), not the outdoor 35 degC.
     assert twin["k"]["value"] == pytest.approx(k_true, rel=0.15)
     res = twin["latent_reserve"]
@@ -325,9 +326,10 @@ def test_a_cut_that_ends_before_warming_proves_a_lower_bound(api):
 
 def test_the_appliance_node_can_report_the_air_and_mains_power_itself(api):
     _register(api, "F-2", reserve=1.5)            # no room sensor at all
-    _feed(api, "F-2", None, 0.9, 3.0, cut_hours=10.0, start_hours_ago=13.2, node_fields=True)
+    _feed(api, "F-2", None, 1.3, 3.0, cut_hours=10.0, start_hours_ago=13.2, node_fields=True)
     twin = api.get("/v1/twins/F-2").json()
-    assert twin["k"]["value"] == pytest.approx(0.9, rel=0.15)
+    assert twin["calibrations_accepted"] >= 1
+    assert twin["k"]["value"] == pytest.approx(1.3, rel=0.15)
     assert twin["latent_reserve"]["history"][-1]["ambient_source"] == "appliance_node"
 
 

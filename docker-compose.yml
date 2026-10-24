@@ -3,7 +3,9 @@
 #   docker compose up --build              the service (API) on :8000
 #   The web platform (web/) runs on the host: see docs/RUN_ORDER.md.
 #   docker compose run --rm pipeline       one kedro run
-#   docker compose --profile telemetry up  add the MQTT bridge
+#   docker compose --profile lorawan up    add the LoRaWAN bridge (hospitals;
+#                                          ChirpStack itself: deploy/lorawan/)
+#   docker compose --profile telemetry up  add the MQTT bridge (Wi-Fi dev nodes)
 #
 # `data/` is a bind mount so the ~300 MB road extract is built ONCE on the host
 # and reused, rather than re-downloaded on every container start.
@@ -44,3 +46,20 @@ services:
     environment:
       COLDPROOF_BACKEND_URL: http://backend:8000
     command: ["python", "-m", "app.mqtt_bridge"]
+
+  # Reads ChirpStack's events (deploy/lorawan/, broker on this computer's
+  # 127.0.0.1:1883) and posts the readings to the service (127.0.0.1:8000).
+  # Host networking, because both are published on the host's loopback only.
+  # Linux only; elsewhere run it with `uv run python -m app.lorawan_bridge`.
+  lorawan-bridge:
+    build: .
+    profiles: ["lorawan"]
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      backend: {condition: service_healthy}
+    env_file: [.env]
+    environment:
+      COLDPROOF_BACKEND_URL: http://127.0.0.1:8000
+      COLDPROOF_LORAWAN_MQTT_HOST: 127.0.0.1
+    command: ["python", "-m", "app.lorawan_bridge"]

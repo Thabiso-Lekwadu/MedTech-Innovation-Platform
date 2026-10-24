@@ -15,7 +15,7 @@ Everything runs through [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync --extra app --extra web   # the pipeline, the service and the platform
 uv run kedro run              # full run, offline, ~10 seconds on a clean checkout
-uv run pytest                 # 930 tests
+uv run pytest                 # 961 tests
 ```
 
 Setting it up for a real hospital, with real sensors, is a separate walk-through:
@@ -81,8 +81,10 @@ To check every credential, one real call per provider, no secret printed:
 uv run coldproof-build --check-keys
 ```
 
-Field hardware (ESP32 probe over MQTT; Traccar Client for vehicle positions) is
-in [`hardware/README.md`](hardware/README.md). Nothing in this repository ships
+Field hardware (LoRaWAN probe nodes and room sensors through a ChirpStack
+network server; Traccar Client for vehicle positions) is in
+[`hardware/README.md`](hardware/README.md), and setting up the LoRaWAN network in
+[`docs/LORAWAN_SETUP.md`](docs/LORAWAN_SETUP.md). Nothing in this repository ships
 an API key.
 
 **Breakdown prediction.** A machine-learning model predicts which appliance is
@@ -102,10 +104,11 @@ transformer language model has been removed.
 | **[`docs/SYSTEM_REPORT.md`](docs/SYSTEM_REPORT.md)** | The comprehensive system report for the evaluation panel: everything about the system in one document. Also as `docs/ColdProof_SA_Comprehensive_System_Report.docx` and `.pdf`. The slide outline is in `docs/SLIDE_OUTLINE.md`. |
 | **[`docs/TECHNICAL_ARCHITECTURE_REPORT_1.md`](docs/TECHNICAL_ARCHITECTURE_REPORT_1.md)** | The architecture, module by module, and Part B: the deployment, compliance and growth specifications. |
 | **[`docs/ML_BREAKDOWN_MODEL.md`](docs/ML_BREAKDOWN_MODEL.md)** | The breakdown prediction model: model card, validation, pipelines and MLOps, drift monitoring, and the `/v1/ml/*` API. |
-| **[`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`](docs/HOSPITAL_DEPLOYMENT_GUIDE.md)** | Setting the system up at a hospital, start to finish: sensors and how to build and connect them, the server and MQTT broker, configuration, commissioning, maintenance and monitoring, and the route to verification and certification. |
+| **[`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`](docs/HOSPITAL_DEPLOYMENT_GUIDE.md)** | Setting the system up at a hospital, start to finish: sensors and how to build and connect them, the server and the LoRaWAN network server, configuration, commissioning, maintenance and monitoring, and the route to verification and certification. |
+| **[`docs/LORAWAN_SETUP.md`](docs/LORAWAN_SETUP.md)** | The sensor network: parts, wiring, ChirpStack, the gateway, flashing a node, the LoRaWAN bridge, end-to-end tests, radio regulations and troubleshooting. |
 | **[`docs/DIGITAL_TWIN_AND_SIMULATION_VERIFICATION.md`](docs/DIGITAL_TWIN_AND_SIMULATION_VERIFICATION.md)** | Verification of the digital twin against the literature (VVUQ), and of the Interruption Simulator's random numbers: fresh per run, repeatable by seed, distributions tested. |
 | **[`DATA_DICTIONARY.md`](DATA_DICTIONARY.md)** | Every number the system uses, where it came from, and whether anyone has checked it against reality. **Read §1 and §6.** |
-| [`hardware/README.md`](hardware/README.md) | Probe firmware, sensor choice, Traccar setup. |
+| [`hardware/README.md`](hardware/README.md) | Probe firmware (LoRaWAN for hospitals, Wi-Fi for development), sensor choice, Traccar setup. |
 | `data/09_reporting/validation_report.md` | Generated evidence. Failures and skips included. |
 
 ---
@@ -123,11 +126,14 @@ src/coldproof_sa/
 ├── pipeline_registry.py
 ├── settings.py
 └── cli.py           `coldproof-build`, the network-touching stages
-app/                 FastAPI service, route map, MQTT bridge, Traccar client,
+app/                 FastAPI service, route map, LoRaWAN bridge (production),
+                     MQTT bridge (Wi-Fi development nodes), Traccar client,
                      probe feed
+deploy/lorawan/      ChirpStack LoRaWAN network server (Docker Compose), codec
 web/                 the signed-in platform (Django): accounts, roles, audit
                      trail, and one module per tab under web/portal/views/
-hardware/            ESP32 probe firmware, Wokwi diagram, wiring notes
+hardware/            LoRaWAN node firmware (lorawan_node/), Wi-Fi development
+                     firmware and Wokwi diagram (esp32_coldproof/), wiring notes
 tests/               28 test modules: domain library, stock batches, digital
                      twin, sensors & telematics, durable store, registration
                      lifecycle, route cost model, custody persistence, weather
@@ -135,8 +141,9 @@ tests/               28 test modules: domain library, stock batches, digital
                      physics and Monte Carlo references, service auth
 web/tests/           8 test modules for the platform: accounts, roles, audit
                      trail, action requests, privacy, hardening
-                     (930 tests across the 49 modules in total, including the
-                     breakdown model's tests/test_breakdown_*.py)
+                     (961 tests across the 52 modules in total, including the
+                     breakdown model's tests/test_breakdown_*.py and the
+                     LoRaWAN payload, bridge and deployment tests)
 ```
 
 **`lib/` holds no Kedro import.** The science stays runnable in a notebook, a
@@ -653,14 +660,18 @@ uv run coldproof-build --check-keys        # one real call per provider
 ```
 
 Nothing in this repository contains a key: `.env.template` is empty by design
-(copy it to `.env`), and the probe nodes' Wi-Fi and broker passwords live in a
-git-ignored `hardware/esp32_coldproof/secrets.h`. A key is reported as `…6789 (32 chars)`, enough to tell two apart, not
+(copy it to `.env`), each LoRaWAN node's keys live in a git-ignored
+`hardware/lorawan_node/secrets.h` (the Wi-Fi development node's passwords in
+`hardware/esp32_coldproof/secrets.h`), and the network server's secrets in a
+git-ignored `deploy/lorawan/lorawan.env`. A key is reported as `…6789 (32 chars)`, enough to tell two apart, not
 enough to use one.
 
 | Credential | Required? | Without it |
 |---|---|---|
 | OpenWeatherMap | No | Open-Meteo, keyless, works normally |
-| MQTT broker | Only for the bridge | The bridge refuses public test brokers anyway |
+| LoRaWAN node keys | Per node, made in ChirpStack | The node cannot join; it still samples and alarms locally |
+| `deploy/lorawan/lorawan.env` | Only for the LoRaWAN network server | The ChirpStack stack refuses to start |
+| MQTT broker | Only for the Wi-Fi development bridge | The bridge refuses public test brokers anyway |
 | Traccar | Only for the *polling* mode | A phone posting direct needs nothing |
 | `COLDPROOF_SIGNING_KEY` | **Yes, before anyone relies on a record** | Custody records are sealed with the demo key that ships in the source, anyone can forge a seal, and the credential check says so |
 
@@ -784,7 +795,11 @@ reaches the internet fails loudly (`conftest.py` blocks it).
 
 ## Verification status
 
-**Tested and passing, 24 October 2026:** 930 tests across 49 modules, including
+**Tested and passing, 24 October 2026:** 961 tests across 52 modules, including
+the LoRaWAN path (the payload format checked across the Python, firmware C and
+console JavaScript implementations; the bridge's timing, de-duplication and
+outage handling; a whole power cut sent as LoRaWAN uplinks teaching the twin;
+the network server's configuration), and
 the breakdown model (cleaning, features, survival model, metrics, drift,
 registry, promotion gate, continuous training and its API). They
 cover the domain library, SAWS weather warnings, the pipeline contracts, the

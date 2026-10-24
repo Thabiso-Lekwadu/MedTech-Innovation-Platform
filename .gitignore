@@ -59,3 +59,5 @@ data/09_reporting/breakdown_*.json
 # Device credentials for probe nodes (template: secrets.example.h)
 hardware/**/secrets.h
 hardware/**/ca_cert.h
+# LoRaWAN network server secrets (template: deploy/lorawan/lorawan.env.template)
+deploy/lorawan/lorawan.env

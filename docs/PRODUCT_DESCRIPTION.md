@@ -175,8 +175,10 @@ produces confident-looking bands.
 
 ### Hardware
 
-ESP32 microcontroller with a TMP117 or SHT4x probe, roughly R400 to R800 per
-appliance. Firmware and wiring diagram included. Vehicle tracking through any
+A LoRaWAN probe node (ESP32-S3 with a LoRa radio) with a TMP117 or SHT4x probe
+and a local alarm, roughly R400 to R800 per appliance for the components (the
+LoRaWAN board's cost is being confirmed), and one LoRaWAN gateway per building.
+The nodes need no Wi-Fi or internet. Firmware, wiring and set-up guide included. Vehicle tracking through any
 OsmAnd-protocol device, including the free Traccar Client app on an ordinary
 phone.
 

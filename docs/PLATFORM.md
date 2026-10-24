@@ -324,7 +324,7 @@ is on. The pages use no JavaScript at all, so the CSP costs nothing.
 
 | Setting | Effect |
 |---|---|
-| `COLDPROOF_SERVICE_TOKEN` | Once set, every route except `/health` needs `Authorization: Bearer <token>`. Written by `web/init_platform.py`. The platform, the MQTT bridge and the local probe feed all read it from `.env`. |
+| `COLDPROOF_SERVICE_TOKEN` | Once set, every route except `/health` needs `Authorization: Bearer <token>`. Written by `web/init_platform.py`. The platform, the LoRaWAN and MQTT bridges and the local probe feed all read it from `.env`. |
 | `COLDPROOF_INGEST_TOKEN` | Accepted on `/v1/telemetry/incoming`, `/v1/telemetry/room`, `/v1/fleet/position`, `/v1/fleet/progress` and `/v1/telematics/incoming` only. A probe or phone never holds the token that reads the whole estate. A phone tracker using the OsmAnd protocol cannot send a header, so on `/v1/telematics/incoming` alone the ingest token may be given as `?token=` in the server URL set in the phone app. A query string can end up in proxy logs, which is why only the narrow ingest token is accepted there. |
 | `COLDPROOF_CORS_ORIGINS` | Comma-separated allow-list. Empty by default, meaning no cross-origin access. It was `*`. |
 | Unset token | The service refuses every request except `/health` with HTTP 503 and says how to fix it. Open mode needs `COLDPROOF_ALLOW_OPEN_SERVICE=1` as well, set on purpose, and `/health` then reports it under `degraded`. |

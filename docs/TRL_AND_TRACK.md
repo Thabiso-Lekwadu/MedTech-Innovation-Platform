@@ -76,8 +76,10 @@ The Guidelines ask for system-level integration across all three components
 whatever the primary track, and the Q&A (Q12) asks us to explain how the parts
 work together.
 
-**Track 1, device capability.** An ESP32 with a TMP117 or SHT4x probe, with
-firmware and wiring in the repository. More to the point, we model the
+**Track 1, device capability.** A LoRaWAN probe node (ESP32-S3 with a LoRa
+radio) with a TMP117 or SHT4x probe and an alarm at the fridge that works with
+no network, with firmware, wiring and the network-server set-up in the
+repository. More to the point, we model the
 *capability* of seven sensor families and hold each to its datasheet. A
 freeze-blind sensor cannot certify that a freeze-sensitive product did not
 freeze, so we downgrade the verdict and state the reason. That turns a passive

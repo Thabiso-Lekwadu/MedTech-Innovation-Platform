@@ -67,8 +67,8 @@ framework-free domain library:
 
 | Layer | Technology | Role |
 |---|---|---|
-| Edge | ESP32 + TMP117 / SHT4x / DHT22 probe; Traccar Client on a phone | Produce temperature readings and vehicle positions, each with its provenance |
-| Ingest | MQTT bridge (TLS, per-device credentials); OsmAnd HTTP endpoint | Carry readings and positions into the service |
+| Edge | LoRaWAN probe node and room sensor (ESP32-S3 + SX1262 + TMP117, local alarm); Wi-Fi ESP32 for development; Traccar Client on a phone | Produce temperature readings and vehicle positions, each with its provenance |
+| Ingest | LoRaWAN gateway → ChirpStack v4 (on the server, EU868) → LoRaWAN bridge; MQTT bridge (TLS, per-device credentials) for Wi-Fi development nodes; OsmAnd HTTP endpoint | Carry readings and positions into the service |
 | Service | FastAPI (71 endpoints, token required on every route but `/health`) | Real-time state, prediction, learning, planning, custody, verification |
 | Domain library | Pure Python on NumPy, pandas, NetworkX (24 modules, about 14,000 lines) | All the science: potency, storage risk, digital twins, routing, custody, validation |
 | Batch pipeline | Kedro 0.19.15 (7 pipelines, 27 nodes) | Reproducible national data layer and offline analysis |
@@ -119,7 +119,8 @@ flowchart LR
         SAWS[SAWS weather warnings<br/>via AfriGIS]
     end
     subgraph ColdProof SA
-        MB[MQTT bridge]
+        CS[ChirpStack<br/>LoRaWAN network server]
+        LB[LoRaWAN bridge]
         API[FastAPI service]
         DB[(SQLite record)]
         K[Kedro pipeline]
@@ -131,7 +132,7 @@ flowchart LR
         QM[Quality manager / auditor]
         SVS[Provincial stock system<br/>SVS / RxSolution]
     end
-    P -- MQTT TLS --> MB --> API
+    P -- LoRa 868 MHz via gateway --> CS -- MQTT on localhost --> LB --> API
     V -- OsmAnd HTTP --> API
     TS -- REST poll --> API
     HDX & GF & NOM -. coldproof-build .-> K
@@ -238,7 +239,9 @@ or district office with unreliable power and connectivity.
 | Service | `uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000` | 8000 |
 | Web platform | `uv run python web/serve.py` (Waitress) | 8080 |
 | Probe feed (demo) | `uv run python -m app.local_probe_feed --all` | none |
-| MQTT bridge (field) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
+| LoRaWAN bridge (hospitals) | `uv run python -m app.lorawan_bridge` | reads ChirpStack's broker on 127.0.0.1:1883 |
+| ChirpStack (hospitals) | `docker compose --env-file lorawan.env up -d` in `deploy/lorawan/` | gateway UDP 1700; console 127.0.0.1:8081 |
+| MQTT bridge (Wi-Fi development nodes) | `uv run python -m app.mqtt_bridge` | broker 8883 (TLS) |
 | Traccar poller (optional) | `uv run python -m app.traccar_client --server <url>` | none |
 
 Environment: Python 3.11 managed by `uv` (`requires-python >=3.10,<3.14`).
@@ -255,7 +258,13 @@ for the geo extra) and `docker-compose.yml`:
 |---|---|---|
 | `pipeline` | One `kedro run` | Mounts `./data`, `./conf/local` read-only, `./logs` |
 | `backend` | FastAPI on 8000 | Health check on `/health`; mounts `./data` **read-write** (corrected in the audit) and `./conf/local` read-only |
+| `lorawan-bridge` | LoRaWAN profile | `docker compose --profile lorawan up`; host networking (Linux) to reach ChirpStack's broker and the service on loopback |
 | `mqtt-bridge` | Telemetry profile | `docker compose --profile telemetry up` |
+
+The LoRaWAN network server is its own stack, `deploy/lorawan/docker-compose.yml`
+(ChirpStack v4, gateway bridge, PostgreSQL, Redis, Mosquitto), adapted from
+chirpstack-docker (MIT): EU868 only, secrets from `lorawan.env`, only the
+gateway ports open to the network.
 
 ### 5.3 Scaling path
 
@@ -283,11 +292,14 @@ src/coldproof_sa/
   cli.py              coldproof-build: every network-touching stage, reports, keygen
   hooks.py            stage banners, lineage log, credential injection
   pipeline_registry.py, settings.py
-app/                  backend.py, route_map.py, mqtt_bridge.py,
-                      traccar_client.py, local_probe_feed.py
+app/                  backend.py, route_map.py, lorawan_bridge.py,
+                      mqtt_bridge.py, traccar_client.py, local_probe_feed.py
+deploy/lorawan/       ChirpStack stack (docker-compose.yml, configuration/),
+                      the console codec
 web/                  the Django platform: accounts, audit, portal (one view
                       module per tab), serve.py, manage.py
-hardware/             ESP32 firmware, Wokwi diagram, wiring notes
+hardware/             lorawan_node/ (production firmware), esp32_coldproof/
+                      (Wi-Fi development firmware, Wokwi diagram), wiring notes
 tests/, web/tests/    36 test modules (28 and 8)
 docs/                 submission documents, including this report and the
                       system report; docs/training/ holds role manuals and
@@ -823,14 +835,35 @@ along), estimates drawn dashed and red, and no permanent overlays.
 
 ## 11. Field and edge components
 
-- **Probe firmware** (`hardware/esp32_coldproof/esp32_coldproof.ino`): ESP32
+- **LoRaWAN node firmware** (`hardware/lorawan_node/`, 2.0.0), the production
+  path: Heltec WiFi LoRa 32 (V3) (ESP32-S3 + SX1262), RadioLib 7.8.1, LoRaWAN
+  1.1 OTAA, Class A, EU868. Samples a TMP117 every minute; sends batches of up
+  to 5 readings every 5 minutes, at once on a mains-power change or an alarm
+  change; confirmed uplinks, 24 hours of unacknowledged batches kept and resent
+  within the 1% duty cycle (enforced) and a transmit power held to 16 dBm EIRP.
+  A local buzzer-and-light alarm works with no network. Join nonces persisted
+  across reboots. Payload v1 (16-byte header, centi-°C samples, mains mask,
+  optional outside air; at most 44 bytes): the C encoder, the Python reference
+  (`lib/lorawan_payload.py`) and the ChirpStack console codec are checked
+  against one another by the test suite. Identity is the device's `asset_id` or
+  `room_id` tag in ChirpStack, so one image fits every node.
+- **LoRaWAN bridge** (`app/lorawan_bridge.py`): subscribes to ChirpStack's JSON
+  `up` events; decodes the payload itself; names the appliance or room from the
+  device tags (fPort 1 fridge, fPort 2 room); dates every sample from the
+  reception time and the batch age; drops resent samples by (DevEUI, boot id,
+  sequence); posts to `/v1/telemetry/incoming` and `/v1/telemetry/room` with the
+  ingest token; holds an uplink and retries when the service is down, while the
+  broker queues later ones in a persistent session. Refuses a remote broker
+  without TLS. Set-up: `docs/LORAWAN_SETUP.md`.
+- **Wi-Fi probe firmware** (development and Wokwi;
+  `hardware/esp32_coldproof/esp32_coldproof.ino`): ESP32
   with DHTesp, PubSubClient and ArduinoJson. One JSON message per reading on
   `coldproof/<asset_id>/telemetry` with asset id, temperature, humidity, NTP
   epoch timestamp, sensor model, `probe_origin` and sequence number. Buffers
   through outages and replays with the original timestamps; last-will message
   on disconnect; TLS switch (`MQTT_USE_TLS`); `SIMULATED_NODE` tags Wokwi builds
   `wokwi` so they can never become evidence.
-- **MQTT bridge** (`app/mqtt_bridge.py`): TLS by default, credentials from the
+- **MQTT bridge** (`app/mqtt_bridge.py`, for the Wi-Fi nodes): TLS by default, credentials from the
   environment, per-device topic namespace, refuses public test brokers unless
   `--insecure-demo` is passed.
 - **Traccar**: phones post straight to `/v1/telematics/incoming` (OsmAnd GET or
@@ -891,12 +924,15 @@ and read by the service through environment-overridable constants.
 ```mermaid
 sequenceDiagram
     participant N as Probe node
-    participant B as MQTT bridge
+    participant C as ChirpStack
+    participant B as LoRaWAN bridge
     participant A as API
     participant S as SQLite
     participant T as Twin registry
-    N->>B: coldproof/<id>/telemetry (JSON)
-    B->>A: POST /v1/telemetry/incoming
+    N->>C: confirmed uplink, fPort 1, batch of readings (via gateway)
+    C-->>N: acknowledgement
+    C->>B: application/+/device/<DevEUI>/event/up (JSON)
+    B->>A: POST /v1/telemetry/incoming, one per reading, at its measured time
     A->>A: refuse if future-dated; 202 if unregistered
     A->>A: exposure.observe(temp, dt) → appliance environment record
     A->>A: each batch in the fridge at that moment: observe(air, overlap, lagged vial temp)
@@ -974,7 +1010,10 @@ deployment spanning two organisations.
 - Seal verification includes the embedded entries.
 - Handler pseudonymisation with a per-facility salt (`COLDPROOF_SALT`).
 - No patient data held at all.
-- MQTT over TLS with per-device credentials; public brokers refused.
+- LoRaWAN 1.1 with per-node keys (AES-128 signing and encryption, frame
+  counters against replay); only the gateway port is exposed; the ChirpStack
+  stack starts only with its own secrets. Wi-Fi development nodes: MQTT over
+  TLS with per-device credentials; public brokers refused.
 - Credential status reports fingerprints only (last four characters and
   length); a test forbids the string `api_key` in any serialised status.
 - Future-dated readings refused; replay idempotent; readings for unknown ids
@@ -1174,7 +1213,9 @@ security documents.
 | `SAWS_PRODUCTS` | warnings | AfriGIS products the account holds; `forecast` is never called unless listed |
 | `SAWS_WARNINGS_FIXTURE` (`_FORCE`) | none | File of simulated warnings in the AfriGIS shape, labelled SIMULATED; ignored once credentials exist |
 | `COLDPROOF_WARNINGS_REFRESH_S` | 300 | How often the warnings feed is re-read |
-| `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | 8883 | Bridge |
+| `COLDPROOF_LORAWAN_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | 127.0.0.1, 1883 | LoRaWAN bridge (nothing to set with ChirpStack on the same server) |
+| `COLDPROOF_LORAWAN_TOPIC` | `application/+/device/+/event/up` | LoRaWAN bridge |
+| `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | 8883 | MQTT bridge (Wi-Fi development nodes) |
 | `COLDPROOF_SERVICE_TOKEN` | none | Required on every route but `/health`; written by `web/init_platform.py` |
 | `COLDPROOF_INGEST_TOKEN` | none | Narrower token for probes; opens the ingest routes only |
 | `COLDPROOF_ALLOW_OPEN_SERVICE` | off | With no service token set, the service refuses every request unless this is `1` (closed development machine only) |
@@ -1290,15 +1331,16 @@ manufacturing, measurement and growth plan. Part B was added on 20 September
 
 | Item | Prototype (today) | Field unit (planned) |
 |---|---|---|
-| Microcontroller | ESP32 (Wi-Fi) | ESP32 (Wi-Fi) |
+| Microcontroller | ESP32 (Wi-Fi), for development | Heltec WiFi LoRa 32 (V3): ESP32-S3 with SX1262 LoRa radio and LiPo charger |
 | Sensor | DHT22 | TMP117 (plus or minus 0.1 °C class) or SHT4x |
 | Range needed | 2 to 8 °C storage, freeze detection below −0.5 °C | Same; the sensor must read below 0 °C or it cannot certify freeze-free stock |
 | Reading interval | Configurable, a few minutes | Same |
-| Transport | MQTT, TLS switch in firmware | MQTT over TLS, per-device credentials |
-| Offline behaviour | Buffer and replay with original timestamps and sequence numbers | Same, plus battery backup |
-| Power | USB supply | USB supply and Li-ion cell with charge module |
-| Enclosure | Bench | Sealed enclosure, probe lead through the door seal |
-| Identity | `asset_id` in firmware | Serial number and calibration record in the store |
+| Transport | MQTT, TLS switch in firmware | LoRaWAN 1.1 (OTAA, Class A, EU868) to the hospital's own ChirpStack through one gateway on the server's UPS; firmware built (`hardware/lorawan_node/`) |
+| Offline behaviour | Buffer and replay with original timestamps and sequence numbers | Confirmed uplinks; 24 hours of batches kept and resent; readings dated by age, so no clock is needed |
+| Local alarm | None | Buzzer and light at the appliance, with or without the network |
+| Power | USB supply | USB supply and LiPo cell (charger on the board); days on battery with Wi-Fi off |
+| Enclosure | Bench | Sealed plastic enclosure outside the cabinet, probe lead through the door seal |
+| Identity | `asset_id` in firmware | Per-node DevEUI and keys; `asset_id` / `room_id` tag in ChirpStack; serial number and calibration record in the store |
 
 The sensor capability rules in `sensors.py` (section 7.9) decide what a given
 sensor is allowed to certify. The DHT22 reads down to −40 °C and its
@@ -1318,6 +1360,22 @@ field choice.
 | Li-ion cell and charge module | 1 | 60 to 130 | Keeps the node reporting during a power cut |
 | USB power supply | 1 | 40 to 100 |  |
 | **Total components** |  | **400 to 800** | Supplier list prices, September 2026; not quotes |
+
+**LoRaWAN field unit (October 2026 design).** The board changes and a buzzer is
+added; the rest is as above:
+
+| Part | Qty | Indicative cost (R) | Notes |
+|---|---|---|---|
+| Heltec WiFi LoRa 32 (V3), 868 MHz, with antenna | 1 | 350 to 550 | Replaces the ESP32 board and the charge module (charger on board). Estimate; to be confirmed with supplier quotes |
+| TMP117 sensor board | 1 | 120 to 230 |  |
+| LiPo cell, 2,000 to 3,000 mAh, JST 1.25 | 1 | 60 to 120 |  |
+| 3 V active buzzer | 1 | 10 to 20 | Local alarm |
+| Enclosure (plastic, not metal), gland, probe lead, USB supply | 1 | 130 to 280 | As above |
+| **Total components** |  | **about 670 to 1,200** | Estimate, not quotes |
+| Gateway per site (indoor, 8-channel, EU868, PoE, ICASA approved) | 1 per site | about 4,000 to 6,000 | Shared by every node in the building; replaces Wi-Fi or mobile data routers |
+
+The pricing in section 28 and the pilot budget still use the Wi-Fi bill of
+materials above; revise them once supplier quotes for the LoRaWAN parts are in.
 
 ### 21.3 Vehicle tracking
 
@@ -1511,7 +1569,8 @@ discussion.
 | Interface | Status | Detail |
 |---|---|---|
 | REST API (JSON) | Built | 71 documented endpoints for every function, behind a service token |
-| MQTT sensor ingest | Built | Per-device topics, TLS |
+| LoRaWAN sensor ingest | Built | ChirpStack v4 (open source, local), per-node keys, payload v1; bridge to the same ingest endpoints |
+| MQTT sensor ingest | Built | Per-device topics, TLS (Wi-Fi development nodes) |
 | HTTP sensor ingest and logger CSV import | Built | Lets existing loggers feed the system |
 | Traccar vehicle positions | Built | Direct from phones or by polling an existing Traccar server |
 | SAWS warnings (AfriGIS API) | Built, live verification pending | OAuth2; feed and 31-day history |
@@ -1558,7 +1617,7 @@ when a provincial test instance is available.
 | Where | Requirement | Notes |
 |---|---|---|
 | Each fridge or cooler | One probe node and a power outlet | Battery keeps it reporting during a power cut |
-| Each facility | Wi-Fi or a small mobile data router | Readings buffered on the node if the link drops |
+| Each facility | One LoRaWAN gateway next to the server, both on a UPS | No Wi-Fi or mobile data needed by the nodes; 24 hours buffered on each node if the gateway or server is down |
 | District or depot | One computer: modern processor, 8 GB memory or more, 10 GB disk, Windows or Linux | National road map uses about 2.5 GB of memory |
 | District or depot | Internet optional | Needed for forecasts, warnings and remote support |
 | Province (later) | PostgreSQL server | Same schema; one database for many districts |

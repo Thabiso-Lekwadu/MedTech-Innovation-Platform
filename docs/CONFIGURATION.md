@@ -55,7 +55,7 @@ values. It never overwrites a key that already has a value.
 |---|---|---|
 | `COLDPROOF_WEB_SECRET_KEY` | Signs sign-in sessions and form tokens | The platform refuses to start |
 | `COLDPROOF_SERVICE_TOKEN` | The password the platform and the tools use to call the service. Must be the same for both, which it is when both read the same `.env` | The service refuses every request except `/health` (HTTP 503), unless `COLDPROOF_ALLOW_OPEN_SERVICE=1` is also set |
-| `COLDPROOF_INGEST_TOKEN` | A narrower password for probes and the MQTT bridge. It opens only the four "post a reading" routes | Probes use the service token instead |
+| `COLDPROOF_INGEST_TOKEN` | A narrower password for probes and the bridges (LoRaWAN and MQTT). It opens only the four "post a reading" routes | Probes use the service token instead |
 | `COLDPROOF_AUDIT_KEY` | Signs every audit-trail entry | The platform refuses to start |
 | `COLDPROOF_FIELD_KEY` | Encrypts authenticator-app secrets in the database | The platform refuses to start |
 
@@ -87,15 +87,25 @@ Make keys with `uv run coldproof-build --keygen`. The full walk-through is in
 
 | Setting | What it does |
 |---|---|
-| `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | Only for `app/mqtt_bridge.py`. The broker your probes publish to |
-| `COLDPROOF_MQTT_TOPIC`, `COLDPROOF_MQTT_ROOM_TOPIC` | Topic filters the bridge subscribes to. Defaults `coldproof/+/telemetry` (fridge probes) and `coldproof/room/+/telemetry` (room sensors) |
-
-The probe nodes' own Wi-Fi and broker passwords never go in `.env` or in the
-sketch: they go in `hardware/esp32_coldproof/secrets.h` on the computer that
-flashes the node, which is git-ignored (template: `secrets.example.h`). Setting
-up probes, room sensors and the broker for a hospital is in
-`docs/HOSPITAL_DEPLOYMENT_GUIDE.md`.
+| `COLDPROOF_LORAWAN_MQTT_HOST`, `_PORT` | Only for `app/lorawan_bridge.py`, the hospital path. ChirpStack's broker. Defaults `127.0.0.1` and `1883` (8883 with TLS): ChirpStack on the same server needs nothing set |
+| `COLDPROOF_LORAWAN_MQTT_USER`, `_PASSWORD`, `_CA` | Only for a ChirpStack on another machine. Setting `_CA` turns on TLS; the bridge refuses a plaintext connection to a remote broker |
+| `COLDPROOF_LORAWAN_TOPIC` | Default `application/+/device/+/event/up` (every ChirpStack application) |
+| `COLDPROOF_MQTT_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_CA` | Only for `app/mqtt_bridge.py`, the Wi-Fi development nodes. The broker they publish to |
+| `COLDPROOF_MQTT_TOPIC`, `COLDPROOF_MQTT_ROOM_TOPIC` | Topic filters that bridge subscribes to. Defaults `coldproof/+/telemetry` (fridge probes) and `coldproof/room/+/telemetry` (room sensors) |
 | `TRACCAR_URL`, `_USER`, `_PASSWORD`, `_TOKEN` | Only for polling an existing Traccar server with `app/traccar_client.py`. The platform itself no longer shows live vehicles |
+
+Credentials that never go in `.env`:
+
+* Each **LoRaWAN node's** DevEUI and keys go in `hardware/lorawan_node/secrets.h`
+  on the computer that flashes it (git-ignored; made by `make_secrets.py`).
+* The **ChirpStack stack's** database password and API secret go in
+  `deploy/lorawan/lorawan.env` (git-ignored; template `lorawan.env.template`).
+* A **Wi-Fi development node's** Wi-Fi and broker passwords go in
+  `hardware/esp32_coldproof/secrets.h` (git-ignored).
+
+Setting up the sensor network is in `docs/LORAWAN_SETUP.md`; the rest of a
+hospital installation in `docs/HOSPITAL_DEPLOYMENT_GUIDE.md`.
+
 
 ### Breakdown prediction model
 

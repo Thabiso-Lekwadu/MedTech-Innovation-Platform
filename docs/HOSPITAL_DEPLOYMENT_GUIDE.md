@@ -10,6 +10,14 @@ clinical engineer or project lead) and the hospital's pharmacist or EPI
 coordinator who will own it. You need a laptop, a soldering iron or a set of
 pre-wired modules, and administrator access to one computer that can stay on.
 
+**The sensors talk LoRaWAN.** Each probe node and room sensor sends its
+readings by radio to one LoRaWAN gateway next to the server, so nothing
+depends on the hospital Wi-Fi and the whole chain keeps working through a
+power cut with the server and gateway on one UPS. The radio side (parts,
+wiring, the ChirpStack network server, the gateway, flashing a node, the
+bridge and its tests) has its own guide, **[LORAWAN_SETUP.md](LORAWAN_SETUP.md)**;
+this guide points to it at each step.
+
 **What you end up with:** every vaccine fridge, freezer and blood fridge in the
 hospital reporting its temperature every minute; a room sensor in each cold-chain
 room measuring the air and the mains power; a signed-in platform on the
@@ -32,9 +40,9 @@ what.
 
 - **Part A. Plan:** site survey, the bill of materials, the network design
 - **Part B. Build the sensors:** the fridge probe node, the room sensor,
-  flashing the firmware
-- **Part C. Install the server:** the computer, ColdProof, the MQTT broker,
-  HTTPS, running it as services
+  flashing the firmware (details in `LORAWAN_SETUP.md`)
+- **Part C. Install the server:** the computer, ColdProof, the LoRaWAN
+  network server and gateway, HTTPS, running it as services
 - **Part D. Configure it for your hospital:** reference place, users, room
   sensors, appliances, stock
 - **Part E. Commission:** bench test, accuracy check, mapping, a controlled
@@ -61,53 +69,37 @@ that follows.
 | What each one holds, and its required range (2–8 °C vaccines, 2–6 °C red cells, −25 to −15 °C freezers) | Sets the alarm band |
 | Each room: name, approximate size, air-conditioned or not, sun-facing walls | One room sensor per room (A2) |
 | Which socket and circuit each appliance is on; which circuits are on the generator or a UPS | A mains-power signal is only meaningful for appliances on that circuit. Fridges on a different circuit need their own signal |
-| Wi-Fi signal strength at each appliance (use a phone app) | A node needs a usable signal (better than −75 dBm). Plan access points or a dedicated router where it is weak |
-| Where the server can live: a locked room with a UPS and a network point | The server, the broker and the Wi-Fi must ride through a power cut, or the readings during the cut stall in the nodes' buffers |
+| LoRa signal at each appliance and room, measured with one test node and the gateway (`LORAWAN_SETUP.md`, section 4) | Decides where the gateway goes and whether a second one is needed. Steel cold rooms block the radio: their node goes outside |
+| Where the server and the gateway can live: a locked room with a UPS and a network point, central in the building | The server and the gateway must ride through a power cut together. They are the only parts that need the UPS; the nodes have their own batteries |
 | Who will be an Administrator, who a Manager (pharmacist, EPI coordinator, nursing manager), who a Clinical User | Accounts and roles (Part D) |
 
 ## A2. Bill of materials
 
-**Per fridge or freezer: one probe node**
+The full list with part choices and notes is in `LORAWAN_SETUP.md`, section 3.
+In short:
 
-| Item | Choose | Notes |
-|---|---|---|
-| Microcontroller | An ESP32 board **with a built-in LiPo charger** (for example LOLIN D32, FireBeetle ESP32, Adafruit HUZZAH32 Feather), or an ESP32-DevKitC plus a separate charger/boost module | The node must keep sampling through a power cut. A board with a charger switches to its battery automatically when USB power drops |
-| Battery | 3.7 V LiPo, 2,000–3,000 mAh, with protection circuit | An ESP32 on Wi-Fi draws roughly 100–150 mA, so 2,000 mAh is about half a day. Size it for your longest expected outage, and see A3 for what else must stay powered |
-| Temperature probe | **TMP117** breakout (±0.1 °C, −55 to 150 °C, I²C), sealed against condensation (potted or in heat-shrink), on a 1–2 m shielded 4-core cable | The part to use for anything that may become evidence. A **DHT22/AM2302** (±0.5 °C) is acceptable for development and demonstration only. Ultra-cold freezers (−70 °C) are below the TMP117's range and need a PT100/thermocouple interface, which this firmware does not yet have |
-| Probe buffer | A 30–60 mL sealed vial or bottle of 50:50 propylene glycol and water, with the probe tip inside | A buffered probe follows the temperature of the **product**, not every gust of air when the door opens. This is how vaccine fridge probes are normally fitted |
-| Mains-sense input | A second **NRCS-approved** 5 V USB adapter plugged into the appliance's own socket, its 5 V wired through a 10 kΩ / 20 kΩ divider (5 V to 3.3 V) to a GPIO; or a mains optocoupler module | Tells the system the moment cooling power is lost. Optional for a fridge if its room sensor's socket is on the same circuit |
-| Power | One **NRCS-approved** 5 V USB adapter for the node | Never a mains-side component you build yourself |
-| Enclosure | Small ABS box, IP54 or better, mounted on the outside of the cabinet | Label it with the asset ID |
-| Cable entry | A flat section of cable or a thin flat ribbon where it passes the door seal, on the hinge side | A cable that holds the door gasket open warms the fridge and condenses water on the probe |
-
-**Per room: one room sensor**
-
-The same ESP32 board and battery, one TMP117 (or DHT22 for development) hanging
-in free air about 1.2 m above the floor, away from windows, doors and the
-fridges' warm exhaust grilles, and a mains-sense input on a socket of the
-circuit that feeds the fridges. It is built exactly like a probe node and
-flashed in room mode (B3).
-
-**For the installation as a whole**
-
-| Item | Notes |
+| Where | What |
 |---|---|
-| Server: a small PC or mini-PC, 8 GB RAM, SSD, wired network | Windows 11 or Ubuntu 24.04 LTS. It runs the service, the platform, the MQTT broker and the bridge |
-| UPS for the server, the network switch and the Wi-Fi access points or router | Readings during a power cut are the ones that matter most. If the Wi-Fi dies with the mains, the nodes buffer 256 readings (about 4 hours at one a minute) and then start overwriting the oldest |
-| A dedicated 2.4 GHz Wi-Fi network (SSID) for the nodes, or a 4G router where hospital Wi-Fi is not allowed | ESP32 is 2.4 GHz only |
-| A **reference thermometer with a SANAS-accredited calibration certificate** (ISO/IEC 17025), with a probe that fits the glycol vial | For the accuracy checks in Part E and F. It is what makes every probe reading traceable |
-| Spare probe node and spare probe | So a failed node is swapped in minutes, not ordered |
+| **Per fridge or freezer** | One probe node: a **Heltec WiFi LoRa 32 (V3), 868 MHz** board with its antenna, a 2,000–3,000 mAh LiPo, a sealed **TMP117** probe in a glycol vial, a 3 V active buzzer for the local alarm, an NRCS-approved USB adapter, optionally a second adapter as the mains-sense input, an IP54 plastic (not metal) box |
+| **Per room** | One room sensor: the same board, battery and box, a TMP117 in free air, a mains-sense input on the fridges' circuit |
+| **For the hospital** | One EU868 **LoRaWAN gateway** (8-channel, PoE, Semtech UDP packet forwarder, with ICASA type approval), a PoE switch or injector, the **server** (small PC, 8–16 GB RAM, SSD, wired network), a **UPS** for the server, switch and gateway, a **reference thermometer** with a SANAS-accredited calibration certificate, one spare node and spare probe |
+
+Ultra-cold freezers (−70 °C) are below the TMP117's range and need a
+PT100/thermocouple interface, which this firmware does not yet have.
+A DHT22 (±0.5 °C) is for development and demonstration only.
 
 ## A3. How the parts connect
 
 ```
- fridge probe nodes ─┐                     the server (on a UPS, hospital LAN)
- room sensors ───────┤  Wi-Fi, MQTT over   ┌──────────────────────────────────────┐
-                     └─ TLS (port 8883) ──►│ Mosquitto broker  (per-node password,│
-                                           │                    topic ACLs)       │
-                                           │      │                               │
+ fridge probe nodes ─┐                     the server room (ONE UPS for all of it)
+ room sensors ───────┤  LoRa radio,        ┌──────────────────────────────────────┐
+ (own batteries,     └─ 868 MHz ──────────►│ LoRaWAN gateway ── Ethernet / PoE    │
+  local alarm)                             │      │  UDP 1700                     │
                                            │      ▼                               │
-                                           │ MQTT bridge (app/mqtt_bridge.py)     │
+                                           │ ChirpStack (Docker, deploy/lorawan/) │
+                                           │      │  MQTT on 127.0.0.1            │
+                                           │      ▼                               │
+                                           │ LoRaWAN bridge (app/lorawan_bridge)  │
                                            │      │  ingest token                 │
                                            │      ▼                               │
                                            │ ColdProof service  127.0.0.1:8000    │
@@ -120,8 +112,14 @@ flashed in room mode (B3).
                                     staff browsers on the hospital network
 ```
 
-* Nodes talk **only** to the broker, with their own username and password, and
-  may only publish to their own topic.
+* Each node has its own keys, and every uplink is signed and encrypted. Only
+  the gateway's port (UDP 1700) is open to the hospital network.
+* Each node beeps and flashes **at the fridge** when the temperature leaves
+  its band, with or without any network.
+* Nodes keep up to 24 hours of readings if the gateway or server is
+  unreachable, and resend them; the bridge holds uplinks if the ColdProof
+  service is down. A power cut, a server restart or a gateway fault delays
+  readings and loses none.
 * The service and the platform listen only on the server itself (127.0.0.1).
   People reach the platform through the HTTPS proxy.
 * Nothing needs to be reachable from the internet. The weather provider is
@@ -133,22 +131,8 @@ flashed in room mode (B3).
 
 ## B1. The fridge probe node
 
-**Wiring** (ESP32 GPIO numbers as used by the firmware):
-
-| From | To | Notes |
-|---|---|---|
-| TMP117 VCC | 3V3 | |
-| TMP117 GND | GND | |
-| TMP117 SDA | GPIO 21 | |
-| TMP117 SCL | GPIO 22 | |
-| TMP117 ADD0 | GND | I²C address 0x48 |
-| DHT22 data (development alternative) | GPIO 15 | Plus a 10 kΩ pull-up to 3V3 if your module has none |
-| Outside probe (optional, DHT22) data | GPIO 4 | Only if the node also measures the air outside the cabinet and there is no room sensor |
-| Mains-sense divider midpoint | GPIO 27 | 5 V from the sense adapter → 10 kΩ → GPIO 27 → 20 kΩ → GND. GND of the sense adapter joined to the ESP32's GND |
-| LiPo | Battery connector | |
-| Node USB adapter | USB | Into any socket, preferably one on a UPS |
-
-**Assembly**
+Wire it as in `LORAWAN_SETUP.md`, section 5 (TMP117 on GPIO 41/42, buzzer on
+GPIO 6, mains sense on GPIO 7, antenna connected **before** first power), then:
 
 1. Seal the TMP117 board: pot it in epoxy or shrink adhesive-lined heat-shrink
    over it, leaving only the cable. Test it reads room temperature before
@@ -161,52 +145,43 @@ flashed in room mode (B3).
 4. Route the cable out through the door seal on the hinge side, at a flat
    section. Close the door on a sheet of paper at that point: if the paper
    pulls out easily, the seal is not closing and the cable must be moved.
-5. Mount the enclosure on the outside of the cabinet, label it with the asset
+5. Mount the box on the **outside** of the cabinet (the radio cannot get out
+   of a steel cabinet), antenna up and clear of metal, label it with the asset
    ID, connect the battery, and plug in the node's adapter.
 6. Plug the mains-sense adapter into **the appliance's own socket** (a double
    adapter if necessary), so it loses power exactly when the appliance does.
 
 ## B2. The room sensor
 
-The same board and battery. Hang the TMP117 (no glycol: it should follow the
-air) on its cable about 1.2 m up, away from direct sun, doors, windows,
-air-conditioner outlets and the back of any fridge. Plug its mains-sense
-adapter into a socket on the circuit that feeds the fridges.
+The same board and battery, no buzzer. Hang the TMP117 (no glycol: it should
+follow the air) on its cable about 1.2 m up, away from direct sun, doors,
+windows, air-conditioner outlets and the back of any fridge. Plug its
+mains-sense adapter into a socket on the circuit that feeds the fridges.
 
 ## B3. Flash the firmware
 
-The firmware is `hardware/esp32_coldproof/esp32_coldproof.ino`.
+The firmware is `hardware/lorawan_node/lorawan_node.ino` (2.0.0). The steps,
+with screenshots of what to expect, are in `LORAWAN_SETUP.md`, sections 8
+and 9. In short:
 
-1. Install the Arduino IDE (or `arduino-cli`), the **esp32** board package from
-   Espressif, and the libraries **PubSubClient**, **DHT sensor library for
-   ESPx** and **ArduinoJson**. Board: *ESP32 Dev Module* (or your board).
-2. Copy `secrets.example.h` to **`secrets.h`** in the same folder and fill in
-   the Wi-Fi network, the broker address, and **this node's own** MQTT username
-   and password (C3). `secrets.h` is git-ignored and must never be committed.
-3. Copy `ca_cert.example.h` to **`ca_cert.h`** and paste in the certificate of
-   the authority that signed the broker's certificate (C3). Without it the node
-   encrypts its traffic but cannot tell your broker from an impostor; that is
-   acceptable on the bench only.
-4. Set the options at the top of the sketch:
+1. In ChirpStack, add a device for the node: name and tag `asset_id` (a fridge)
+   or `room_id` (a room sensor), **exactly** the ID registered on the platform
+   (Part D). Generate its DevEUI and its two keys.
+2. Arduino IDE with **esp32 3.1.3** and **RadioLib 7.8.1**; board *Heltec
+   WiFi LoRa 32(V3)*.
+3. In `config.h`: `NODE_ROLE_ROOM` (`0` fridge, `1` room), `MAINS_SENSE_PIN`
+   (`7`, or `-1` if not fitted), the alarm band (`ALARM_LOW_C`, `ALARM_HIGH_C`),
+   `AMBIENT_PROBE`.
+4. `python hardware/lorawan_node/make_secrets.py --dev-eui … --app-key …
+   --nwk-key …` writes the node's `secrets.h` (git-ignored, never committed).
+5. Upload; the Serial Monitor (115200 baud) shows `[LORA] Joined.` and then
+   `Sent … and acknowledged` every 5 minutes.
 
-| Setting | Fridge probe node | Room sensor |
-|---|---|---|
-| `ASSET_ID` | The appliance's asset ID, exactly as registered (D4) | (not used) |
-| `SENSOR_MODEL` | `"tmp117"` (or `"dht22"` for development) | same |
-| `PROBE_TMP117` | `1` for a TMP117, `0` for a DHT22 | same |
-| `SIMULATED_NODE` | **`0`** for a real board. `1` tags every reading as simulated, and it can then never count as evidence | `0` |
-| `AMBIENT_PROBE` | `1` only if this node has an outside probe and the room has no room sensor | `0` |
-| `MAINS_SENSE_PIN` | `27` if the mains-sense input is fitted, else `-1` | `27` |
-| `NODE_ROLE_ROOM` | `0` | **`1`** |
-| `ROOM_ID` | (not used) | The room sensor's ID, exactly as registered (D3) |
-
-5. Upload, open the Serial Monitor at 115200 baud and check:
-   `[WIFI] Connected`, `[TIME] Synced`, `[MQTT] ... connected.`, then one
-   `[PROBE] 4.87 C ...` line a minute and `[MQTT] Published seq ...`.
-
-`SENSOR_MODEL` must name the part that is actually fitted: the service believes
-it when deciding what a reading may certify (a probe that cannot read below
-zero is never allowed to certify "no freeze excursion").
+The asset or room ID is set in ChirpStack, not in the firmware, so one build
+fits every fridge with the same alarm band. The probe is declared as `tmp117`
+in every reading: the service believes it when deciding what a reading may
+certify (a probe that cannot read below zero is never allowed to certify "no
+freeze excursion").
 
 ---
 
@@ -242,7 +217,8 @@ Then fill in the rest of `.env` (every setting is explained in
 |---|---|
 | `COLDPROOF_ORG_NAME`, `COLDPROOF_INFO_OFFICER_NAME`, `_EMAIL`, `_PHONE` | The hospital (or its provincial department) and its registered Information Officer. Shown on the POPIA notice |
 | `COLDPROOF_SIGNING_KEY`, `COLDPROOF_SALT` | Only if the hospital dispatches consignments. Make the key with `uv run coldproof-build --keygen --facility <FACILITY-ID>` |
-| `COLDPROOF_MQTT_HOST`, `_PORT` (8883), `_USER`, `_PASSWORD`, `_CA` | The bridge's own broker account (C3) and the CA file |
+| `COLDPROOF_INGEST_TOKEN` | Set with the service token (see `docs/PLATFORM.md`); the LoRaWAN bridge posts readings with it |
+| `COLDPROOF_LORAWAN_MQTT_*` | Nothing to set when ChirpStack runs on this server (the default). See `LORAWAN_SETUP.md`, section 10, for a remote one |
 | `OPENWEATHERMAP_API_KEY` | Optional. Without it the free Open-Meteo is used. Weather is only the fallback once room sensors report |
 | `COLDPROOF_WEB_HOSTS`, `COLDPROOF_WEB_HTTPS=1`, `COLDPROOF_WEB_TRUST_PROXY=1` | Once the HTTPS proxy is in place (C4) |
 
@@ -250,65 +226,25 @@ Then fill in the rest of `.env` (every setting is explained in
 Losing `COLDPROOF_AUDIT_KEY` or `COLDPROOF_FIELD_KEY` cannot be undone: the
 audit trail stops verifying and every authenticator has to be re-enrolled.
 
-## C3. The MQTT broker (Mosquitto)
+## C3. The LoRaWAN network server and the gateway
 
-Install Mosquitto (`sudo apt install mosquitto mosquitto-clients`, or the
-Windows installer from mosquitto.org).
+ChirpStack, the LoRaWAN network server, runs on this server in Docker, from
+the configuration in `deploy/lorawan/` (already set for South Africa's EU868
+band, with no default passwords and only the gateway's port open to the
+network). Follow `LORAWAN_SETUP.md`:
 
-**1. Certificates.** For a broker that only the hospital network reaches, make
-a small private certificate authority:
+1. **Section 6**: install Docker, fill in `deploy/lorawan/lorawan.env` with two
+   generated secrets, `docker compose --env-file lorawan.env up -d`, and change
+   the console's `admin` password.
+2. **Section 7**: set the gateway to EU868 and the Semtech UDP packet
+   forwarder pointing at this server, port 1700; add it in ChirpStack and see
+   it *Online*.
+3. **Section 8**: create the device profile (LoRaWAN 1.1.0, OTAA, EU868, the
+   ColdProof codec) and the `ColdProof` application.
 
-```bash
-mkdir -p certs && cd certs
-openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -keyout ca.key -out ca.crt -subj "/CN=Hospital ColdProof CA"
-openssl req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj "/CN=coldproof.hospital.local"
-printf "subjectAltName=DNS:coldproof.hospital.local,IP:10.0.0.20\n" > san.ext   # your server's name and address
-openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 825 -out server.crt -extfile san.ext
-```
-
-`ca.crt` goes into every node's `ca_cert.h` and into `COLDPROOF_MQTT_CA`. Keep
-`ca.key` offline.
-
-**2. One account per node, plus one for the bridge:**
-
-```bash
-sudo mosquitto_passwd -c /etc/mosquitto/passwd coldproof-bridge
-sudo mosquitto_passwd /etc/mosquitto/passwd probe-PHARM-ILR-01
-sudo mosquitto_passwd /etc/mosquitto/passwd room-PHARM-VACC-ROOM
-```
-
-**3. Each account may only publish to its own topic** (`/etc/mosquitto/acl`):
-
-```
-user coldproof-bridge
-topic read coldproof/#
-
-user probe-PHARM-ILR-01
-topic write coldproof/PHARM-ILR-01/#
-topic read coldproof/PHARM-ILR-01/cmd
-
-user room-PHARM-VACC-ROOM
-topic write coldproof/room/PHARM-VACC-ROOM/#
-```
-
-**4. The listener** (`/etc/mosquitto/conf.d/coldproof.conf`):
-
-```
-listener 8883
-cafile /etc/mosquitto/certs/ca.crt
-certfile /etc/mosquitto/certs/server.crt
-keyfile /etc/mosquitto/certs/server.key
-allow_anonymous false
-password_file /etc/mosquitto/passwd
-acl_file /etc/mosquitto/acl
-```
-
-Restart Mosquitto. A node that is lost or stolen is revoked by deleting its line
-from the password file, without touching any other node.
-
-The bridge refuses public test brokers (test.mosquitto.org and the like) unless
-told `--insecure-demo`: anything on a public broker can be read and forged by
-anyone.
+Allow UDP 1700 in the server's firewall from the gateway's address only. A node
+that is lost or stolen is revoked by deleting its device in ChirpStack, without
+touching any other node.
 
 ## C4. HTTPS for the platform
 
@@ -334,14 +270,15 @@ COLDPROOF_WEB_TRUST_PROXY=1
 
 ## C5. Run everything as services
 
-Four processes must start with the computer and restart if they stop:
+These must start with the computer and restart if they stop:
 
 | Process | Command (from the project folder) |
 |---|---|
 | The service | `uv run uvicorn app.backend:app --host 127.0.0.1 --port 8000` |
 | The platform | `uv run python web/serve.py` |
-| The MQTT bridge | `uv run python -m app.mqtt_bridge` (reads the broker settings from `.env`) |
-| Mosquitto and Caddy | Their own installers register them as services |
+| The LoRaWAN bridge | `uv run python -m app.lorawan_bridge` (reads `COLDPROOF_INGEST_TOKEN` from `.env`) |
+| ChirpStack | Docker restarts its containers by itself (`restart: unless-stopped`); make sure Docker starts with the computer |
+| Caddy | Its installer registers it as a service |
 
 **Ubuntu (systemd)**, one unit per process, for example
 `/etc/systemd/system/coldproof-service.service`:
@@ -362,8 +299,9 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
-Copy it for `coldproof-platform` and `coldproof-bridge` with their commands,
-then `sudo systemctl enable --now coldproof-service coldproof-platform coldproof-bridge`.
+Copy it for `coldproof-platform` and `coldproof-lorawan` with their commands
+(the bridge's unit is written out in `LORAWAN_SETUP.md`, section 10), then
+`sudo systemctl enable --now docker coldproof-service coldproof-platform coldproof-lorawan`.
 
 **Windows**: use [NSSM](https://nssm.cc) to register each command as a service
 (`nssm install ColdProofService`, application `uv.exe`, arguments
@@ -403,14 +341,15 @@ manuals are in `docs/training/`.
 ## D3. Room sensors
 
 On **Cold Chain Monitor → Register**, under **Room sensors**, register one per
-room (ID, room name, probe). Use the same ID as `ROOM_ID` on the node. Within a
-minute of the node starting, the table shows its latest air temperature and
-mains state.
+room (ID, room name, probe). Use the same ID as the node's `room_id` tag (and
+name) in ChirpStack. Within five minutes of the node joining, the table shows
+its latest air temperature and mains state.
 
 ## D4. Appliances
 
 On **Cold Chain Monitor → Register**, register every appliance from the site
-survey. The asset ID must match `ASSET_ID` on its probe node.
+survey. The asset ID must match the probe node's `asset_id` tag (and name) in
+ChirpStack.
 
 | Field | What to enter |
 |---|---|
@@ -438,15 +377,13 @@ regulator will ask for (Part G).
 
 ## E1. Bench test each node (day 1)
 
-With the node on the bench, before it goes into a fridge:
-
-1. It connects (Serial Monitor) and its card appears on the **Cold Chain
-   Monitor** with origin **hardware**, not simulated.
-2. Hold the probe in your hand: the reading rises within a minute.
-3. Unplug its mains-sense adapter: the room sensor's or the node's mains state
-   changes to *off* on the platform within seconds.
-4. Switch off the Wi-Fi for ten minutes, then on: the readings from the gap
-   arrive, at their own times, not at the time they were delivered.
+Run the nine-step test in `LORAWAN_SETUP.md`, section 11, for each node before
+it goes into service. It checks that the node joins and reports with origin
+**hardware**; that it responds to warmth; that the **local alarm** sounds and
+can be silenced; that a mains loss is reported at once; that it runs on its
+battery; and that **no reading is lost** when the gateway is unplugged or the
+service is stopped (the readings from the gap arrive afterwards, at their own
+times). Record the node's DevEUI, RSSI and SNR on its commissioning record.
 
 ## E2. Accuracy check against the reference thermometer
 
@@ -540,16 +477,18 @@ did not. Keep the comparison; it is the strongest evidence you will have.
 | **Daily** | Pharmacist or EPI coordinator | Any appliance *at risk* or *act now*? Any node not reporting (stale)? Any open action requests? |
 | **Weekly** | Manager | **Validation** tab (accuracy, drift); **Breakdown Risk** tab (appliances likely to fail); log every breakdown and repair, which is what the breakdown model learns from |
 | **After every power cut** | Manager | **Digital Twins**: did each fridge's reserve and warming rate update? Any *model does not fit* warning (usually a probe that has moved)? |
-| **Monthly** | Administrator | *Check the chain* on the Audit Trail; review the trail for refused access and personal-information access; restore a backup to a test machine; check disk space; check node battery health (a node that drops out within minutes of a power cut has a worn battery) |
+| **Monthly** | Administrator | *Check the chain* on the Audit Trail; review the trail for refused access and personal-information access; restore a backup to a test machine; check disk space; check node battery health (a node that drops out soon after a power cut has a worn battery); in ChirpStack, check every gateway is *Online* and no node's signal has weakened |
 | **Every 6 months** | Manager + technician | Accuracy check of every probe against the reference thermometer (E2) |
-| **Every year** | Administrator | Recalibrate the reference thermometer at a SANAS-accredited laboratory; review users and roles; review POPIA records; apply firmware and software updates; replace LiPo batteries every 2–3 years |
+| **Every year** | Administrator | Recalibrate the reference thermometer at a SANAS-accredited laboratory; review users and roles; review POPIA records; apply firmware, software and ChirpStack updates; replace LiPo batteries every 2–3 years; test each node's buzzer |
 | **When anything changes** | Manager | An appliance moved, replaced or repaired: update its registration. A repaired fridge gets 7 days of readings before its breakdown risk is scored again |
 
 ## F2. Monitoring the system itself
 
 | Signal | Where | Means |
 |---|---|---|
-| A card shows *stale* | Cold Chain Monitor | That node has stopped reporting: power, Wi-Fi, battery or the broker. Its last-will message also marks it offline |
+| A card shows *stale* | Cold Chain Monitor | That node has stopped reporting for longer than expected: its battery, its signal, the gateway, ChirpStack or the bridge. ChirpStack's *Devices* page shows when it was last heard |
+| Gateway *last seen* | ChirpStack console, *Gateways* | Under a minute. Longer: the gateway, its PoE power or its cable |
+| Bridge log | `journalctl -u coldproof-lorawan` | One line per uplink. `holding the uplink and retrying` means the service is down or refusing the token |
 | `/health` | `http://127.0.0.1:8000/health` on the server | The service is up |
 | **System** tab | Platform | Which keys and settings are loaded; *Test every key now* checks each provider |
 | `logs/platform-errors.log` | Server | Platform errors with tracebacks (never keys or passwords) |
@@ -564,11 +503,17 @@ Back up nightly, keep 30 days on another machine and one copy a month offline:
 sqlite3 data/coldproof.sqlite3 ".backup 'backup/coldproof-$(date +%F).sqlite3'"
 sqlite3 data/platform.sqlite3  ".backup 'backup/platform-$(date +%F).sqlite3'"
 tar czf backup/models-$(date +%F).tgz data/06_models
+docker compose -f deploy/lorawan/docker-compose.yml exec -T postgres \
+    pg_dump -U chirpstack chirpstack | gzip > backup/chirpstack-$(date +%F).sql.gz
 ```
 
+The ChirpStack dump holds every node's registration and keys: without it,
+every node must be registered and flashed again. Treat it like `.env`.
+
 Use SQLite's `.backup`, not a file copy: the databases run in WAL mode and a
-plain copy of a live file can be inconsistent. `.env` and the broker's `ca.key`
-are backed up separately and offline, never with the data.
+plain copy of a live file can be inconsistent. `.env` and
+`deploy/lorawan/lorawan.env` are backed up separately and offline, never with
+the data.
 
 ## F4. Updating the software
 
@@ -580,7 +525,8 @@ uv sync --extra app --extra web
 uv run python web/manage.py migrate
 ```
 
-and restart the three ColdProof services. The service database migrates itself
+and restart the three ColdProof services (service, platform, LoRaWAN bridge).
+ChirpStack is updated separately (`LORAWAN_SETUP.md`, section 12). The service database migrates itself
 on start. Read the commit messages for anything that changes behaviour.
 
 ## F5. When something goes wrong
@@ -588,9 +534,9 @@ on start. Read the commit messages for anything that changes behaviour.
 | Situation | Do |
 |---|---|
 | A real excursion | Follow the hospital's cold-chain SOP and the NDoH guidance: quarantine the stock, label it *do not use*, record the excursion and the action, and consult the pharmacist before any decision. The platform's stock view shows each batch's heat and freeze history to inform that decision |
-| A node stops reporting | Check power, battery and Wi-Fi; swap in the spare node (same `ASSET_ID`, its own `secrets.h`); record it |
-| The server is down | Nodes keep sampling and buffer about 4 hours. Fix the server within that time and nothing is lost; beyond it, the oldest readings are overwritten. The required recorders in each fridge are the backstop |
-| A node is lost or stolen | Delete its line from the broker's password file and restart Mosquitto |
+| A node stops reporting | Check its battery and adapter, then its signal in ChirpStack; swap in the spare node (a ChirpStack device with the same `asset_id` tag, its own keys); record it |
+| The server or gateway is down | Nodes keep sampling, keep alarming locally, and hold up to 24 hours of readings, which they resend once it is back. Beyond 24 hours the oldest are dropped. The required recorders in each fridge are the backstop |
+| A node is lost or stolen | Delete its device in ChirpStack |
 | *Model does not fit* on a twin | Usually the probe moved or the room sensor is in the wrong place. Check and refit |
 | The audit chain does not verify | Treat it as a security incident: preserve the database and the export, inform the Information Officer, investigate |
 
@@ -654,7 +600,7 @@ Borderline cases depend on the intended use the manufacturer claims, so:
 
 | Body | What | When |
 |---|---|---|
-| **ICASA** (Independent Communications Authority of South Africa) | **Type approval** of radio equipment, which includes Wi-Fi (RLAN) devices, before it is sold or offered for sale. Test reports must come from an ICASA-accredited test laboratory; the applicant must be a South African registered entity. Equipment identical to an already-approved unit can take *simplified* type approval; *provisional* type approval (up to 6 months) covers non-commercial trials and demonstration | Before supplying nodes to any hospital other than your own pilot. Check whether your ESP32 module or board already holds approval |
+| **ICASA** (Independent Communications Authority of South Africa) | **Type approval** of radio equipment before it is sold or offered for sale: the LoRaWAN **gateway** and the **node** (an 868 MHz short-range device, standard SANS 300 220, within the 863–870 MHz allocation of the 2021 radio frequency regulations, Annexure B). Test reports must come from an ICASA-accredited test laboratory; the applicant must be a South African registered entity. Equipment identical to an already-approved unit can take *simplified* type approval; *provisional* type approval (up to 6 months) covers non-commercial trials and demonstration | Buy a gateway whose supplier shows its ICASA certificate. For the nodes, before supplying any hospital other than your own pilot. No licence is needed to operate within the short-range device limits (`LORAWAN_SETUP.md`, section 13) |
 | **NRCS** (National Regulator for Compulsory Specifications) | A **Letter of Authority** for electrical and electronic apparatus under the compulsory specification VC 8055 | Use only LoA-approved USB adapters and chargers. A product that includes its own mains-powered supply needs its own LoA |
 | **SANAS** (South African National Accreditation System) | Accredits calibration laboratories to **ISO/IEC 17025** | Calibrate the reference thermometer (and, for evidence-grade installations, the probes) at a SANAS-accredited laboratory, so every reading is traceable to national standards |
 | **SAHPRA** | Medical device determination; licensing if it is one (G2) | Before marketing |
@@ -677,14 +623,14 @@ recorder, and that UNICEF and Gavi-funded procurement look for.
 
 ## G6. Independent verification of the software
 
-* **The test suite** (`uv run pytest`, over 900 tests) and the **validation
+* **The test suite** (`uv run pytest`, over 950 tests) and the **validation
   suite** (Validation tab) are the developer's own verification. Keep their
   output with each release.
 * Ask an **independent party** (a university engineering department, a clinical
   engineering unit, or a consultancy) to repeat the commissioning tests and
   review the records.
-* Commission a **penetration test** of the server, broker and platform before
-  wider roll-out.
+* Commission a **penetration test** of the server, ChirpStack, the gateway and
+  the platform before wider roll-out.
 * Run a **pilot evaluation** with the provincial EPI manager: several sites, a
   few months, compared with the existing monitoring. Its report is what a
   province decides on.
@@ -700,7 +646,7 @@ Keep these together; every body above will ask for some of them:
 5. Parallel-run comparison
 6. Validation-suite reports and test-suite results for the release in use
 7. Audit-trail export and chain verification
-8. Security: configuration, penetration-test report, key management
+8. Security: configuration (including ChirpStack's), penetration-test report, key management (node keys, `.env`, `lorawan.env`)
 9. POPIA records
 10. SOPs and training records
 11. Regulatory correspondence: SAHPRA determination, ICASA and NRCS certificates, PQS dossier
@@ -741,18 +687,20 @@ Keep these together; every body above will ask for some of them:
 | `PHARM-FRZ-01` | Pharmacy freezer 1 |
 | `PHARM-VACC-ROOM` | Room sensor in the pharmacy vaccine store |
 
-The MQTT username is `probe-<ASSET-ID>` or `room-<ROOM-ID>`.
+The ChirpStack device for a node is named with the same ID and carries it as
+its `asset_id` or `room_id` tag.
 
 ## Appendix 2. Commissioning record (one per node)
 
 | Item | Value |
 |---|---|
 | Asset ID / room sensor ID | |
-| Node serial / MAC address | |
+| Node serial / DevEUI | |
+| Gateway, RSSI and SNR at the installed position | |
 | Probe type and serial | |
 | Firmware version | |
 | Date installed, by whom | |
-| Bench test (E1): connects / hardware origin / responds / mains sense / buffer replay | ☐ ☐ ☐ ☐ ☐ |
+| Bench test (E1, `LORAWAN_SETUP.md` §11): joins / responds / local alarm / silence / mains sense / battery / gateway outage replay / service outage replay / probe fault | ☐ ☐ ☐ ☐ ☐ ☐ ☐ ☐ ☐ |
 | Accuracy check (E2) at ~5 °C: probe mean / reference mean / difference | |
 | Accuracy check (E2) at 0 °C: probe mean / reference mean / difference | |
 | Reference thermometer serial and certificate number, expiry | |
@@ -765,11 +713,10 @@ The MQTT username is `probe-<ASSET-ID>` or `room-<ROOM-ID>`.
 
 | Symptom | Likely cause |
 |---|---|
-| Serial Monitor shows `rc=5` | Wrong MQTT username or password, or the ACL does not allow this topic |
-| `rc=-2` | TLS failed: wrong broker address, port, or `ca_cert.h` does not match the broker's CA |
-| `[TIME] NTP failed` | The node cannot reach an NTP server. Allow UDP 123 to `pool.ntp.org`, or run an NTP server on the hospital network. Readings are held back until the clock is set |
-| `[PROBE] TMP117 did not answer` | SDA/SCL swapped, ADD0 not grounded, or the cable is too long (keep under 2 m) |
-| Card shows origin `wokwi` | `SIMULATED_NODE` is still 1 |
-| Card shows *outdoor weather, no room sensor* | No fresh room-sensor reading: check the room node, its `ROOM_ID`, and that the appliance's room is set (or the hospital has only one room sensor) |
+| A node never joins, or the gateway is never seen | See the LoRaWAN troubleshooting table, `LORAWAN_SETUP.md` section 15 |
+| `[PROBE] TMP117 did not answer` | SDA/SCL swapped (SDA is GPIO 41), ADD0 not grounded, or the cable is too long (keep under 2 m) |
+| Card shows origin `bench` | The node's ChirpStack device still has the `probe_origin=bench` tag |
+| Card shows origin `wokwi` | A development Wi-Fi node with `SIMULATED_NODE` 1 is reporting |
+| Card shows *outdoor weather, no room sensor* | No fresh room-sensor reading: check the room node, its `room_id` tag in ChirpStack, and that the appliance's room is set (or the hospital has only one room sensor) |
 | Reserve never learned | No mains-power signal on that circuit, or power cuts have been shorter than the reserve (the twin still records each as a lower bound) |
-| Readings arrive in bursts | Wi-Fi drops; the node buffers and replays. Improve coverage |
+| Readings arrive in bursts marked backlog | The node lost contact with the gateway and is catching up. If it happens often, the signal is marginal: move the antenna or add a gateway |
