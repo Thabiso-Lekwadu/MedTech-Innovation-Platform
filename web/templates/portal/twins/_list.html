@@ -24,6 +24,10 @@
     <div class="metric"><div class="label">Episodes</div><div class="value">{{ r.calibrations_accepted }}</div>{% if r.calibrations_rejected %}<span class="delta off">-{{ r.calibrations_rejected }} rejected</span>{% endif %}</div>
   </div>
   <p class="caption">{{ r.confidence_note }}</p>
+  {% with v=r.validation.field %}
+  <p class="small"><strong>Checked against reality:</strong> {% if v.episodes %}each of {{ v.episodes }} real warming episode{{ v.episodes|pluralize }} was predicted before the twin learned from it: average error {{ v.mae_c|num:2 }} °C, bias {{ v.bias_c|signed:2 }} °C, {{ v.coverage|pct:0 }} of readings inside its band.{% else %}not yet. {{ r.validation.note }}{% endif %}{% if r.validation.simulated.episodes %} <span class="muted">({{ r.validation.simulated.episodes }} simulated episode{{ r.validation.simulated.episodes|pluralize }}: average error {{ r.validation.simulated.mae_c|num:2 }} °C, not evidence about this appliance.)</span>{% endif %}</p>
+  {% endwith %}
+  {% if r.model_fit.status == "poor_fit" or r.model_fit.status == "biased" %}<div class="callout warning"><strong>The twin's model does not fit this appliance well.</strong> {{ r.model_fit.detail }}</div>{% endif %}
   {% if r.drift.status == "degrading" %}<div class="callout error">{{ r.drift.detail }}</div>{% elif r.drift.status == "improving" %}<div class="callout success">{{ r.drift.detail }}</div>{% endif %}
   <details class="expander" id="twin-{{ r.asset_id }}"><summary>{{ r.asset_id }}, calibration history and forecast</summary>
     <div class="body" hx-get="{% url 'portal:twin_detail' r.asset_id %}" hx-trigger="revealed" hx-swap="innerHTML"><p class="spinner">Loading…</p></div>

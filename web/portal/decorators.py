@@ -1,8 +1,8 @@
 """Route-level access control. Every portal view is wrapped in `area()`.
 
-The check runs on the server before the view body, records the outcome in the
-audit trail either way, and answers 403 with no data when the role does not
-hold the permission. tests/test_web_rbac.py walks every URL in the project and
+The check runs on the server before the view body, records a refusal in the
+audit trail, and answers 403 with no data when the role does not hold the
+permission. tests/test_web_rbac.py walks every URL in the project and
 fails if one is reachable without this wrapper (or is not on the short,
 explicit list of pages every signed-in user needs).
 
@@ -12,6 +12,8 @@ purge an appliance; that second check is `permission=` on the action's route.
 """
 from __future__ import annotations
 
+import hashlib
+import time
 from functools import wraps
 
 from django.shortcuts import redirect, render
@@ -30,7 +32,44 @@ def is_partial(request) -> bool:
     return request.headers.get("HX-Request") == "true"
 
 
-def area(key: str, *, permission: str | None = None, audit_view: bool = True):
+#: How long one look at a page of personal information counts as one access.
+#: The Users page reloads after every account change and the Audit Trail after
+#: every page turn; recording each reload would bury the access itself.
+ACCESS_WINDOW_SECONDS = 30 * 60
+_ACCESS_SESSION_KEY = "cp_personal_access"
+
+
+def record_personal_access(request, area_key: str, what: str, *, target_id: str = "",
+                           detail: dict | None = None, fingerprint: str = "") -> bool:
+    """Record that a person opened a page showing OTHER people's personal
+    information (POPIA s14 and s19: who accessed personal information, when).
+
+    Navigation is not audited: opening the Cold Chain Monitor or a fridge's page
+    shows no one's personal information and proves nothing an auditor needs.
+    Pages that do show it are audited once per person, page and `fingerprint`
+    (for example a different search) per ACCESS_WINDOW_SECONDS.
+    Returns True when an entry was written.
+    """
+    if request.method != "GET" or is_partial(request):
+        return False
+    key = hashlib.sha256(f"{area_key}|{target_id}|{fingerprint}".encode()).hexdigest()[:16]
+    now = time.time()
+    seen = dict(request.session.get(_ACCESS_SESSION_KEY) or {})
+    if now - float(seen.get(key, 0)) < ACCESS_WINDOW_SECONDS:
+        return False
+    record("personal_data_accessed", request=request, target_type=area_key,
+           target_id=target_id, detail={"what": what, "path": request.path, **(detail or {})})
+    seen = {k: t for k, t in seen.items() if now - float(t) < ACCESS_WINDOW_SECONDS}
+    seen[key] = now
+    request.session[_ACCESS_SESSION_KEY] = seen
+    return True
+
+
+def area(key: str, *, permission: str | None = None, personal_data: str | None = None):
+    """`personal_data` names the other people's personal information the page
+    shows (for example "staff accounts"); opening such a page is audited as
+    `personal_data_accessed`. Other pages are not audited when opened: what a
+    person DOES on them is, as its own action."""
     spec = AREAS_BY_KEY[key]
     needed = [spec.permission] + ([permission] if permission else [])
     for p in needed:
@@ -62,9 +101,8 @@ def area(key: str, *, permission: str | None = None, audit_view: bool = True):
                         user=request.user, area=spec.key,
                         statement_version=TRAINING_STATEMENT_VERSION).exists()):
                 return redirect("portal:training", area_key=spec.key)
-            if audit_view and request.method == "GET" and not is_partial(request):
-                record("view", request=request, target_type=key, target_id=target,
-                       detail={"path": request.path})
+            if personal_data:
+                record_personal_access(request, key, personal_data, target_id=str(target))
             return view(request, *args, **kwargs)
 
         wrapped.cp_area = key

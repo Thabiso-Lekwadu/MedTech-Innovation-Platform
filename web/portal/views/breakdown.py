@@ -148,7 +148,7 @@ def breakdown(request):
     return render(request, "portal/breakdown/page.html", _list_context(request))
 
 
-@area("breakdown", audit_view=False)
+@area("breakdown")
 @require_GET
 def breakdown_detail(request, asset_id: str):
     _check_id(asset_id)
@@ -250,7 +250,7 @@ def _parse_csv(raw: bytes) -> list[dict]:
     return rows
 
 
-@area("breakdown", audit_view=False)
+@area("breakdown")
 @require_POST
 def breakdown_predict(request):
     form = PredictForm(request.POST, request.FILES)
@@ -308,7 +308,7 @@ def _model_context(request, result=None) -> dict:
     return ctx
 
 
-@area("breakdown", permission="manage_ml_model", audit_view=False)
+@area("breakdown", permission="manage_ml_model")
 @require_GET
 def ml_model(request):
     return render(request, "portal/breakdown/_model.html", _model_context(request))

@@ -4,14 +4,17 @@ Every other validation test proves the model agrees with itself. This file
 checks the plumbing that turns REAL probe readings into accuracy figures:
 
   1. readings tagged as hardware arrive with the probe's own timestamps,
-  2. the service writes forecasts down before the outcome is known,
-  3. later readings score them,
-  4. /v1/validation/forecasts and /v1/validation/run report numbers, not
-     "unmeasured", and a simulated feed never counts as validation.
+  2. a warming episode found in them is predicted by the twin BEFORE the twin
+     learns from it (prequential validation), and the prediction is scored
+     against the measured curve,
+  3. /v1/validation/forecasts and /v1/validation/run report those numbers, not
+     "unmeasured", and a simulated feed never counts as validation,
+  4. "if cooling stopped now" forecasts are still written down and scored, on
+     the probe's clock, but reported apart and never as accuracy.
 
-The readings are generated from Newton's law with a known decay constant and a
-fixed ambient, so the expected forecast error is known in advance: close to
-zero. A large error here would mean the pipeline, not the physics, is wrong.
+The readings are generated from Newton's law with the twin's own decay constant
+and a fixed ambient, so the expected error is known in advance: close to zero.
+A large error here would mean the pipeline, not the physics, is wrong.
 """
 from __future__ import annotations
 
@@ -38,7 +41,9 @@ def api(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("COLDPROOF_DATA_DIR", str(data))
     mp.setenv("COLDPROOF_DB", str(data / "coldproof.sqlite3"))
-    mp.setenv("COLDPROOF_AUTOCAL", "0")
+    mp.setenv("COLDPROOF_AUTOCAL", "1")
+    mp.setenv("COLDPROOF_AUTOCAL_EVERY", "1")
+    mp.setenv("COLDPROOF_AUTOCAL_MIN_INTERVAL_S", "0")
     mp.setenv("COLDPROOF_FORECAST", "1")
     mp.setenv("COLDPROOF_FORECAST_EVERY", "6")
     mp.setenv("COLDPROOF_FORECAST_HORIZONS", "0.5,2.0")
@@ -66,54 +71,56 @@ def _register(api, asset_id):
     assert r.status_code == 200, r.text
 
 
-def _outage(api, asset_id, origin, minutes=100, start_c=5.0):
-    """One reading a minute: 10 minutes steady, then cooling fails."""
-    t0 = time.time() - minutes * 60.0
-    for i in range(minutes):
-        hours_off = max(0.0, (i - 10) / 60.0)
-        temp = AMBIENT + (start_c - AMBIENT) * math.exp(-K * hours_off)
+def _outage(api, asset_id, origin, warm_minutes=150, start_c=5.0):
+    """One reading a minute: 20 minutes steady, cooling fails, then power returns."""
+    temps = [start_c] * 20
+    temps += [AMBIENT + (start_c - AMBIENT) * math.exp(-K * i / 60.0)
+              for i in range(1, warm_minutes + 1)]
+    temps += [10.0, 7.0, 5.5, 5.0, 5.0, 5.0, 5.0, 5.0]
+    t0 = time.time() - len(temps) * 60.0
+    for i, temp in enumerate(temps):
         r = api.post("/v1/telemetry/incoming", json={
             "asset_id": asset_id, "temperature": round(temp, 3),
             "timestamp": t0 + i * 60.0, "probe_origin": origin, "sensor": "tmp117"})
         assert r.status_code == 200, r.text
 
 
-def test_hardware_readings_produce_scored_forecasts(api):
+def test_a_hardware_outage_is_predicted_before_learning_and_scored(api):
     _register(api, "REAL-01")
     _outage(api, "REAL-01", "hardware")
     body = api.get("/v1/validation/forecasts", params={"regime": "all"}).json()
     m = body["metrics"]
+    assert m["kind"] == "episode_holdout"
     assert m["n"] > 0, body
     assert m["hardware_only"] is True
     assert m["origins"] == ["hardware"]
     for key in ("mae_c", "rmse_c", "bias_c"):
         assert isinstance(m[key], float), (key, m)
-    # The data follows the twin's own model. Every forecast made DURING the
-    # outage must therefore be exact to the reading's rounding; a timing or
-    # matching bug shows up here as an error of a degree or more.
+    # The data follows the twin's own model, so the out-of-sample prediction of
+    # the episode is right to within the episode detector's choice of start.
+    assert m["mae_c"] < 0.5, m
     rows = body["recent"]
-    during = [r for r in rows if r["start_c"] > 5.0]
-    assert during
-    assert max(abs(r["error_c"]) for r in during) < 0.01, during
-    # A forecast made before cooling failed assumes it fails at that moment, so
-    # it runs ahead of the truth by the head start. It is allowed to be wrong,
-    # in the safe direction (predicting warmer than observed).
-    before = [r for r in rows if r["start_c"] <= 5.0]
-    assert all(r["error_c"] <= 0 for r in before)
-    # The pooled figures are the means of those errors, computed by the store.
+    assert rows and all(r["kind"] == "episode_holdout" for r in rows)
+    assert {r["horizon_hours"] for r in rows} <= {0.5, 1.0, 2.0}
     errors = [r["error_c"] for r in rows]
     assert m["mae_c"] == pytest.approx(sum(abs(e) for e in errors) / len(errors), abs=1e-3)
     assert m["bias_c"] == pytest.approx(sum(errors) / len(errors), abs=1e-3)
     assert m["rmse_c"] >= m["mae_c"]
     assert 0.0 <= m["interval_coverage"] <= 1.0
-    # Warming makes the forecasts excursion forecasts, the ones worth quoting.
-    assert body["by_regime"]["excursion"]["n"] > 0
+    # Each prediction used the decay constant the twin had BEFORE the episode.
+    assert all(r["k_used"] == pytest.approx(K, rel=1e-6) for r in rows)
+    twin = api.get("/v1/twins/REAL-01").json()
+    assert twin["validation"]["field"]["episodes"] >= 1
 
 
-def test_forecasts_are_anchored_on_measurement_time(api):
-    """A buffered upload must not be forecast from arrival time."""
-    rows = api.get("/v1/validation/forecasts",
-                   params={"regime": "all", "asset_id": "REAL-01"}).json()["recent"]
+def test_what_if_forecasts_are_kept_apart_and_anchored_on_measurement_time(api):
+    """A buffered upload must not be forecast from arrival time, and a
+    counterfactual forecast must never be reported as accuracy."""
+    body = api.get("/v1/validation/forecasts",
+                   params={"regime": "all", "asset_id": "REAL-01"}).json()
+    assert body["what_if"]["n"] > 0
+    rows = [r for r in api.backend._db().scored_forecasts(asset_id="REAL-01", limit=1000)
+            if r.get("kind") != "episode_holdout"]
     assert rows
     for row in rows:
         gap_min = abs((_ts(row["observed_at"]) - _ts(row["target_at"]))) / 60.0
@@ -130,6 +137,8 @@ def test_simulated_readings_never_count_as_validation(api):
                                  "hardware_only": "false"}).json()["metrics"]
     assert hw["n"] == 0 and hw["mae_c"] is None
     assert everything["n"] > 0
+    twin = api.get("/v1/twins/SIM-01").json()
+    assert twin["validation"]["field"]["episodes"] == 0
 
 
 def test_the_suite_reports_a_measurement_not_a_skip(api):
@@ -138,7 +147,6 @@ def test_the_suite_reports_a_measurement_not_a_skip(api):
     accuracy = [c for c in checks if c["suite"] == "Predictive accuracy"]
     assert accuracy, report.keys()
     assert accuracy[0]["status"] != "SKIP", accuracy[0]
-    # Fewer than 30 scored excursion forecasts can never PASS.
     assert accuracy[0]["status"] in ("WARN", "PASS", "FAIL")
 
 

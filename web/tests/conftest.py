@@ -60,6 +60,7 @@ class FakeService:
         self.unconfigured = False
         self.ref_version = 1
         self.no_model = False
+        self.twins = None
 
     def __call__(self, method, path, *, params=None, json=None, timeout=None):
         from portal import backend
@@ -162,7 +163,7 @@ class FakeService:
             return {"markdown": "# Briefing\n\n**Disposition: USABLE**\n\n1. Keep monitoring.",
                     "mode": "deterministic"}
         if path == "/v1/twins":
-            return {"count": 0, "field_calibrated": 0, "twins": []}
+            return self.twins or {"count": 0, "field_calibrated": 0, "twins": []}
         if path == "/v1/validation/run":
             return {"headline": "20 checks", "generated_at": "2026-09-24T08:00:00",
                     "tally": {"PASS": 1}, "checks": []}

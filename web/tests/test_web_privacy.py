@@ -85,15 +85,17 @@ def _pdf_text(raw: bytes) -> str:
 
 @pytest.mark.django_db
 def test_people_can_download_their_own_information_as_a_readable_pdf(make_user, service):
-    c = signed_in(Client(), make_user("nurse", CLINICAL, first_name="Thandi"))
-    c.get(reverse("portal:monitor"))
+    user = make_user("nurse", CLINICAL, first_name="Thandi")
+    c = signed_in(Client(), user)
+    from audit.service import record
+    record("export", user=user, target_type="briefing", target_id="TEST-FRIDGE-01")
     r = c.post(reverse("accounts:my_information"), {"download": "1"})
     assert r.status_code == 200 and r["Content-Type"] == "application/pdf"
     assert r["Content-Disposition"].endswith('my-information-nurse.pdf"')
     assert r.content.startswith(b"%PDF-1.4") and r.content.rstrip().endswith(b"%%EOF")
     text = _pdf_text(r.content)
     for expected in ("My information", "nurse", "Thandi", "Your privacy choices",
-                     "What the audit trail records about you", "opened the Cold Chain Monitor",
+                     "What the audit trail records about you", "downloaded the briefing for TEST-FRIDGE-01",
                      "Your rights"):
         assert expected in text, expected
     assert "pbkdf2" not in text and "argon2" not in text and "scrypt" not in text
@@ -106,13 +108,14 @@ def test_people_can_download_their_own_information_as_a_readable_pdf(make_user, 
 def test_the_pdf_copy_survives_a_long_history_and_odd_characters(make_user, service):
     user = make_user("nurse2", CLINICAL, first_name="Nomsa", last_name="O'Brien (Ndlovu) \u2013 \u00e9")
     c = signed_in(Client(), user)
-    for _ in range(260):
-        c.get(reverse("portal:monitor"))
+    from audit.service import record
+    for i in range(260):
+        record("export", user=user, target_type="briefing", target_id=f"F-{i:03d}")
     r = c.post(reverse("accounts:my_information"), {"download": "1"})
     assert r.status_code == 200
     text = _pdf_text(r.content)
     assert "Page 2" in text and "O'Brien (Ndlovu)" in text
-    assert text.count("opened the Cold Chain Monitor") == 200
+    assert text.count("downloaded the briefing for F-") == 200
 
 
 @pytest.mark.django_db

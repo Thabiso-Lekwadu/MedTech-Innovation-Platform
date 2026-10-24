@@ -485,6 +485,12 @@ _COLUMN_MIGRATIONS = [
     # The tracker (vehicle asset id) carrying a consignment, so tracker fixes
     # can be read as "this consignment, en route". NULL until assigned.
     "ALTER TABLE consignment ADD COLUMN vehicle_id TEXT",
+    # What a forecast row is. 'episode_holdout': the twin predicted a real
+    # warming episode before learning from it, scored at once; this is the
+    # accuracy evidence. 'what_if' (and NULL, on rows written before this
+    # column existed): "if cooling stopped now", a counterfactual that is not
+    # accuracy evidence when cooling did not stop.
+    "ALTER TABLE forecast ADD COLUMN kind TEXT",
 ]
 
 
@@ -1338,7 +1344,7 @@ class ColdProofStore:
                         ambient_c: float | None = None,
                         k_used: float | None = None,
                         field_calibrated: bool = False,
-                        made_at: str | None = None) -> str:
+                        made_at: str | None = None, kind: str = "what_if") -> str:
         """Write a prediction down BEFORE its outcome is known.
 
         Returns the target timestamp. Predictions recorded after the fact are
@@ -1350,12 +1356,40 @@ class ColdProofStore:
         self.conn.execute(
             "INSERT OR IGNORE INTO forecast (asset_id, made_at, horizon_hours,"
             " target_at, predicted_c, lower_c, upper_c, start_c, ambient_c,"
-            " k_used, field_calibrated)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " k_used, field_calibrated, kind)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (asset_id, made.isoformat(), float(horizon_hours),
              target.isoformat(), float(predicted_c), lower_c, upper_c,
-             start_c, ambient_c, k_used, int(bool(field_calibrated))))
+             start_c, ambient_c, k_used, int(bool(field_calibrated)), kind))
         return target.isoformat()
+
+    def record_holdout(self, asset_id: str, made_at: str, horizon_hours: float,
+                       predicted_c: float, lower_c: float, upper_c: float,
+                       observed_c: float, observed_origin: str, start_c: float,
+                       ambient_c: float, k_used: float, field_calibrated: bool) -> bool:
+        """One point of an out-of-sample episode check, already scored.
+
+        The prediction was made by the twin before it learned from the episode
+        (see `AssetTwin.holdout_check`), so it is a genuine forecast even
+        though it is written down alongside its outcome.
+        """
+        made = _parse_iso(made_at)
+        if made is None:
+            return False
+        target = made + timedelta(hours=float(horizon_hours))
+        error = float(observed_c) - float(predicted_c)
+        cursor = self.conn.execute(
+            "INSERT OR IGNORE INTO forecast (asset_id, made_at, horizon_hours, target_at,"
+            " predicted_c, lower_c, upper_c, start_c, ambient_c, k_used, field_calibrated,"
+            " observed_c, observed_at, observed_origin, error_c, inside_interval, scored_at,"
+            " kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (asset_id, made.isoformat(), float(horizon_hours), target.isoformat(),
+             float(predicted_c), lower_c, upper_c, start_c, ambient_c, k_used,
+             int(bool(field_calibrated)), float(observed_c), target.isoformat(),
+             observed_origin, error,
+             int(lower_c - 0.3 <= float(observed_c) <= upper_c + 0.3), _now_iso(),
+             "episode_holdout"))
+        return cursor.rowcount > 0
 
     def score_due_forecasts(
         self, asset_id: str | None = None,
@@ -1438,7 +1472,7 @@ class ColdProofStore:
     def forecast_metrics(self, asset_id: str | None = None,
                          hardware_only: bool = False,
                          horizon_hours: float | None = None,
-                         regime: str | None = None) -> dict:
+                         regime: str | None = None, kind: str | None = None) -> dict:
         """Accuracy of the predictions this system has actually made.
 
         Three filters, each of which exists to stop a figure being quoted in a
@@ -1465,6 +1499,10 @@ class ColdProofStore:
         """
         clauses = ["scored_at IS NOT NULL"]
         params: list[Any] = []
+        if kind == "episode_holdout":
+            clauses.append("kind = 'episode_holdout'")
+        elif kind == "what_if":
+            clauses.append("(kind IS NULL OR kind = 'what_if')")
         if asset_id:
             clauses.append("asset_id = ?")
             params.append(asset_id)
@@ -1491,7 +1529,8 @@ class ColdProofStore:
 
         n = len(rows)
         base = {"n": n, "asset_id": asset_id, "hardware_only": hardware_only,
-                "horizon_hours": horizon_hours, "regime": regime or "all"}
+                "horizon_hours": horizon_hours, "regime": regime or "all",
+                "kind": kind or "all"}
         if n == 0:
             base.update({
                 "mae_c": None, "rmse_c": None, "bias_c": None,
@@ -1524,8 +1563,10 @@ class ColdProofStore:
         return base
 
     def scored_forecasts(self, asset_id: str | None = None,
-                         limit: int = 200) -> list[dict]:
+                         limit: int = 200, kind: str | None = None) -> list[dict]:
         clause = " AND asset_id = ?" if asset_id else ""
+        if kind == "episode_holdout":
+            clause += " AND kind = 'episode_holdout'"
         params: list[Any] = [] if not asset_id else [asset_id]
         params.append(limit)
         return [dict(r) for r in self.conn.execute(

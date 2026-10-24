@@ -19,12 +19,16 @@ def test_monitor_lists_appliances_and_labels_simulated_data(as_role, service):
 
 
 @pytest.mark.django_db
-def test_viewing_an_appliance_is_audited_with_its_id(as_role, service):
+def test_opening_pages_is_not_audited_only_what_people_do(as_role, service):
+    """Navigation proves nothing an auditor needs and buried what does."""
     client, _ = as_role(CLINICAL)
+    before = AuditEvent.objects.count()
     r = client.get(reverse("portal:asset", args=["TEST-FRIDGE-01"]))
     assert r.status_code == 200 and b"uchart" in r.content
-    ev = AuditEvent.objects.filter(action="view", target_type="monitor").first()
-    assert ev.target_id == "TEST-FRIDGE-01" and ev.actor_role == CLINICAL
+    client.get(reverse("portal:monitor"))
+    client.get(reverse("portal:monitor_panel"), HTTP_HX_REQUEST="true")
+    assert AuditEvent.objects.count() == before
+    assert not AuditEvent.objects.filter(action="view").exists()
 
 
 @pytest.mark.django_db
@@ -137,14 +141,41 @@ def test_administrator_cannot_demote_themselves(as_role, service):
 
 # --- actions inside a tab: the second level of the matrix ----------------------
 @pytest.mark.django_db
-def test_live_panel_polls_are_not_audited_but_page_loads_are(as_role, service):
-    client, _ = as_role(CLINICAL)
-    before = AuditEvent.objects.filter(action="view").count()
-    client.get(reverse("portal:monitor_panel"), HTTP_HX_REQUEST="true")
-    client.get(reverse("portal:monitor_panel"), HTTP_HX_REQUEST="true")
-    assert AuditEvent.objects.filter(action="view").count() == before
-    client.get(reverse("portal:monitor"))
-    assert AuditEvent.objects.filter(action="view").count() == before + 1
+def test_opening_other_peoples_personal_information_is_audited_once_per_look(as_role, service):
+    """POPIA asks who accessed personal information. The Users page, the audit
+    trail and the accounts tables of the Data browser show it; a reload or a
+    page turn of the same look is not a new access, a new search is."""
+    client, admin = as_role(ADMINISTRATOR)
+    access = AuditEvent.objects.filter(action="personal_data_accessed", actor_id=admin.pk)
+    client.get(reverse("portal:users"))
+    client.get(reverse("portal:users"))
+    assert access.filter(target_type="users").count() == 1
+    client.get(reverse("portal:audit"))
+    client.get(reverse("portal:audit") + "?page=2")
+    assert access.filter(target_type="audit").count() == 1
+    client.get(reverse("portal:audit") + "?user=someone")
+    assert access.filter(target_type="audit").count() == 2
+    assert access.filter(target_type="audit").first().detail["user"] == "someone"
+    client.get(reverse("portal:data") + "?db=platform&table=auth_user")
+    client.get(reverse("portal:data") + "?db=platform&table=django_migrations")
+    assert list(access.filter(target_type="data").values_list("target_id", flat=True)) == [
+        "platform:auth_user"]
+    from audit.describe import describe
+    assert "opened staff accounts" in describe(access.filter(target_type="users").first())
+    assert not AuditEvent.objects.filter(action="view").exists()
+
+
+@pytest.mark.django_db
+def test_old_page_opening_entries_are_hidden_but_kept(as_role, service):
+    from audit.service import record, verify_chain
+    for i in range(3):
+        record("view", target_type="monitor", target_id=f"F-{i}")
+    client, _ = as_role(ADMINISTRATOR)
+    html = client.get(reverse("portal:audit")).content.decode()
+    assert "opened the Cold Chain Monitor" not in html and "3 older entries" in html
+    html = client.get(reverse("portal:audit") + "?nav=1").content.decode()
+    assert "opened the Cold Chain Monitor" in html
+    assert verify_chain()["ok"]
 
 
 @pytest.mark.django_db

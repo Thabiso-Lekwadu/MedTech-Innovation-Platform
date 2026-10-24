@@ -49,7 +49,7 @@ def _num(value, lo, hi, default):
         return default
 
 
-@area("twin", audit_view=False)
+@area("twin")
 @require_GET
 def twin_detail(request, asset_id: str):
     _check_id(asset_id)

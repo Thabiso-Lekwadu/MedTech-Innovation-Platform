@@ -31,10 +31,18 @@ from django.views.decorators.http import require_GET
 
 from audit.service import record
 
+from ..decorators import record_personal_access
+
 from ..decorators import area
 
 PAGE = 50
 HIDDEN_TABLES = {"django_session"}
+#: Tables that hold people's personal information. Opening one is audited as an
+#: access to personal information; the cold-chain tables are not personal.
+PERSONAL_TABLES = {"auth_user", "auth_user_groups", "auth_user_user_permissions",
+                   "accounts_profile", "accounts_privacydecision",
+                   "accounts_trainingacknowledgement", "portal_actionrequest",
+                   "audit_auditevent"}
 SECRET_COLUMN = re.compile(r"password|secret|session_data|session_key", re.I)
 
 #: What each table holds, in a sentence. Shown above the table.
@@ -221,6 +229,11 @@ def data(request):
         if rows == [] and total and page > 1:
             page = max(1, -(-total // PAGE))
             total, rows = src.rows(table, names, where, params, PAGE, (page - 1) * PAGE)
+        if table in PERSONAL_TABLES:
+            record_personal_access(request, "data", f"the {table} table",
+                                   target_id=f"{src.key}:{table}",
+                                   detail={"filter": f"{col} contains {text}" if col and text else ""},
+                                   fingerprint=f"{col}|{text}")
         cells = [[_cell(n, v) for n, v in zip(names, r)] for r in rows]
         ctx.update({"columns": columns, "rows": cells, "total": total, "page": page,
                     "pages": max(1, -(-total // PAGE)), "col": col, "q": text,
@@ -235,7 +248,7 @@ def _csv_cell(value):
     return csv_safe(value)
 
 
-@area("data", audit_view=False)
+@area("data")
 @require_GET
 def data_csv(request):
     _sources_, src, table = _pick(request)

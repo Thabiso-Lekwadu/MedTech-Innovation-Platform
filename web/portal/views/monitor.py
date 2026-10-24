@@ -138,7 +138,7 @@ def monitor(request):
     return render(request, "portal/monitor/page.html", ctx)
 
 
-@area("monitor", audit_view=False)
+@area("monitor")
 @require_GET
 def monitor_panel(request):
     ctx = _panel_context(request, request.GET.get("order"))
@@ -160,7 +160,7 @@ def _feed_context() -> dict:
             "feed_intervals": [5, 10, 30, 60], "feed_outages": [3, 6, 12, 36, 168]}
 
 
-@area("monitor", audit_view=False)
+@area("monitor")
 @require_GET
 def feed(request):
     ctx = _feed_context()
@@ -241,7 +241,7 @@ def _stock_context(request, asset_id: str | None, mode: str) -> dict:
     return ctx
 
 
-@area("monitor", audit_view=False)
+@area("monitor")
 @require_GET
 def stock(request):
     ctx = _stock_context(request, request.GET.get("asset"), request.GET.get("mode", "in"))
@@ -427,7 +427,7 @@ def _facility_label(f: dict) -> str:
     return f"{f['name']} · {f['facility_id']}" + (f" · {f['province']}" if f.get("province") else "")
 
 
-@area("monitor", audit_view=False)
+@area("monitor")
 @require_GET
 def facility_options(request):
     """<option>s for a facility search box, swapped into its <select>."""
@@ -508,7 +508,7 @@ def _register_context(request, data=None, result=None, compat=None) -> dict:
     }
 
 
-@area("monitor", permission="manage_appliances", audit_view=False)
+@area("monitor", permission="manage_appliances")
 @require_GET
 def register(request):
     ctx = _register_context(request, request.GET)
@@ -575,7 +575,7 @@ def _decom_context(request, asset_id: str | None, mode: str, result=None) -> dic
     return ctx
 
 
-@area("monitor", permission="manage_appliances", audit_view=False)
+@area("monitor", permission="manage_appliances")
 @require_GET
 def decommission(request):
     return render(request, "portal/monitor/_decommission.html",

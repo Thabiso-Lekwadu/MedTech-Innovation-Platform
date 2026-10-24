@@ -39,6 +39,7 @@ is what made the cause selector cosmetic in earlier revisions.
 from __future__ import annotations
 
 import math
+import secrets
 from dataclasses import dataclass, replace
 from typing import Sequence
 
@@ -478,6 +479,14 @@ def cause_profile(key: str | None) -> InterruptionCause:
     return INTERRUPTION_CAUSES.get(str(key).strip().lower(), DEFAULT_CAUSE)
 
 
+RNG_NAME = "NumPy PCG64"
+
+
+def fresh_seed() -> int:
+    """A new 63-bit seed from the operating system's secure random source."""
+    return secrets.randbits(63)
+
+
 def sample_durations(
     expected_hours: float,
     cause: InterruptionCause,
@@ -498,6 +507,39 @@ def sample_durations(
         return np.clip(draws, 0.0, None)
     # Lognormal about the stated duration as MEDIAN.
     return expected_hours * np.exp(rng.normal(0.0, cause.dispersion, size=trials))
+
+
+def sample_trial_inputs(rng, trials: int, ambient_mean_c: float, ambient_std_c: float,
+                        start_mean_c: float, start_swing_c: float,
+                        door_openings_lambda: float, durations) -> dict:
+    """Every random input of a Monte Carlo run except the durations, drawn at once.
+
+    What each one is, and why it has the distribution it has:
+
+    * ambient_c ~ Normal(mean, sd). The room or outdoor temperature over the
+      interruption: the forecast or observed mean, with forecast-sized error.
+    * start_c ~ Uniform(mean - swing, mean + swing). Where in its compressor
+      cycle the load is when power goes: a thermostat cycles the temperature
+      between cut-in and cut-out at a roughly constant rate (a triangle wave),
+      and a time chosen at random on a triangle wave is uniformly distributed.
+    * door openings: the count is Poisson(lambda) (independent openings at a
+      constant rate), and given the count, the opening times are independent
+      and uniform over the interruption, which is exactly a homogeneous Poisson
+      process.
+
+    Drawn as vectors so their distributions can be tested directly
+    (tests/test_simulation_randomness.py) and reported.
+    """
+    ambient = rng.normal(ambient_mean_c, ambient_std_c, size=trials)
+    start = rng.uniform(start_mean_c - start_swing_c, start_mean_c + start_swing_c, size=trials)
+    if door_openings_lambda > 0:
+        counts = rng.poisson(door_openings_lambda, size=trials)
+    else:
+        counts = np.zeros(trials, dtype=int)
+    door_times = [sorted(rng.uniform(0.0, float(durations[i]), size=int(counts[i])))
+                  if counts[i] else [] for i in range(trials)]
+    return {"ambient_c": ambient, "start_c": start, "door_counts": counts,
+            "door_times_h": door_times}
 
 
 @dataclass
@@ -547,7 +589,7 @@ def simulate_storage_interruption(
     start_temp_swing_c: float | None = None,
     door_openings_lambda: float = 0.0,
     trials: int = 2000,
-    seed: int = 42,
+    seed: int | None = None,
     dt_hours: float = 0.05,
 ) -> dict:
     """Probability that a stored load breaches during one interruption window.
@@ -559,7 +601,16 @@ def simulate_storage_interruption(
 
     Returns breach probability, the time-to-breach distribution, and the potency
     consequence via the pharmaceutical model rather than a bare temperature.
+
+    Randomness: NumPy's PCG64 generator. With ``seed=None`` (the default) every
+    call draws a FRESH seed from the operating system's secure random source,
+    so two runs never share their random numbers; the seed is returned in the
+    result so any run can be repeated exactly by passing it back. Pipelines and
+    the validation suite pass a fixed seed on purpose, because evidence has to
+    be reproducible.
     """
+    if seed is None:
+        seed = fresh_seed()
     rng = np.random.default_rng(seed)
 
     # The duration distribution comes from the CAUSE, and is drawn as one vector
@@ -582,12 +633,13 @@ def simulate_storage_interruption(
     peak_temps = np.empty(trials)
     budget_used = np.empty(trials)
 
+    inputs = sample_trial_inputs(rng, trials, ambient_mean_c, ambient_std_c,
+                                 start_mean, swing, door_openings_lambda, durations)
     for i in range(trials):
-        ambient = float(rng.normal(ambient_mean_c, ambient_std_c))
-        start = float(rng.uniform(start_mean - swing, start_mean + swing))
+        ambient = float(inputs["ambient_c"][i])
+        start = float(inputs["start_c"][i])
         duration = float(durations[i])
-        n_doors = int(rng.poisson(door_openings_lambda)) if door_openings_lambda > 0 else 0
-        door_times = sorted(rng.uniform(0.0, duration, size=n_doors)) if n_doors else []
+        door_times = inputs["door_times_h"][i]
 
         state = ExposureState(product=product)
         temp = start
@@ -678,6 +730,12 @@ def simulate_storage_interruption(
         # clinical limit than against a thermostat setting.
         "limits": limits,
         "trials": trials,
+        "seed": int(seed),
+        "rng": RNG_NAME,
+        # Monte Carlo error of the breach probability (binomial standard
+        # error), so a difference between two runs can be judged against it.
+        "prob_breach_se": round(math.sqrt(max(breaches / trials * (1 - breaches / trials), 0.0)
+                                          / trials), 4),
         "prob_breach": round(breaches / trials, 4),
         "prob_freeze": round(freeze_events / trials, 4),
         # Share of trials in which the load NEVER crossed a limit. The

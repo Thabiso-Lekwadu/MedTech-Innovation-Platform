@@ -52,7 +52,7 @@ def validation_run(request):
         return render(request, "portal/validation/_report.html", {"error": error_text(exc)})
 
 
-@area("validation", audit_view=False)
+@area("validation")
 @require_GET
 def validation_markdown(request):
     try:
@@ -73,7 +73,7 @@ def _forecast_params(request):
             "hardware_only": request.GET.get("hardware", "on") == "on"}
 
 
-@area("validation", audit_view=False)
+@area("validation")
 @require_GET
 def forecasts(request):
     params = _forecast_params(request)
@@ -96,7 +96,7 @@ def forecasts(request):
     })
 
 
-@area("validation", audit_view=False)
+@area("validation")
 @require_GET
 def forecasts_csv(request):
     params = _forecast_params(request)

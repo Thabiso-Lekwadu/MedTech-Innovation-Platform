@@ -57,7 +57,7 @@ def weather(request):
     return render(request, "portal/weather/page.html", ctx)
 
 
-@area("weather", audit_view=False)
+@area("weather")
 @require_GET
 def facility_weather(request):
     fid = request.GET.get("facility_id", "")
@@ -76,7 +76,7 @@ def facility_weather(request):
     return render(request, "portal/weather/_facility.html", ctx)
 
 
-@area("weather", audit_view=False)
+@area("weather")
 @require_GET
 def en_route_weather(request):
     cid = request.GET.get("consignment_id", "")

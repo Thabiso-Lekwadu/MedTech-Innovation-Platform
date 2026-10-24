@@ -40,7 +40,11 @@ class CurrentRequestMiddleware:
 ACTIONS = frozenset({
     "login", "login_failed", "logout", "account_locked", "session_expired",
     "mfa_enrolled", "mfa_verified", "mfa_failed", "mfa_reset",
-    "password_changed", "password_reset", "view", "access_denied", "training_acknowledged",
+    "password_changed", "password_reset", "access_denied", "training_acknowledged",
+    # Opening a page that shows other people's personal information. Ordinary
+    # navigation is not recorded; "view" is kept only so entries written
+    # before that change still read back.
+    "personal_data_accessed", "view",
     "advisory_requested", "export", "user_created", "user_updated",
     "role_changed", "user_unlocked", "user_deactivated", "user_reactivated",
     "config_changed", "chain_verified", "reference_place_set", "home_facility_set",

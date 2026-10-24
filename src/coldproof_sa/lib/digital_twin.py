@@ -130,6 +130,13 @@ MAX_PLAUSIBLE_K_PER_HOUR = 6.0
 MIN_PLAUSIBLE_INTERVAL_HOURS = 5.0 / 3600.0      # 5-second logging
 MAX_PLAUSIBLE_INTERVAL_HOURS = 3.0               # 3-hourly logging
 
+# Out-of-sample validation (`AssetTwin.holdout_check`). The horizons recorded
+# as forecast rows, and the sensor tolerance added to the parameter band when
+# judging coverage: the band describes uncertainty in k, and a probe reading
+# carries its own error on top (about +/-0.1-0.3 degC for the sensors used).
+HOLDOUT_HORIZONS_H = (0.5, 1.0, 2.0)
+HOLDOUT_SENSOR_TOLERANCE_C = 0.3
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -230,6 +237,10 @@ class CalibrationEvent:
     k_after: float
     accepted: bool
     reason: str
+    # Out-of-sample check, made BEFORE this episode was learned from: how well
+    # the twin, as it stood, predicted this warming curve. None on events
+    # recorded before this existed, and on rejected episodes.
+    holdout: dict | None = None
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -238,6 +249,11 @@ class CalibrationEvent:
 @dataclass
 class ResidualStats:
     """Predicted-versus-observed, exponentially weighted toward recent evidence.
+
+    One observation per warming episode: the twin's mean prediction over the
+    episode (made before learning from it) against the mean of what was
+    measured. Scoring every reading of a working fridge against a no-cooling
+    prediction, as an earlier version did, measured nothing.
 
     Bias is the number that matters. Scatter means the world is noisy; a
     persistent one-sided bias means the twin's model is wrong for this asset,
@@ -263,7 +279,7 @@ class ResidualStats:
     @property
     def biased(self) -> bool:
         """A consistent one-sided error the size of a real excursion."""
-        return self.count >= 10 and abs(self.mean_error_c) > 1.0
+        return self.count >= 5 and abs(self.mean_error_c) > 1.0
 
     def as_dict(self) -> dict:
         return {"count": self.count,
@@ -276,7 +292,7 @@ class ResidualStats:
                     + " than reality. Recalibrating k will not fix a structural "
                       "mismatch, check the sensor placement and the appliance type."
                     if self.biased else
-                    "No systematic bias detected." if self.count >= 10 else
+                    "No systematic bias detected." if self.count >= 5 else
                     "Too few predictions scored to judge bias.")}
 
 
@@ -394,6 +410,83 @@ class AssetTwin:
         hours = self.effective_reserve_hours(start_c, ambient_c) - math.log(ratio) / k
         return round(hours * 60.0, 1)
 
+    # --- validation -----------------------------------------------------
+    def holdout_check(self, temps_c: Sequence[float], interval_hours: float,
+                      ambient_c: float, horizons_h: Sequence[float] = HOLDOUT_HORIZONS_H
+                      ) -> dict | None:
+        """Predict a real warming episode BEFORE learning from it, and score it.
+
+        This is the twin's validation against reality, in the one regime it
+        claims to model: what an appliance does once cooling stops. The
+        prediction uses only what the twin knew before the episode (its current
+        k and band), starts from the episode's first reading, and runs the
+        full forward model (latent reserve, then Newtonian warming). It is
+        prequential (Dawid, 1984): each episode is scored by a model that has
+        not seen it, then folded in.
+
+        Why not score every reading against a forecast? Because "if the power
+        failed now, it would be at X in 2 h" is a counterfactual. Scoring it
+        against a fridge whose power stayed on measures how often the power
+        stayed on, not whether the model is right.
+        """
+        temps = [float(t) for t in temps_c]
+        if len(temps) < 2 or interval_hours <= 0:
+            return None
+        start = temps[0]
+        lo_k, hi_k = self.k.interval()
+        errors, inside = [], 0
+        for i, observed in enumerate(temps[1:], start=1):
+            t = i * interval_hours
+            expected = self.predict_temperature(start, ambient_c, t)
+            a = self.predict_temperature(start, ambient_c, t, lo_k)
+            b = self.predict_temperature(start, ambient_c, t, hi_k)
+            errors.append(observed - expected)
+            inside += int(min(a, b) - HOLDOUT_SENSOR_TOLERANCE_C <= observed
+                          <= max(a, b) + HOLDOUT_SENSOR_TOLERANCE_C)
+        points = []
+        for h in horizons_h:
+            i = int(round(h / interval_hours))
+            if 1 <= i < len(temps):
+                t = i * interval_hours
+                a = self.predict_temperature(start, ambient_c, t, lo_k)
+                b = self.predict_temperature(start, ambient_c, t, hi_k)
+                points.append({"horizon_hours": float(h), "observed_c": round(temps[i], 3),
+                               "predicted_c": round(self.predict_temperature(start, ambient_c, t), 3),
+                               "lower_c": round(min(a, b), 3), "upper_c": round(max(a, b), 3)})
+        n = len(errors)
+        return {"n": n, "start_c": round(start, 3), "k_used": round(self.k.value, 5),
+                "mae_c": round(sum(abs(e) for e in errors) / n, 4),
+                "bias_c": round(sum(errors) / n, 4),
+                "coverage": round(inside / n, 4),
+                "mean_predicted_c": round(sum(temps[1:]) / n - sum(errors) / n, 4),
+                "mean_observed_c": round(sum(temps[1:]) / n, 4),
+                "points": points}
+
+    def validation_summary(self) -> dict:
+        """How well this twin predicted real warming before learning from it."""
+        out = {}
+        for label in ("field", "simulated"):
+            events = [e for e in self.accepted_calibrations if e.holdout and (
+                (e.source in FIELD_SOURCES) == (label == "field"))]
+            if not events:
+                out[label] = {"episodes": 0}
+                continue
+            w = [e.holdout["n"] for e in events]
+            tot = sum(w)
+            out[label] = {
+                "episodes": len(events),
+                "mae_c": round(sum(e.holdout["mae_c"] * n for e, n in zip(events, w)) / tot, 3),
+                "bias_c": round(sum(e.holdout["bias_c"] * n for e, n in zip(events, w)) / tot, 3),
+                "coverage": round(sum(e.holdout["coverage"] * n for e, n in zip(events, w)) / tot, 4),
+            }
+        f = out["field"]
+        out["note"] = (
+            "Validated on %d real warming episode(s): each was predicted before the twin "
+            "learned from it." % f["episodes"] if f.get("episodes") else
+            "Not yet validated against a real warming episode. Simulated episodes "
+            "show the method working; they are not evidence about this appliance.")
+        return out
+
     # --- calibration ----------------------------------------------------
     def calibrate_from_episode(self, temps_c: Sequence[float], interval_hours: float,
                                ambient_c: float, source: str = "field",
@@ -459,6 +552,17 @@ class AssetTwin:
         fit_term = (1.0 - r_squared) / max(n_used, 1) * 4.0
         measurement_log_variance = fit_term + EPISODE_VARIABILITY_LOG_VARIANCE
 
+        # Validate first, learn second: the twin as it stood predicts this
+        # episode, and the error is the twin's residual against reality.
+        holdout = self.holdout_check(temps_c, interval_hours, ambient_c)
+        # The bias monitor is for a CALIBRATED twin whose structure is wrong
+        # (a misplaced probe, the wrong ambient, a model that does not fit the
+        # appliance). A prediction made from the uncalibrated datasheet prior
+        # is expected to be off and says nothing about structure; counting it
+        # raised the alarm on 27 of 60 correct simulated twins.
+        if holdout is not None and self.k.observations >= 1:
+            self.residuals.observe(holdout["mean_predicted_c"], holdout["mean_observed_c"])
+
         elapsed_days = 0.0
         previous = _parse(self.k.last_updated)
         current = _parse(timestamp)
@@ -475,7 +579,7 @@ class AssetTwin:
             ambient_c=round(float(ambient_c), 2), k_measured=round(k_measured, 5),
             r_squared=round(r_squared, 5), k_before=round(k_before, 5),
             k_after=round(self.k.value, 5), accepted=True,
-            reason=f"accepted ({source})")
+            reason=f"accepted ({source})", holdout=holdout)
         self.calibration_history.append(event)
         logger.info("[TWIN] %s: k %.4f -> %.4f (measured %.4f, R^2=%.3f, +/-%.0f%%, n=%d, %s)",
                     self.asset_id, k_before, self.k.value, k_measured, r_squared,
@@ -542,6 +646,39 @@ class AssetTwin:
                 "change_pct": round(change_pct, 1), "z_score": round(z, 2),
                 "detail": detail}
 
+    def structure_report(self, window: int = 5) -> dict:
+        """Does this appliance behave the way the twin's model says it should?
+
+        Two signals, both about the MODEL rather than its parameter:
+
+        * most recent warming episodes rejected because they do not fit a
+          Newtonian curve (R^2 too low), so the twin keeps refusing to learn;
+        * a persistent one-sided error in its out-of-sample predictions
+          (`ResidualStats.biased`).
+
+        Either means recalibrating k will not help: the probe may be badly
+        placed (near the door or the evaporator), the ambient used may not be
+        the room's, defrost cycles may be read as warming, or the appliance may
+        not be the kind registered.
+        """
+        attempts = [e for e in self.calibration_history
+                    if e.accepted or (e.reason or "").startswith("fit quality")][-window:]
+        poor = sum(1 for e in attempts if not e.accepted)
+        if len(attempts) >= 3 and poor / len(attempts) >= 0.6:
+            return {"status": "poor_fit", "recent_episodes": len(attempts), "poor_fits": poor,
+                    "detail": (f"{poor} of the last {len(attempts)} warming episodes did not fit "
+                               "the twin's model, so it could not learn from them. Check the "
+                               "probe's placement, the ambient temperature used, and whether "
+                               "the registered appliance type is right.")}
+        if self.residuals.biased:
+            return {"status": "biased", "recent_episodes": len(attempts), "poor_fits": poor,
+                    "detail": self.residuals.as_dict()["interpretation"]}
+        if not attempts:
+            return {"status": "insufficient_data", "recent_episodes": 0, "poor_fits": 0,
+                    "detail": "No warming episode seen yet."}
+        return {"status": "ok", "recent_episodes": len(attempts), "poor_fits": poor,
+                "detail": "The appliance's warming curves fit the twin's model."}
+
     # --- interop --------------------------------------------------------
     def to_profile(self):
         """Hand calibrated parameters to the risk engine."""
@@ -572,6 +709,8 @@ class AssetTwin:
             "calibrations_rejected": len(self.calibration_history) - len(self.accepted_calibrations),
             "drift": drift,
             "residuals": self.residuals.as_dict(),
+            "validation": self.validation_summary(),
+            "model_fit": self.structure_report(),
             "created_at": self.created_at, "updated_at": self.updated_at,
         }
 

@@ -490,7 +490,10 @@ def check_forecast_accuracy() -> Check:
 
         db = store()
         db.score_due_forecasts()
-        metrics = db.forecast_metrics(hardware_only=True, regime="excursion")
+        # Out-of-sample checks on real warming episodes only: the regime the
+        # twin claims to model. "If cooling stopped now" predictions scored
+        # against fridges that kept cooling are not evidence either way.
+        metrics = db.forecast_metrics(hardware_only=True, kind="episode_holdout")
     except Exception as exc:
         return Check(
             "Predictive accuracy", "Forecast error against real observations",
@@ -502,11 +505,11 @@ def check_forecast_accuracy() -> Check:
             "Predictive accuracy", "Forecast error against real observations",
             "no forecast scored against a physical probe yet",
             "MAE reported with 95% interval coverage", SKIP,
-            "The system records every prediction and scores it once the "
-            "appliance has lived through the horizon. Nothing has been scored "
-            "from real hardware yet, so predictive accuracy is UNMEASURED, "
-            "which is not the same as good. Run a probe for longer than one "
-            "forecast horizon. SKIP is not PASS.")
+            "Every real warming episode is predicted by the twin before it learns "
+            "from it, and scored. No episode from real hardware has been seen yet, "
+            "so predictive accuracy is UNMEASURED, which is not the same as good. "
+            "It is measured the first time a real probe records a fridge warming "
+            "(a power cut, a long door opening). SKIP is not PASS.")
 
     coverage = metrics["interval_coverage"]
     # A small sample cannot PASS. Being right about twelve predictions is not

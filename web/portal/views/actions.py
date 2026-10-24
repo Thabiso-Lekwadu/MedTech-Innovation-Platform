@@ -322,7 +322,7 @@ def action_detail(request, ref: str):
         "statuses": dict(ActionRequest.STATUS)})
 
 
-@area("actions", audit_view=False)
+@area("actions")
 @require_GET
 def action_print(request, ref: str):
     req = _get(request, ref)

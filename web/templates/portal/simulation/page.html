@@ -25,6 +25,9 @@
     <div class="field"><label for="sim-doors">Door openings (mean count) <span class="help" title="Each opening injects warm air as an instantaneous step and costs phase-change reserve. Sampled as a Poisson count.">?</span></label><input id="sim-doors" type="number" name="doors" min="0" max="20" step="0.5" value="{{ v.doors }}"></div>
     <div class="field"><label for="sim-trials">Monte-Carlo trials</label><select id="sim-trials" name="trials">{% for t in trials %}<option value="{{ t }}"{% if t == v.trials %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
   </div>
+  <details class="expander tight"><summary>Repeat an earlier run exactly</summary><div class="body">
+    <div class="field"><label for="sim-seed">Seed <span class="help" title="Every run uses new random numbers, drawn from the computer's secure random source, and shows the seed it used. To get exactly the same numbers again (to check a result, or show it to someone), enter that seed here. Leave it empty for a new run.">?</span></label><input id="sim-seed" type="text" inputmode="numeric" name="seed" maxlength="19" pattern="[0-9]*" placeholder="Leave empty for new random numbers" value="{{ v.seed|default:'' }}"></div>
+  </div></details>
   <label class="check"><input type="checkbox" name="apply_warnings"{% if v.apply_warnings %} checked{% endif %}> Apply SAWS weather warnings for each appliance's facility <span class="help" title="Heat or cold warnings that name an appliance's municipality and overlap the interruption shift that facility's ambient by this system's own stress offsets, for the share of the interruption they cover. Storm-type warnings are reported as suggesting an unplanned distribution fault; the cause you chose is kept.">?</span></label>
   <div class="actions"><button type="submit">Run simulation</button><span class="spinner">Running the Monte Carlo simulation…</span></div>
 </form>

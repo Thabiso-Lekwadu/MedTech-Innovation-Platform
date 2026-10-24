@@ -20,6 +20,7 @@ PHRASES = {
     "mfa_reset": "reset the authenticator of",
     "password_changed": "changed their password",
     "view": "opened",
+    "personal_data_accessed": "opened personal information:",
     "access_denied": "was refused access to",
     "training_acknowledged": "confirmed training for",
     "advisory_requested": "asked for a plain-language briefing on",
@@ -94,9 +95,16 @@ def describe(event) -> str:
     verb = PHRASES.get(event.action, event.action.replace("_", " "))
     a, t = event.action, event.target_id
 
-    if a == "view":
+    if a == "view":   # written before navigation stopped being recorded
         area = AREAS.get(event.target_type, event.target_type)
         return f"{who} opened {area}" + (f", appliance {t}" if t else "")
+    if a == "personal_data_accessed":
+        flt = _d(event, "filter")
+        searched = {k: v for k, v in (event.detail or {}).items()
+                    if k in ("action", "user", "outcome", "since", "until", "q") and v}
+        tail = f" (filtered: {flt})" if flt else (
+            " (searched: " + ", ".join(f"{k} {v}" for k, v in searched.items()) + ")" if searched else "")
+        return f"{who} opened {_d(event, 'what') or AREAS.get(event.target_type, event.target_type)}{tail}"
     if a == "access_denied":
         return (f"{who} was refused {AREAS.get(t, t)} "
                 f"(needs permission: {_d(event, 'permission', 'n/a')}; page {_d(event, 'path')})")

@@ -59,6 +59,7 @@ from coldproof_sa.lib.custody_record import (
 from coldproof_sa.lib.estate_sim import ApplianceSim
 from coldproof_sa.lib.digital_twin import (
     FIELD_SOURCES,
+    HOLDOUT_HORIZONS_H,
     AssetTwin,
     TwinRegistry,
     detect_warming_episodes,
@@ -123,8 +124,10 @@ from coldproof_sa.lib.sa_boundary import (
 from coldproof_sa.lib.storage_risk import (
     INTERRUPTION_CAUSES,
     FridgeThermalProfile,
+    RNG_NAME,
     InterruptionWindow,
     appliance_compatibility,
+    fresh_seed,
     cause_profile,
     effective_limits,
     planning_horizon_minutes,
@@ -881,6 +884,27 @@ def _episode_source(readings: list, episode: dict) -> str:
     return "mixed"
 
 
+def _record_holdout(asset_id: str, episode_start: str | None, event, ambient: float,
+                    source: str, field_calibrated: bool) -> int:
+    """Write an episode's out-of-sample check to the forecast table."""
+    holdout = getattr(event, "holdout", None)
+    if not event.accepted or not holdout or not episode_start:
+        return 0
+    n = 0
+    for pt in holdout.get("points") or []:
+        try:
+            n += int(_db().record_holdout(
+                asset_id=asset_id, made_at=episode_start,
+                horizon_hours=pt["horizon_hours"], predicted_c=pt["predicted_c"],
+                lower_c=pt["lower_c"], upper_c=pt["upper_c"],
+                observed_c=pt["observed_c"], observed_origin=source,
+                start_c=holdout["start_c"], ambient_c=ambient,
+                k_used=holdout["k_used"], field_calibrated=field_calibrated))
+        except Exception as exc:                                 # pragma: no cover
+            logger.warning("[STORE] Could not record an episode check (%s).", exc)
+    return n
+
+
 def _auto_calibrate(st: "AssetState") -> list[dict]:
     """Fold any NEW warming episode in this appliance's own stream into its twin.
 
@@ -947,9 +971,12 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
             continue
         folded.add(key)
         source = _episode_source(tail, episode)
+        was_field = twin.is_field_calibrated
         event = twin.calibrate_from_episode(
             episode["temps_c"], episode["interval_hours"], ambient,
             source=source, timestamp=episode.get("end_ts"))
+        _record_holdout(st.asset_id, episode.get("start_ts"), event, ambient, source,
+                        was_field)
         record = {
             "asset_id": st.asset_id,
             "trigger": "automatic",
@@ -965,6 +992,7 @@ def _auto_calibrate(st: "AssetState") -> list[dict]:
             "k_after": event.k_after,
             "k_measured": event.k_measured,
             "r_squared": event.r_squared,
+            "holdout": event.holdout,
         }
         produced.append(record)
         log = _autocal_log.setdefault(st.asset_id, [])
@@ -1937,7 +1965,10 @@ class InterruptionIn(BaseModel):
     ambient_c: float | None = None
     trials: int = Field(1500, ge=100, le=20000)
     door_openings_lambda: float = Field(0.5, ge=0.0, le=20.0)
-    seed: int = 42
+    # None (the default): a fresh seed for every run, from the operating
+    # system's secure random source. Pass a seed returned by an earlier run to
+    # repeat that run exactly.
+    seed: int | None = Field(None, ge=0, lt=2 ** 63)
     # Apply SAWS warnings that name each appliance's facility and overlap the
     # interruption: thermal warnings shift that facility's ambient, storm-type
     # warnings are reported as suggesting a distribution fault.
@@ -3466,19 +3497,11 @@ def telemetry_incoming(body: TelemetryIn):
                 asset_id=body.asset_id, lon=body.lon, lat=body.lat,
                 measured_epoch=body.timestamp, source=body.probe_origin))
 
-        # Score the twin's prediction against what actually arrived. This is the
-        # third property of a twin: it is confronted with reality, and a twin
-        # whose residuals drift is telling you the model is wrong about this
-        # appliance rather than quietly being wrong.
-        twin = twins().get(body.asset_id)
-        if twin is not None and elapsed_h > 0 and st.history[-2:]:
-            previous = st.history[-2]["temp_c"] if len(st.history) > 1 else None
-            if previous is not None:
-                ambient = _ambient_cached(st.facility_id)
-                if ambient > previous + 0.5:
-                    twin.score_prediction(
-                        twin.predict_temperature(previous, ambient, elapsed_h),
-                        body.temperature)
+        # The twin is confronted with reality per WARMING EPISODE, not per
+        # reading: when an episode is folded in, the twin first predicts it
+        # from what it knew before (AssetTwin.holdout_check) and that error is
+        # its residual. Scoring every reading of a powered fridge against a
+        # no-cooling prediction, as this used to, measured nothing.
 
         # Durable first. A reading that reached the process but not the disk
         # is a reading the custody record cannot produce after a restart.
@@ -3590,6 +3613,8 @@ def fit_decay_constant(body: FitIn):
         "confidence_note": twin.confidence_note(),
         "drift": drift,
         "interpretation": drift.get("detail", "Not enough history to judge drift yet."),
+        # How well the twin predicted this curve BEFORE learning from it.
+        "holdout": event.holdout,
     }
 
 
@@ -3819,6 +3844,11 @@ def storage_simulate(body: InterruptionIn):
     feed, feed_meta = (_warnings_feed() if body.apply_warnings
                        else (None, {"reason": "not_requested"}))
     include_province = body.warnings_province_level or _WARNINGS_PROVINCE_DEFAULT
+    # One seed per run, shared by every appliance in it (common random
+    # numbers): the same outage, with the same sampled durations and ambient
+    # draws, hits every fridge, so differences between them are the fridges'
+    # and not luck. Fresh for every run unless the caller asks to repeat one.
+    seed = body.seed if body.seed is not None else fresh_seed()
 
     results = []
     for asset_id in ids:
@@ -3841,7 +3871,7 @@ def storage_simulate(body: InterruptionIn):
             fridge=_profile_for(st), window=window,
             product=EPI_PRODUCTS[st.governing_product_key()],
             ambient_mean_c=ambient, door_openings_lambda=body.door_openings_lambda,
-            trials=body.trials, seed=body.seed,
+            trials=body.trials, seed=seed,
             start_temp_mean_c=st.last_temp_c if st.sensor_is_fresh else None)
         # Every risk number travels with what it was founded on. A margin
         # computed from a guess must never be mistaken for one computed from a
@@ -3894,7 +3924,9 @@ def storage_simulate(body: InterruptionIn):
                        "trials": body.trials,
                        "door_openings_lambda": body.door_openings_lambda,
                        "ambient_c": body.ambient_c,
-                       "seed": body.seed},
+                       "seed": seed,
+                       "seed_source": "supplied" if body.seed is not None else "fresh",
+                       "rng": RNG_NAME},
             "warnings": ({"applied": False, "note": "Not requested."}
                          if not body.apply_warnings else
                          {"applied": False,
@@ -3944,20 +3976,26 @@ def validation_forecasts(asset_id: str | None = None,
     except Exception:                                            # pragma: no cover
         pass
     wanted = None if regime in ("all", "", None) else regime
+    held = "episode_holdout"
     return {
         "metrics": db.forecast_metrics(asset_id=asset_id,
                                        hardware_only=hardware_only,
                                        regime=wanted,
-                                       horizon_hours=horizon_hours),
+                                       horizon_hours=horizon_hours, kind=held),
         "by_regime": {
             name: db.forecast_metrics(asset_id=asset_id,
-                                      hardware_only=hardware_only, regime=name)
+                                      hardware_only=hardware_only, regime=name, kind=held)
             for name in ("excursion", "steady")},
         "by_horizon": {
             "%g" % h: db.forecast_metrics(asset_id=asset_id,
                                           hardware_only=hardware_only,
-                                          regime=wanted, horizon_hours=h)
-            for h in FORECAST_HORIZONS_H},
+                                          regime=wanted, horizon_hours=h, kind=held)
+            for h in HOLDOUT_HORIZONS_H},
+        # "If cooling stopped now" predictions, kept for the record and
+        # reported apart: scored against a fridge whose power stayed on they
+        # measure how often the power stayed on, not the model.
+        "what_if": db.forecast_metrics(asset_id=asset_id, hardware_only=hardware_only,
+                                       kind="what_if"),
         "pending": db.pending_forecasts(asset_id),
         # Split out from `pending`, which used to count every unscored forecast
         # and report the lot as "awaiting their horizon". A prediction whose
@@ -3973,16 +4011,16 @@ def validation_forecasts(asset_id: str | None = None,
             "future_dated_readings": db.future_dated_readings(),
             "scores_from_future_readings": db.scores_from_future_dated_readings(),
         },
-        "recent": db.scored_forecasts(asset_id=asset_id, limit=limit),
+        "recent": db.scored_forecasts(asset_id=asset_id, limit=limit, kind=held),
         "how_this_works": (
-            "Every few readings the system writes down what each appliance is "
-            "predicted to be at +%s hours, together with the uncertainty band "
-            "the twin gave it. Later, when the appliance has lived through that "
-            "horizon, the real reading nearest the target time is matched to "
-            "the prediction and the error recorded. Nothing is scored twice, "
-            "and a forecast with no reading near its target stays unscored "
-            "rather than being matched to whatever is nearest."
-            % ", ".join("%g" % h for h in FORECAST_HORIZONS_H)),
+            "The twin models what an appliance does once cooling stops, so it is "
+            "validated on exactly that: every time a real warming episode is found "
+            "in an appliance's readings, the twin first predicts the episode from "
+            "its first reading using only what it knew BEFORE the episode, the "
+            "prediction is scored against the measured curve at +%s hours, and only "
+            "then does the twin learn from it (prequential validation). Coverage "
+            "counts a reading inside the twin's 95%% band, widened by 0.3 degC for "
+            "the probe's own error." % ", ".join("%g" % h for h in HOLDOUT_HORIZONS_H)),
     }
 
 

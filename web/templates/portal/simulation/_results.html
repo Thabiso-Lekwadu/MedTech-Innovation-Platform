@@ -5,6 +5,7 @@
   <div class="callout {% if touched %}warning{% else %}success{% endif %}"><strong>SAWS warnings {% if touched %}applied{% else %}checked{% endif %}{% if warn_info.simulated %} (SIMULATED fixture){% endif %}.</strong> {% for r in touched %}{{ r.asset_id }}: {{ r.warnings.note }}{% if not forloop.last %}; {% endif %}{% empty %}None names these facilities during the interruption.{% endfor %}</div>
 {% elif warn_info.note and warn_info.note != "Not requested." %}<div class="callout info">{{ warn_info.note }}</div>{% endif %}
 
+<p class="caption run-id">{% if sim.window.seed_source == "supplied" %}Repeated run{% else %}New random numbers{% endif %}: {{ sim.window.trials }} trials, {{ sim.window.rng|default:"NumPy PCG64" }}, seed <code>{{ sim.window.seed }}</code>. Enter this seed under <em>Repeat an earlier run exactly</em> to get the same numbers again. Breach probabilities carry Monte Carlo error of about ±{% with r=results.0 %}{{ r.prob_breach_se|mul:196|num:1 }}{% endwith %} percentage points (95%).</p>
 <h2>What this cause means for the duration</h2>
 <div class="metrics">
   <div class="metric"><div class="label">You entered <span class="help" title="Treated as the median for an unplanned cause.">?</span></div><div class="value">{% firstof window.expected_hours v.hours %} h</div></div>

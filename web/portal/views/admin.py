@@ -21,7 +21,7 @@ from audit.models import AuditEvent
 from audit.describe import describe
 from audit.service import record, verify_chain
 
-from ..decorators import area
+from ..decorators import area, record_personal_access
 from ..rbac import ROLES, primary_role
 
 
@@ -29,13 +29,22 @@ from ..rbac import ROLES, primary_role
 PAGE = 100
 
 
+#: Entries the platform wrote before it stopped recording page navigation.
+#: They stay in the chain (it is append-only, and removing them would break
+#: it) but are hidden unless asked for: they are not evidence of anything.
+NAVIGATION_ACTIONS = ("view",)
+
+
 def _filtered(request):
     qs = AuditEvent.objects.all()
     f = {"action": request.GET.get("action", ""), "user": request.GET.get("user", "")[:150],
          "outcome": request.GET.get("outcome", ""), "since": request.GET.get("since", ""),
-         "until": request.GET.get("until", ""), "q": request.GET.get("q", "")[:100]}
+         "until": request.GET.get("until", ""), "q": request.GET.get("q", "")[:100],
+         "nav": "1" if request.GET.get("nav") == "1" else ""}
     if f["action"]:
         qs = qs.filter(action=f["action"])
+    elif not f["nav"]:
+        qs = qs.exclude(action__in=NAVIGATION_ACTIONS)
     if f["user"]:
         qs = qs.filter(actor_username=f["user"])
     if f["outcome"] in ("success", "failure", "denied"):
@@ -54,6 +63,12 @@ def _filtered(request):
 @area("audit")
 def audit(request):
     qs, f = _filtered(request)
+    # The trail names people, their addresses and what they did, so reading it
+    # is itself an access to personal information. A new search is a new
+    # access; turning a page of the same search is not.
+    searched = {k: v for k, v in f.items() if v}
+    record_personal_access(request, "audit", "the audit trail: people, their actions and addresses",
+                           detail=searched, fingerprint=repr(sorted(searched.items())))
     verification = None
     if request.GET.get("verify") == "1":
         verification = verify_chain()
@@ -78,6 +93,8 @@ def audit(request):
         "last_24h": AuditEvent.objects.filter(ts__gte=since_day).count(),
         "refused_24h": AuditEvent.objects.filter(ts__gte=since_day, outcome__in=["denied", "failure"]).count(),
         "entries": AuditEvent.objects.count(),
+        "navigation_hidden": 0 if (f["nav"] or f["action"]) else
+        AuditEvent.objects.filter(action__in=NAVIGATION_ACTIONS).count(),
     })
 
 
@@ -86,7 +103,7 @@ class _Echo:
         return value
 
 
-@area("audit", audit_view=False)
+@area("audit")
 def audit_export(request):
     qs, f = _filtered(request)
     record("export", request=request, target_type="audit", target_id="csv",
@@ -131,7 +148,8 @@ class NewUserForm(forms.Form):
         return name
 
 
-@area("users")
+@area("users", personal_data="staff accounts: names, roles, home facilities, "
+                             "privacy decisions and sign-in status")
 @require_http_methods(["GET", "POST"])
 def users(request):
     User = get_user_model()

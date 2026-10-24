@@ -181,7 +181,7 @@ def _candidates_context() -> dict:
             "routine_count": sum(1 for c in entries if not c.get("urgent"))}
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def facility_search(request):
     """Origin/destination search, over the whole register."""
@@ -221,7 +221,7 @@ def clear_prefill(request):
     return resp
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def setup(request):
     """Re-render the consignment block when products change."""
@@ -284,7 +284,7 @@ def evaluate(request):
     return render(request, "portal/dispatch/_trip.html", ctx)
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 @xframe_options_sameorigin
 def trip_map(request):
@@ -332,7 +332,7 @@ def _conditions(origin: str) -> dict:
             "live": payload.get("live") or {}}
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def conditions(request):
     origin = request.GET.get("origin_id", "")
@@ -397,7 +397,7 @@ def _plan_context(plan: dict) -> dict:
     }
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def plan_csv(request):
     cached = cache.get(_key(request, "plan"))
@@ -445,7 +445,7 @@ def plan_all(request):
     return render(request, "portal/dispatch/_plan_all.html", {"rows": rows})
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def nearest(request):
     origin = request.GET.get("origin_id", "")
@@ -495,7 +495,7 @@ def _custody_context(request, inputs: dict | None = None, result=None) -> dict:
     }
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def custody(request):
     return render(request, "portal/dispatch/_custody.html", _custody_context(request))
@@ -788,7 +788,7 @@ def custody_clear(request):
     return render(request, "portal/dispatch/_custody.html", _custody_context(request))
 
 
-@area("dispatch", audit_view=False)
+@area("dispatch")
 @require_GET
 def certificate(request, fmt: str):
     cid = request.session.get("cp_consignment")

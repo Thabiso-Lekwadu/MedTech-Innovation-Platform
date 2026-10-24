@@ -3,7 +3,7 @@
 {% block title %}Audit Trail{% endblock %}
 {% block content %}
 <h1>Audit Trail</h1>
-<p class="caption">Every sign-in, sign-out, page opened, change made, briefing asked for and file downloaded, in order, in plain English. Entries cannot be edited or deleted: each is chained to the one before it and signed with a key that is not stored in the database. The stored fields behind each sentence are one click away, and in the export.</p>
+<p class="caption">What an auditor needs, in order, in plain English: every sign-in and sign-out, refused access, change to accounts, roles and settings, action on the cold chain, decision signed, download, and every time someone opened other people's personal information (the Users page, this trail, or an accounts table in the Data browser). Moving between ordinary pages is not recorded: it proves nothing, and it buried the entries that do. Entries cannot be edited or deleted: each is chained to the one before it and signed with a key that is not stored in the database. The stored fields behind each sentence are one click away, and in the export.</p>
 <div class="metrics">
   <div class="metric"><div class="label">Entries recorded</div><div class="value">{{ entries|thousands }}</div></div>
   <div class="metric"><div class="label">In the last 24 hours</div><div class="value">{{ last_24h|thousands }}</div></div>
@@ -11,7 +11,7 @@
 </div>
 <div class="actions">
   <a class="button" href="?verify=1">Check the chain</a>
-  <a class="button secondary" href="{% url 'portal:audit_export' %}?action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}">Export these entries (CSV)</a>
+  <a class="button secondary" href="{% url 'portal:audit_export' %}?action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}&nav={{ f.nav }}">Export these entries (CSV)</a>
 </div>
 {% if verification %}
 <div class="callout {% if verification.ok %}success{% else %}error{% endif %}" role="status">
@@ -26,8 +26,10 @@
   <div class="field"><label for="f-since">From</label><input id="f-since" type="date" name="since" value="{{ f.since }}"></div>
   <div class="field"><label for="f-until">To</label><input id="f-until" type="date" name="until" value="{{ f.until }}"></div>
   <div class="field"><label for="f-q">Appliance, consignment or user</label><input id="f-q" type="search" name="q" value="{{ f.q }}" placeholder="e.g. JOZ-FRIDGE-03"></div>
+  <div class="field"><label class="check"><input type="checkbox" name="nav" value="1"{% if f.nav %} checked{% endif %}> Include old page-opening entries</label></div>
   <div class="field"><button type="submit" class="secondary">Show</button></div>
 </form>
+{% if navigation_hidden %}<p class="caption">{{ navigation_hidden|thousands }} older entr{{ navigation_hidden|pluralize:"y records,ies record" }} only that someone opened a page, from before page navigation stopped being recorded. They are hidden here but stay in the chain, which cannot be edited; tick <em>Include old page-opening entries</em> to see them.</p>{% endif %}
 <p class="caption">{{ total|thousands }} matching entr{{ total|pluralize:"y,ies" }}, newest first. Times are South African Standard Time.</p>
 <ol class="audit-list">
 {% for r in rows %}{% with e=r.e %}
@@ -57,7 +59,7 @@
 {% endwith %}{% empty %}<li class="audit-item"><div></div><div>No entries match.</div></li>{% endfor %}
 </ol>
 <div class="actions">
-  {% if has_prev %}<a class="button secondary" href="?page={{ page|add:-1 }}&action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}">Newer</a>{% endif %}
-  {% if has_next %}<a class="button secondary" href="?page={{ page|add:1 }}&action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}">Older</a>{% endif %}
+  {% if has_prev %}<a class="button secondary" href="?page={{ page|add:-1 }}&action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}&nav={{ f.nav }}">Newer</a>{% endif %}
+  {% if has_next %}<a class="button secondary" href="?page={{ page|add:1 }}&action={{ f.action|urlencode }}&user={{ f.user|urlencode }}&outcome={{ f.outcome|urlencode }}&since={{ f.since|urlencode }}&until={{ f.until|urlencode }}&q={{ f.q|urlencode }}&nav={{ f.nav }}">Older</a>{% endif %}
 </div>
 {% endblock %}

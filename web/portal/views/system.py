@@ -62,7 +62,7 @@ def system(request):
     return render(request, "portal/system.html", ctx)
 
 
-@area("system", audit_view=False)
+@area("system")
 @require_GET
 def reference_candidates(request):
     """<option>s of facilities that can anchor the deployment (national search)."""

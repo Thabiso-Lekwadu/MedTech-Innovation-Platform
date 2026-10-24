@@ -48,7 +48,7 @@ def simulation(request):
               "doors": 0.5, "trials": 1500, "apply_warnings": False}})
 
 
-@area("simulation", audit_view=False)
+@area("simulation")
 @require_GET
 def cause_note(request):
     key = request.GET.get("source", "")
@@ -72,20 +72,32 @@ def simulation_run(request):
     if trials not in TRIALS:
         trials = 1500
     apply_warnings = request.POST.get("apply_warnings") == "on"
+    raw_seed = (request.POST.get("seed") or "").strip()
+    seed = None
+    if raw_seed:
+        if not raw_seed.isdigit() or int(raw_seed) >= 2 ** 63:
+            return render(request, "portal/simulation/_results.html",
+                          {"error": "A seed is a whole number shown under an earlier run's "
+                                    "results. Leave it empty for new random numbers."},
+                          status=400)
+        seed = int(raw_seed)
     ctx: dict = {"v": {"hours": hours, "source": source, "ambient": ambient, "doors": doors,
-                       "trials": trials, "apply_warnings": apply_warnings}}
+                       "trials": trials, "apply_warnings": apply_warnings, "seed": raw_seed}}
     if source not in keys:
         ctx["error"] = "Choose a cause from the list."
         return render(request, "portal/simulation/_results.html", ctx, status=400)
     try:
         sim = backend.post("/v1/storage/simulate", {
             "expected_hours": hours, "source": source, "ambient_c": ambient or None,
-            "trials": trials, "door_openings_lambda": doors, "apply_warnings": apply_warnings})
+            "trials": trials, "door_openings_lambda": doors, "apply_warnings": apply_warnings,
+            "seed": seed})
     except SERVICE_ERRORS as exc:
         ctx["error"] = error_text(exc)
         return render(request, "portal/simulation/_results.html", ctx)
-    record("simulation_run", request=request, detail={"hours": hours, "cause": source,
-                                                      "trials": trials, "ambient": ambient})
+    record("simulation_run", request=request, detail={
+        "hours": hours, "cause": source, "trials": trials, "ambient": ambient,
+        "seed": (sim.get("window") or {}).get("seed"),
+        "seed_source": (sim.get("window") or {}).get("seed_source")})
     window = dict(sim.get("window") or {})
     used = window.get("cause") or {}
     results = sim.get("results") or []
